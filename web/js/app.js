@@ -455,6 +455,29 @@ function _updateRallyBanner(rally, selfName, data) {
 let _seasonResetTimer = null;
 let _seasonResetTarget = 0; // epoch ms of next_season_start
 
+function _formatSeasonStart(isoDate) {
+  if (!isoDate) return '';
+  try {
+    const date = new Date(isoDate.endsWith('Z') || /[+-]\d\d:\d\d$/.test(isoDate) ? isoDate : `${isoDate}Z`);
+    if (Number.isNaN(date.getTime())) return '';
+    const options = { timeZone: 'Europe/Berlin' };
+    const weekday = new Intl.DateTimeFormat('en-US', { ...options, weekday: 'short' }).format(date);
+    const timeParts = new Intl.DateTimeFormat('en-US', {
+      ...options, hour: 'numeric', minute: '2-digit', hourCycle: 'h12',
+    }).formatToParts(date);
+    const hour = timeParts.find(part => part.type === 'hour')?.value;
+    const minute = timeParts.find(part => part.type === 'minute')?.value;
+    const dayPeriod = timeParts.find(part => part.type === 'dayPeriod')?.value;
+    const zone = new Intl.DateTimeFormat('en-GB', { ...options, timeZoneName: 'short' })
+      .formatToParts(date).find(part => part.type === 'timeZoneName')?.value;
+    if (!weekday || !hour || !minute || !dayPeriod || !zone) return '';
+    const time = `${hour}:${minute} ${dayPeriod}`;
+    return `${weekday}, ${time}, ${zone}`;
+  } catch {
+    return '';
+  }
+}
+
 function _tickSeasonResetBanner() {
   const banner = document.getElementById('season-reset-banner');
   if (!banner || banner.style.display === 'none') return;
@@ -466,7 +489,8 @@ function _tickSeasonResetBanner() {
     ? `${Math.floor(secsLeft / 86400)}d`
     : `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   const base = banner.dataset.baseText || '';
-  banner.textContent = `${base} starts in ${timeStr}`;
+  const startLabel = banner.dataset.startLabel;
+  banner.textContent = `${base} starts in ${timeStr}${startLabel ? ` (${startLabel})` : ''}`;
 }
 
 function _updateSeasonResetBanner(data) {
@@ -494,6 +518,8 @@ function _updateSeasonResetBanner(data) {
 
   const nextTitle = data?.next_season_title || '';
   const nextNum = (data?.season_number ?? 0) + 1;
+  const startLabel = _formatSeasonStart(nss);
+  banner.dataset.startLabel = startLabel;
   if (resetTriggered) {
     banner.dataset.baseText = `🌅 Season ${data?.season_number ?? ''} has ended — next season '${nextTitle || `Season ${nextNum}`}'`;
   } else {

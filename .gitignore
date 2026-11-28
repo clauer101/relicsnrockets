@@ -17,6 +17,7 @@ certs/
 *.key
 .admin-token-*
 data/dev
+data/backups
 data/prod/states
 data/prod/replays
 data/prod/admin_token

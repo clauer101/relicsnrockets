@@ -10,7 +10,7 @@ MAJA:
     makes every discovery more rewarding — the ideal ruler for empires built on knowledge.
   type: ''
   health_min: 16.0
-  health_max: 3000.0
+  health_max: 2600.0
   armour_min: 2.0
   armour_max: 12.0
   speed_min: 0.5
@@ -45,18 +45,18 @@ MAJA:
     name: Erudite Synergy
     description: ''
     levels:
+    - scientist_citizen_bonus: 0.3
     - scientist_citizen_bonus: 0.4
     - scientist_citizen_bonus: 0.5
     - scientist_citizen_bonus: 0.6
-    - scientist_citizen_bonus: 0.7
-    - scientist_citizen_bonus: 1
+    - scientist_citizen_bonus: 0.8
   r:
     name: Grand Architect’s Decree
     description: ''
     levels:
-    - gold_lump_sum_after_research: 50000
-    - gold_lump_sum_after_research: 250000
-    - gold_lump_sum_after_research: 1000000
+    - gold_lump_sum_after_research: 40000
+    - gold_lump_sum_after_research: 230000
+    - gold_lump_sum_after_research: 900000
 NANDI:
   name: Nandi
   description: A charismatic cultural patron who inspires the people. Nandi amplifies
@@ -68,7 +68,7 @@ NANDI:
   armour_min: 1.0
   armour_max: 16.0
   speed_min: 0.6
-  speed_max: 1.5
+  speed_max: 1.2
   damage_min: 1.0
   damage_max: 24.0
   value_min: 10.0
@@ -207,18 +207,18 @@ BORIN:
     name: Undying Defiance
     description: ''
     levels:
-    - artifact_retention_time: 24686
-    - artifact_retention_time: 37029
-    - artifact_retention_time: 49371
+    - artifact_retention_time: 49372
     - artifact_retention_time: 61714
     - artifact_retention_time: 86400
+    - artifact_retention_time: 129600
+    - artifact_retention_time: 172800
   r:
     name: Fortress Bastion
     description: ''
     levels:
-    - critter_gold_modifier: 0.1
-    - critter_gold_modifier: 0.15
-    - critter_gold_modifier: 0.2
+    - critter_gold_modifier: 0.12
+    - critter_gold_modifier: 0.24
+    - critter_gold_modifier: 0.36
 ALRIC:
   name: Alric Shadowmere
   description: A shadowy tactician who moves armies like shadows across the map. Alric
@@ -278,111 +278,112 @@ ALRIC:
     - artifact_steal_victory_modifier: 0.21
       artifact_steal_defeat_modifier: 0.06
       ruler_artifact_steal_bonus: 0.12
-# MAGNUS:
-#   name: Magnus Ironwright
-#   description: A tireless master builder who raises cities from bare rock. Magnus
-#     speeds up every construction site, cuts building costs, and turns a dense skyline
-#     into a steady stream of gold.
-#   type: ''
-#   health_min: 20.0
-#   health_max: 3800.0
-#   armour_min: 2.0
-#   armour_max: 20.0
-#   speed_min: 0.4
-#   speed_max: 1.1
-#   damage_min: 1.0
-#   damage_max: 24.0
-#   value_min: 10.0
-#   value_max: 100000.0
-#   scale_base: 1.0
-#   aura_min: 1.5
-#   aura_max: 2.2
-#   animation: assets/sprites/ruler/magnus
-#   q:
-#     name: Master Mason’s Pace
-#     description: ''
-#     levels:
-#     - build_speed_offset: 0.2
-#     - build_speed_offset: 0.3
-#     - build_speed_offset: 0.4
-#     - build_speed_offset: 0.5
-#     - build_speed_offset: 0.8
-#   w:
-#     name: Thrifty Foundations
-#     description: ''
-#     levels:
-#     - building_cost_modifier: 0.08
-#     - building_cost_modifier: 0.12
-#     - building_cost_modifier: 0.16
-#     - building_cost_modifier: 0.2
-#     - building_cost_modifier: 0.3
-#   e:
-#     name: Bulwark of Stone
-#     description: ''
-#     levels:
-#     - max_life_modifier: 5
-#     - max_life_modifier: 8
-#     - max_life_modifier: 11
-#     - max_life_modifier: 14
-#     - max_life_modifier: 20
-#   r:
-#     name: Golden Skyline
-#     description: ''
-#     levels:
-#     - gold_modifier_per_building: 0.002
-#     - gold_modifier_per_building: 0.004
-#     - gold_modifier_per_building: 0.006
-# SILAS:
-#   name: Silas Blackwharf
-#   description: A silver-tongued smuggler who knows every hidden route. Silas moves
-#     armies faster than rumors travel, keeps contraband gold flowing, and slips away
-#     with a share of the enemy's treasury.
-#   type: ''
-#   health_min: 16.0
-#   health_max: 3200.0
-#   armour_min: 1.0
-#   armour_max: 12.0
-#   speed_min: 0.8
-#   speed_max: 1.6
-#   damage_min: 1.0
-#   damage_max: 26.0
-#   value_min: 10.0
-#   value_max: 100000.0
-#   scale_base: 1.0
-#   aura_min: 1.5
-#   aura_max: 2.0
-#   animation: assets/sprites/ruler/silas
-#   q:
-#     name: Hidden Routes
-#     description: ''
-#     levels:
-#     - travel_offset: -900
-#     - travel_offset: -1500
-#     - travel_offset: -2100
-#     - travel_offset: -2700
-#     - travel_offset: -3600
-#   w:
-#     name: Black Market Remedies
-#     description: ''
-#     levels:
-#     - life_regen_modifier: 0.0006
-#     - life_regen_modifier: 0.0008
-#     - life_regen_modifier: 0.001
-#     - life_regen_modifier: 0.0012
-#     - life_regen_modifier: 0.0015
-#   e:
-#     name: Contraband Coffers
-#     description: ''
-#     levels:
-#     - gold_offset: 0.4
-#     - gold_offset: 0.5
-#     - gold_offset: 0.6
-#     - gold_offset: 0.7
-#     - gold_offset: 1.5
-#   r:
-#     name: Midnight Heist
-#     description: ''
-#     levels:
-#     - gold_steal_ratio: 0.0033
-#     - gold_steal_ratio: 0.0066
-#     - gold_steal_ratio: 0.001
+
+MAGNUS:
+  name: Magnus Ironwright
+  description: A tireless master builder who raises cities from bare rock. Magnus
+    speeds up every construction site, cuts building costs, and turns a dense skyline
+    into a steady stream of gold.
+  type: ''
+  health_min: 20.0
+  health_max: 3800.0
+  armour_min: 2.0
+  armour_max: 20.0
+  speed_min: 0.4
+  speed_max: 1.1
+  damage_min: 1.0
+  damage_max: 24.0
+  value_min: 10.0
+  value_max: 100000.0
+  scale_base: 1.0
+  aura_min: 1.5
+  aura_max: 2.2
+  animation: assets/sprites/ruler/magnus
+  q:
+    name: Master Mason’s Pace
+    description: ''
+    levels:
+    - build_speed_offset: 0.2
+    - build_speed_offset: 0.3
+    - build_speed_offset: 0.4
+    - build_speed_offset: 0.5
+    - build_speed_offset: 0.8
+  w:
+    name: Thrifty Foundations
+    description: ''
+    levels:
+    - building_cost_modifier: 0.08
+    - building_cost_modifier: 0.12
+    - building_cost_modifier: 0.16
+    - building_cost_modifier: 0.2
+    - building_cost_modifier: 0.3
+  e:
+    name: Bulwark of Stone
+    description: ''
+    levels:
+    - max_life_modifier: 5
+    - max_life_modifier: 8
+    - max_life_modifier: 11
+    - max_life_modifier: 14
+    - max_life_modifier: 20
+  r:
+    name: Golden Skyline
+    description: ''
+    levels:
+    - gold_modifier_per_building: 0.002
+    - gold_modifier_per_building: 0.004
+    - gold_modifier_per_building: 0.006
+SILAS:
+  name: Silas Blackwharf
+  description: A silver-tongued smuggler who knows every hidden route. Silas moves
+    armies faster than rumors travel, keeps contraband gold flowing, and slips away
+    with a share of the enemy's treasury.
+  type: ''
+  health_min: 16.0
+  health_max: 3200.0
+  armour_min: 1.0
+  armour_max: 12.0
+  speed_min: 0.8
+  speed_max: 1.6
+  damage_min: 1.0
+  damage_max: 26.0
+  value_min: 10.0
+  value_max: 100000.0
+  scale_base: 1.0
+  aura_min: 1.5
+  aura_max: 2.0
+  animation: assets/sprites/ruler/silas
+  q:
+    name: Hidden Routes
+    description: ''
+    levels:
+    - travel_offset: -800
+    - travel_offset: -1000
+    - travel_offset: -1200
+    - travel_offset: -1400
+    - travel_offset: -1800
+  w:
+    name: Black Market Remedies
+    description: ''
+    levels:
+    - life_regen_modifier: 0.0006
+    - life_regen_modifier: 0.0008
+    - life_regen_modifier: 0.001
+    - life_regen_modifier: 0.0012
+    - life_regen_modifier: 0.0015
+  e:
+    name: Contraband Coffers
+    description: ''
+    levels:
+    - gold_offset: 0.4
+    - gold_offset: 0.5
+    - gold_offset: 0.6
+    - gold_offset: 0.7
+    - gold_offset: 1.5
+  r:
+    name: Midnight Heist
+    description: ''
+    levels:
+    - gold_steal_ratio: 0.1
+    - gold_steal_ratio: 0.15
+    - gold_steal_ratio: 0.2

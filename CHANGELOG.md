@@ -1,5 +1,88 @@
 # Changelog
 
+## 2026-11-14
+
+### A new season of rulers, firepower, and a faster endgame
+
+The next season brings fresh leaders, tougher heavy units, new artillery, and
+more to discover across the eras.
+
+![Season 6 rulers gathered before a castle at sunset](/assets/sprites/images/season6_splash.webp)
+
+**Two new rulers.** **Magnus Ironwright** is a patient master builder with an
+iron will: he turns bare ground into a thriving skyline, raising buildings
+faster and for less while making every new structure work for the empire. At
+max rank, his skills add **0.8 build-speed offset**, cut building costs by
+**30%**, and add **20 max life**. Golden Skyline also adds **0.006** to the gold
+modifier for each completed building.
+
+**Silas Blackwharf** is a silver-tongued smuggler who knows routes that never
+appear on a map. At max rank, Hidden Routes removes **3,000 seconds (50
+minutes)** from army travel time. If an attack succeeds, Midnight Heist can
+take up to **20% of the defender's gold**. His other skills boost life
+regeneration and steady gold income.
+
+**Tanks are tough again.** Critter balance gives the heavy classes more of their
+old staying power, so tank units can once again absorb punishment and anchor a
+wave.
+
+**Two new splash towers.** The Renaissance **Bombard Tower** and Industrial
+**Steam Cannon** bring area damage to more stages of the tech tree, giving
+defenders new ways to answer clustered waves.
+
+**More action in the late game.** Travel times have been retuned across the
+eras. At the top end, Future's base travel delay drops from five hours to four
+and a half, matching Modern instead of climbing further. Armies keep moving in
+the eras where the contest should be at its fiercest.
+
+**Ruler rebalances.** Maja, Borin, and Nandi have each had their kits adjusted,
+shifting the choices available in their skill trees and sharpening their roles.
+Maja's max health falls from **3,000 to 2,600**; her top scientist bonus drops
+from **100% to 80%**, and her top research payout from **1,000,000 to
+900,000 gold**. Borin's artifact protection now reaches **172,800 seconds (48
+hours)**, up from 86,400 seconds, and his top critter-gold bonus rises from
+**20% to 36%**. Nandi's maximum speed is reduced from **1.5 to 1.2**.
+
+**More to build and research.** New additions range from the Scribe's Hut,
+Kiln, Palisade, and Burial Mound to the Opera House, Telegraph Office, Gene
+Clinic, Quantum Computing Center, and Nanofabricator. New research carries that
+progression from early inventions through the Internet, artificial
+intelligence, quantum computing, and genetic engineering.
+The buildings have distinct jobs: the **Scribe's Hut** adds 0.1 research-speed
+offset, while the **Kiln** adds 0.1 build-speed offset. A **Palisade** adds
+1,800 seconds of siege delay and 500 seconds between incoming waves. Later on,
+the **Telegraph Office** cuts travel time by 600 seconds and adds one point of
+map vision; the **Gene Clinic** adds 10 max life and 0.005 life-regeneration
+modifier.
+
+**Cleaner empire spacing.** New empires are now positioned relative to actual
+castle centers, so spawnpoints and empty tiles no longer push new arrivals
+farther away than necessary.
+
+### Ruler picks and season finishes: what the archives show
+
+We compared the archived end-state snapshots from Seasons 2–5. Each empire is
+counted once per season, using the ruler recorded in that snapshot: 116
+empire-seasons had a ruler selected. Season 1 is excluded because its archive
+has no recorded rulers. The latest available Season 5 snapshot is from November
+9.
+
+| Ruler | Recorded picks | S2 / S3 / S4 / S5 | Average finish | First place | Top three |
+|---|---:|---:|---:|---:|---:|
+| Maja | 33 | 2 / 13 / 11 / 7 | 13.39 | 2 (6.1%) | 6 (18.2%) |
+| Nandi | 23 | 14 / 2 / 6 / 1 | 12.52 | 3 (13.0%) | 4 (17.4%) |
+| Lucien | 35 | 10 / 14 / 7 / 4 | 14.71 | 0 (0.0%) | 4 (11.4%) |
+| Borin | 10 | 2 / 3 / 4 / 1 | 14.20 | 0 (0.0%) | 1 (10.0%) |
+| Alric | 15 | 6 / 3 / 2 / 4 | 18.47 | 0 (0.0%) | 0 (0.0%) |
+
+Lucien was the most common ruler in the saved end states, while Nandi had the
+best average finish. Nandi also had the most first-place finishes; Maja had the
+most top-three finishes. Percentages are the share of each ruler's recorded
+pick count. These are descriptive results, not evidence that a ruler caused an
+empire's placement. Lower average placement is better. Season 4 alliances share
+a place and are ranked by their pooled culture; the other included seasons had
+no active mutual alliances in the archived standings.
+
 ## 2026-10-09
 
 ### Season 5 balance pass: heavier armies, no alliances

@@ -247,6 +247,7 @@ async def handle_item_request(
                 "slots": item.slots,
                 "is_boss": item.is_boss,
                 "critter_type": item.critter_type,
+                "spawn_on_death": dict(item.spawn_on_death or {}),
             })
         elif item.item_type == ItemType.KNOWLEDGE:
             entry.update({

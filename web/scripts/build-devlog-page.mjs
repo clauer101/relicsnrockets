@@ -208,6 +208,13 @@ ${JSON.stringify({
     }
     .content .permalink:hover { opacity: 1; }
     .content p { margin: 0 0 12px; }
+    .content img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0 0 18px;
+      border-radius: 6px;
+    }
     .content ul, .content ol { margin: 0 0 12px; padding-left: 22px; }
     .content li { margin: 4px 0; }
     .content hr {

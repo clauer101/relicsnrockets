@@ -12,7 +12,7 @@ base_culture_per_sec: 0.0
 citizen_effect: 0.03
 base_build_speed: 1.0
 base_research_speed: 0.7
-base_siege_construction_speed_per_army_modifier: 0.05
+base_siege_construction_speed_per_army_modifier: 0.15
 starting_resources:
   gold: 300.0
   culture: 0.0
@@ -20,15 +20,15 @@ starting_resources:
 starting_max_life: 10.0
 restore_life_after_loss_offset: 1.0
 barbarians_aggressiveness:
-  stone: 0.0
-  neolithic: 0.0012
-  bronze: 0.0014
-  iron: 0.0016
-  medieval: 0.0017
-  renaissance: 0.0018
-  industrial: 0.0019
-  modern: 0.002
-  future: 0.0022
+  stone: 0.003
+  neolithic: 0.003
+  bronze: 0.003
+  iron: 0.003
+  medieval: 0.004
+  renaissance: 0.004
+  industrial: 0.005
+  modern: 0.005
+  future: 0.006
 end_criterion: THE_WORLD_WONDER
 end_ralley_effects:
   gold_offset: 2
@@ -37,38 +37,38 @@ end_ralley_duration: 604800
 season_leadtime: 66000
 era_effects:
   stone:
-    travel_offset: 300
+    travel_offset: 7200
     max_siege_construction_speed_modifier: 0.2
   neolithic:
-    travel_offset: 900
+    travel_offset: 7200
     gold_offset: 0.1
     max_siege_construction_speed_modifier: 0.2
   bronze:
-    travel_offset: 3600
-    gold_offset: 0.3
-    max_siege_construction_speed_modifier: 0.2
-  iron:
-    travel_offset: 7200
-    gold_offset: 0.7
-    max_siege_construction_speed_modifier: 0.2
-  medieval:
     travel_offset: 10800
-    gold_offset: 1.9
+    gold_offset: 0.3
     max_siege_construction_speed_modifier: 0.3
+  iron:
+    travel_offset: 10800
+    gold_offset: 0.7
+    max_siege_construction_speed_modifier: 0.3
+  medieval:
+    travel_offset: 12600
+    gold_offset: 1.9
+    max_siege_construction_speed_modifier: 0.4
   renaissance:
     travel_offset: 12600
     gold_offset: 3
-    max_siege_construction_speed_modifier: 0.3
+    max_siege_construction_speed_modifier: 0.4
   industrial:
     travel_offset: 14400
     gold_offset: 4.3
-    max_siege_construction_speed_modifier: 0.4
+    max_siege_construction_speed_modifier: 0.5
   modern:
     travel_offset: 16200
     gold_offset: 5.6
     max_siege_construction_speed_modifier: 0.5
   future:
-    travel_offset: 18000
+    travel_offset: 16200
     gold_offset: 7.5
     max_siege_construction_speed_modifier: 0.6
 # Alliances are switched off for this season — no new ones can be formed and
@@ -335,7 +335,7 @@ maze_length:
     max_length: 44
     min_towers: 45  # extrapolated, no observed data
     max_towers: 55  # extrapolated, no observed data
-empire_spawn_spacing: 10
+empire_spawn_spacing: 11
 base_map_vision_radius: 1
 min_username_length: 2
 max_username_length: 20

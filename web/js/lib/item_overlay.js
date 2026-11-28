@@ -204,6 +204,7 @@ export class ItemOverlay {
       const c = critters[iid] || catInfo;
       const name = c?.name || catInfo.name || iid;
       const reqs = this._reqLinks(c?.requirements || catInfo.requirements);
+      const spawns = this._spawnLinks(catInfo.spawn_on_death);
       const eraLabel = this._getEraLabel(iid);
 
       html += `
@@ -217,6 +218,7 @@ export class ItemOverlay {
           ${c?.damage != null ? `<span class="tt-dp-label">Damage:</span><span>${c.damage}</span>` : ''}
           ${c?.slots != null ? `<span class="tt-dp-label">Slots:</span><span>${c.slots}</span>` : ''}
         </div>
+        ${spawns ? `<div class="tt-dp-section"><div class="tt-dp-section-title">Spawns on death</div><div class="tt-dp-unlocks">${spawns}</div></div>` : ''}
         ${reqs ? `<div class="tt-dp-section"><div class="tt-dp-section-title">Requirements</div><div class="tt-dp-unlocks">${reqs}</div></div>` : ''}
       `;
     }
@@ -335,6 +337,18 @@ export class ItemOverlay {
         const info = catalog[r];
         if (info) return this.linkBadge(r, info.name || r, info.item_type || 'knowledge');
         return `<span class="tt-ubadge">${r}</span>`;
+      })
+      .join(' ');
+  }
+
+  _spawnLinks(spawnOnDeath) {
+    const catalog = this._st.items?.catalog || {};
+    return Object.entries(spawnOnDeath || {})
+      .filter(([, n]) => n > 0)
+      .map(([iid, n]) => {
+        const info = catalog[iid];
+        if (info) return this.linkBadge(iid, `${n}× ${info.name || iid}`, 'critter');
+        return `<span class="tt-ubadge">${n}× ${iid}</span>`;
       })
       .join(' ');
   }

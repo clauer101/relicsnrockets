@@ -128,12 +128,6 @@ backup_prod_data() {
         gameserver.db state.yaml bot_states admin_token results 2>/dev/null || true
     mv "${backup_dir}/prod.tgz.tmp" "${backup_dir}/prod.tgz"
 
-    git add "${backup_dir}/prod.tgz"
-    if git diff --cached --quiet -- "${backup_dir}/prod.tgz"; then
-        echo "  Backup unchanged — nothing to commit"
-        return
-    fi
-
     # --no-verify: this commit only ever touches the binary backup tgz, which
     # the code hooks (ruff/mypy/detect-secrets) can't meaningfully check —
     # running them here would just make automated backups fragile against

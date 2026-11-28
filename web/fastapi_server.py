@@ -14,6 +14,7 @@ import asyncio
 import json
 import logging
 import logging.handlers
+import mimetypes
 import os
 import re
 import sys
@@ -25,6 +26,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, HTMLResponse, RedirectResponse
 from starlette.datastructures import MutableHeaders
 import uvicorn
+
+# The slim container image has no system mime.types entry for 3D models.
+mimetypes.add_type("model/gltf-binary", ".glb")
 
 # Site config — env-driven, defaults to localhost for dev
 _SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
@@ -2081,6 +2085,11 @@ if _BUILD_MODE == "production":
         "/assets/sprites",
         NoCacheStaticFiles(directory=str(WEB_DIR / "assets" / "sprites")),
         name="sprites"
+    )
+    app.mount(
+        "/assets/3d",
+        NoCacheStaticFiles(directory=str(WEB_DIR / "assets" / "3d")),
+        name="models3d"
     )
     app.mount(
         "/assets/media",

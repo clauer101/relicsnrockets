@@ -9,6 +9,7 @@ import pytest_asyncio
 
 from gameserver.persistence.database import Database
 from gameserver.network.auth import AuthService
+from gameserver.network.handlers.auth import _world_castle_centers
 
 
 # ── Fixtures ────────────────────────────────────────────────
@@ -130,6 +131,27 @@ async def test_signup_default_empire_name(auth, db):
     await auth.signup("player5", "pass1234", "p5@test.de")
     user = await db.get_user("player5")
     assert user["empire_name"] == "player5's Empire"
+
+
+def test_world_castle_centers_ignore_spawnpoint_and_empty_tiles():
+    class Empire:
+        def __init__(self, uid, hex_map):
+            self.uid = uid
+            self.hex_map = hex_map
+
+    class EmpireService:
+        def __init__(self, empires):
+            self.all_empires = {e.uid: e for e in empires}
+
+    empire1 = Empire(1, {"0,0": "castle", "0,1": "spawnpoint", "1,0": "empty"})
+    empire2 = Empire(2, {"-20,20": "castle", "-20,21": "spawnpoint", "-19,20": "empty"})
+    service = EmpireService([empire1, empire2])
+
+    castles = _world_castle_centers(service)
+
+    assert castles == {(0, 0), (-20, 20)}
+    assert (0, 1) not in castles
+    assert (-20, 21) not in castles
 
 
 # ── AuthService login tests ────────────────────────────────

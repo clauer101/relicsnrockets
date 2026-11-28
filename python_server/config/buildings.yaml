@@ -5,20 +5,7 @@
 # requirements: list of prerequisite IIDs (buildings or knowledge)
 # effects: passive effects granted when complete
 
-# AGI:
-#   era: stone
-#   image: assets/sprites/buildings/base_camp
-#   name: "AGI"
-#   description: "Artificial general intelligence."
-#   effort: 30  # was 30
-#   costs: {gold: 0}  
-#   requirements: [THE_WORLD_WONDER]
-#   excludes: []
-#   effects:
-#     gold_modifier: 0.2
-#     research_speed_modifier: 0.2
-#     build_speed_modifier: 0.2
-#     workshop_cost_modifier: 0.2
+
 
 # ============================================================
 #   STONE_AGE  (Effort 20 – 200)
@@ -79,7 +66,7 @@ EARTH_WALL:
   costs: {gold: 300}
   requirements: [BASE_CAMP]
   effects:
-    siege_offset: 3600
+    siege_offset: 900
     wave_delay_offset: 1000
     restore_life_after_loss_offset: 1
 
@@ -158,6 +145,51 @@ GRANARY:
   effects:
     gold_offset: 0.2
 
+SCRIBE_HUT:
+  era: neolithic
+  image: assets/sprites/buildings/scribe_hut
+  name: "Scribe's Hut"
+  description: "A place for scribes to record knowledge and support scholarship."
+  effort: 5500
+  costs: {gold: 650}
+  requirements: [ALPHABET_WRITING]
+  effects:
+    research_speed_offset: 0.1
+
+KILN:
+  era: neolithic
+  image: assets/sprites/buildings/kiln
+  name: "Kiln"
+  description: "A pottery kiln improves the tools and materials available to builders."
+  effort: 5800
+  costs: {gold: 700}
+  requirements: [POTTERY]
+  effects:
+    build_speed_offset: 0.1
+
+PALISADE:
+  era: neolithic
+  image: assets/sprites/buildings/palisade
+  name: "Palisade"
+  description: "A timber perimeter slows attackers and delays incoming waves."
+  effort: 6200
+  costs: {gold: 850}
+  requirements: [WARFARE]
+  effects:
+    siege_offset: 1800
+    wave_delay_offset: 500
+
+BURIAL_MOUND:
+  era: neolithic
+  image: assets/sprites/buildings/burial_mound
+  name: "Burial Mound"
+  description: "A communal monument honoring ancestors and strengthening shared identity."
+  effort: 6500
+  costs: {gold: 900}
+  requirements: [TRIBAL_LEADERSHIP]
+  effects:
+    culture_offset: 0.1
+
 FIELD_HEALER:
   era: neolithic
   image: assets/sprites/buildings/field_healer
@@ -175,7 +207,7 @@ BOW_MAKER:
   image: assets/sprites/buildings/bow_maker
   name: "Bow Maker"
   description: "Weapon workshop for ranged combat. Requires fletching knowledge."
-  effort: 2756
+  effort: 3351
   costs: {gold: 500}
   requirements: [FLETCHING]
   effects: {}
@@ -235,20 +267,64 @@ WATCH_TOWER:
   image: assets/sprites/buildings/watch_tower
   name: "Watch Tower"
   description: "Advanced defensive tower. Requires bronze metallurgy."
-  effort: 6078
+  effort: 7388
   costs: {gold: 1000}
   requirements: [COPPER_BRONZE]
   effects:
-    siege_offset: 1800
+    siege_offset: 900
     wave_delay_offset: 1000
-    map_vision_radius_offset: 2
+    map_vision_radius_offset: 1
+
+  SCRIBAL_SCHOOL:
+    era: bronze
+    image: assets/sprites/buildings/scribal_school
+    name: "Scribal School"
+    description: "A formal school trains scribes and preserves administrative knowledge."
+    effort: 9500
+    costs: {gold: 1800}
+    requirements: [MUSIC, ALPHABET_WRITING]
+    effects:
+      research_speed_offset: 0.15
+
+  BRONZE_FOUNDRY:
+    era: bronze
+    image: assets/sprites/buildings/bronze_foundry
+    name: "Bronze Foundry"
+    description: "A foundry casts the tools and fittings needed for larger construction projects."
+    effort: 10500
+    costs: {gold: 2200}
+    requirements: [COPPER_BRONZE]
+    effects:
+      build_speed_offset: 0.15
+
+  # STABLES:
+  #   era: bronze
+  #   image: assets/sprites/buildings/stables
+  #   name: "Stables"
+  #   description: "A stable network supports faster journeys by horse."
+  #   effort: 11500
+  #   costs: {gold: 2500}
+  #   requirements: [HORSEBACK_RIDING, THE_WHEEL]
+  #   effects:
+  #     travel_offset: -600
+
+  PHYSICIANS_HOUSE:
+    era: bronze
+    image: assets/sprites/buildings/physicians_house
+    name: "Physician's House"
+    description: "A center for early medical practice and the care of the community."
+    effort: 12500
+    costs: {gold: 2800}
+    requirements: [HERBOLOGY]
+    effects:
+      max_life_modifier: 2
 
 HARBOR:
   era: bronze
   image: assets/sprites/buildings/harbor
   name: "Harbor"
   description: "Coastal trade hub for maritime commerce. Requires sailing."
-  effort: 7293
+  effort: 8865
   costs: {gold: 1200}
   requirements: [SAILING]
   effects:
@@ -271,29 +347,31 @@ MARKET_PLACE:
   image: assets/sprites/buildings/market_place
   name: "Market Place"
   description: "Major trade hub doubling gold generation with currency."
-  effort: 14587
+  effort: 17730
   costs: {gold: 2400}
   requirements: [CURRENCY]
   effects:
     gold_offset: 1
 
-# BOOT_CAMP:
-#   era: bronze
-#   image: assets/sprites/buildings/boot_camp
-#   name: "Boot Camp"
-#   description: "Military training facility. Requires weapon training."
-#   effort: 17017
-#   costs: {gold: 2800}
-#   requirements: [DRILL]
-#   effects:
-#     max_life_modifier: 3
+BOOT_CAMP:
+  era: bronze
+  image: assets/sprites/buildings/boot_camp
+  name: "Boot Camp"
+  description: "Military training facility. Requires weapon training."
+  effort: 17017
+  costs: {gold: 2800}
+  requirements: [DRILL]
+  effects:
+    wave_cost_modifier: 0.1
+    wave_era_cost_modifier: 0.1
+    wave_slot_cost_modifier: 0.1
 
 CHAPEL:
   era: bronze
   image: assets/sprites/buildings/chapel
   name: "Chapel"
   description: "Religious building boosting culture. Requires organized religion."
-  effort: 18233
+  effort: 22162
   costs: {gold: 3000}
   requirements: [RELIGION]
   effects:
@@ -304,11 +382,11 @@ TOWN_GUARD:
   image: assets/sprites/buildings/town_guard
   name: "Town Guard"
   description: "Local militia defending settlements. Requires military training."
-  effort: 19448
+  effort: 23639
   costs: {gold: 3200}
   requirements: [DRILL]
   effects: 
-    siege_offset: 1800
+    siege_offset: 900
     spy_workshop: 1  # only true or false
     max_siege_construction_speed_modifier: -0.03 
 
@@ -317,7 +395,7 @@ CHURCH:
   image: assets/sprites/buildings/church
   name: "Church"
   description: "Major religious institution. Requires organized faith."
-  effort: 22574
+  effort: 27439
   costs: {gold: 5507}
   requirements: [RELIGION]
   effects:
@@ -328,7 +406,7 @@ SANCTUARY:
   image: assets/sprites/buildings/sanctuary
   name: "Sanctuary"
   description: "Consecrated ground staffed by an ordained priesthood. Deepens the cultural devotion of the populace."
-  effort: 17689
+  effort: 21501
   costs: {gold: 4800}
   requirements: [PRIESTHOOD]
   effects:
@@ -343,7 +421,7 @@ LIBRARY:
   image: assets/sprites/buildings/library
   name: "Library"
   description: "Accelerates research progress. Requires writing knowledge."
-  effort: 24062
+  effort: 26528
   costs: {gold: 3600}
   requirements: [LITERATURE]
   effects:
@@ -355,7 +433,7 @@ LORE_COLLECTION:
   image: assets/sprites/buildings/lore_collection
   name: "Lore Collection"
   description: "Archive of cultural knowledge. Requires arts and libraries."
-  effort: 26736
+  effort: 29477
   costs: {gold: 4000}
   requirements: [ARTS]
   effects:
@@ -367,7 +445,7 @@ FORGE:
   image: assets/sprites/buildings/forge
   name: "Forge"
   description: "Iron working facility. Greatly increases construction speed."
-  effort: 29408
+  effort: 32422
   costs: {gold: 4400}
   requirements: [IRON]
   effects:
@@ -378,7 +456,7 @@ TREASURE_CHAMBER:
   image: assets/sprites/buildings/treasure_chamber
   name: "Treasure Chamber"
   description: "Vault storing wealth. Boosts steady gold income."
-  effort: 33418
+  effort: 36843
   costs: {gold: 9000}
   requirements: [CURRENCY, MATHMATICS]
   effects:
@@ -392,12 +470,12 @@ CARTOGRAPHER:
   image: assets/sprites/buildings/cartographer
   name: "Cartographer"
   description: "Maps territories for exploration and navigation."
-  effort: 40101
+  effort: 44211
   costs: {gold: 6000}
   requirements: [CARTOGRAPHY]
   effects:
-    travel_offset: -1800
-    map_vision_radius_offset: 3
+    travel_offset: -1200
+    map_vision_radius_offset: 1
 
 # STABLES:
 #   era: iron
@@ -424,7 +502,7 @@ TOOL_SHOP:
   image: assets/sprites/buildings/tool_shop
   name: "Tool Shop"
   description: "General manufacturing hub. Requires mechanical engineering."
-  effort: 46787
+  effort: 51582
   costs: {gold: 17000}
   requirements: [MECHANICS]
   effects:
@@ -436,7 +514,7 @@ THEATER:
   image: assets/sprites/buildings/theater
   name: "Theater"
   description: "Cultural venue. Significantly boosts culture generation."
-  effort: 53470
+  effort: 58951
   costs: {gold: 18000}
   requirements: [ARTS]
   effects:
@@ -447,7 +525,7 @@ TREADWHEEL_CRANE:
   image: assets/sprites/buildings/treadwheel_crane
   name: "Treadwheel Crane"
   description: "Medieval lifting machine. Assists construction work."
-  effort: 66837
+  effort: 73688
   costs: {gold: 20000}
   requirements: [MECHANICS]
   effects:
@@ -458,7 +536,7 @@ TEMPLE:
   image: assets/sprites/buildings/temple
   name: "Temple"
   description: "Grand religious structure. Requires architectural mastery."
-  effort: 73337
+  effort: 80854
   costs: {gold: 21000}
   requirements: [ARCHITECTURE]
   effects:
@@ -469,7 +547,7 @@ ARTISANS_WORKSHOP:
   image: assets/sprites/buildings/artisans_workshop
   name: "Artisans' Workshop"
   description: "Workshop of skilled craftsmen producing fine artworks. Requires painting technique."
-  effort: 88500
+  effort: 97571
   costs: {gold: 32500}
   requirements: [PAINTING]
   effects:
@@ -490,27 +568,39 @@ OBSERVATORY:
   image: assets/sprites/buildings/observatory
   name: "Observatory"
   description: "Astronomical research tower. Greatly accelerates scientific discovery."
-  effort: 60487
+  effort: 66687
   costs: {gold: 18000}
-  requirements: [ARCHITECTURE]
+  requirements: [ARCHITECTURE, ASTRONOMY]
   excludes: [QUARTERMASTER]
   effects:
     research_speed_modifier: 0.1
     research_speed_offset: 0.4
+
+  AQUEDUCT:
+    era: iron
+    image: assets/sprites/buildings/aqueduct
+    name: "Aqueduct"
+    description: "A concrete waterworks improves public health and the resilience of the population."
+    effort: 85000
+    costs: {gold: 24000}
+    requirements: [HYDRAULICS]
+    effects:
+      life_regen_modifier: 0.001
+      max_life_modifier: 3
 
 QUARTERMASTER:
   era: iron
   image: assets/sprites/buildings/quartermaster
   name: "Quartermaster"
   description: "Central supply depot reducing army deployment costs."
-  effort: 60487
+  effort: 66687
   costs: {gold: 18000}
   requirements: [IRON, LAWS]
   excludes: [OBSERVATORY]
   effects:
-    wave_cost_modifier: 0.1
-    wave_era_cost_modifier: 0.15
-    wave_slot_cost_modifier: 0.1
+    wave_cost_modifier: 0.2
+    wave_era_cost_modifier: 0.2
+    wave_slot_cost_modifier: 0.15
 
 # ============================================================
 #   MEDIEVAL  (Effort 30.000 – 130.000)
@@ -521,7 +611,7 @@ GUILD:
   image: assets/sprites/buildings/guild
   name: "Guild"
   description: "Craftsmen association. Requires advanced economy."
-  effort: 85086
+  effort: 93807
   costs: {gold: 34000}
   requirements: [ECONOMY]
   effects:
@@ -533,11 +623,11 @@ SOVEREIGN_GUARD:
   image: assets/sprites/buildings/sovereign_guard
   name: "Sovereign Guard"
   description: "Elite military facility. Requires advanced command structure."
-  effort: 91163
+  effort: 100507
   costs: {gold: 35000}
   requirements: [COMMAND_CHAIN]
   effects:
-    siege_offset: 1800
+    siege_offset: 900
     siege_construction_speed_per_army_modifier: 0.02
     spy_ruler: 1  # only true or false
 
@@ -546,7 +636,7 @@ MONASTERY:
   image: assets/sprites/buildings/monastery
   name: "Monastery"
   description: "Cloistered religious community center."
-  effort: 97241
+  effort: 107208
   costs: {gold: 36000}
   requirements: [RELIGION, ECONOMY]
   effects:
@@ -558,7 +648,7 @@ MANOR:
   image: assets/sprites/buildings/manor
   name: "Manor"
   description: "Noble residence. Requires feudal hierarchy."
-  effort: 103319
+  effort: 113909
   costs: {gold: 37000}
   requirements: [FEUDALISM]
   effects: 
@@ -569,7 +659,7 @@ BANK:
   image: assets/sprites/buildings/bank
   name: "Bank"
   description: "Financial institution. Massively boosts gold generation."
-  effort: 109395
+  effort: 120608
   costs: {gold: 38000}
   requirements: [ECONOMY]
   effects:
@@ -580,7 +670,7 @@ ACADEMY:
   image: assets/sprites/buildings/academy
   name: "Academy"
   description: "Higher learning institution. Accelerates research significantly."
-  effort: 121551
+  effort: 134010
   costs: {gold: 60000}
   requirements: [SCIENCE, FEUDALISM]
   effects:
@@ -591,11 +681,11 @@ CITY_WALLS:
   image: assets/sprites/buildings/city_walls
   name: "City Walls"
   description: "Massive defensive structure. Requires architecture and iron."
-  effort: 133706
+  effort: 147411
   costs: {gold: 62000}
   requirements: [ARCHITECTURE, TACTICS]
   effects: 
-    siege_offset: 3600
+    siege_offset: 1800
     wave_delay_offset: 2000
 
 CASTLE:
@@ -603,7 +693,7 @@ CASTLE:
   image: assets/sprites/buildings/castle
   name: "Castle"
   description: "Imperial stronghold symbol of power and rule."
-  effort: 145861
+  effort: 160812
   costs: {gold: 84000}
   requirements: [MONARCHY]
   effects:
@@ -615,7 +705,7 @@ MUSEUM:
   image: assets/sprites/buildings/museum
   name: "Museum"
   description: "Artifact showcase. Boosts culture significantly."
-  effort: 158016
+  effort: 174213
   costs: {gold: 86000}
   requirements: [ARTS, ECONOMY]
   effects:
@@ -626,7 +716,7 @@ THE_KINGS_LAIR:
   image: assets/sprites/buildings/the_kings_lair
   name: "The King's Lair"
   description: "Royal residence and power center. Requires monarchy."
-  effort: 158016
+  effort: 174213
   costs: {gold: 96000}
   requirements: [MONARCHY]
   effects:
@@ -638,7 +728,7 @@ LABORATORY:
   image: assets/sprites/buildings/laboratory
   name: "Laboratory"
   description: "Scientific research center. Further boosts research speed."
-  effort: 182326
+  effort: 201014
   costs: {gold: 160000}
   requirements: [SCIENCE]
   effects:
@@ -649,7 +739,7 @@ TRIUMPHAL_ARC:
   image: assets/sprites/buildings/triumphal_arc
   name: "Triumphal Arc"
   description: "Monument to victory and imperial power."
-  effort: 206636
+  effort: 227816
   costs: {gold: 214000}
   requirements: [MONARCHY]
   effects:
@@ -660,7 +750,7 @@ COURTHOUSE:
   image: assets/sprites/buildings/courthouse
   name: "Courthouse"
   description: "Legal center administering justice and law."
-  effort: 218792
+  effort: 241219
   costs: {gold: 216000}
   requirements: [LAWS, FEUDALISM]
   effects: 
@@ -673,7 +763,7 @@ PARADE_GROUND:
   image: assets/sprites/buildings/parade_ground
   name: "Parade Ground"
   description: "Military display grounds. Requires advanced command."
-  effort: 230946
+  effort: 254618
   costs: {gold: 248000}
   requirements: [COMMAND_CHAIN]
   effects: 
@@ -685,7 +775,7 @@ GUNSMITH:
   image: assets/sprites/buildings/gunsmith
   name: "Gunsmith"
   description: "Firearms manufacturer. Requires gunpowder technology."
-  effort: 243101
+  effort: 268019
   costs: {gold: 231491}
   requirements: [GUNPOWDER]
   effects: {}
@@ -695,7 +785,7 @@ BOTANIC_GARDENS:
   image: assets/sprites/buildings/botanic_gardens
   name: "Botanic Gardens"
   description: "Plant research and cultivation. Scientific approach to botany."
-  effort: 267412
+  effort: 294822
   costs: {gold: 224000}
   requirements: [HERBOLOGY, SCIENCE]
   effects: 
@@ -716,7 +806,7 @@ MERCHANT_GUILD:
   image: assets/sprites/buildings/merchant_guild
   name: "Merchant Guild"
   description: "Powerful trading association. Massively boosts gold income."
-  effort: 194481
+  effort: 214415
   costs: {gold: 90000}
   requirements: [ECONOMY, FEUDALISM]
   excludes: [COLONIAL_OFFICE]
@@ -728,7 +818,7 @@ COLONIAL_OFFICE:
   image: assets/sprites/buildings/colonial_office
   name: "Colonial Office"
   description: "Expansion authority reducing the cost of settling new territories."
-  effort: 194481
+  effort: 214415
   costs: {gold: 90000}
   requirements: [MONARCHY, FEUDALISM]
   excludes: [MERCHANT_GUILD]
@@ -745,7 +835,7 @@ CATHEDRAL:
   image: assets/sprites/buildings/cathedral
   name: "Cathedral"
   description: "Architectural masterpiece and religious center combined."
-  effort: 319281
+  effort: 352007
   costs: {gold: 176400}
   requirements: [ARCHITECTURE, THEOLOGY]
   effects:
@@ -756,12 +846,59 @@ ARCHIVES:
   image: assets/sprites/buildings/archives
   name: "Archives"
   description: "Document repository. Requires printing technology."
-  effort: 224012
+  effort: 246974
   costs: {gold: 170100}
   requirements: [PRINTING_PRESS]
   effects:
     research_speed_offset: 0.7
     culture_offset: 0.1
+
+  # MANUFACTORY:
+  #   era: renaissance
+  #   image: assets/sprites/buildings/manufactory
+  #   name: "Manufactory"
+  #   description: "A coordinated workshop increases the pace of large-scale construction."
+  #   effort: 360000
+  #   costs: {gold: 320000}
+  #   requirements: [MECHANICAL_ENGINEERING]
+  #   effects:
+  #     build_speed_offset: 0.4
+
+  # SHIPYARD:
+  #   era: renaissance
+  #   image: assets/sprites/buildings/shipyard
+  #   name: "Shipyard"
+  #   description: "A major shipyard equips long-distance voyages and improves coastal surveillance."
+  #   effort: 375000
+  #   costs: {gold: 340000}
+  #   requirements: [NAVIGATION]
+  #   effects:
+  #     travel_offset: -1800
+  #     map_vision_radius_offset: 1
+
+  # STAR_FORT:
+  #   era: renaissance
+  #   image: assets/sprites/buildings/star_fort
+  #   name: "Star Fort"
+  #   description: "Angled bastions and artillery positions strengthen the defenses against siege."
+  #   effort: 390000
+  #   costs: {gold: 360000}
+  #   requirements: [GUNPOWDER, SIEGE_DEFENSE]
+  #   effects:
+  #     siege_offset: 3600
+  #     wave_delay_offset: 1500
+
+  # SALON:
+  #   era: renaissance
+  #   image: assets/sprites/buildings/salon
+  #   name: "Salon"
+  #   description: "A gathering place for public debate, learning, and cultural exchange."
+  #   effort: 400000
+  #   costs: {gold: 370000}
+  #   requirements: [ENLIGHTENMENT]
+  #   effects:
+  #     research_speed_offset: 0.2
+  #     culture_offset: 0.8
 
 # SECRET_ORDER:
 #   era: renaissance
@@ -778,7 +915,7 @@ UNIVERSITY:
   image: assets/sprites/buildings/university
   name: "University"
   description: "Elite research and education institution combined."
-  effort: 228062
+  effort: 251438
   costs: {gold: 289800}
   requirements: [PRINTING_PRESS, SCIENCE]
   effects:
@@ -789,7 +926,7 @@ HIGH_COURT:
   image: assets/sprites/buildings/high_court
   name: "High Court"
   description: "Supreme judicial authority. Requires constitutional law."
-  effort: 232134
+  effort: 255928
   costs: {gold: 294000}
   requirements: [CONSTITUTION, STATE_ADMINISTRATION]
   effects: 
@@ -801,7 +938,7 @@ PARLIAMENT:
   image: assets/sprites/buildings/parliament
   name: "Parliament"
   description: "Democratic legislative body. Requires constitutional system."
-  effort: 257282
+  effort: 283653
   costs: {gold: 294000}
   requirements: [CONSTITUTION]
   effects:
@@ -814,7 +951,7 @@ EMPERORS_PALACE:
   image: assets/sprites/buildings/emperors_palace
   name: "Emperor's Palace"
   description: "Ultimate seat of imperial power and authority."
-  effort: 252100
+  effort: 277940
   costs: {gold: 294000}
   requirements: [CONSTITUTION, STATE_ADMINISTRATION]
   effects:
@@ -826,7 +963,7 @@ PATENT_OFFICE:
   image: assets/sprites/buildings/patent_office
   name: "Patent Office"
   description: "Intellectual property authority reducing workshop upgrade costs."
-  effort: 275500
+  effort: 303739
   costs: {gold: 300000}
   requirements: [PRINTING_PRESS, CONSTITUTION]
   excludes: [MEDICS_CORPS]
@@ -838,7 +975,7 @@ MEDICS_CORPS:
   image: assets/sprites/buildings/medics_corps
   name: "Medics Corps"
   description: "Organized battlefield medicine restoring life during combat."
-  effort: 275500
+  effort: 303739
   costs: {gold: 300000}
   requirements: [STEALTH_SECRECY, CONSTITUTION]
   excludes: [PATENT_OFFICE]
@@ -882,7 +1019,30 @@ RAIL_ROADS:
   requirements: [STEAM_ENGINE]
   effects:
     travel_offset: -1800
-    map_vision_radius_offset: 3
+    map_vision_radius_offset: 2
+
+OPERA_HOUSE:
+  era: industrial
+  image: assets/sprites/buildings/opera_house
+  name: "Opera House"
+  description: "A grand public venue makes the performing arts part of civic life."
+  effort: 520000
+  costs: {gold: 900000}
+  requirements: [ENLIGHTENMENT, STEAM_ENGINE]
+  effects:
+    culture_offset: 1.5
+
+TELEGRAPH_OFFICE:
+  era: industrial
+  image: assets/sprites/buildings/telegraph_office
+  name: "Telegraph Office"
+  description: "A telegraph network speeds the circulation of messages and strategic information."
+  effort: 540000
+  costs: {gold: 940000}
+  requirements: [TELEGRAPH]
+  effects:
+    travel_offset: -600
+    map_vision_radius_offset: 1
 
 # VEHICLE_WORKSHOP:
 #   era: industrial
@@ -1059,7 +1219,7 @@ DEFENSE_DEPARTMENT:
   costs: {gold: 650080}
   requirements: [STRATEGIC_WARFARE, CIVIL_ENGINEERING]
   effects: 
-    siege_offset: 1800
+    siege_offset: 900
     wave_delay_offset: 1000
     max_siege_construction_speed_modifier: -0.05
 
@@ -1072,19 +1232,19 @@ CRYPTOGRAPHERS_GUILD:
   costs: {gold: 1540082}
   requirements: [CRYPTOLOGY]
   effects:
-    siege_offset: 1800
+    siege_offset: 900
     artifact_steal_victory_modifier: 0.1
     artifact_steal_defeat_modifier: 0.01
 
-ROCKET_SILO:
-  era: modern
-  image: assets/sprites/buildings/rocket_silo
-  name: "Rocket Silo"
-  description: "Launch facility for chemical rockets."
-  effort: 640908
-  costs: {gold: 1540082}
-  requirements: [CHEMISTRY, ROCKET_SCIENCE]
-  effects: {}
+# ROCKET_SILO:
+#   era: modern
+#   image: assets/sprites/buildings/rocket_silo
+#   name: "Rocket Silo"
+#   description: "Launch facility for chemical rockets."
+#   effort: 640908
+#   costs: {gold: 1540082}
+#   requirements: [CHEMISTRY, ROCKET_SCIENCE]
+#   effects: {}
 
 WMD_SITE:
   era: modern
@@ -1164,7 +1324,7 @@ NAVIGATION_SYSTEM:
   requirements: [SATELLITE_SYSTEMS]
   effects:
     travel_offset: -3600
-    map_vision_radius_offset: 4
+    map_vision_radius_offset: 2
 
 DERIVATIVE_MARKET:
   era: modern
@@ -1245,9 +1405,9 @@ INTELLIGENCE_AGENCY:
   costs: {gold: 2170114}
   requirements: [STEALTH_SECRECY, SPECIAL_FORCES]
   effects: 
-    siege_offset: 1800
+    siege_offset: 900
     artifact_steal_victory_modifier: 0.1
-    # artifact_steal_defeat_modifier: 0.01
+    artifact_steal_defeat_modifier: 0.01
 
 ELITE_ACADEMY:
   era: modern
@@ -1285,15 +1445,51 @@ MECH_WARRIOR_LAB:
   requirements: [FIBER_COMPOSITE]
   effects: {}
 
+GENE_CLINIC:
+  era: future
+  image: assets/sprites/buildings/gene_clinic
+  name: "Gene Clinic"
+  description: "Advanced genetic medicine improves population health and longevity."
+  effort: 1800000
+  costs: {gold: 3200000}
+  requirements: [GENETIC_ENGINEERING]
+  effects:
+    life_regen_modifier: 0.005
+    max_life_modifier: 10
+
+QUANTUM_COMPUTING_CENTER:
+  era: future
+  image: assets/sprites/buildings/quantum_computing_center
+  name: "Quantum Computing Center"
+  description: "Quantum processors accelerate research across the empire."
+  effort: 1850000
+  costs: {gold: 3500000}
+  requirements: [QUANTUM_COMPUTING]
+  effects:
+    wave_cost_modifier: 0.2
+    wave_era_cost_modifier: 0.2
+    wave_slot_cost_modifier: 0.2
+
+NANOFABRICATOR:
+  era: future
+  image: assets/sprites/buildings/nanofabricator
+  name: "Nanofabricator"
+  description: "Molecular-scale manufacturing makes construction more efficient."
+  effort: 1900000
+  costs: {gold: 3700000}
+  requirements: [NANOTECHNOLOGY]
+  effects:
+    build_speed_offset: 5.0
+
 THE_WORLD_WONDER:
   era: future
   image: assets/sprites/buildings/the_world_wonder
   name: "The World Wonder"
   type: wonder
   description: "Ultimate achievement combining science, culture and power."
-  effort: 3021021
+  effort: 4021021
   costs: {gold: 10174020}
-  requirements: [BIONICS, FIBER_COMPOSITE, NUCLEAR_FUSION]
+  requirements: [GENETIC_ENGINEERING, NANOTECHNOLOGY]
   effects:
     culture_offset: 5
 
@@ -1329,3 +1525,19 @@ FUSION_REACTOR:
   requirements: [NUCLEAR_FUSION]
   effects:
     gold_offset: 5
+
+AGI:
+  era: future
+  image: assets/sprites/buildings/agi
+  name: "AGI"
+  description: "Artificial general intelligence."
+  effort: 2200000
+  costs: {gold: 4656582}  
+  requirements: [ARTIFICIAL_INTELLIGENCE]
+  excludes: []
+  effects:
+    gold_modifier: 0.3
+    research_speed_modifier: 0.3
+    build_speed_modifier: 0.3
+    workshop_cost_modifier: 0.3
+    critter_slot_cost_modifier: 0.3

@@ -234,7 +234,7 @@ TAR_TOWER:
   name: "Tar Tower"
   sprite: "assets/sprites/structures/tar_tower/tar_tower.webp"
   damage: 8
-  range: 2
+  range: 1.5
   reload_time: 2400
   shot_speed: 1
   shot_sprite: "assets/sprites/hud/tarball.webp"
@@ -297,7 +297,7 @@ CANNON_TOWER:
   max_level: 1
   select: first
   costs: {gold: 78000}
-  effects: {splash_radius: 0.35}
+  effects: {splash_radius: 0.4}
   requirements: [GUNPOWDER]
 
 # ============================================================
@@ -322,13 +322,31 @@ RIFLE_TOWER:
   effects: {}
   requirements: [GUNSMITH, CONSTITUTION]
 
+BOMBARD_TOWER:
+  tower_type: splash
+  era: renaissance
+  name: "Bombard Tower"
+  sprite: "assets/sprites/structures/bombard_tower/bombard_tower.webp"
+  damage: 28
+  range: 2
+  reload_time: 5000
+  shot_speed: 3
+  shot_sprite: "assets/sprites/hud/shot.webp"
+  projectile_y_offset: 0.3
+  upgrade_costs: {}
+  max_level: 1
+  select: first
+  costs: {gold: 135000}
+  effects: {splash_radius: 0.4} 
+  requirements: [MECHANICAL_ENGINEERING, STEAM_ENGINE]
+
 ICE_TOWER:
   tower_type: slow
   era: renaissance
   name: "Ice Tower"
   sprite: "assets/sprites/structures/ice_tower/ice_tower.webp"
   damage: 11
-  range: 2.5
+  range: 1.5
   reload_time: 2200
   shot_speed: 2
   shot_sprite: "assets/sprites/hud/iceball.webp"
@@ -337,7 +355,7 @@ ICE_TOWER:
   max_level: 1
   select: first
   costs: {gold: 64000}
-  effects: {slow_duration: 3000, slow_ratio: 0.4}
+  effects: {slow_duration: 3000, slow_ratio: 0.5}
   requirements: [CHEMISTRY, PHYSICS]
 
 # ============================================================
@@ -362,6 +380,24 @@ FLAME_THROWER:
   effects: {burn_duration: 2500, burn_dps: 32}   # burns 
   requirements: [MECHANICAL_ENGINEERING, ELECTRICITY]
 
+STEAM_CANNON:
+  tower_type: splash
+  era: industrial
+  name: "Steam Cannon"
+  sprite: "assets/sprites/structures/steam_cannon/steam_cannon.webp"
+  damage: 36
+  range: 2
+  reload_time: 3000
+  shot_speed: 3
+  shot_sprite: "assets/sprites/hud/steam.webp"
+  projectile_y_offset: 0.3
+  upgrade_costs: {}
+  max_level: 1
+  select: first
+  costs: {gold: 135000}
+  effects: {splash_radius: 0.5}
+  requirements: [MECHANICAL_ENGINEERING, STEAM_ENGINE]
+
 SHOCK_TOWER:
   tower_type: slow
   era: industrial
@@ -378,7 +414,7 @@ SHOCK_TOWER:
   max_level: 1
   select: first
   costs: {gold: 145000}
-  effects: {slow_duration: 2500, slow_ratio: 0.3}
+  effects: {slow_duration: 2500, slow_ratio: 0.4}
   requirements: [ELECTRIC_FENCE, ELECTRICITY]
 
 GATLING_TOWER:
@@ -419,7 +455,7 @@ PARALYZNG_TOWER:
   max_level: 1
   select: first
   costs: {gold: 300000}
-  effects: {slow_duration: 1200, slow_ratio: 0.2}   # stun: stops completely for 3s
+  effects: {slow_duration: 1200, slow_ratio: 0.4}   # stun: stops completely for 3s
   requirements: [CHEMICAL_WARFARE]
 
 NAPALM_THROWER:
@@ -481,8 +517,8 @@ RADAR_TOWER:
   era: modern
   name: "Radar Tower"
   sprite: "assets/sprites/structures/radar_tower/radar_tower.webp"
-  damage: 33
-  range: 2.5
+  damage: 45
+  range: 2
   reload_time: 5000
   shot_speed: 5
   shot_sprite: "assets/sprites/hud/radio.webp"
@@ -491,7 +527,7 @@ RADAR_TOWER:
   max_level: 1
   select: first
   costs: {gold: 500000}
-  effects: {splash_radius: 0.4}
+  effects: {splash_radius: 0.5}
   requirements: [SATELLITE_SYSTEMS]
 
 ANTI_AIR_TOWER:
@@ -523,8 +559,8 @@ SNIPER_TOWER:
   name: "Sniper Tower"
   sprite: "assets/sprites/structures/sniper_tower/sniper_tower.webp"
   damage: 65
-  range: 4
-  reload_time: 2600
+  range: 2
+  reload_time: 3800
   shot_speed: 10
   shot_sprite: "assets/sprites/hud/shot.webp"
   projectile_y_offset: 0.3
@@ -560,7 +596,7 @@ ROCKET_TOWER:
   name: "Rocket Tower"
   sprite: "assets/sprites/structures/rocket_tower/rocket_tower.webp"
   damage: 72
-  range: 2.5
+  range: 2
   reload_time: 5000
   shot_speed: 3
   shot_sprite: "assets/sprites/hud/rocket.webp"

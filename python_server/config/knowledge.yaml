@@ -59,7 +59,8 @@ TERRITORIALITY:
   effort: 400
   costs: {}
   requirements: [HUNTING]
-  effects: {}
+  effects:
+    map_vision_radius_offset: 1
 
 TOOL_MAKING:
   era: stone
@@ -80,7 +81,7 @@ POTTERY:
   image: assets/sprites/knowledge/pottery
   name: "Pottery"
   description: "Ceramic crafting for storage and early trade vessels."
-  effort: 798
+  effort: 838
   costs: {}
   requirements: [CRAFTSMANSHIP, TOOL_MAKING]
   effects:
@@ -90,7 +91,7 @@ HERBOLOGY:
   image: assets/sprites/knowledge/herbology
   name: "Herbology"
   description: "Study of plants for medicine and healing purposes."
-  effort: 1197
+  effort: 1257
   costs: {}
   requirements: [HUNTING, DOMESTICATION]
   effects: {}
@@ -100,7 +101,7 @@ AGRICULTURE:
   image: assets/sprites/knowledge/agriculture
   name: "Agriculture"
   description: "Systematic crop cultivation and farming techniques."
-  effort: 1397
+  effort: 1467
   costs: {}
   requirements: [DOMESTICATION, HERBOLOGY, POTTERY]
   effects: {}
@@ -110,7 +111,7 @@ ALPHABET_WRITING:
   image: assets/sprites/knowledge/alphabet_writing
   name: "Alphabet & Writing"
   description: "Development of written language and symbolism."
-  effort: 1496
+  effort: 1571
   costs: {}
   requirements: [CRAFTSMANSHIP]
   effects:
@@ -121,7 +122,7 @@ BARTERING:
   image: assets/sprites/knowledge/bartering
   name: "Bartering"
   description: "Exchange of goods between tribes, the first stirrings of trade and economy."
-  effort: 1029
+  effort: 1080
   costs: {}
   requirements: [POTTERY, DOMESTICATION]
   effects: {}
@@ -131,7 +132,7 @@ TRIBAL_LEADERSHIP:
   image: assets/sprites/knowledge/tribal_leadership
   name: "Tribal Leadership"
   description: "Emergence of organized leadership structures within tribal society."
-  effort: 1365
+  effort: 1433
   costs: {}
   requirements: [WARFARE]
   effects: {}
@@ -141,7 +142,7 @@ WARFARE:
   image: assets/sprites/knowledge/warfare
   name: "Warfare"
   description: "Organized armed conflict and the first strategies of war."
-  effort: 1523
+  effort: 1599
   costs: {}
   requirements: [TERRITORIALITY]
   effects: {}
@@ -155,7 +156,7 @@ COPPER_BRONZE:
   image: assets/sprites/knowledge/copper_bronze
   name: "Copper & Bronze"
   description: "Metallurgy techniques for bronze age advancement."
-  effort: 2887
+  effort: 3183
   costs: {}
   requirements: [AGRICULTURE, CRAFTSMANSHIP]
   effects: {}
@@ -165,7 +166,7 @@ RELIGION:
   image: assets/sprites/knowledge/religion
   name: "Religion"
   description: "Organized faith and spiritual institutional systems."
-  effort: 4042
+  effort: 4456
   costs: {}
   requirements: [MYSTIC, MUSIC]
   effects: {}
@@ -175,7 +176,7 @@ PRIESTHOOD:
   image: assets/sprites/knowledge/priesthood
   name: "Priesthood"
   description: "A dedicated clergy class formalizing rites and doctrine, binding communities together through shared faith."
-  effort: 5395
+  effort: 5948
   costs: {}
   requirements: [RELIGION]
   branch: left
@@ -188,9 +189,9 @@ MUSIC:
   image: assets/sprites/knowledge/music
   name: "Music"
   description: "Musical composition and performance arts."
-  effort: 4620
+  effort: 5094
   costs: {}
-  requirements: [ALPHABET_WRITING, CRAFTSMANSHIP]
+  requirements: [ALPHABET_WRITING, BARTERING]
   effects: 
     culture_offset: 0.2
 
@@ -199,7 +200,7 @@ SAILING:
   image: assets/sprites/knowledge/sailing
   name: "Sailing"
   description: "Seafaring and coastal navigation techniques."
-  effort: 4620
+  effort: 5094
   costs: {}
   requirements: [CRAFTSMANSHIP, COPPER_BRONZE]
   effects: {}
@@ -209,7 +210,7 @@ HORSEBACK_RIDING:
   image: assets/sprites/knowledge/horseback_riding
   name: "Horseback Riding"
   description: "Mastery of mounted combat and horse training."
-  effort: 5774
+  effort: 6366
   costs: {}
   requirements: [RELIGION, DOMESTICATION]
   effects: {}
@@ -219,9 +220,9 @@ CURRENCY:
   image: assets/sprites/knowledge/currency
   name: "Currency"
   description: "Development of standardized monetary exchange systems."
-  effort: 6928
+  effort: 7638
   costs: {}
-  requirements: [COPPER_BRONZE, BARTERING]
+  requirements: [IRRIGATION, BARTERING]
   effects: {}
 
 TRADE_ROUTES:
@@ -229,9 +230,9 @@ TRADE_ROUTES:
   image: assets/sprites/knowledge/trade_routes
   name: "Trade Routes"
   description: "Established trade paths linking settlements, allowing goods and currency to flow across distances."
-  effort: 6178
+  effort: 6811
   costs: {}
-  requirements: [CURRENCY]
+  requirements: [CURRENCY, THE_WHEEL]
   branch: right
   branch_label: "Trade"
   effects:
@@ -242,7 +243,7 @@ CARAVAN_NETWORKS:
   image: assets/sprites/knowledge/caravan_networks
   name: "Caravan Networks"
   description: "Coordinated caravans linking trade routes into a reliable, far-reaching supply network."
-  effort: 9100
+  effort: 10033
   costs: {}
   requirements: [TRADE_ROUTES]
   branch: right
@@ -255,7 +256,7 @@ FLETCHING:
   image: assets/sprites/knowledge/fletching
   name: "Fletching"
   description: "The craft of bronze-tipped arrows and standardized ammunition, giving ranged forces reach and precision."
-  effort: 5237
+  effort: 5774
   costs: {}
   requirements: [WARFARE, AGRICULTURE]
   effects: {}
@@ -265,10 +266,42 @@ DRILL:
   image: assets/sprites/knowledge/drill
   name: "Drill"
   description: "Systematic military training and discipline."
-  effort: 8084
+  effort: 8912
   costs: {}
   requirements: [TRIBAL_LEADERSHIP, HORSEBACK_RIDING]
   effects: {}
+
+THE_WHEEL:
+  era: bronze
+  image: assets/sprites/knowledge/the_wheel
+  name: "The Wheel"
+  description: "Wheeled transport and vehicles transform trade, travel, and warfare."
+  effort: 5600
+  costs: {}
+  requirements: [POTTERY, COPPER_BRONZE]
+  effects: {}
+
+IRRIGATION:
+  era: bronze
+  image: assets/sprites/knowledge/irrigation
+  name: "Irrigation"
+  description: "Canals and managed waterways improve agricultural yields and prosperity."
+  effort: 6200
+  costs: {}
+  requirements: [AGRICULTURE, POTTERY]
+  effects:
+    gold_offset: 0.1
+
+CALENDAR:
+  era: bronze
+  image: assets/sprites/knowledge/calendar
+  name: "Calendar"
+  description: "A system for tracking seasons, planting cycles, and recurring celestial events."
+  effort: 6800
+  costs: {}
+  requirements: [ALPHABET_WRITING, MUSIC]
+  effects:
+    research_speed_offset: 0.1
 
 # ============================================================
 #   IRONAGE / ANTIKE  (Effort 8.000 – 30.000)
@@ -279,9 +312,9 @@ ARTS:
   image: assets/sprites/knowledge/arts
   name: "Arts"
   description: "Development of music, painting, and creative expression."
-  effort: 13032
+  effort: 14368
   costs: {}
-  requirements: [MUSIC, ALPHABET_WRITING]
+  requirements: [FLETCHING, RELIGION]
   effects: {}
 
 MECHANICS:
@@ -289,9 +322,9 @@ MECHANICS:
   image: assets/sprites/knowledge/mechanics
   name: "Mechanics"
   description: "Understanding of mechanical systems and machines."
-  effort: 16290
+  effort: 17960
   costs: {}
-  requirements: [FLETCHING, COPPER_BRONZE]
+  requirements: [FLETCHING, COPPER_BRONZE, THE_WHEEL]
   effects: {}
 
 MATHMATICS:
@@ -299,9 +332,9 @@ MATHMATICS:
   image: assets/sprites/knowledge/mathmatics
   name: "Mathematics"
   description: "Mathematical sciences and numerical computation."
-  effort: 17919
+  effort: 19756
   costs: {}
-  requirements: [ALPHABET_WRITING, CURRENCY]
+  requirements: [ALPHABET_WRITING, CALENDAR]
   effects: {}
 
 TRIGONOMETRY:
@@ -309,7 +342,7 @@ TRIGONOMETRY:
   image: assets/sprites/knowledge/trigonometry
   name: "Trigonometry"
   description: "Calculation of triangles and angles, refined across Greek, Indian, and Islamic scholarship for navigation and construction."
-  effort: 9700
+  effort: 10694
   costs: {}
   requirements: [MATHMATICS]
   branch: right
@@ -317,14 +350,45 @@ TRIGONOMETRY:
   effects:
     research_speed_offset: 0.1
 
+PHILOSOPHY:
+  era: iron
+  image: assets/sprites/knowledge/philosophy
+  name: "Philosophy"
+  description: "Systematic inquiry into nature, ethics, and the foundations of knowledge."
+  effort: 16500
+  costs: {}
+  requirements: [ARTS, MATHMATICS]
+  effects: {}
+
+ROAD_BUILDING:
+  era: iron
+  image: assets/sprites/knowledge/road_building
+  name: "Road Building"
+  description: "Engineered roads connect settlements and speed the movement of people and goods."
+  effort: 22500
+  costs: {}
+  requirements: [IRON, MECHANICS]
+  effects:
+    travel_offset: -1200
+
+HYDRAULICS:
+  era: iron
+  image: assets/sprites/knowledge/hydraulics
+  name: "Hydraulics"
+  description: "Water engineering enables aqueducts, fountains, and reliable urban supply."
+  effort: 28500
+  costs: {}
+  requirements: [MATHMATICS, ARCHITECTURE]
+  effects: {}
+
 LOGIC:
   era: iron
   image: assets/sprites/knowledge/logic
   name: "Logic"
   description: "Formal rules of deduction and argument, from Aristotelian syllogism to the disputations of the medieval schools."
-  effort: 11300
+  effort: 12458
   costs: {}
-  requirements: [TRIGONOMETRY]
+  requirements: [TRIGONOMETRY, PHILOSOPHY]
   branch: right
   branch_label: "Science"
   effects:
@@ -335,9 +399,9 @@ ASTRONOMY:
   image: assets/sprites/knowledge/astronomy
   name: "Astronomy"
   description: "Systematic observation of celestial cycles using astrolabes and calendars, guiding navigation and timekeeping long before the telescope."
-  effort: 15800
+  effort: 17420
   costs: {}
-  requirements: [LOGIC]
+  requirements: [LOGIC, CALENDAR]
   branch: right
   branch_label: "Science"
   effects:
@@ -348,7 +412,7 @@ CARTOGRAPHY:
   image: assets/sprites/knowledge/cartography
   name: "Cartography"
   description: "Art of mapmaking and geographic knowledge."
-  effort: 19548
+  effort: 21551
   costs: {}
   requirements: [MATHMATICS, SAILING]
   effects: {}
@@ -358,7 +422,7 @@ LAWS:
   image: assets/sprites/knowledge/laws
   name: "Laws"
   description: "Development of legal systems and justice frameworks."
-  effort: 22804
+  effort: 25141
   costs: {}
   requirements: [ARTS, RELIGION]
   effects: {}
@@ -368,7 +432,7 @@ IRON:
   image: assets/sprites/knowledge/iron
   name: "Iron"
   description: "Iron age metallurgy and production techniques."
-  effort: 24434
+  effort: 26939
   costs: {}
   requirements: [COPPER_BRONZE, MECHANICS]
   effects: {}
@@ -378,7 +442,7 @@ ARCHITECTURE:
   image: assets/sprites/knowledge/architecture
   name: "Architecture"
   description: "Advanced building design and structural engineering."
-  effort: 29320
+  effort: 32325
   costs: {}
   requirements: [MATHMATICS, MECHANICS]
   effects:
@@ -389,7 +453,7 @@ MASONRY:
   image: assets/sprites/knowledge/masonry
   name: "Masonry"
   description: "Precision stone-cutting and load-bearing techniques, enabling taller walls and heavier foundations."
-  effort: 31500
+  effort: 34729
   costs: {}
   requirements: [ARCHITECTURE]
   branch: left
@@ -402,7 +466,7 @@ ROMAN_CONCRETE:
   image: assets/sprites/knowledge/roman_concrete
   name: "Roman Concrete"
   description: "Volcanic-ash mortar that hardens into durable concrete, enabling vaults, domes, and structures unmatched by stone alone."
-  effort: 34800
+  effort: 38367
   costs: {}
   requirements: [MASONRY]
   branch: left
@@ -415,7 +479,7 @@ PAINTING:
   image: assets/sprites/knowledge/painting
   name: "Painting"
   description: "Visual arts and painting techniques for expression."
-  effort: 32579
+  effort: 35918
   costs: {}
   requirements: [ARTS]
   effects: {}
@@ -425,7 +489,7 @@ LITERATURE:
   image: assets/sprites/knowledge/literature
   name: "Literature"
   description: "Written storytelling and literary arts."
-  effort: 35835
+  effort: 39508
   costs: {}
   requirements: [ALPHABET_WRITING, CARTOGRAPHY]
   effects: {}
@@ -435,7 +499,7 @@ WEATHER_OBSERVATION:
   image: assets/sprites/knowledge/weather_observation
   name: "Weather Observation"
   description: "Reading the skies to predict frost and storms, mastering cold and the elements."
-  effort: 27000
+  effort: 29768
   costs: {}
   requirements: [IRON, ARCHITECTURE]
   effects: {}
@@ -449,20 +513,20 @@ SIEGE_DEFENSE:
   image: assets/sprites/knowledge/siege_defense
   name: "Siege Defense"
   description: "Fortress countermeasures against besiegers, from wall-mounted cauldrons to hurling engines."
-  effort: 48000
+  effort: 55566
   costs: {}
-  requirements: [ARCHITECTURE, IRON]
+  requirements: [ARCHITECTURE, IRON, HYDRAULICS]
   effects:
-    siege_offset: 1800
+    siege_offset: 900
 
 SCIENCE:
   era: medieval
   image: assets/sprites/knowledge/science
   name: "Science"
   description: "Systematic scientific method and research principles."
-  effort: 42758
+  effort: 49498
   costs: {}
-  requirements: [MATHMATICS, WEATHER_OBSERVATION]
+  requirements: [MATHMATICS, WEATHER_OBSERVATION, HYDRAULICS]
   effects: {}
 
 COMMAND_CHAIN:
@@ -470,9 +534,9 @@ COMMAND_CHAIN:
   image: assets/sprites/knowledge/command_chain
   name: "Command Chain"
   description: "Military hierarchy and organizational command structure."
-  effort: 89630
+  effort: 103759
   costs: {}
-  requirements: [DRILL, LAWS]
+  requirements: [DRILL, ROAD_BUILDING]
   effects: {}
 
 TACTICS:
@@ -480,7 +544,7 @@ TACTICS:
   image: assets/sprites/knowledge/tactics
   name: "Tactics"
   description: "Military battle strategies and combat techniques."
-  effort: 96027
+  effort: 111162
   costs: {}
   requirements: [COMMAND_CHAIN, SIEGE_DEFENSE]
   effects: {}
@@ -490,7 +554,7 @@ MILITARY_DOCTRINE:
   image: assets/sprites/knowledge/military_doctrine
   name: "Military Doctrine"
   description: "Standardized principles for training, equipping, and deploying armies across campaigns and eras."
-  effort: 66500
+  effort: 76982
   costs: {}
   requirements: [TACTICS]
   branch: left
@@ -503,7 +567,7 @@ HOLY_ORDERS:
   image: assets/sprites/knowledge/holy_orders
   name: "Holy Orders"
   description: "Militant religious brotherhoods combining monastic discipline with battlefield prowess, forming the vanguard of the crusades."
-  effort: 77200
+  effort: 89369
   costs: {}
   requirements: [MILITARY_DOCTRINE]
   branch: left
@@ -516,7 +580,7 @@ FANATISM:
   image: assets/sprites/knowledge/fanatism
   name: "Fanatism"
   description: "Zealous commitment to ideological or religious causes."
-  effort: 101621
+  effort: 117639
   costs: {}
   requirements: [RELIGION, COMMAND_CHAIN]
   effects: {}
@@ -526,7 +590,7 @@ HOLY_WAR:
   image: assets/sprites/knowledge/holy_war
   name: "Holy War"
   description: "Religious warfare doctrine and jihadist concepts."
-  effort: 116136
+  effort: 134442
   costs: {}
   requirements: [RELIGION, FANATISM]
   effects: {}
@@ -536,9 +600,9 @@ ECONOMY:
   image: assets/sprites/knowledge/economy
   name: "Economy"
   description: "Economic trade systems and market management."
-  effort: 112021
+  effort: 129678
   costs: {}
-  requirements: [CURRENCY, LAWS]
+  requirements: [CURRENCY, LAWS, ROAD_BUILDING]
   effects: {}
 
 FEUDALISM:
@@ -546,7 +610,7 @@ FEUDALISM:
   image: assets/sprites/knowledge/feudalism
   name: "Feudalism"
   description: "Feudal land ownership and hierarchical social systems."
-  effort: 130070
+  effort: 150573
   costs: {}
   requirements: [LAWS, COMMAND_CHAIN]
   effects: {}
@@ -556,7 +620,7 @@ DOMAIN_EXPANSION:
   image: assets/sprites/knowledge/domain_expansion
   name: "Domain Expansion"
   description: "Formalized claims and surveying rights allowing lords to annex and administer new land at scale."
-  effort: 260000
+  effort: 300983
   costs: {}
   requirements: [FEUDALISM]
   branch: right
@@ -569,7 +633,7 @@ MONARCHY:
   image: assets/sprites/knowledge/monarchy
   name: "Monarchy"
   description: "Absolute rule by a single monarch or dynasty."
-  effort: 153714
+  effort: 177944
   costs: {}
   requirements: [ECONOMY, COMMAND_CHAIN]
   effects: {}
@@ -579,7 +643,7 @@ GUNPOWDER:
   image: assets/sprites/knowledge/gunpowder
   name: "Gunpowder"
   description: "Explosive powder technology for weapons."
-  effort: 141927
+  effort: 164298
   costs: {}
   requirements: [SCIENCE]
   effects: {}
@@ -589,10 +653,41 @@ STEEL:
   image: assets/sprites/knowledge/steel
   name: "Steel"
   description: "Advanced iron alloy production for superior tools."
-  effort: 170743
+  effort: 197656
   costs: {}
   requirements: [IRON, ECONOMY]
   effects: {}
+
+PAPER_MAKING:
+  era: medieval
+  image: assets/sprites/knowledge/paper_making
+  name: "Paper Making"
+  description: "Durable paper makes written records and knowledge easier to produce and preserve."
+  effort: 68000
+  costs: {}
+  requirements: [LITERATURE, STEEL]
+  effects: {}
+
+COMPASS:
+  era: medieval
+  image: assets/sprites/knowledge/compass
+  name: "Compass"
+  description: "Magnetic navigation improves orientation over long distances and open water."
+  effort: 82000
+  costs: {}
+  requirements: [SCIENCE, STEEL]
+  effects: {}
+
+THREE_FIELD_SYSTEM:
+  era: medieval
+  image: assets/sprites/knowledge/three_field_system
+  name: "Three-Field System"
+  description: "Crop rotation sustains soil fertility and raises agricultural output."
+  effort: 96000
+  costs: {}
+  requirements: [AGRICULTURE, FEUDALISM, MONARCHY]
+  effects:
+    gold_offset: 0.2
 
 # ============================================================
 #   RENAISSANCE  (Effort 130.000 – 500.000)
@@ -603,9 +698,39 @@ PRINTING_PRESS:
   image: assets/sprites/knowledge/printing_press
   name: "Printing Press"
   description: "Mass production of printed materials and information."
-  effort: 372418
+  effort: 410591
   costs: {}
-  requirements: [LITERATURE, SCIENCE, STEEL]
+  requirements: [LITERATURE, PAPER_MAKING]
+  effects: {}
+
+NAVIGATION:
+  era: renaissance
+  image: assets/sprites/knowledge/navigation
+  name: "Navigation"
+  description: "Astrolabes and improved charts support long-distance exploration."
+  effort: 365000
+  costs: {}
+  requirements: [COMPASS, CARTOGRAPHY, ASTRONOMY]
+  effects: {}
+
+BANKING:
+  era: renaissance
+  image: assets/sprites/knowledge/banking
+  name: "Banking"
+  description: "Double-entry bookkeeping and financial institutions support investment and trade."
+  effort: 388000
+  costs: {}
+  requirements: [PAPER_MAKING, ECONOMY]
+  effects: {}
+
+ANATOMY:
+  era: renaissance
+  image: assets/sprites/knowledge/anatomy
+  name: "Anatomy"
+  description: "Systematic study of human anatomy advances diagnosis and medical practice."
+  effort: 402000
+  costs: {}
+  requirements: [CHEMISTRY, STEALTH_SECRECY]
   effects: {}
 
 SCIENTIFIC_METHOD:
@@ -613,9 +738,9 @@ SCIENTIFIC_METHOD:
   image: assets/sprites/knowledge/scientific_method
   name: "Scientific Method"
   description: "Systematic observation and experiment, as practiced by Galileo and Kepler to test the workings of the heavens."
-  effort: 391000
+  effort: 431078
   costs: {}
-  requirements: [PRINTING_PRESS]
+  requirements: [PRINTING_PRESS, NAVIGATION]
   branch: left
   branch_label: "Science"
   effects:
@@ -626,7 +751,7 @@ PRINCIPIA_MATHEMATICA:
   image: assets/sprites/knowledge/principia_mathematica
   name: "Principia Mathematica"
   description: "Newton's unification of motion and gravitation into a single mathematical framework for the natural world."
-  effort: 416000
+  effort: 458640
   costs: {}
   requirements: [SCIENTIFIC_METHOD]
   branch: left
@@ -639,7 +764,7 @@ STEALTH_SECRECY:
   image: assets/sprites/knowledge/stealth_secrecy
   name: "Stealth & Secrecy"
   description: "Clandestine operations and intelligence gathering."
-  effort: 350156
+  effort: 386047
   costs: {}
   requirements: [TACTICS, HOLY_WAR]
   effects: {}
@@ -649,9 +774,9 @@ CONSTITUTION:
   image: assets/sprites/knowledge/constitution
   name: "Constitution"
   description: "Governmental framework and citizen rights principles."
-  effort: 360091
+  effort: 397001
   costs: {}
-  requirements: [FEUDALISM, MONARCHY]
+  requirements: [FEUDALISM, BANKING]
   effects: {}
 
 ENLIGHTENMENT:
@@ -659,7 +784,7 @@ ENLIGHTENMENT:
   image: assets/sprites/knowledge/enlightenment
   name: "Enlightenment"
   description: "Reason and individual rights take root in public life, reshaping how citizens see their place in society."
-  effort: 380000
+  effort: 418950
   costs: {}
   requirements: [CONSTITUTION]
   branch: right
@@ -672,7 +797,7 @@ PUBLIC_ASSEMBLY:
   image: assets/sprites/knowledge/public_assembly
   name: "Public Assembly"
   description: "Open forums and civic gatherings where citizens debate policy and shape communal identity."
-  effort: 404000
+  effort: 445410
   costs: {}
   requirements: [ENLIGHTENMENT]
   branch: right
@@ -685,7 +810,7 @@ STRATEGIC_WARFARE:
   image: assets/sprites/knowledge/strategic_warfare
   name: "Strategic Warfare"
   description: "Large-scale military strategy and campaign planning."
-  effort: 394997
+  effort: 435484
   costs: {}
   requirements: [TACTICS, STEALTH_SECRECY]
   effects:
@@ -696,7 +821,7 @@ PHYSICS:
   image: assets/sprites/knowledge/physics
   name: "Physics"
   description: "Laws of motion, forces, and natural philosophy."
-  effort: 362951
+  effort: 400154
   costs: {}
   requirements: [STEEL, MATHMATICS]
   effects: {}
@@ -706,7 +831,7 @@ CHEMISTRY:
   image: assets/sprites/knowledge/chemistry
   name: "Chemistry"
   description: "Study of matter, elements, and chemical reactions."
-  effort: 435539
+  effort: 480182
   costs: {}
   requirements: [GUNPOWDER, PHYSICS]
   effects: {}
@@ -716,7 +841,7 @@ MECHANICAL_ENGINEERING:
   image: assets/sprites/knowledge/mechanical_engineering
   name: "Mechanical Engineering"
   description: "Advanced engineering of mechanical systems."
-  effort: 405536
+  effort: 447104
   costs: {}
   requirements: [MECHANICS, PHYSICS]
   effects:
@@ -727,7 +852,7 @@ THEOLOGY:
   image: assets/sprites/knowledge/theology
   name: "Theology"
   description: "Systematic study of divine doctrine and religious philosophy."
-  effort: 340210
+  effort: 375082
   costs: {}
   requirements: [ARCHITECTURE, HOLY_WAR]
   effects: {}
@@ -737,9 +862,9 @@ STATE_ADMINISTRATION:
   image: assets/sprites/knowledge/state_administration
   name: "State Administration"
   description: "Codification of law and separation of governing powers."
-  effort: 345780
+  effort: 381222
   costs: {}
-  requirements: [CONSTITUTION, MONARCHY]
+  requirements: [CONSTITUTION, THREE_FIELD_SYSTEM]
   effects: {}
 
 # ============================================================
@@ -751,7 +876,7 @@ OPTICS:
   image: assets/sprites/knowledge/optics
   name: "Optics"
   description: "Lens crafting, telescopes, and periscopes technology."
-  effort: 485916
+  effort: 535723
   costs: {}
   requirements: [MECHANICAL_ENGINEERING, PHYSICS]
   effects: {}
@@ -761,7 +886,7 @@ BALLISTICS:
   image: assets/sprites/knowledge/ballistics
   name: "Ballistics"
   description: "Science of projectile trajectories and artillery."
-  effort: 436103
+  effort: 480803
   costs: {}
   requirements: [STRATEGIC_WARFARE, CHEMISTRY]
   effects: {}
@@ -771,17 +896,48 @@ STEAM_ENGINE:
   image: assets/sprites/knowledge/steam_engine
   name: "Steam Engine"
   description: "Industrial steam power technology and machines."
-  effort: 436103
+  effort: 480803
   costs: {}
   requirements: [PHYSICS, CHEMISTRY]
   effects: {}
+
+TELEGRAPH:
+  era: industrial
+  image: assets/sprites/knowledge/telegraph
+  name: "Telegraph"
+  description: "Electrical telegraphy transmits messages rapidly across long distances."
+  effort: 620000
+  costs: {}
+  requirements: [ELECTRICITY, STEAM_ENGINE]
+  effects: {}
+
+GERM_THEORY:
+  era: industrial
+  image: assets/sprites/knowledge/germ_theory
+  name: "Germ Theory"
+  description: "Microorganisms are identified as causes of disease, transforming public health."
+  effort: 680000
+  costs: {}
+  requirements: [MEDICINE, SANITATION]
+  effects: {}
+
+PHOTOGRAPHY:
+  era: industrial
+  image: assets/sprites/knowledge/photography
+  name: "Photography"
+  description: "Chemical and optical processes capture images for documentation and culture."
+  effort: 705000
+  costs: {}
+  requirements: [OPTICS, CHEMISTRY]
+  effects:
+    culture_offset: 0.5
 
 SANITATION:
   era: industrial
   image: assets/sprites/knowledge/sanitation
   name: "Sanitation"
   description: "Public hygiene and sanitary infrastructure systems."
-  effort: 519175
+  effort: 572391
   costs: {}
   requirements: [CHEMISTRY, STEAM_ENGINE]
   effects: {}
@@ -791,7 +947,7 @@ ELECTRICITY:
   image: assets/sprites/knowledge/electricity
   name: "Electricity"
   description: "Electrical power generation and transmission."
-  effort: 455601
+  effort: 502300
   costs: {}
   requirements: [PHYSICS, COMBUSTION_ENGINE]
   effects: {}
@@ -801,7 +957,7 @@ COMBUSTION_ENGINE:
   image: assets/sprites/knowledge/combustion_engine
   name: "Combustion Engine"
   description: "Internal combustion engine technology development."
-  effort: 542383
+  effort: 597977
   costs: {}
   requirements: [STEAM_ENGINE]
   effects: {}
@@ -811,7 +967,7 @@ SOCIAL_SCIENCES:
   image: assets/sprites/knowledge/social_sciences
   name: "Social Sciences"
   description: "Human behavior and societal development studies."
-  effort: 554471
+  effort: 611305
   costs: {}
   requirements: [THEOLOGY, SANITATION, PRINTING_PRESS]
   effects: {}
@@ -821,9 +977,9 @@ MEDICINE:
   image: assets/sprites/knowledge/medicine
   name: "Medicine"
   description: "Advanced medical science and treatment techniques."
-  effort: 638623
+  effort: 704082
   costs: {}
-  requirements: [HERBOLOGY, SANITATION]
+  requirements: [HERBOLOGY, SANITATION, ANATOMY]
   effects: {}
 
 BUREAUCRACY:
@@ -831,7 +987,7 @@ BUREAUCRACY:
   image: assets/sprites/knowledge/bureaucracy
   name: "Bureaucracy"
   description: "Centralized administrative institutions for large-scale governance."
-  effort: 561230
+  effort: 618757
   costs: {}
   requirements: [STATE_ADMINISTRATION, SOCIAL_SCIENCES]
   effects: {}
@@ -841,7 +997,7 @@ BUREAUCRATIC_REFORM:
   image: assets/sprites/knowledge/bureaucratic_reform
   name: "Bureaucratic Reform"
   description: "Standardized record-keeping and administrative procedure, professionalizing both civil and military institutions."
-  effort: 275000
+  effort: 303188
   costs: {}
   requirements: [BUREAUCRACY]
   branch: left
@@ -853,7 +1009,7 @@ AERONAUTICS:
   image: assets/sprites/knowledge/aeronautics
   name: "Aeronautics"
   description: "Early flight science of gliders, airships, and lift, paving the way for powered aircraft."
-  effort: 583925
+  effort: 643777
   costs: {}
   requirements: [COMBUSTION_ENGINE, OPTICS]
   effects: {}
@@ -863,7 +1019,7 @@ CAPITALISM:
   image: assets/sprites/knowledge/capitalism
   name: "Capitalism"
   description: "Capital markets, investment, and share trading driving industrial economies."
-  effort: 612000
+  effort: 674730
   costs: {}
   requirements: [ELECTRICITY, SOCIAL_SCIENCES]
   effects:
@@ -874,7 +1030,7 @@ CREDIT_SYSTEMS:
   image: assets/sprites/knowledge/credit_systems
   name: "Credit Systems"
   description: "Structured lending and debt instruments that let capital circulate faster than gold alone ever could."
-  effort: 935000
+  effort: 1030838
   costs: {}
   requirements: [CAPITALISM]
   branch: right
@@ -893,7 +1049,7 @@ KNO_ARMOUR:
   image: assets/sprites/knowledge/kno_armour
   name: "KNO Armour"
   description: "Advanced body protection and defensive equipment."
-  effort: 652366
+  effort: 684984
   costs: {}
   requirements: [BALLISTICS, ELECTRICITY]
   effects: {}
@@ -903,7 +1059,7 @@ CRYPTOLOGY:
   image: assets/sprites/knowledge/cryptology
   name: "Cryptology"
   description: "Code making and code breaking science."
-  effort: 747751
+  effort: 785139
   costs: {}
   requirements: [MATHMATICS, SOCIAL_SCIENCES]
   effects: {}
@@ -913,7 +1069,7 @@ MILITARY_SERVICE:
   image: assets/sprites/knowledge/military_service
   name: "Military Service"
   description: "Organized military conscription and service systems."
-  effort: 747751
+  effort: 785139
   costs: {}
   requirements: [GLOBALIZATION_STRATEGIES]
   effects: {}
@@ -923,7 +1079,7 @@ MASS_MOBILIZATION:
   image: assets/sprites/knowledge/mass_mobilization
   name: "Mass Mobilization"
   description: "Nationwide conscription pipelines that raise and equip entire armies at unprecedented scale and speed."
-  effort: 780000
+  effort: 819000
   costs: {}
   requirements: [MILITARY_SERVICE]
   branch: left
@@ -936,7 +1092,7 @@ TOTAL_WAR:
   image: assets/sprites/knowledge/total_war
   name: "Total War"
   description: "Full mobilization of a nation's population and industry toward a single war effort, without reserve."
-  effort: 1550000
+  effort: 1627500
   costs: {}
   requirements: [MASS_MOBILIZATION]
   branch: left
@@ -949,7 +1105,7 @@ AVIATION:
   image: assets/sprites/knowledge/aviation
   name: "Aviation"
   description: "Fixed-wing aircraft design and flight technology."
-  effort: 747751
+  effort: 785139
   costs: {}
   requirements: [AERONAUTICS, COMBUSTION_ENGINE]
   effects: {}
@@ -959,7 +1115,7 @@ ELECTRONICS:
   image: assets/sprites/knowledge/electronics
   name: "Electronics"
   description: "Electronic components and circuits development."
-  effort: 747751
+  effort: 785139
   costs: {}
   requirements: [ELECTRICITY, OPTICS]
   effects: {}
@@ -969,7 +1125,7 @@ MASS_PRODUCTION:
   image: assets/sprites/knowledge/mass_production
   name: "Mass Production"
   description: "Industrial assembly line and standardization."
-  effort: 1124736
+  effort: 1180973
   costs: {}
   requirements: [MECHANICAL_ENGINEERING, COMBUSTION_ENGINE]
   effects: 
@@ -980,7 +1136,7 @@ NUCLEAR_REACTION:
   image: assets/sprites/knowledge/nuclear_reaction
   name: "Nuclear Reaction"
   description: "Nuclear fission and atomic energy principles."
-  effort: 1183933
+  effort: 1243130
   costs: {}
   requirements: [PHYSICS, CHEMISTRY, ELECTRONICS]
   effects: {}
@@ -990,7 +1146,7 @@ CHEMICAL_WARFARE:
   image: assets/sprites/knowledge/chemical_warfare
   name: "Chemical Warfare"
   description: "Chemical weapons development and deployment."
-  effort: 1124736
+  effort: 1180973
   costs: {}
   requirements: [CHEMISTRY, SPECIAL_FORCES]
   effects: {}
@@ -1000,9 +1156,9 @@ ROCKET_SCIENCE:
   image: assets/sprites/knowledge/rocket_science
   name: "Rocket Science"
   description: "Propulsion and rocket engineering technology."
-  effort: 1183933
+  effort: 1243130
   costs: {}
-  requirements: [SATELLITE_SYSTEMS, ELECTRONICS]
+  requirements: [ELECTRONICS]
   effects: {}
 
 AERO_DYNAMICS:
@@ -1010,7 +1166,7 @@ AERO_DYNAMICS:
   image: assets/sprites/knowledge/aero_dynamics
   name: "Aero Dynamics"
   description: "Physics of flight and aeronautical engineering."
-  effort: 1246249
+  effort: 1308561
   costs: {}
   requirements: [PHYSICS, AVIATION]
   effects: {}
@@ -1020,7 +1176,7 @@ GLOBALIZATION_STRATEGIES:
   image: assets/sprites/knowledge/globalization_strategies
   name: "Globalization Strategies"
   description: "International trade and global economic integration."
-  effort: 1183933
+  effort: 1243130
   costs: {}
   requirements: [ECONOMY, ELECTRONICS, CAPITALISM]
   effects: 
@@ -1031,7 +1187,7 @@ CIVIL_ENGINEERING:
   image: assets/sprites/knowledge/civil_engineering
   name: "Civil Engineering"
   description: "Infrastructure design and large-scale construction."
-  effort: 646249
+  effort: 678561
   costs: {}
   requirements: [BUREAUCRACY, GLOBALIZATION_STRATEGIES]
   effects:
@@ -1042,7 +1198,7 @@ URBAN_PLANNING:
   image: assets/sprites/knowledge/urban_planning
   name: "Urban Planning"
   description: "Deliberate design of public spaces, parks, and civic districts that shape a city's cultural life."
-  effort: 1500000
+  effort: 1575000
   costs: {}
   requirements: [CIVIL_ENGINEERING]
   branch: right
@@ -1055,7 +1211,7 @@ CULTURAL_HERITAGE:
   image: assets/sprites/knowledge/cultural_heritage
   name: "Cultural Heritage"
   description: "Preservation and celebration of monuments, museums, and traditions as a shared national identity."
-  effort: 1320000
+  effort: 1386000
   costs: {}
   requirements: [URBAN_PLANNING]
   branch: right
@@ -1068,9 +1224,9 @@ SATELLITE_SYSTEMS:
   image: assets/sprites/knowledge/satellite_systems
   name: "Satellite Systems"
   description: "Orbiting spacecraft for communication and observation."
-  effort: 1246249
+  effort: 1308561
   costs: {}
-  requirements: [ELECTRONICS, AVIATION]
+  requirements: [ELECTRONICS, ROCKET_SCIENCE]
   effects: {}
 
 COMPUTER_TECHNOLOGY:
@@ -1078,7 +1234,7 @@ COMPUTER_TECHNOLOGY:
   image: assets/sprites/knowledge/computer_technology
   name: "Computer Technology"
   description: "Electronic computing machines and algorithms."
-  effort: 1107967
+  effort: 1163365
   costs: {}
   requirements: [ELECTRONICS, MATHMATICS]
   effects: {}
@@ -1088,9 +1244,40 @@ SPECIAL_FORCES:
   image: assets/sprites/knowledge/special_forces
   name: "Special Forces"
   description: "Elite military units with advanced training."
-  effort: 1417730
+  effort: 1488617
   costs: {}
   requirements: [MILITARY_SERVICE, CRYPTOLOGY]
+  effects: {}
+
+ANTIBIOTICS:
+  era: modern
+  image: assets/sprites/knowledge/antibiotics
+  name: "Antibiotics"
+  description: "Antimicrobial medicines make previously dangerous infections treatable."
+  effort: 950000
+  costs: {}
+  requirements: [GERM_THEORY, MEDICINE]
+  effects:
+    life_regen_modifier: 0.001
+
+INTERNET:
+  era: modern
+  image: assets/sprites/knowledge/internet
+  name: "Internet"
+  description: "A global network connects computers and enables rapid information exchange."
+  effort: 1230000
+  costs: {}
+  requirements: [COMPUTER_TECHNOLOGY, TELEGRAPH]
+  effects: {}
+
+GENETICS:
+  era: modern
+  image: assets/sprites/knowledge/genetics
+  name: "Genetics"
+  description: "The discovery of DNA and heredity opens the way to biological engineering."
+  effort: 1320000
+  costs: {}
+  requirements: [MEDICINE, COMPUTER_TECHNOLOGY]
   effects: {}
 
 # ============================================================
@@ -1102,7 +1289,7 @@ BIONICS:
   image: assets/sprites/knowledge/bionics
   name: "Bionics"
   description: "Integration of biological and mechanical systems."
-  effort: 1555248
+  effort: 1633010
   costs: {}
   requirements: [MILITARY_SERVICE, COMPUTER_TECHNOLOGY, SPECIAL_FORCES]
   effects: {}
@@ -1112,7 +1299,7 @@ FIBER_COMPOSITE:
   image: assets/sprites/knowledge/fiber_composite
   name: "Fiber Composite"
   description: "Advanced composite material engineering technology."
-  effort: 1555248
+  effort: 1633010
   costs: {}
   requirements: [AERO_DYNAMICS, MASS_PRODUCTION, KNO_ARMOUR]
   effects: {}
@@ -1122,7 +1309,47 @@ NUCLEAR_FUSION:
   image: assets/sprites/knowledge/nuclear_fusion
   name: "Nuclear Fusion"
   description: "High-temperature nuclear fusion research and development."
-  effort: 1637098
+  effort: 1718953
   costs: {}
-  requirements: [NUCLEAR_REACTION, ROCKET_SCIENCE]
+  requirements: [NUCLEAR_REACTION, SATELLITE_SYSTEMS]
+  effects: {}
+
+ARTIFICIAL_INTELLIGENCE:
+  era: future
+  image: assets/sprites/knowledge/artificial_intelligence
+  name: "Artificial Intelligence"
+  description: "Machine intelligence systems learn, reason, and support complex decisions."
+  effort: 1750000
+  costs: {}
+  requirements: [INTERNET, GENETICS]
+  effects: {}
+
+QUANTUM_COMPUTING:
+  era: future
+  image: assets/sprites/knowledge/quantum_computing
+  name: "Quantum Computing"
+  description: "Quantum information processing tackles problems beyond classical computing."
+  effort: 1800000
+  costs: {}
+  requirements: [COMPUTER_TECHNOLOGY, NUCLEAR_REACTION]
+  effects: {}
+
+NANOTECHNOLOGY:
+  era: future
+  image: assets/sprites/knowledge/nanotechnology
+  name: "Nanotechnology"
+  description: "Engineering materials and devices at molecular scales enables precise fabrication."
+  effort: 1760000
+  costs: {}
+  requirements: [FIBER_COMPOSITE, COMPUTER_TECHNOLOGY]
+  effects: {}
+
+GENETIC_ENGINEERING:
+  era: future
+  image: assets/sprites/knowledge/genetic_engineering
+  name: "Genetic Engineering"
+  description: "Direct modification of genetic material enables advanced therapies and bioengineering."
+  effort: 1780000
+  costs: {}
+  requirements: [GENETICS, BIONICS]
   effects: {}

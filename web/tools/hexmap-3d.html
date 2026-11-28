@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Hex Map Prototype</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+      background: #0d1117; color: #c9d1d9;
+    }
+    #stage { position: fixed; inset: 38px 0 0 0; }
+    #stage canvas { display: block; }
+
+    .panel {
+      position: fixed; z-index: 10;
+      background: rgba(22, 27, 34, 0.88); border: 1px solid #30363d; border-radius: 8px;
+      padding: 12px 14px; font-size: 0.78rem; line-height: 1.6;
+      backdrop-filter: blur(4px);
+    }
+    .panel h2 { color: #58a6ff; font-size: 0.9rem; margin-bottom: 4px; }
+    .dim { color: #8b949e; }
+    #info { top: 50px; left: 12px; width: 260px; }
+    #controls { bottom: 12px; left: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    #controls button {
+      font: inherit; background: #21262d; color: #c9d1d9;
+      border: 1px solid #30363d; border-radius: 4px; padding: 3px 10px; cursor: pointer;
+    }
+    #controls button:hover { border-color: #58a6ff; }
+    #controls label { display: flex; gap: 6px; align-items: center; }
+    #selected dt { color: #8b949e; float: left; width: 90px; }
+    #selected dd { margin-left: 90px; }
+
+    #loading {
+      position: fixed; inset: 38px 0 0 0; z-index: 20;
+      display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center;
+      background: #0d1117;
+    }
+    #loading .bar { width: 260px; height: 6px; background: #21262d; border-radius: 3px; overflow: hidden; }
+    #loading .fill { height: 100%; width: 0; background: #58a6ff; transition: width 0.15s; }
+    #loading.error { color: #f85149; }
+
+    .hex-label {
+      font-size: 10px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000;
+      pointer-events: none; user-select: none;
+    }
+    @media (max-width: 600px) {
+      #info { width: calc(100% - 24px); }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+<script src="nav.js"></script>
+
+<div id="stage"></div>
+
+<div id="loading">
+  <div id="loading-text">Loading models…</div>
+  <div class="bar"><div class="fill" id="loading-fill"></div></div>
+</div>
+
+<div class="panel" id="info">
+  <h2>3D Hex Map Prototype</h2>
+  <div class="dim">Left drag: pan · Right drag: rotate · Wheel: zoom · Click: select tile</div>
+  <hr style="border:0;border-top:1px solid #30363d;margin:8px 0" />
+  <dl id="selected"><span class="dim">No tile selected</span></dl>
+</div>
+
+<div class="panel" id="controls">
+  <button id="btn-pause">Pause</button>
+  <label>Speed <input id="speed" type="range" min="0.2" max="4" step="0.1" value="1.2" /> <span id="speed-val">1.2</span> tiles/s</label>
+  <label><input id="labels" type="checkbox" /> Coordinates</label>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MapControls } from 'three/addons/controls/MapControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import {
+  hexKey, hexDisk, hexDistance, hexToPixel, pixelToHex, hexCorners, hexAStar, critterHexPos,
+} from '/js/lib/hex.js';
+
+// ── Configuration ───────────────────────────────────────────
+const MAP_RADIUS = 5;
+const TILE_TOP = 0.30;             // top surface of hex_tile.glb
+const SELECT_LIFT = 0.08;
+const TOWER_HEX = { q: 1, r: 1 };
+const TOWER_SCALE = 0.7;
+const TOWER_RANGE = 2.5;           // in hex units (1 = neighbor distance)
+const CRITTER_SCALE = 0.35;
+const CRITTER_YAW_OFFSET = 0;      // adjust if the model does not face +Z
+const WAYPOINTS = [
+  { q: 5, r: 0 }, { q: 2, r: 2 }, { q: -3, r: 3 }, { q: -3, r: 0 }, { q: 0, r: 0 },
+];
+const OBSTACLES = [
+  { q: 3, r: 0 }, { q: 3, r: 1 }, { q: 0, r: 3 }, { q: -2, r: 1 }, { q: -1, r: -2 }, { q: 2, r: -3 },
+];
+const COLORS = {
+  grass: new THREE.Color(0xffffff),
+  path: new THREE.Color(0xc89a62),
+  obstacle: new THREE.Color(0x5a5a5a),
+  selected: new THREE.Color(0x9fd4ff),
+};
+const HEX_UNIT = Math.sqrt(3);     // world distance between adjacent tile centers
+
+/** Axial hex (may be fractional) → world position on the XZ plane. */
+function hexToWorld(q, r, y = TILE_TOP) {
+  const p = hexToPixel(q, r, 1);
+  return new THREE.Vector3(p.x, y, p.y);
+}
+
+// ── Map model ───────────────────────────────────────────────
+const tiles = new Map(); // key → { q, r, type, index }
+hexDisk(0, 0, MAP_RADIUS).forEach((h, index) => {
+  tiles.set(hexKey(h.q, h.r), { q: h.q, r: h.r, type: 'grass', index });
+});
+for (const o of OBSTACLES) tiles.get(hexKey(o.q, o.r)).type = 'obstacle';
+tiles.get(hexKey(TOWER_HEX.q, TOWER_HEX.r)).type = 'tower';
+
+const isWalkable = (q, r) => {
+  const t = tiles.get(hexKey(q, r));
+  return !!t && t.type !== 'obstacle' && t.type !== 'tower';
+};
+const path = [];
+for (let i = 0; i < WAYPOINTS.length - 1; i++) {
+  const seg = hexAStar(WAYPOINTS[i], WAYPOINTS[i + 1], isWalkable);
+  if (!seg) throw new Error(`No path between waypoints ${i} and ${i + 1}`);
+  path.push(...(i === 0 ? seg : seg.slice(1)));
+}
+for (const p of path) tiles.get(hexKey(p.q, p.r)).type = 'path';
+
+// ── Renderer, scene, camera ─────────────────────────────────
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.domElement.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+stage.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b2430);
+scene.fog = new THREE.Fog(0x1b2430, 30, 60);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+camera.position.set(0, 16, 16);
+
+const controls = new MapControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 4;
+controls.maxDistance = 35;
+controls.maxPolarAngle = THREE.MathUtils.degToRad(70);
+controls.target.set(0, 0, 0);
+const PAN_LIMIT = MAP_RADIUS * HEX_UNIT;
+controls.addEventListener('change', () => {
+  const t = controls.target;
+  const len = Math.hypot(t.x, t.z);
+  if (len > PAN_LIMIT) {
+    const k = PAN_LIMIT / len;
+    const dx = t.x * k - t.x, dz = t.z * k - t.z;
+    t.x += dx; t.z += dz;
+    camera.position.x += dx; camera.position.z += dz;
+  }
+});
+
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x3a3020, 1.2));
+const sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
+sun.position.set(12, 20, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(40, 64).rotateX(-Math.PI / 2),
+  new THREE.MeshStandardMaterial({ color: 0x24301f, roughness: 1 }),
+);
+ground.position.y = -0.01;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h);
+  labelRenderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ── Tiles: one InstancedMesh per tile primitive ─────────────
+function buildTiles(gltf) {
+  const parts = [];
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => { if (o.isMesh) parts.push(o); });
+  const meshes = parts.map((part) => {
+    const geom = part.geometry.clone().applyMatrix4(part.matrixWorld);
+    const im = new THREE.InstancedMesh(geom, part.material, tiles.size);
+    im.receiveShadow = true;
+    im.castShadow = true;
+    scene.add(im);
+    return im;
+  });
+  for (const t of tiles.values()) writeTile(t, meshes);
+  return meshes;
+}
+
+const _m = new THREE.Matrix4();
+function writeTile(t, meshes = tileMeshes) {
+  const lifted = selectedKey === hexKey(t.q, t.r);
+  _m.makeTranslation(hexToWorld(t.q, t.r, lifted ? SELECT_LIFT : 0));
+  const color = lifted ? COLORS.selected : (COLORS[t.type] || COLORS.grass);
+  for (const im of meshes) {
+    im.setMatrixAt(t.index, _m);
+    im.setColorAt(t.index, color);
+    im.instanceMatrix.needsUpdate = true;
+    im.instanceColor.needsUpdate = true;
+  }
+}
+
+// ── Tower ───────────────────────────────────────────────────
+function buildTower(gltf) {
+  const tower = gltf.scene;
+  // The model ships with its own square ground patch, grass and field stones
+  // that overhang the hex — hide them so the tower sits inside its tile.
+  // (GLTFLoader strips the "." from node names: basic_tower.ground → basic_towerground.)
+  tower.traverse((o) => {
+    if (/(ground|grass_tufts|field_stone\d*)$/.test(o.name)) o.visible = false;
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+  });
+  tower.scale.setScalar(TOWER_SCALE);
+  tower.position.copy(hexToWorld(TOWER_HEX.q, TOWER_HEX.r));
+  scene.add(tower);
+  const mixer = new THREE.AnimationMixer(tower);
+  for (const clip of gltf.animations) mixer.clipAction(clip).play();
+  return mixer;
+}
+
+const rangeRing = new THREE.Group();
+{
+  const r = TOWER_RANGE * HEX_UNIT;
+  const fill = new THREE.Mesh(
+    new THREE.CircleGeometry(r, 64).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x58a6ff, transparent: true, opacity: 0.12, depthWrite: false }),
+  );
+  const edge = new THREE.Mesh(
+    new THREE.RingGeometry(r - 0.06, r, 96).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x58a6ff, transparent: true, opacity: 0.8, depthWrite: false }),
+  );
+  rangeRing.add(fill, edge);
+  rangeRing.position.copy(hexToWorld(TOWER_HEX.q, TOWER_HEX.r, TILE_TOP + 0.02));
+  rangeRing.visible = false;
+  scene.add(rangeRing);
+}
+
+// ── Critter ─────────────────────────────────────────────────
+function buildCritter(gltf) {
+  const model = gltf.scene;
+  model.traverse((o) => {
+    if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+  });
+  model.scale.setScalar(CRITTER_SCALE);
+  scene.add(model);
+  const mixer = new THREE.AnimationMixer(model);
+  const walk = gltf.animations.find((a) => a.name === 'Walking_B') || gltf.animations[0];
+  if (walk) mixer.clipAction(walk).play();
+  return { critter: model, critterMixer: mixer };
+}
+
+let progress = 0;
+let speed = 1.2;     // tiles per second
+let paused = false;
+let critterYaw = null;
+
+function updateCritter(dt) {
+  if (!paused) {
+    progress += (dt * speed) / (path.length - 1);
+    if (progress >= 1) { progress = 0; critterYaw = null; }
+    critterMixer.update(dt * speed / 1.2);
+  }
+  const cur = critterHexPos(path, progress);
+  const ahead = critterHexPos(path, Math.min(progress + 0.15 / (path.length - 1), 1));
+  const pos = hexToWorld(cur.q, cur.r);
+  const next = hexToWorld(ahead.q, ahead.r);
+  critter.position.copy(pos);
+  const dx = next.x - pos.x, dz = next.z - pos.z;
+  if (dx * dx + dz * dz > 1e-6) {
+    const target = Math.atan2(dx, dz) + CRITTER_YAW_OFFSET;
+    if (critterYaw === null) critterYaw = target;
+    let diff = target - critterYaw;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // shortest way round
+    critterYaw += diff * Math.min(1, dt * 10);
+    critter.rotation.y = critterYaw;
+  }
+}
+
+// ── Path line & coordinate labels ───────────────────────────
+function buildPathLine() {
+  const pts = path.map((p) => hexToWorld(p.q, p.r, TILE_TOP + 0.03));
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.2);
+  const tube = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, path.length * 12, 0.05, 6, false),
+    new THREE.MeshBasicMaterial({ color: 0xffd28a, transparent: true, opacity: 0.7 }),
+  );
+  scene.add(tube);
+}
+
+const labels = new THREE.Group();
+function buildLabels() {
+  for (const t of tiles.values()) {
+    const el = document.createElement('div');
+    el.className = 'hex-label';
+    el.textContent = `${t.q},${t.r}`;
+    const obj = new CSS2DObject(el);
+    obj.position.copy(hexToWorld(t.q, t.r, TILE_TOP + 0.05));
+    labels.add(obj);
+  }
+  labels.visible = false;
+  scene.add(labels);
+}
+
+// ── Picking ─────────────────────────────────────────────────
+const raycaster = new THREE.Raycaster();
+const pickPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TILE_TOP);
+const _ndc = new THREE.Vector2();
+const _hit = new THREE.Vector3();
+
+function pickHex(e) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  _ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(_ndc, camera);
+  if (!raycaster.ray.intersectPlane(pickPlane, _hit)) return null;
+  const h = pixelToHex(_hit.x, _hit.z, 1);
+  return tiles.get(hexKey(h.q, h.r)) || null;
+}
+
+const hoverOutline = new THREE.LineLoop(
+  new THREE.BufferGeometry().setFromPoints(hexCorners(0, 0, 0.96).map((c) => new THREE.Vector3(c.x, 0, c.y))),
+  new THREE.LineBasicMaterial({ color: 0xffffff }),
+);
+hoverOutline.visible = false;
+scene.add(hoverOutline);
+
+let selectedKey = null;
+const canvas = renderer.domElement;
+let downX = 0, downY = 0;
+
+canvas.addEventListener('pointermove', (e) => {
+  const t = pickHex(e);
+  hoverOutline.visible = !!t;
+  if (t) {
+    const lift = selectedKey === hexKey(t.q, t.r) ? SELECT_LIFT : 0;
+    hoverOutline.position.copy(hexToWorld(t.q, t.r, TILE_TOP + lift + 0.01));
+  }
+  canvas.style.cursor = t ? 'pointer' : '';
+});
+canvas.addEventListener('pointerleave', () => { hoverOutline.visible = false; });
+canvas.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
+canvas.addEventListener('pointerup', (e) => {
+  if (e.button !== 0 || Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return; // was a drag
+  selectTile(pickHex(e));
+});
+
+function selectTile(t) {
+  const prev = selectedKey && tiles.get(selectedKey);
+  selectedKey = t ? hexKey(t.q, t.r) : null;
+  if (prev) writeTile(prev);
+  if (t) writeTile(t);
+  rangeRing.visible = !!t && t.type === 'tower';
+  const out = document.getElementById('selected');
+  if (!t) { out.innerHTML = '<span class="dim">No tile selected</span>'; return; }
+  const pathIdx = path.findIndex((p) => p.q === t.q && p.r === t.r);
+  out.innerHTML = `
+    <dt>Hex</dt><dd>q ${t.q}, r ${t.r}</dd>
+    <dt>Type</dt><dd>${t.type}</dd>
+    <dt>To tower</dt><dd>${hexDistance(t, TOWER_HEX)} tiles</dd>
+    ${pathIdx >= 0 ? `<dt>Path step</dt><dd>${pathIdx + 1} / ${path.length}</dd>` : ''}
+  `;
+}
+
+// ── Controls ────────────────────────────────────────────────
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  paused = !paused;
+  e.target.textContent = paused ? 'Play' : 'Pause';
+});
+document.getElementById('speed').addEventListener('input', (e) => {
+  speed = Number(e.target.value);
+  document.getElementById('speed-val').textContent = speed.toFixed(1);
+});
+document.getElementById('labels').addEventListener('change', (e) => { labels.visible = e.target.checked; });
+
+// ── Loading ─────────────────────────────────────────────────
+const loadingEl = document.getElementById('loading');
+const loader = new GLTFLoader();
+const bytes = {};
+function loadGlb(url) {
+  return loader.loadAsync(url, (e) => {
+    bytes[url] = e;
+    let done = 0, sum = 0;
+    for (const v of Object.values(bytes)) { done += v.loaded; sum += v.total || v.loaded; }
+    document.getElementById('loading-fill').style.width = `${(done / Math.max(sum, 1)) * 100}%`;
+    document.getElementById('loading-text').textContent =
+      `Loading models… ${(done / 1048576).toFixed(1)} / ${(sum / 1048576).toFixed(1)} MB`;
+  });
+}
+
+let tileMeshes, towerMixer, critter, critterMixer;
+try {
+  const [tileGltf, towerGltf, critterGltf] = await Promise.all([
+    loadGlb('/assets/3d/hex_tile.glb'),
+    loadGlb('/assets/3d/basic_tower.glb'),
+    loadGlb('/assets/3d/handgunner.glb'),
+  ]);
+  tileMeshes = buildTiles(tileGltf);
+  towerMixer = buildTower(towerGltf);
+  ({ critter, critterMixer } = buildCritter(critterGltf));
+  buildPathLine();
+  buildLabels();
+  loadingEl.remove();
+} catch (err) {
+  console.error(err);
+  loadingEl.classList.add('error');
+  document.getElementById('loading-text').textContent = `Failed to load models: ${err.message}`;
+  throw err;
+}
+
+// ── Loop ────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  controls.update();
+  towerMixer.update(dt);
+  updateCritter(dt);
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

@@ -32,6 +32,7 @@ the task routes below; the catalog groups the same files by subject.
 | [EFFECTSGUIDE.md](EFFECTSGUIDE.md) | Effect config keys and behavior for towers, critters, and empires |
 | [YAMLATTRIBUTEGUIDE.md](YAMLATTRIBUTEGUIDE.md) | YAML config attributes and the checklist for adding an attribute |
 | [BALANCING.md](BALANCING.md) | Combat balance goals, era progression, and tower/critter counter expectations |
+| [CRITTERS.md](CRITTERS.md) | Catalog of all critters by era: type, description, role, and sprite description |
 | [FAIRPLAY.md](FAIRPLAY.md) | Fair-play policy and the distinction between strong strategies and balance problems |
 | [SEASONENDFLOW.md](SEASONENDFLOW.md) | Season-end reset, trophies, and state carry-over |
 

@@ -20,13 +20,35 @@ log = logging.getLogger(__name__)
 __all__ = [
     "handle_auth_request", "handle_signup", "handle_create_empire",
     "_build_empire_summary", "_build_session_state", "_create_empire_for_new_user",
-    "_build_end_rally_info", "handle_effect_sources_request",
+    "_world_castle_centers", "_build_end_rally_info", "handle_effect_sources_request",
 ]
 
 
 def _svc() -> "Services":
     from gameserver.network.handlers._core import _svc as _core_svc
     return _core_svc()
+
+
+def _world_castle_centers(empire_service: Any) -> set[tuple[int, int]]:
+    """Return all empire castle centers in world coordinates.
+
+    Spawn spacing is measured against castle centers only. Other tiles such as
+    spawnpoints or empty ground should not push a new empire farther away.
+    """
+    if empire_service is None:
+        return set()
+
+    centers: set[tuple[int, int]] = set()
+    for empire in empire_service.all_empires.values():
+        for key, tile_type in empire.hex_map.items():
+            if tile_type != "castle":
+                continue
+            try:
+                q, r = (int(v) for v in key.split(","))
+            except (TypeError, ValueError, AttributeError):
+                continue
+            centers.add((q, r))
+    return centers
 
 
 def _artifact_protected(empire: Any) -> "dict[str, bool]":
@@ -445,19 +467,15 @@ async def _create_empire_for_new_user(uid: int, username: str, empire_name: str)
     # advance to the next spiral slot until one is clear.
     spacing = svc.game_config.empire_spawn_spacing if svc.game_config else 11
     index = sum(1 for eu in svc.empire_service.all_empires if eu not in (0, 100))
-    owned_tiles = list(svc.empire_service.world_tile_owner().keys())
-
-    def _template_tiles(oq: int, or_: int) -> list[HexCoord]:
-        return [HexCoord(oq, or_), HexCoord(oq, or_ + 1), HexCoord(oq + 1, or_)]
+    owned_castles = _world_castle_centers(svc.empire_service)
 
     while True:
         slot = spiral_slot(index)
         oq, or_ = slot.q * spacing, slot.r * spacing
-        candidates = _template_tiles(oq, or_)
+        castle = HexCoord(oq, or_)
         if all(
-            hex_distance(cand, HexCoord(tq, tr)) >= spacing
-            for cand in candidates
-            for tq, tr in owned_tiles
+            hex_distance(castle, HexCoord(tq, tr)) >= spacing
+            for tq, tr in owned_castles
         ):
             break
         index += 1

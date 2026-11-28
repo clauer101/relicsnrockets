@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Procedural Critter | Run Cycle Study</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f0eee3;
+      --ink: #202c24;
+      --muted: #748075;
+      --line: rgba(32, 44, 36, .18);
+      --moss: #667d57;
+      --orange: #e27b4f;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+    }
+    .grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .14;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
+      mix-blend-mode: multiply;
+    }
+    .topbar {
+      position: fixed;
+      z-index: 2;
+      inset: 0 0 auto;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 28px 34px;
+      pointer-events: none;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .mark {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--ink);
+      border-radius: 50%;
+      font: 12px/1 monospace;
+      letter-spacing: 0;
+    }
+    .brand-name { font: 700 14px/1.1 Georgia, "Times New Roman", serif; }
+    .brand-sub { margin-top: 5px; color: var(--muted); font: 9px/1 monospace; letter-spacing: 0; text-transform: uppercase; }
+    .edition { color: var(--muted); font: 10px/1.4 monospace; text-align: right; text-transform: uppercase; }
+    .title-block {
+      position: fixed;
+      z-index: 1;
+      left: clamp(22px, 6vw, 88px);
+      top: 50%;
+      width: min(250px, 30vw);
+      transform: translateY(-53%);
+      pointer-events: none;
+    }
+    .eyebrow { color: var(--moss); font: 10px/1 monospace; text-transform: uppercase; }
+    h1 { margin: 13px 0 11px; font-size: clamp(33px, 4vw, 54px); font-weight: 400; line-height: .96; }
+    .title-block p { max-width: 190px; margin: 0; color: #647064; font-size: 13px; line-height: 1.5; }
+    .specimen {
+      position: fixed;
+      z-index: 1;
+      right: 34px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 158px;
+      border-top: 1px solid var(--line);
+      pointer-events: none;
+    }
+    .spec-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font: 9px/1.2 monospace; text-transform: uppercase; }
+    .spec-row span:first-child { color: var(--muted); }
+    .spec-row span:last-child { color: var(--ink); text-align: right; }
+    .controls {
+      position: fixed;
+      z-index: 3;
+      left: 50%;
+      bottom: 28px;
+      width: min(530px, calc(100vw - 36px));
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 12px 16px;
+      border: 1px solid rgba(32, 44, 36, .19);
+      border-radius: 5px;
+      background: rgba(240, 238, 227, .83);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 26px rgba(37, 46, 37, .08);
+    }
+    button {
+      width: 32px;
+      height: 32px;
+      flex: 0 0 32px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--paper);
+      cursor: pointer;
+    }
+    button:hover { background: var(--moss); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+    button svg { width: 13px; height: 13px; fill: currentColor; }
+    .control-label { display: flex; flex: 0 0 auto; flex-direction: column; gap: 4px; }
+    .control-label strong { font: 10px/1 monospace; text-transform: uppercase; }
+    .control-label span { color: var(--muted); font: 9px/1 monospace; }
+    input[type="range"] { min-width: 60px; flex: 1; height: 3px; accent-color: var(--moss); cursor: ew-resize; }
+    output { width: 36px; color: var(--muted); font: 10px/1 monospace; text-align: right; }
+    .footer-note { position: fixed; z-index: 1; left: 34px; bottom: 35px; color: var(--muted); font: 9px/1 monospace; text-transform: uppercase; }
+    .error {
+      position: fixed;
+      z-index: 5;
+      inset: 50% auto auto 50%;
+      width: min(420px, calc(100vw - 40px));
+      transform: translate(-50%, -50%);
+      padding: 24px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      font: 13px/1.5 monospace;
+      display: none;
+    }
+    @media (max-width: 700px) {
+      .topbar { padding: 20px; }
+      .edition { font-size: 8px; }
+      .title-block { top: auto; bottom: 108px; left: 22px; width: 160px; transform: none; }
+      h1 { font-size: 35px; }
+      .title-block p { font-size: 11px; }
+      .specimen { right: 20px; top: 110px; width: 126px; transform: none; }
+      .footer-note { display: none; }
+      .controls { bottom: 18px; gap: 12px; }
+      .control-label span { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-label="A small armored creature running in place with a sword"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">PR</div>
+      <div><div class="brand-name">Field Notes</div><div class="brand-sub">Procedural motion study</div></div>
+    </div>
+    <div class="edition">Creature study 004<br>Geometry / light / motion</div>
+  </header>
+  <section class="title-block">
+    <div class="eyebrow">A small hero, in motion</div>
+    <h1>Run<br>cycle.</h1>
+    <p>A little moss-born guard, built from shapes and set loose.</p>
+  </section>
+  <aside class="specimen" aria-label="Creature details">
+    <div class="spec-row"><span>Build</span><span>Procedural</span></div>
+    <div class="spec-row"><span>Rig</span><span>Live joints</span></div>
+    <div class="spec-row"><span>Weapon</span><span>Short sword</span></div>
+    <div class="spec-row"><span>Loop</span><span>∞</span></div>
+  </aside>
+  <div class="footer-note">No sprites / no texture sheets</div>
+  <div class="controls">
+    <button id="toggle" type="button" aria-label="Pause animation" title="Pause animation">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zm5 0h3v10H9z"/></svg>
+    </button>
+    <div class="control-label"><strong>Run pace</strong><span>Adjust the gait rhythm</span></div>
+    <input id="speed" type="range" min="0.45" max="1.7" value="1" step="0.01" aria-label="Run speed">
+    <output id="speedValue" for="speed">1.00×</output>
+  </div>
+  <div id="error" class="error" role="alert"></div>
+  <script>
+    (() => {
+      const canvas = document.querySelector('#scene');
+      const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+      const errorBox = document.querySelector('#error');
+      if (!gl) {
+        errorBox.textContent = 'WebGL is unavailable in this browser. Try a current desktop browser with hardware acceleration enabled.';
+        errorBox.style.display = 'block';
+        return;
+      }
+
+      const vertexSource = `
+        attribute vec3 aPosition;
+        attribute vec3 aNormal;
+        uniform mat4 uModel;
+        uniform mat4 uViewProjection;
+        uniform mat3 uNormalMatrix;
+        varying vec3 vNormal;
+        varying vec3 vWorldPosition;
+        void main() {
+          vec4 world = uModel * vec4(aPosition, 1.0);
+          vWorldPosition = world.xyz;
+          vNormal = normalize(uNormalMatrix * aNormal);
+          gl_Position = uViewProjection * world;
+        }
+      `;
+      const fragmentSource = `
+        precision mediump float;
+        uniform vec3 uColor;
+        uniform vec3 uLightDirection;
+        uniform float uAmbient;
+        varying vec3 vNormal;
+        varying vec3 vWorldPosition;
+        void main() {
+          float diffuse = max(dot(normalize(vNormal), normalize(uLightDirection)), 0.0);
+          float hemi = clamp(vNormal.y * 0.5 + 0.5, 0.0, 1.0);
+          float light = uAmbient + diffuse * 0.67 + hemi * 0.10;
+          vec3 color = uColor * light;
+          float rim = pow(1.0 - max(dot(normalize(vNormal), normalize(vec3(0.35, 0.55, 1.0))), 0.0), 3.0);
+          color += rim * vec3(0.035, 0.055, 0.04);
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `;
+
+      function compileShader(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+        return shader;
+      }
+      function makeProgram() {
+        const program = gl.createProgram();
+        gl.attachShader(program, compileShader(gl.VERTEX_SHADER, vertexSource));
+        gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, fragmentSource));
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+        return program;
+      }
+
+      let program;
+      try { program = makeProgram(); }
+      catch (error) {
+        errorBox.textContent = `The WebGL renderer could not start: ${error.message}`;
+        errorBox.style.display = 'block';
+        return;
+      }
+      gl.useProgram(program);
+      const attributes = {
+        position: gl.getAttribLocation(program, 'aPosition'),
+        normal: gl.getAttribLocation(program, 'aNormal')
+      };
+      const uniforms = {
+        model: gl.getUniformLocation(program, 'uModel'),
+        viewProjection: gl.getUniformLocation(program, 'uViewProjection'),
+        normal: gl.getUniformLocation(program, 'uNormalMatrix'),
+        color: gl.getUniformLocation(program, 'uColor'),
+        light: gl.getUniformLocation(program, 'uLightDirection'),
+        ambient: gl.getUniformLocation(program, 'uAmbient')
+      };
+
+      const meshes = {};
+      function uploadMesh(name, positions, normals, indices) {
+        const vertexBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions.concat(normals)), gl.STATIC_DRAW);
+        const indexBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+        meshes[name] = { vertexBuffer, indexBuffer, count: indices.length, vertexCount: positions.length / 3 };
+      }
+      function sphereMesh() {
+        const positions = [], normals = [], indices = [];
+        const rings = 20, segments = 28;
+        for (let ring = 0; ring <= rings; ring++) {
+          const v = ring / rings, phi = v * Math.PI;
+          for (let segment = 0; segment <= segments; segment++) {
+            const u = segment / segments, theta = u * Math.PI * 2;
+            const x = Math.sin(phi) * Math.cos(theta), y = Math.cos(phi), z = Math.sin(phi) * Math.sin(theta);
+            positions.push(x, y, z);
+            normals.push(x, y, z);
+          }
+        }
+        for (let ring = 0; ring < rings; ring++) for (let segment = 0; segment < segments; segment++) {
+          const a = ring * (segments + 1) + segment, b = a + segments + 1;
+          indices.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+        uploadMesh('sphere', positions, normals, indices);
+      }
+      function boxMesh() {
+        const positions = [], normals = [], indices = [];
+        const faces = [
+          [[0, 0, 1], [[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]],
+          [[0, 0,-1], [[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1]]],
+          [[1, 0, 0], [[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1]]],
+          [[-1,0, 0], [[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1]]],
+          [[0, 1, 0], [[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1]]],
+          [[0,-1, 0], [[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]]]
+        ];
+        for (const [normal, corners] of faces) {
+          const base = positions.length / 3;
+          for (const point of corners) { positions.push(...point); normals.push(...normal); }
+          indices.push(base, base+1, base+2, base, base+2, base+3);
+        }
+        uploadMesh('box', positions, normals, indices);
+      }
+      function cylinderMesh() {
+        const positions = [], normals = [], indices = [], sides = 24;
+        for (let i = 0; i <= sides; i++) {
+          const angle = i / sides * Math.PI * 2, x = Math.cos(angle), z = Math.sin(angle);
+          positions.push(x, -1, z, x, 1, z);
+          normals.push(x, 0, z, x, 0, z);
+        }
+        for (let i = 0; i < sides; i++) {
+          const a = i * 2;
+          indices.push(a, a+1, a+2, a+1, a+3, a+2);
+        }
+        const bottom = positions.length / 3;
+        positions.push(0,-1,0); normals.push(0,-1,0);
+        const top = positions.length / 3;
+        positions.push(0,1,0); normals.push(0,1,0);
+        for (let i = 0; i < sides; i++) {
+          const a = i * 2, b = ((i + 1) % sides) * 2;
+          indices.push(bottom, b, a, top, a+1, b+1);
+        }
+        uploadMesh('cylinder', positions, normals, indices);
+      }
+      function coneMesh() {
+        const positions = [], normals = [], indices = [], sides = 20;
+        for (let i = 0; i <= sides; i++) {
+          const angle = i / sides * Math.PI * 2, x = Math.cos(angle), z = Math.sin(angle);
+          const nx = x * 0.894, ny = 0.447, nz = z * 0.894;
+          positions.push(x, -1, z, 0, 1, 0);
+          normals.push(nx, ny, nz, nx, ny, nz);
+        }
+        for (let i = 0; i < sides; i++) indices.push(i*2, i*2+1, i*2+2, i*2+1, i*2+3, i*2+2);
+        uploadMesh('cone', positions, normals, indices);
+      }
+      sphereMesh(); boxMesh(); cylinderMesh(); coneMesh();
+
+      const I = () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+      function multiply(a, b) {
+        const out = new Float32Array(16);
+        for (let column = 0; column < 4; column++) for (let row = 0; row < 4; row++) {
+          out[column*4+row] = a[row]*b[column*4] + a[4+row]*b[column*4+1] + a[8+row]*b[column*4+2] + a[12+row]*b[column*4+3];
+        }
+        return out;
+      }
+      function translate(m, x, y, z) { const t = I(); t[12]=x; t[13]=y; t[14]=z; return multiply(m,t); }
+      function scale(m, x, y, z) { const s = I(); s[0]=x; s[5]=y; s[10]=z; return multiply(m,s); }
+      function rotateX(m, a) { const c=Math.cos(a), s=Math.sin(a), r=I(); r[5]=c; r[6]=s; r[9]=-s; r[10]=c; return multiply(m,r); }
+      function rotateY(m, a) { const c=Math.cos(a), s=Math.sin(a), r=I(); r[0]=c; r[2]=-s; r[8]=s; r[10]=c; return multiply(m,r); }
+      function rotateZ(m, a) { const c=Math.cos(a), s=Math.sin(a), r=I(); r[0]=c; r[1]=s; r[4]=-s; r[5]=c; return multiply(m,r); }
+      function perspective(fov, aspect, near, far) {
+        const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far), out = new Float32Array(16);
+        out[0]=f/aspect; out[5]=f; out[10]=(far+near)*nf; out[11]=-1; out[14]=2*far*near*nf;
+        return out;
+      }
+      function lookAt(eye, center, up) {
+        let zx=eye[0]-center[0], zy=eye[1]-center[1], zz=eye[2]-center[2];
+        let length=Math.hypot(zx,zy,zz); zx/=length; zy/=length; zz/=length;
+        let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+        length=Math.hypot(xx,xy,xz); xx/=length; xy/=length; xz/=length;
+        const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+        return new Float32Array([xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0, -(xx*eye[0]+xy*eye[1]+xz*eye[2]), -(yx*eye[0]+yy*eye[1]+yz*eye[2]), -(zx*eye[0]+zy*eye[1]+zz*eye[2]),1]);
+      }
+      function normalMatrix(m) {
+        const a=m[0],b=m[1],c=m[2],d=m[4],e=m[5],f=m[6],g=m[8],h=m[9],i=m[10];
+        const A=e*i-f*h, B=f*g-d*i, C=d*h-e*g, determinant=a*A+b*B+c*C || 1;
+        return new Float32Array([A/determinant,(c*h-b*i)/determinant,(b*f-c*e)/determinant, B/determinant,(a*i-c*g)/determinant,(c*d-a*f)/determinant, C/determinant,(b*g-a*h)/determinant,(a*e-b*d)/determinant]);
+      }
+      function transformPoint(m, x, y, z) {
+        return [m[0]*x+m[4]*y+m[8]*z+m[12], m[1]*x+m[5]*y+m[9]*z+m[13], m[2]*x+m[6]*y+m[10]*z+m[14]];
+      }
+      function draw(meshName, matrix, color, ambient=0.26) {
+        const mesh=meshes[meshName];
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer);
+        gl.enableVertexAttribArray(attributes.position); gl.enableVertexAttribArray(attributes.normal);
+        gl.vertexAttribPointer(attributes.position, 3, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribPointer(attributes.normal, 3, gl.FLOAT, false, 0, mesh.vertexCount*3*4);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
+        gl.uniformMatrix4fv(uniforms.model, false, matrix);
+        gl.uniformMatrix3fv(uniforms.normal, false, normalMatrix(matrix));
+        gl.uniform3fv(uniforms.color, color);
+        gl.uniform1f(uniforms.ambient, ambient);
+        gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+      }
+      function oval(matrix, position, dimensions, color, rotation) {
+        let model=translate(matrix, ...position);
+        if (rotation) model=rotateZ(model, rotation);
+        draw('sphere', scale(model, ...dimensions), color);
+      }
+      function block(matrix, position, dimensions, color, rotation=0) {
+        let model=translate(matrix, ...position);
+        model=rotateY(model, rotation);
+        draw('box', scale(model, ...dimensions), color);
+      }
+      function segment(matrix, start, end, radius, color) {
+        const dx=end[0]-start[0], dy=end[1]-start[1], dz=end[2]-start[2];
+        const length=Math.hypot(dx,dy,dz), center=[(start[0]+end[0])/2,(start[1]+end[1])/2,(start[2]+end[2])/2];
+        const angle=Math.atan2(dx,dy);
+        const model=translate(matrix, ...center);
+        const rotated=rotateZ(model, -angle);
+        oval(rotated, [0,0,0], [radius,length/2+radius*0.36,radius], color);
+      }
+
+      const colors = {
+        body: [0.39,0.50,0.31], bodyLight: [0.53,0.63,0.41], belly: [0.70,0.70,0.48],
+        dark: [0.19,0.25,0.20], leather: [0.36,0.23,0.15], leatherLight: [0.54,0.36,0.22],
+        metal: [0.72,0.78,0.72], metalLight: [0.90,0.89,0.72], gold: [0.86,0.59,0.23],
+        eye: [0.92,0.45,0.22], black: [0.10,0.13,0.11], ground: [0.77,0.78,0.68], shadow: [0.36,0.42,0.32]
+      };
+
+      function drawCritter(time) {
+        const phase=time*8.6, swing=Math.sin(phase), opposite=Math.sin(phase+Math.PI);
+        const bounce=Math.abs(Math.sin(phase))*0.075;
+        const root=translate(I(), 0, bounce, 0);
+        const body=translate(root, 0, 1.15, 0);
+        oval(body, [0,0,0], [0.43,0.57,0.31], colors.body);
+        oval(body, [0,0.04,0.27], [0.29,0.39,0.105], colors.belly);
+        oval(body, [0,0.52,0], [0.18,0.13,0.19], colors.dark);
+
+        const head=translate(body, 0, 0.62, 0.035);
+        oval(head, [0,0.18,0], [0.48,0.43,0.40], colors.bodyLight);
+        oval(head, [0,0.00,0.31], [0.31,0.19,0.17], colors.body);
+        oval(head, [0,0.17,0.39], [0.20,0.11,0.085], colors.belly);
+        oval(head, [-0.20,0.12,0.353], [0.047,0.062,0.03], colors.black);
+        oval(head, [0.20,0.12,0.353], [0.047,0.062,0.03], colors.black);
+        oval(head, [-0.22,0.13,0.38], [0.014,0.019,0.012], colors.metalLight);
+        oval(head, [0.18,0.13,0.38], [0.014,0.019,0.012], colors.metalLight);
+        oval(head, [-0.46,0.12,0], [0.13,0.16,0.15], colors.body);
+        oval(head, [0.46,0.12,0], [0.13,0.16,0.15], colors.body);
+        let hornLeft=translate(head, -0.29,0.49,-0.01); hornLeft=rotateZ(hornLeft, 0.25);
+        draw('cone', scale(hornLeft,0.11,0.22,0.11), colors.dark);
+        let hornRight=translate(head, 0.29,0.49,-0.01); hornRight=rotateZ(hornRight, -0.25);
+        draw('cone', scale(hornRight,0.11,0.22,0.11), colors.dark);
+        block(head, [0,0.47,0], [0.35,0.08,0.31], colors.leather, 0);
+        oval(head, [0,0.48,0.30], [0.11,0.06,0.035], colors.gold);
+
+        const hipY=0.73;
+        function leg(side, gait) {
+          const hip=translate(body, side*0.22, -hipY, 0);
+          const hipAngle=gait*0.66;
+          const thigh=rotateX(hip, hipAngle);
+          segment(thigh, [0,0,0], [0,-0.39,0], 0.16, colors.body);
+          oval(thigh,[0,-0.17,0],[0.18,0.22,0.18],colors.leather);
+          const knee=translate(thigh,0,-0.39,0);
+          const shin=rotateX(knee,-0.13-Math.max(0,-gait)*0.45);
+          segment(shin,[0,0,0],[0,-0.38,0],0.105,colors.leatherLight);
+          oval(shin,[0,-0.17,0],[0.12,0.20,0.12],colors.leatherLight);
+          const foot=translate(shin,0,-0.4,0.075);
+          oval(foot,[0,-0.015,0.05],[0.17,0.11,0.25],colors.dark);
+          block(foot,[0,-0.075,0.07],[0.17,0.045,0.16],colors.gold,0);
+        }
+        leg(-1,swing); leg(1,opposite);
+
+        function arm(side, gait, swordHand=false) {
+          const shoulder=translate(body, side*0.43,0.31,0);
+          const angle=(swordHand ? -0.48 : 0.55) + gait*0.58;
+          const upper=rotateX(shoulder, angle);
+          oval(upper,[0,0,0],[0.19,0.19,0.19],colors.bodyLight);
+          segment(upper,[0,0,0],[0,-0.35,0],0.115,colors.body);
+          block(upper,[0,-0.20,0.09],[0.13,0.13,0.08],colors.leather,0);
+          const elbow=translate(upper,0,-0.35,0);
+          const forearm=rotateX(elbow, swordHand ? -0.35 : -0.2);
+          segment(forearm,[0,0,0],[0,-0.33,0],0.095,colors.bodyLight);
+          oval(forearm,[0,-0.33,0],[0.12,0.13,0.12],colors.body);
+          block(forearm,[0,-0.18,0.055],[0.105,0.105,0.06],colors.leather,0);
+          if (swordHand) {
+            const hand=translate(forearm,0,-0.39,0.03);
+            oval(hand,[0,0,0],[0.12,0.13,0.12],colors.body);
+            let sword=translate(hand,0,-0.01,0.10);
+            sword=rotateX(sword,-0.25);
+            const grip=translate(sword,0,0.07,0);
+            draw('cylinder',scale(grip,0.045,0.15,0.045),colors.leather);
+            const guard=translate(sword,0,0.22,0);
+            draw('cylinder',scale(rotateZ(guard,Math.PI/2),0.035,0.25,0.035),colors.gold);
+            const blade=translate(sword,0,0.53,0);
+            draw('box',scale(blade,0.075,0.34,0.028),colors.metal);
+            const tip=translate(sword,0,0.91,0);
+            draw('cone',scale(tip,0.075,0.16,0.028),colors.metalLight);
+          }
+        }
+        arm(-1,opposite,false); arm(1,swing,true);
+
+        oval(body,[0,-0.41,-0.27],[0.13,0.23,0.16],colors.body);
+        oval(body,[0,-0.47,-0.39],[0.17,0.16,0.15],colors.bodyLight);
+      }
+
+      const view=lookAt([4.3,3.1,6.6],[0,1.25,0],[0,1,0]);
+      let projection;
+      function resize() {
+        const ratio=Math.min(window.devicePixelRatio || 1, 2);
+        const width=Math.floor(canvas.clientWidth*ratio), height=Math.floor(canvas.clientHeight*ratio);
+        if (canvas.width!==width || canvas.height!==height) { canvas.width=width; canvas.height=height; }
+        gl.viewport(0,0,canvas.width,canvas.height);
+        projection=perspective(Math.PI/4.5,canvas.width/canvas.height,0.1,40);
+      }
+      window.addEventListener('resize',resize); resize();
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.CULL_FACE);
+      gl.clearColor(0.941,0.933,0.890,1);
+      gl.uniform3fv(uniforms.light,new Float32Array([-0.45,0.85,0.65]));
+      gl.uniformMatrix4fv(uniforms.viewProjection,false,multiply(projection,view));
+
+      let paused=false, speed=1, previous=0, elapsed=0;
+      const speedInput=document.querySelector('#speed'), speedValue=document.querySelector('#speedValue');
+      const toggle=document.querySelector('#toggle');
+      speedInput.addEventListener('input',()=>{ speed=Number(speedInput.value); speedValue.value=`${speed.toFixed(2)}×`; });
+      toggle.addEventListener('click',()=>{
+        paused=!paused;
+        toggle.setAttribute('aria-label',paused?'Resume animation':'Pause animation');
+        toggle.title=paused?'Resume animation':'Pause animation';
+        toggle.innerHTML=paused
+          ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6l8-4.8z"/></svg>'
+          : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zm5 0h3v10H9z"/></svg>';
+        previous=0;
+      });
+      function frame(now) {
+        resize();
+        const delta=previous ? Math.min((now-previous)/1000,0.05) : 0;
+        previous=now;
+        if (!paused) elapsed+=delta*speed;
+        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        gl.uniformMatrix4fv(uniforms.viewProjection,false,multiply(projection,view));
+
+        const ground=translate(I(),0,-0.17,0);
+        draw('box',scale(ground,4.2,0.16,4.2),colors.ground,0.4);
+        const shadow=translate(I(),0,0.005,0);
+        draw('sphere',scale(shadow,1.25,0.012,0.64),colors.shadow,0.85);
+        drawCritter(elapsed);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
