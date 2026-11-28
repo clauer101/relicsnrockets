@@ -18,6 +18,8 @@ certs/
 .admin-token-*
 data/dev
 data/backups
+data/backups/prod.tgz
+data/backups/prod copy.tgz
 data/prod/states
 data/prod/replays
 data/prod/admin_token
