@@ -9,6 +9,10 @@ import { HexGrid, registerTileType } from '../lib/hex_grid.js';
 import { hexKey } from '../lib/hex.js';
 import { rest } from '../rest.js';
 import { buildBattleSummaryHtml } from '../lib/battle_summary_html.js';
+import { ReplayClock } from '../lib/replay_clock.js';
+import { fetchReplay } from '../lib/replay_fetch.js';
+import { formatBattleClock, replayWaveText } from '../lib/battle_time.js';
+import { fmtBytes } from '../lib/format.js';
 
 /** @type {import('../state.js').StateStore} */
 let st;
@@ -19,14 +23,8 @@ let container;
 let grid = null;
 
 // ── Playback state ──────────────────────────────────────────
-let _events = [];
-let _eventIdx = 0;
-let _startTime = 0; // performance.now() when playback started
-let _pausedAt = 0; // elapsed ms when paused
-let _speed = 1;
-let _playing = false;
+let _clock = new ReplayClock();
 let _finished = false;
-let _totalMs = 0;
 let _bid = null;
 let _rafId = null;
 let _resizeHandler = null;
@@ -135,18 +133,8 @@ function init(el, _api, _state) {
   playBtn.style.cursor = 'not-allowed';
   playBtn.addEventListener('click', _togglePlay);
   container.querySelector('#replay-speed').addEventListener('change', (e) => {
-    const newSpeed = parseFloat(e.target.value) || 1;
-    if (_playing) {
-      // Capture current game-time position, then re-anchor _startTime so
-      // elapsed stays continuous from this moment at the new speed.
-      const current = _elapsedMs();
-      _speed = newSpeed;
-      _startTime = performance.now() - current / _speed;
-    } else {
-      // Paused: _pausedAt already holds the correct position; just update speed.
-      _speed = newSpeed;
-    }
-    if (grid) grid.setPlaybackSpeed(_speed);
+    _clock.setSpeed(parseFloat(e.target.value) || 1, performance.now());
+    if (grid) grid.setPlaybackSpeed(_clock.speed);
   });
   container.querySelector('#replay-summary-close').addEventListener('click', () => {
     container.querySelector('#replay-summary').style.display = 'none';
@@ -192,20 +180,15 @@ async function enter() {
 
   // Fetch replay data with progress tracking
   try {
-    const data = await _fetchWithProgress(`/api/replays/${_bid}`, container);
+    const data = await _fetchWithProgress(_bid, container);
     if (!data || !data.events || data.events.length === 0) {
       _setStatus('Replay not found or empty');
       return;
     }
-    _events = data.events;
-    _totalMs = _events[_events.length - 1].t || 0;
+    _clock = new ReplayClock(data.events);
 
     // Immediately dispatch all t=0 events (battle_setup) so the map renders right away
-    while (_eventIdx < _events.length && _events[_eventIdx].t <= 0) {
-      _dispatchEvent(_events[_eventIdx]);
-      _eventIdx++;
-    }
-    _pausedAt = 0;
+    for (const evt of _clock.due(performance.now())) _dispatchEvent(evt);
 
     _setStatus('Ready — press Play');
     _updateTimeDisplay(0);
@@ -314,13 +297,8 @@ function _registerStructureTileTypes() {
 
 function _reset() {
   _stopPlayback();
-  _events = [];
-  _eventIdx = 0;
-  _pausedAt = 0;
-  _playing = false;
+  _clock = new ReplayClock();
   _finished = false;
-  _totalMs = 0;
-  _speed = 1;
   _defenderName = '';
   _defenderUid = null;
   const sel = container.querySelector('#replay-speed');
@@ -333,17 +311,12 @@ function _reset() {
 function _togglePlay() {
   if (_finished) {
     // Restart
-    _eventIdx = 0;
-    _pausedAt = 0;
+    _clock.rewind();
     _finished = false;
     if (grid) grid.clearBattle();
     // Dispatch t=0 events (battle_setup) immediately
-    while (_eventIdx < _events.length && _events[_eventIdx].t <= 0) {
-      _dispatchEvent(_events[_eventIdx]);
-      _eventIdx++;
-    }
-    _playing = true;
-    _startTime = performance.now();
+    for (const evt of _clock.due(performance.now())) _dispatchEvent(evt);
+    _clock.play(performance.now());
     container.querySelector('#replay-play').textContent = '⏸ Pause';
     container.querySelector('#replay-summary').style.display = 'none';
     _setStatus('⚔ Playing…');
@@ -351,10 +324,9 @@ function _togglePlay() {
     return;
   }
 
-  if (_playing) {
+  if (_clock.playing) {
     // Pause
-    _pausedAt = _elapsedMs();
-    _playing = false;
+    _clock.pause(performance.now());
     if (_rafId) {
       cancelAnimationFrame(_rafId);
       _rafId = null;
@@ -363,8 +335,7 @@ function _togglePlay() {
     _setStatus('⏸ Paused');
   } else {
     // Play / Resume
-    _playing = true;
-    _startTime = performance.now() - _pausedAt / _speed;
+    _clock.play(performance.now());
     container.querySelector('#replay-play').textContent = '⏸ Pause';
     _setStatus('⚔ Playing…');
     _tick();
@@ -372,33 +343,25 @@ function _togglePlay() {
 }
 
 function _stopPlayback() {
-  _playing = false;
+  _clock.pause(performance.now());
   if (_rafId) {
     cancelAnimationFrame(_rafId);
     _rafId = null;
   }
 }
 
-function _elapsedMs() {
-  if (!_playing) return _pausedAt;
-  return (performance.now() - _startTime) * _speed;
-}
-
 function _tick() {
-  if (!_playing) return;
+  if (!_clock.playing) return;
 
-  const elapsed = _elapsedMs();
-  _updateTimeDisplay(elapsed);
+  const now = performance.now();
+  _updateTimeDisplay(_clock.elapsed(now));
 
   // Dispatch all events up to current elapsed time
-  while (_eventIdx < _events.length && _events[_eventIdx].t <= elapsed) {
-    _dispatchEvent(_events[_eventIdx]);
-    _eventIdx++;
-  }
+  for (const evt of _clock.due(now)) _dispatchEvent(evt);
 
   // Check if finished
-  if (_eventIdx >= _events.length) {
-    _playing = false;
+  if (_clock.finished) {
+    _clock.pause(now);
     _finished = true;
     container.querySelector('#replay-play').textContent = '↻ Replay';
     _setStatus('✓ Replay complete');
@@ -551,12 +514,7 @@ function _onUpdate(msg) {
 
   const nextWaveEl = container.querySelector('#replay-next-wave');
   if (nextWaveEl) {
-    const wi = msg.wave_info;
-    if (wi) {
-      nextWaveEl.textContent = `(${wi.wave_index}/${wi.total_waves}) ${wi.critter_count}× ${wi.critter_name}`;
-    } else {
-      nextWaveEl.textContent = 'All waves done';
-    }
+    nextWaveEl.textContent = replayWaveText(msg.wave_info);
   }
 
   grid._dirty = true;
@@ -643,117 +601,46 @@ function _setStatus(text) {
 
 function _updateTimeDisplay(elapsedMs) {
   const el = container.querySelector('#replay-elapsed');
-  if (el) el.textContent = `${_fmtTime(elapsedMs)} / ${_fmtTime(_totalMs)}`;
-}
-
-function _fmtTime(ms) {
-  const totalSec = Math.floor(Math.abs(ms) / 1000);
-  const min = Math.floor(totalSec / 60);
-  const sec = totalSec % 60;
-  return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  if (el) el.textContent = `${formatBattleClock(elapsedMs)} / ${formatBattleClock(_clock.totalMs)}`;
 }
 
 // ── Fetch with progress ─────────────────────────────────────
 
-async function _fetchWithProgress(url, scope) {
+async function _fetchWithProgress(key, scope) {
   const wrap = scope.querySelector('#replay-progress-wrap');
   const bar = scope.querySelector('#replay-progress-bar');
   const lbl = scope.querySelector('#replay-progress-label');
-
   if (wrap) wrap.style.display = '';
-
-  const headers = {};
-  const token = localStorage.getItem('e3_jwt_token');
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-
-  const fullUrl = rest.baseUrl ? `${rest.baseUrl}${url}` : url;
-  const response = await fetch(fullUrl, { headers });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-  const total = parseInt(response.headers.get('Content-Length') || '0', 10);
-  const isGzip = (response.headers.get('Content-Type') || '').includes('gzip');
-
-  // Track compressed bytes from the raw body stream for accurate progress
-  const rawReader = response.body.getReader();
-  const compressedChunks = [];
-  let received = 0;
 
   // Indeterminate animation when Content-Length is unknown
   let indeterminateId = null;
-  if (!total && bar) {
-    let pos = 0;
-    indeterminateId = setInterval(() => {
-      pos = (pos + 2) % 100;
-      bar.style.width = '20%';
-      bar.style.marginLeft = pos + '%';
-    }, 30);
-  }
-
-  while (true) {
-    const { done, value } = await rawReader.read();
-    if (done) break;
-    compressedChunks.push(value);
-    received += value.length;
-    if (total && bar) {
-      const pct = Math.min(100, Math.round((received / total) * 100));
-      bar.style.width = pct + '%';
-      if (lbl) lbl.textContent = `${_fmtBytes(received)} / ${_fmtBytes(total)}`;
-    } else if (lbl) {
-      lbl.textContent = _fmtBytes(received);
+  try {
+    return await fetchReplay(key, {
+      onProgress: (received, total) => {
+        if (total && bar) {
+          bar.style.width = Math.min(100, Math.round((received / total) * 100)) + '%';
+          if (lbl) lbl.textContent = `${fmtBytes(received)} / ${fmtBytes(total)}`;
+          return;
+        }
+        if (lbl) lbl.textContent = fmtBytes(received);
+        if (!indeterminateId && bar) {
+          let pos = 0;
+          indeterminateId = setInterval(() => {
+            pos = (pos + 2) % 100;
+            bar.style.width = '20%';
+            bar.style.marginLeft = pos + '%';
+          }, 30);
+        }
+      },
+    });
+  } finally {
+    if (indeterminateId) {
+      clearInterval(indeterminateId);
+      bar.style.marginLeft = '0';
     }
+    if (bar) bar.style.width = '100%';
+    if (wrap) wrap.style.display = 'none';
   }
-
-  if (indeterminateId) {
-    clearInterval(indeterminateId);
-    bar.style.marginLeft = '0';
-  }
-  if (bar) bar.style.width = '100%';
-  if (wrap) wrap.style.display = 'none';
-
-  // Reassemble compressed bytes
-  const compressed = new Uint8Array(received);
-  let offset = 0;
-  for (const chunk of compressedChunks) {
-    compressed.set(chunk, offset);
-    offset += chunk.length;
-  }
-
-  // Decompress if needed, then parse JSON
-  let jsonBytes;
-  if (isGzip && typeof DecompressionStream !== 'undefined') {
-    const ds = new DecompressionStream('gzip');
-    const writer = ds.writable.getWriter();
-    const outChunks = [];
-    const outReader = ds.readable.getReader();
-    const pump = async () => {
-      while (true) {
-        const { done, value } = await outReader.read();
-        if (done) break;
-        outChunks.push(value);
-      }
-    };
-    const pumpPromise = pump();
-    await writer.write(compressed);
-    await writer.close();
-    await pumpPromise;
-    let total2 = 0;
-    for (const c of outChunks) total2 += c.length;
-    jsonBytes = new Uint8Array(total2);
-    let off2 = 0;
-    for (const c of outChunks) {
-      jsonBytes.set(c, off2);
-      off2 += c.length;
-    }
-  } else {
-    jsonBytes = compressed;
-  }
-  return JSON.parse(new TextDecoder().decode(jsonBytes));
-}
-
-function _fmtBytes(n) {
-  if (n < 1024) return n + ' B';
-  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
-  return (n / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
 // ── Export ──────────────────────────────────────────────────

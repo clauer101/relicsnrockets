@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/optimize-assets.mjs --write && node scripts/build-api-page.mjs && node scripts/build-devlog-page.mjs && node scripts/build-fairplay-page.mjs && node scripts/gen-openapi.mjs && vite build",
+    "build": "node scripts/optimize-assets.mjs --write && node scripts/build-api-page.mjs && node scripts/build-devlog-page.mjs && node scripts/build-fairplay-page.mjs && node scripts/gen-openapi.mjs && node scripts/validate-models.mjs && vite build && node scripts/check-bundle.mjs",
+    "models:validate": "node scripts/validate-models.mjs",
+    "test:unit": "for f in tests/*.test.js; do node \"$f\" || exit 1; done",
     "build:api": "node scripts/build-api-page.mjs",
     "build:devlog": "node scripts/build-devlog-page.mjs",
     "build:fairplay": "node scripts/build-fairplay-page.mjs",
@@ -28,5 +30,8 @@
     "prettier": "^3.8.3",
     "sharp": "^0.34.5",
     "vite": "^6.3.5"
+  },
+  "dependencies": {
+    "three": "0.170.0"
   }
 }

@@ -249,6 +249,11 @@ WEB_DIR = Path(__file__).parent.resolve()
 _BUILD_MODE = os.environ.get("BUILD_MODE", "dev")
 _SERVE_DIR = WEB_DIR / "dist" if _BUILD_MODE == "production" else WEB_DIR
 
+# Which app `/` serves. "world" = new 3D app at `/`, classic app at `/classic`
+# (dev only, see tasks/3D_MAP_MIGRATION.md). Default "classic": `/` is the classic
+# app and the 3D app is not reachable at all.
+_APP_SHELL = os.environ.get("APP_SHELL", "classic")
+
 # Global flag for cache control (set by main() before app starts)
 NO_CACHE = False
 
@@ -2054,12 +2059,39 @@ async def delete_bot(name: str) -> JSONResponse:
     return JSONResponse({"ok": True, "name": name})
 
 
-@app.get("/", response_class=HTMLResponse, include_in_schema=False)
-async def serve_index():
-    """Serve index.html with env-driven site_url substituted in SEO meta tags."""
+def _classic_index() -> HTMLResponse:
+    """Classic index.html with env-driven site_url substituted in SEO meta tags."""
     html = (_SERVE_DIR / "index.html").read_text(encoding="utf-8")
     html = html.replace("https://relicsnrockets.io", _SITE_URL)
     return HTMLResponse(html)
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+async def serve_index():
+    """Serve the app selected by APP_SHELL (classic by default)."""
+    if _APP_SHELL == "world":
+        return HTMLResponse((_SERVE_DIR / "world.html").read_text(encoding="utf-8"))
+    return _classic_index()
+
+
+@app.get("/classic", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/classic/", response_class=HTMLResponse, include_in_schema=False)
+async def serve_classic():
+    """Classic app under /classic while the 3D app owns `/` (APP_SHELL=world only)."""
+    if _APP_SHELL != "world":
+        return HTMLResponse("Not Found", status_code=404)
+    return _classic_index()
+
+
+@app.get("/world.html", include_in_schema=False)
+async def guard_world_html():
+    """The 3D app is only reachable via `/` with APP_SHELL=world — never directly.
+
+    Registered before the static mount, which would otherwise serve dist/world.html.
+    """
+    if _APP_SHELL != "world":
+        return HTMLResponse("Not Found", status_code=404)
+    return RedirectResponse("/", status_code=302)
 
 
 @app.get("/api-docs", include_in_schema=False)

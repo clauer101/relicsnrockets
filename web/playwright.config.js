@@ -51,6 +51,17 @@ export default defineConfig({
     {
       name: 'firefox',
       use: { ...devices['Desktop Firefox'] },
+      // Headless Firefox has no WebGL context — 3D app tests run in Chromium below.
+      testIgnore: '**/world*.spec.js',
+    },
+    {
+      // 3D app (world.html): software WebGL via SwiftShader.
+      name: 'chromium-webgl',
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+      },
+      testMatch: '**/world*.spec.js',
     },
   ],
 

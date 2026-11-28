@@ -34,6 +34,7 @@ SLAVE:
   spawn_on_death: null
   scale: 0.8
   animation: assets/sprites/critters/slave
+  model: "assets/3d/critters/slave.glb"
   requirements: [BASE_CAMP, HUNTING]
 
 CLUBMAN:
@@ -54,6 +55,7 @@ CLUBMAN:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/clubman
+  model: "assets/3d/critters/clubman.glb"
   requirements: [HUNTING]
 
 SCOUT:
@@ -74,6 +76,7 @@ SCOUT:
   spawn_on_death: null
   scale: 1.8
   animation: assets/sprites/critters/scout
+  model: "assets/3d/critters/scout.glb"
   requirements: [HUNTING]
 
 # ============================================================
@@ -98,6 +101,7 @@ WARRIOR:
   spawn_on_death: null
   scale: 0.9
   animation: assets/sprites/critters/warrior
+  model: "assets/3d/critters/warrior.glb"
   requirements: [WARFARE]
 
 CART:
@@ -119,6 +123,7 @@ CART:
   scale: 2.0
   sprite_y_offset: -0.19
   animation: assets/sprites/critters/cart
+  model: "assets/3d/critters/cart.glb"
   requirements: [DOMESTICATION, POTTERY]
 
 # ============================================================
@@ -143,6 +148,7 @@ BOWMAN:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/bowman
+  model: "assets/3d/critters/bowman.glb"
   requirements: [CRAFTSMANSHIP, COPPER_BRONZE]
 
 SWORDMAN:
@@ -163,6 +169,7 @@ SWORDMAN:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/swordman
+  model: "assets/3d/critters/swordman.glb"
   requirements: [COPPER_BRONZE]
 
 CHARIOT:
@@ -184,6 +191,7 @@ CHARIOT:
   scale: 2.0
   sprite_y_offset: -0.19
   animation: assets/sprites/critters/chariot
+  model: "assets/3d/critters/chariot.glb"
   requirements: [HORSEBACK_RIDING, COPPER_BRONZE]
 
 # ============================================================
@@ -208,6 +216,7 @@ PIKENEER:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/pikeneer
+  model: "assets/3d/critters/pikeneer.glb"
   requirements: [COPPER_BRONZE, DRILL, IRON]
 
 HORSEMAN_SLOW:
@@ -228,6 +237,7 @@ HORSEMAN_SLOW:
   spawn_on_death: null
   scale: 1.8
   animation: assets/sprites/critters/horseman_slow
+  model: "assets/3d/critters/horseman_slow.glb"
   requirements: [HORSEBACK_RIDING, LAWS]
 
 HORSEMAN_FAST:
@@ -248,6 +258,7 @@ HORSEMAN_FAST:
   spawn_on_death: null
   scale: 1.8
   animation: assets/sprites/critters/horseman_fast
+  model: "assets/3d/critters/horseman_fast.glb"
   requirements: [HORSEBACK_RIDING, LAWS]
 
 LEGIONARY:
@@ -268,6 +279,7 @@ LEGIONARY:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/legionary
+  model: "assets/3d/critters/legionary.glb"
   requirements: [MECHANICS]
 
 LARGE_CART:
@@ -289,6 +301,7 @@ LARGE_CART:
   scale: 2.0
   sprite_y_offset: -0.19
   animation: assets/sprites/critters/large_cart
+  model: "assets/3d/critters/large_cart.glb"
   requirements: [IRON]
 
 THE_SWORDMASTER:
@@ -309,6 +322,7 @@ THE_SWORDMASTER:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/the_swordmaster
+  model: "assets/3d/critters/the_swordmaster.glb"
   requirements: [IRON]
 
 # ============================================================
@@ -333,6 +347,7 @@ CRUSADER:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/crusader
+  model: "assets/3d/critters/crusader.glb"
   requirements: [HOLY_ORDERS]
 
 KNIGHT:
@@ -353,6 +368,7 @@ KNIGHT:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/knight
+  model: "assets/3d/critters/knight.glb"
   requirements: [FEUDALISM, COMMAND_CHAIN]
 
 SAMURAI:
@@ -373,6 +389,7 @@ SAMURAI:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/samurai
+  model: "assets/3d/critters/samurai.glb"
   requirements: [TACTICS]
 
 SIEGE_RAM:
@@ -394,6 +411,7 @@ SIEGE_RAM:
   scale: 2.0
   sprite_y_offset: -0.19
   animation: assets/sprites/critters/siege_ram
+  model: "assets/3d/critters/siege_ram.glb"
   requirements: [SIEGE_DEFENSE]
 
 CONDOTTERI:
@@ -414,6 +432,7 @@ CONDOTTERI:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/condotteri
+  model: "assets/3d/critters/condotteri.glb"
   requirements: [STEEL, FANATISM]
 
 HANDGUNNER:
@@ -434,6 +453,7 @@ HANDGUNNER:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/handgunner
+  model: "assets/3d/critters/handgunner.glb"
   requirements: [COMMAND_CHAIN, GUNPOWDER]
 
 # ============================================================
@@ -458,6 +478,7 @@ THE_KING:
   spawn_on_death: null
   scale: 1.2
   animation: assets/sprites/critters/the_king
+  model: "assets/3d/critters/the_king.glb"
   requirements: [CONSTITUTION]
 
 NINJA:
@@ -478,6 +499,7 @@ NINJA:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/ninja
+  model: "assets/3d/critters/ninja.glb"
   requirements: [STEALTH_SECRECY]
 
 MUSKETEER:
@@ -498,6 +520,7 @@ MUSKETEER:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/musketeer
+  model: "assets/3d/critters/musketeer.glb"
   requirements: [CONSTITUTION]
 
 DRAGOONER:
@@ -518,6 +541,7 @@ DRAGOONER:
   spawn_on_death: null
   scale: 1.9
   animation: assets/sprites/critters/dragooner
+  model: "assets/3d/critters/dragooner.glb"
   requirements: [STRATEGIC_WARFARE]
 
 CARGO:
@@ -563,6 +587,7 @@ SOLDIER:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/soldier
+  model: "assets/3d/critters/soldier.glb"
   requirements: [CONSTITUTION, BALLISTICS]
 
 MOTORBIKE:
@@ -584,6 +609,7 @@ MOTORBIKE:
   scale: 2.4
   sprite_y_offset: -0.15
   animation: assets/sprites/critters/motorbike
+  model: "assets/3d/critters/motorbike.glb"
   requirements: [COMBUSTION_ENGINE]
 
 SMALL_TANK:
@@ -605,6 +631,7 @@ SMALL_TANK:
   scale: 2.5
   sprite_y_offset: -0.15
   animation: assets/sprites/critters/small_tank
+  model: "assets/3d/critters/small_tank.glb"
   requirements: [COMBUSTION_ENGINE]
 
 TRANSPORTER:
@@ -626,6 +653,7 @@ TRANSPORTER:
   scale: 2.5
   sprite_y_offset: -0.15
   animation: assets/sprites/critters/transporter
+  model: "assets/3d/critters/transporter.glb"
   requirements: [COMBUSTION_ENGINE]
 
 # ============================================================
@@ -651,6 +679,7 @@ SIEGE_TANK:
   scale: 3.0
   sprite_y_offset: -0.12
   animation: assets/sprites/critters/siege_tank
+  model: "assets/3d/critters/siege_tank.glb"
   requirements: [KNO_ARMOUR, COMPUTER_TECHNOLOGY]
 
 SPECOPS:
@@ -671,6 +700,7 @@ SPECOPS:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/specops
+  model: "assets/3d/critters/specops.glb"
   requirements: [SPECIAL_FORCES]
 
 HELI:
@@ -691,6 +721,7 @@ HELI:
   spawn_on_death: {SOLDIER: 2}
   scale: 2.0
   animation: assets/sprites/critters/heli
+  model: "assets/3d/critters/heli.glb"
   requirements: [AVIATION]
 
 THE_GENERAL:
@@ -711,6 +742,7 @@ THE_GENERAL:
   spawn_on_death: null
   scale: 1.0
   animation: assets/sprites/critters/the_general
+  model: "assets/3d/critters/the_general.glb"
   requirements: [MILITARY_SERVICE]
 
 # ============================================================
@@ -736,6 +768,7 @@ DRONE:
   spawn_on_death: {}
   scale: 1.4
   animation: assets/sprites/critters/drone
+  model: "assets/3d/critters/drone.glb"
   requirements: [FIBER_COMPOSITE]
 
 MECH_WARRIOR:
@@ -757,5 +790,6 @@ MECH_WARRIOR:
   scale: 2.0
   sprite_y_offset: -0.12
   animation: assets/sprites/critters/mech_warrior2
+  model: "assets/3d/critters/mech_warrior.glb"
   requirements: [MECH_WARRIOR_LAB, BIONICS]
 

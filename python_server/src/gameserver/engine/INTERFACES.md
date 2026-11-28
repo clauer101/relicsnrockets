@@ -16,7 +16,8 @@ engine/
 ├── ai_service.py       → upgrade_provider
 ├── statistics.py       → (keine Service-Abhängigkeiten)
 ├── upgrade_provider.py → (keine Service-Abhängigkeiten)
-└── hex_pathfinding.py  → (nur models/hex)
+├── hex_pathfinding.py  → (nur models/hex)
+└── structure_stats.py  → (pure functions: tower upgrade multipliers, effective stats, sell refund rate)
 ```
 
 ## Wird verwendet von

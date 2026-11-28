@@ -1,0 +1,182 @@
+/**
+ * The running 3D world: scene, map state, layers, input, editor and battle.
+ *
+ * Loaded lazily by main.js after login (this module pulls in three.js).
+ */
+
+import { rest } from '../rest.js';
+import { hexKey } from '../lib/hex.js';
+import { _ERA_COLORS } from '../views/defense/era_data.js';
+import { WorldScene } from './scene/world_scene.js';
+import { TerrainLayer } from './scene/terrain.js';
+import { PathLayer } from './scene/path_layer.js';
+import { BorderLayer } from './scene/border_layer.js';
+import { FogController } from './controllers/fog.js';
+import { clipPaths, enemyStructures } from '../lib/fog_geometry.js';
+import { StructuresLayer } from './scene/structures.js';
+import { ModelCache } from './scene/models.js';
+import { detectQuality } from './quality.js';
+import { Picker } from './scene/picking.js';
+import { MapState } from './state/map_state.js';
+import { InputController } from './controllers/input.js';
+import { EditorController } from './controllers/editor.js';
+import { RangeRing } from './scene/range_ring.js';
+import { MapBanner } from './ui/map_banner.js';
+import { registerPlaceOverlay } from './ui/overlays/place_menu.js';
+import { registerTowerOverlay } from './ui/overlays/tower_panel.js';
+import { registerTileActionOverlays } from './ui/overlays/tile_actions.js';
+import { BattleState } from './state/battle_state.js';
+import { CrittersLayer } from './scene/critters.js';
+import { ShotsLayer } from './scene/shots.js';
+import { BattleHud } from './scene/battle_hud.js';
+import { FlyingIcons } from './ui/flying_icons.js';
+import { BattleStatus } from './ui/battle_status.js';
+import { BattleController } from './controllers/battle.js';
+import { registerBattleSummaryOverlay } from './ui/overlays/battle_summary.js';
+import { ReplayController } from './controllers/replay.js';
+import { ReplayPanel } from './ui/replay_panel.js';
+import { fmtBytes } from '../lib/format.js';
+
+/**
+ * @param {{summary:object, items:object, overlays:import('./ui/overlay_manager.js').OverlayManager,
+ *          onLoading:(text:string) => void, onSummary:(summary:object) => void,
+ *          classicUrl:(hash:string) => string, harness?:string|null,
+ *          spectate?:{uid:number, attackId:number|null}|null}} ctx
+ *   `harness`: name of a map fixture in /tools/fixtures/maps/ shown instead of the
+ *   own map (dev contract tests and visual checks only — see main.js).
+ *   `spectate`: watch another empire's battle; its map arrives with battle_setup.
+ *   `replay`: replay key — play back a recorded battle (map from its battle_setup).
+ */
+export async function startWorld({
+  summary, items, overlays, onLoading, onSummary, classicUrl, harness = null, spectate = null, replay = null,
+}) {
+  const catalog = items.catalog || {};
+  const quality = detectQuality();
+  const world = new WorldScene(document.getElementById('world-stage'), quality);
+  const state = new MapState();
+  const picker = new Picker(world);
+  const models = new ModelCache({
+    quality: quality.level,
+    onProgress: (loaded, total) => onLoading(loaded < total
+      ? `Loading models… ${fmtBytes(loaded)} / ${fmtBytes(total)}`
+      : ''),
+  });
+
+  const terrain = new TerrainLayer(world, state);
+  new PathLayer(world, { segments: () => [state.path], subscribe: (fn) => state.on('path', fn) });
+  const structures = new StructuresLayer(world, state, models, {
+    catalog,
+    eraColor: _ERA_COLORS[summary.current_era] || _ERA_COLORS.stone,
+    ambient: quality.ambient,
+  });
+
+  // Fog of war & neighbors (F23–F24): borders, enemy paths and towers
+  const borders = new BorderLayer(world, state);
+  const enemyPaths = new PathLayer(world, {
+    segments: () => clipPaths(state.enemyPaths.values(), state.clearKeys()),
+    subscribe: (fn) => state.on('fog', fn),
+    opacity: ENEMY_OPACITY,
+  });
+  const enemyStructuresLayer = new StructuresLayer(world, state, models, {
+    catalog,
+    eraColor: ENEMY_BANNER,
+    source: () => enemyStructures(state.neighbors).map(({ key, iid }) => [key, iid]),
+    events: ['fog'],
+    opacity: ENEMY_OPACITY,
+    ambient: quality.ambient,
+  });
+  await terrain.init();
+
+  // The camera frames the own map; panning and shadows also cover the vision rings.
+  const updateBounds = () => {
+    const own = terrain.bounds();
+    if (own) world.setMapBounds(terrain.bounds({ withFog: true }), { fit: own });
+  };
+  state.on('tiles', updateBounds);
+  state.on('fog', updateBounds);
+
+  const range = new RangeRing(world);
+  const banner = new MapBanner(document.getElementById('overlay-root'));
+  const editor = new EditorController({ state, overlays, range, banner, onSummary });
+  editor.onTileSelected = (hex) => terrain.setSelected(hex);
+  registerPlaceOverlay(overlays, editor, { classicUrl });
+  registerTowerOverlay(overlays, editor);
+  registerTileActionOverlays(overlays, editor);
+
+  /** Recent tile clicks — read by the contract tests. */
+  const clicks = [];
+  const input = new InputController(world.renderer.domElement, picker, {
+    isTile: (hex) => state.tiles.has(hexKey(hex.q, hex.r)) || !!state.enemyAt(hex.q, hex.r),
+    onTileClick: (hex) => {
+      clicks.push(hex);
+      editor.onTileClick(hex);
+    },
+    onTileHover: (hex) => terrain.setHover(hex),
+  });
+
+  // Live battle
+  const battle = new BattleState();
+  const critters = new CrittersLayer(world, state, battle, models, { catalog });
+  const shots = new ShotsLayer(world, battle, critters, structures);
+  const hud = new BattleHud(world, battle, state, critters, structures);
+  const flying = new FlyingIcons(document.getElementById('world-stage'));
+  let battleCtl = null;
+  const status = new BattleStatus(document.getElementById('overlay-root'), { onFightNow: () => battleCtl.fightNow() });
+  registerBattleSummaryOverlay(overlays);
+  battleCtl = new BattleController({
+    world, mapState: state, battle, critters, shots, hud, structures, editor, overlays, picker, flying, status, banner,
+    onHudSummary: onSummary, spectateUid: spectate?.uid ?? null, attackId: spectate?.attackId ?? null,
+    replay: !!replay,
+  });
+
+  const fixture = harness ? await loadFixture(harness) : null;
+  const fog = new FogController({
+    world, state, picker,
+    // Harness fixtures may carry a recorded neighbors response (no fetch). Replays
+    // show a past map, so the current neighbors would not match: no fog data.
+    load: fixture
+      ? async () => fixture.neighbors || null
+      : replay
+        ? async () => null
+        : (bounds) => rest.getMapNeighbors(bounds, !!spectate, spectate?.uid ?? null),
+  });
+  fog.start();
+
+  if (fixture) state.setFromServer(fixture);
+  else if (!spectate && !replay) state.setFromServer(await rest.loadMap());
+
+  // Harness maps are fixtures, not the player's map — never save them.
+  editor.locked = !!harness || !!spectate || !!replay;
+  if (!harness && !replay) battleCtl.start();
+
+  let replayCtl = null;
+  if (replay) {
+    let ctl = null;
+    const panel = new ReplayPanel(document.getElementById('overlay-root'), {
+      onToggle: () => ctl.toggle(),
+      onSpeed: (speed) => ctl.setSpeed(speed),
+      closeUrl: window.location.pathname + window.location.search,
+    });
+    ctl = new ReplayController({ key: replay, battleCtl, panel, world });
+    replayCtl = ctl;
+    ctl.load(); // the map appears with the recorded battle_setup
+  }
+
+  return {
+    world, state, picker, terrain, structures, models, input, clicks, editor, range, banner, quality,
+    borders, enemyPaths, enemyStructures: enemyStructuresLayer, fog,
+    battle, critters, shots, hud, flying, status, battleCtl, replay: replayCtl,
+  };
+}
+
+/** Enemy towers and paths are drawn see-through (classic: alpha 0.75). */
+const ENEMY_OPACITY = 0.75;
+const ENEMY_BANNER = '#b03030';
+
+/** Load a map fixture (same shape as GET /api/map). */
+async function loadFixture(name) {
+  if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`Invalid harness fixture name: ${name}`);
+  const resp = await fetch(`/tools/fixtures/maps/${name}.json`);
+  if (!resp.ok) throw new Error(`Harness fixture ${name} not found (${resp.status})`);
+  return resp.json();
+}

@@ -236,15 +236,20 @@ export const EMPIRE_ROW_ACTION_BTN_STYLE =
   'border-radius:var(--radius,4px);';
 
 /** Tower combat effects: burn / slow / splash */
+/** Format a stat value: at most `digits` decimals, trailing zeros dropped (2.10 → 2.1). */
+export function fmtStat(value, digits = 2) {
+  return String(Number((value ?? 0).toFixed(digits)));
+}
+
 export function fmtTowerEffects(effects) {
   if (!effects || Object.keys(effects).length === 0) return '';
   return Object.entries(effects)
     .map(([k, v]) => {
       if (k === 'burn_duration') return `🔥 ${(v / 1000).toFixed(1)}s burn`;
-      if (k === 'burn_dps')      return `🔥 ${v} dps`;
+      if (k === 'burn_dps')      return `🔥 ${fmtStat(v)} dps`;
       if (k === 'slow_duration') return `❄ ${(v / 1000).toFixed(1)}s slow`;
       if (k === 'slow_ratio')    return `❄ ${Math.round(v * 100)}% speed`;
-      if (k === 'splash_radius') return `💥 ${v} hex`;
+      if (k === 'splash_radius') return `💥 ${fmtStat(v)} hex`;
       const sign = v > 0 ? '+' : '';
       const name = k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
       return Math.abs(v) < 1 ? `${name}: ${sign}${(v * 100).toFixed(0)}%` : `${name}: ${sign}${v}`;
@@ -264,6 +269,13 @@ export function fmtRes(value) {
     return (d >= 100 ? Math.floor(d) : d >= 10 ? d.toFixed(1) : d.toFixed(2)) + 'k';
   }
   return String(v);
+}
+
+/** Byte count → "512 B", "1.5 KB", "3.2 MB" (download progress). */
+export function fmtBytes(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  return (n / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
 export function fmtEffort(n) {

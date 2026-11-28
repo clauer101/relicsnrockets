@@ -16,6 +16,7 @@ BASIC_TOWER:
   era: stone
   name: "Basic Tower"
   sprite: "assets/sprites/structures/basic_tower/basic_tower.webp"
+  model: "assets/3d/structures/basic_tower.glb"
   damage: 2
   range: 1.5
   reload_time: 2400
@@ -34,6 +35,7 @@ SLING_TOWER:
   era: stone
   name: "Sling Tower"
   sprite: "assets/sprites/structures/sling_tower/sling_tower.webp"
+  model: "assets/3d/structures/sling_tower.glb"
   damage: 1
   range: 1.5
   reload_time: 1100
@@ -56,6 +58,7 @@ DOUBLE_SLING_TOWER:
   era: neolithic
   name: "Double Sling Tower"
   sprite: "assets/sprites/structures/double_sling_tower/double_sling_tower.webp"
+  model: "assets/3d/structures/double_sling_tower.glb"
   damage: 2
   range: 2
   reload_time: 1000
@@ -74,6 +77,7 @@ SPIKE_TRAP:
   era: neolithic
   name: "Spike Trap"
   sprite: "assets/sprites/structures/spike_trap/spike_trap.webp"
+  model: "assets/3d/structures/spike_trap.glb"
   damage: 3
   range: 1.5
   reload_time: 3000
@@ -96,6 +100,7 @@ ARROW_TOWER:
   era: bronze
   name: "Arrow Tower"
   sprite: "assets/sprites/structures/arrow_tower/arrow_tower.webp"
+  model: "assets/3d/structures/arrow_tower.glb"
   damage: 3
   range: 1.5
   reload_time: 900
@@ -114,6 +119,7 @@ BALLISTA_TOWER:
   era: bronze
   name: "Ballista Tower"
   sprite: "assets/sprites/structures/ballista_tower/ballista_tower.webp"
+  model: "assets/3d/structures/ballista_tower.glb"
   damage: 13
   range: 1.5
   reload_time: 5000
@@ -133,6 +139,7 @@ FIRE_TOWER:
   era: bronze
   name: "Fire Tower"
   sprite: "assets/sprites/structures/fire_tower/fire_tower.webp"
+  model: "assets/3d/structures/fire_tower.glb"
   damage: 1
   range: 1.5
   reload_time: 3000
@@ -155,6 +162,7 @@ COLD_TOWER:
   era: iron
   name: "Cold Tower"
   sprite: "assets/sprites/structures/cold_tower/cold_tower.webp"
+  model: "assets/3d/structures/cold_tower.glb"
   damage: 5
   range: 1.5
   reload_time: 2700
@@ -173,6 +181,7 @@ CATAPULTS:
   era: iron
   name: "Catapult"
   sprite: "assets/sprites/structures/catapults/catapults.webp"
+  model: "assets/3d/structures/catapults.glb"
   damage: 13
   range: 2
   reload_time: 4900
@@ -191,6 +200,7 @@ ARBELESTE_TOWER:
   era: iron
   name: "Arbalest Tower"
   sprite: "assets/sprites/structures/arbeleste_tower/arbeleste_tower.webp"
+  model: "assets/3d/structures/arbeleste_tower.glb"
   damage: 24
   range: 1.5
   reload_time: 4800
@@ -210,6 +220,7 @@ CROSSBOW_TOWER:
   era: iron
   name: "Crossbow Tower"
   sprite: "assets/sprites/structures/crossbow_tower/crossbow_tower.webp"
+  model: "assets/3d/structures/crossbow_tower.glb"
   damage: 6
   range: 1.5
   reload_time: 750
@@ -233,6 +244,7 @@ TAR_TOWER:
   era: medieval
   name: "Tar Tower"
   sprite: "assets/sprites/structures/tar_tower/tar_tower.webp"
+  model: "assets/3d/structures/tar_tower.glb"
   damage: 8
   range: 1.5
   reload_time: 2400
@@ -251,6 +263,7 @@ HEAVY_TOWER:
   era: medieval
   name: "Heavy Tower"
   sprite: "assets/sprites/structures/heavy_tower/heavy_tower.webp"
+  model: "assets/3d/structures/heavy_tower.glb"
   damage: 36
   range: 1.5
   reload_time: 4700
@@ -269,6 +282,7 @@ BOILING_OIL:
   era: medieval
   name: "Boiling Oil"
   sprite: "assets/sprites/structures/boiling_oil/boiling_oil.webp"
+  model: "assets/3d/structures/boiling_oil.glb"
   damage: 5
   range: 1.5
   reload_time: 3000
@@ -287,6 +301,7 @@ CANNON_TOWER:
   era: medieval
   name: "Cannon Tower"
   sprite: "assets/sprites/structures/cannon_tower/cannon_tower.webp"
+  model: "assets/3d/structures/cannon_tower.glb"
   damage: 19
   range: 2
   reload_time: 5000
@@ -309,6 +324,7 @@ RIFLE_TOWER:
   era: renaissance
   name: "Rifle Tower"
   sprite: "assets/sprites/structures/rifle_tower/rifle_tower.webp"
+  model: "assets/3d/structures/rifle_tower.glb"
   damage: 15
   range: 1.5
   reload_time: 600
@@ -327,6 +343,7 @@ BOMBARD_TOWER:
   era: renaissance
   name: "Bombard Tower"
   sprite: "assets/sprites/structures/bombard_tower/bombard_tower.webp"
+  model: "assets/3d/structures/bombard_tower.glb"
   damage: 28
   range: 2
   reload_time: 5000
@@ -345,6 +362,7 @@ ICE_TOWER:
   era: renaissance
   name: "Ice Tower"
   sprite: "assets/sprites/structures/ice_tower/ice_tower.webp"
+  model: "assets/3d/structures/ice_tower.glb"
   damage: 11
   range: 1.5
   reload_time: 2200
@@ -367,6 +385,7 @@ FLAME_THROWER:
   era: industrial
   name: "Flame Thrower"
   sprite: "assets/sprites/structures/flame_thrower/flame_thrower.webp"
+  model: "assets/3d/structures/flame_thrower.glb"
   damage: 5
   range: 2
   reload_time: 3000
@@ -385,6 +404,7 @@ STEAM_CANNON:
   era: industrial
   name: "Steam Cannon"
   sprite: "assets/sprites/structures/steam_cannon/steam_cannon.webp"
+  model: "assets/3d/structures/steam_cannon.glb"
   damage: 36
   range: 2
   reload_time: 3000
@@ -403,6 +423,7 @@ SHOCK_TOWER:
   era: industrial
   name: "Shock Tower"
   sprite: "assets/sprites/structures/shock_tower/shock_tower.webp"
+  model: "assets/3d/structures/shock_tower.glb"
   damage: 18
   range: 1.5
   reload_time: 1900
@@ -422,6 +443,7 @@ GATLING_TOWER:
   era: industrial
   name: "Gatling Tower"
   sprite: "assets/sprites/structures/gatling_tower/gatling_tower.webp"
+  model: "assets/3d/structures/gatling_tower.glb"
   damage: 17
   range: 1.5
   reload_time: 450
@@ -444,6 +466,7 @@ PARALYZNG_TOWER:
   era: modern
   name: "Paralyzing Tower"
   sprite: "assets/sprites/structures/paralyzing_tower/paralyzing_tower.webp"
+  model: "assets/3d/structures/paralyzing_tower.glb"
   damage: 12
   range: 1.5
   reload_time: 1400
@@ -463,6 +486,7 @@ NAPALM_THROWER:
   era: modern
   name: "Napalm Thrower"
   sprite: "assets/sprites/structures/napalm_tower/napalm_tower.webp"
+  model: "assets/3d/structures/napalm_tower.glb"
   damage: 1
   range: 1.5
   reload_time: 3000
@@ -481,6 +505,7 @@ MG_TOWER:
   era: modern
   name: "MG Bunker"
   sprite: "assets/sprites/structures/mg_bunker/mg_bunker.webp"
+  model: "assets/3d/structures/mg_bunker.glb"
   damage: 19
   range: 1.5
   reload_time: 350
@@ -517,6 +542,7 @@ RADAR_TOWER:
   era: modern
   name: "Radar Tower"
   sprite: "assets/sprites/structures/radar_tower/radar_tower.webp"
+  model: "assets/3d/structures/radar_tower.glb"
   damage: 45
   range: 2
   reload_time: 5000
@@ -535,6 +561,7 @@ ANTI_AIR_TOWER:
   era: modern
   name: "Anti-Air Tower"
   sprite: "assets/sprites/structures/anti_air_tower/anti_air_tower.webp"
+  model: "assets/3d/structures/anti_air_tower.glb"
   damage: 80
   range: 1.5
   reload_time: 3600
@@ -558,6 +585,7 @@ SNIPER_TOWER:
   era: future
   name: "Sniper Tower"
   sprite: "assets/sprites/structures/sniper_tower/sniper_tower.webp"
+  model: "assets/3d/structures/sniper_tower.glb"
   damage: 65
   range: 2
   reload_time: 3800
@@ -576,6 +604,7 @@ LASER_TOWER:
   era: future
   name: "Laser Tower"
   sprite: "assets/sprites/structures/laser_tower/laser_tower.webp"
+  model: "assets/3d/structures/laser_tower.glb"
   damage: 210
   range: 2.5
   reload_time: 5000
@@ -595,6 +624,7 @@ ROCKET_TOWER:
   era: future
   name: "Rocket Tower"
   sprite: "assets/sprites/structures/rocket_tower/rocket_tower.webp"
+  model: "assets/3d/structures/rocket_tower.glb"
   damage: 72
   range: 2
   reload_time: 5000

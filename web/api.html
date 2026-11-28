@@ -46,7 +46,7 @@
   "url": "https://relicsnrockets.io/api.html",
   "image": "https://relicsnrockets.io/assets/sprites/banner.webp",
   "inLanguage": "en",
-  "dateModified": "2026-11-27",
+  "dateModified": "2026-11-28",
   "audience": {
     "@type": "Audience",
     "audienceType": "Developer"
@@ -748,6 +748,19 @@ accounts without an email.</p>
   &quot;rulers&quot;: { ... }
 }
 </code></pre>
+<p>Tower (<code>structures</code>) and critter (<code>critters</code>) entries, both in their own sections and in
+<code>catalog</code>, carry a <code>model</code> field: the logical GLB path relative to the web root
+(e.g. <code>&quot;assets/3d/structures/basic_tower.glb&quot;</code>), or <code>null</code> when no 3D model exists yet.
+The files exist in two detail variants next to it — <code>…/structures/hi/basic_tower.glb</code>
+(desktop) and <code>…/structures/lo/basic_tower.glb</code> (mobile); the client picks one.
+The 3D client resolves models by <code>iid</code> from this catalog.</p>
+<p>Entries in <code>structures</code> (towers available to the empire) also carry server-computed values,
+so clients never derive them:</p>
+<ul>
+<li><code>effective</code> — <code>{damage, range, reload_time_ms, effects, upgrade_level}</code> including the
+empire&#39;s item upgrades for that tower (ruler aura debuffs are battle-time only).</li>
+<li><code>sell_refund</code> — gold refunded when one tower of this type is sold.</li>
+</ul>
 <hr>
 <h3 id="get-apiempireeffect-sources"><code>GET /api/empire/effect-sources</code>  🔐</h3>
 <p>Returns a breakdown of every active effect and its source (buildings, knowledge, artifacts, era, ruler skills). Useful for debugging why a certain bonus is active.</p>

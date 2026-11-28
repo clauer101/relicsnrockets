@@ -37,6 +37,7 @@ services:
     environment:
       BUILD_MODE: production
       BOTS_HOST: bots
+      APP_SHELL: world  # new 3D app at /, classic app at /classic (dev only)
     ports:
       - "127.0.0.1:8100:8000"
     volumes:

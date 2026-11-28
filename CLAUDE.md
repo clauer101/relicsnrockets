@@ -53,7 +53,7 @@ cd web && BASE_URL=http://localhost:8100 API_URL=http://localhost:8180 npx playw
 Test-user cleanup runs automatically via `web/e2e/globalTeardown.js`. Manual fallback:
 
 ```bash
-curl -s -X DELETE http://localhost:8180/api/admin/user/smoke_test_user \
+curl -s -X DELETE http://localhost:8180/api/admin/users/smoke_test_user \
   -H "Authorization: Bearer $(cat data/dev/admin_token 2>/dev/null)"
 ```
 

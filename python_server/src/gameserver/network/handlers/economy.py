@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Optional
 
+from gameserver.engine.structure_stats import effective_structure_stats, sell_refund_rate
 from gameserver.models.messages import GameMessage, MapSaveRequest
 
 log = logging.getLogger(__name__)
@@ -181,6 +182,9 @@ async def handle_item_request(
         }
 
     # Structures (towers) — available based on research
+    gc = svc.game_config
+    su = gc.structure_upgrades if gc else None
+    refund_rate = sell_refund_rate(gc, empire)
     structures = {}
     for item in up.available_items(ItemType.STRUCTURE, completed):
         structures[item.iid] = {
@@ -194,10 +198,14 @@ async def handle_item_request(
             "shot_type": item.shot_type,
             "select": item.select,
             "sprite": item.sprite,
+            "model": item.model,
             "requirements": list(item.requirements),
             "effects": dict(item.effects),
             "tower_type": item.tower_type,
             "era": item.era,
+            # Server-computed values so clients never derive them:
+            "effective": effective_structure_stats(item, empire.item_upgrades.get(item.iid, {}), su),
+            "sell_refund": item.costs.get("gold", 0.0) * refund_rate,
         }
 
     # Critters — available based on research
@@ -214,6 +222,7 @@ async def handle_item_request(
             "is_boss": item.is_boss,
             "era": item.era,
             "critter_type": item.critter_type,
+            "model": item.model,
         }
 
     # Full catalog — ALL items regardless of requirements, used by client
@@ -235,6 +244,7 @@ async def handle_item_request(
                 "effects": dict(item.effects),
                 "description": item.description,
                 "sprite": item.sprite,
+                "model": item.model,
                 "select": item.select,
                 "tower_type": item.tower_type,
             })
@@ -248,6 +258,7 @@ async def handle_item_request(
                 "is_boss": item.is_boss,
                 "critter_type": item.critter_type,
                 "spawn_on_death": dict(item.spawn_on_death or {}),
+                "model": item.model,
             })
         elif item.item_type == ItemType.KNOWLEDGE:
             entry.update({
@@ -714,9 +725,7 @@ async def handle_map_save_request(
 
     # -- Sell refund: structures removed in this save ----------------
     cfg = svc.empire_service._gc if hasattr(svc.empire_service, '_gc') else None
-    base_refund = getattr(cfg, 'tower_sell_refund', 0.3) if cfg else 0.3
-    refund_modifier = empire.get_effect("tower_sell_refund_modifier", 0.0)
-    refund_rate = base_refund + refund_modifier
+    refund_rate = sell_refund_rate(cfg, empire)
     total_refund = 0.0
     for tile_key, old_val in old_tiles.items():
         old_type = _tile_type(old_val)

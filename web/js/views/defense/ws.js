@@ -8,6 +8,7 @@
  *   ws.disconnect();
  *
  * ctx = {
+ *   rest                → rest client (optional; classic falls back to window._restModule)
  *   getSt()             → current state store snapshot
  *   getContainer()      → current container HTMLElement
  *   getPendingAttackId() → number | null
@@ -19,6 +20,7 @@
  *   updateStatusFromBattleMsg()           → refresh status panel
  *   setBattlePhase(phase)                 → mutate _battleState.phase
  *   setPendingAttackId(id)                → capture attack id from phase event
+ *   onAttackPhaseChanged(msg)             → optional: every phase change of the watched defender
  * }
  */
 
@@ -57,7 +59,7 @@ export function createBattleWs(ctx) {
     _wsIntentionalClose = false;
 
     const { rest } = window._defenseWsRestRef || {};
-    const restMod = rest || window._restModule;
+    const restMod = ctx.rest || rest || window._restModule;
     if (!restMod) {
       console.warn('[BattleWs] rest module not available');
       return;
@@ -175,6 +177,7 @@ export function createBattleWs(ctx) {
       case 'attack_phase_changed':
         if (msg.defender_uid !== relevantDefender) break;
         ctx.addDebugLog(`Phase changed: attack_id=${msg.attack_id} → ${msg.new_phase}`);
+        ctx.onAttackPhaseChanged?.(msg);
         if (msg.new_phase === 'in_siege' && !ctx.getPendingAttackId() && msg.attack_id != null) {
           ctx.setPendingAttackId(msg.attack_id);
         }

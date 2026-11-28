@@ -34,6 +34,7 @@ from gameserver.models.hex import HexCoord
 from gameserver.models.shot import Shot
 from gameserver.util.sprites import sprite_key
 from gameserver.engine.hex_pathfinding import critter_hex_pos, hex_world_distance
+from gameserver.engine.structure_stats import upgrade_multipliers, upgraded_effects
 
 # Visual shot type constants (sent to client for rendering only)
 _VISUAL_NORMAL = 0
@@ -452,16 +453,10 @@ class BattleService:
 
         for sid, structure in battle.structures.items():
             # Per-IID upgrade levels for this tower
-            iid_upgrades = item_upgrades.get(structure.iid, {})
-            dmg_lvl    = iid_upgrades.get("damage", 0)
-            rng_lvl    = iid_upgrades.get("range", 0)
-            rld_lvl    = iid_upgrades.get("reload", 0)
-            efdur_lvl  = iid_upgrades.get("effect_duration", 0)
-            efval_lvl  = iid_upgrades.get("effect_value", 0)
-
-            damage_mult = 1.0 + (su.damage / 100.0) * dmg_lvl if su else 1.0
-            range_mult  = 1.0 + (su.range  / 100.0) * rng_lvl if su else 1.0
-            reload_mult = 1.0 + (su.reload / 100.0) * rld_lvl if su else 1.0
+            upg = upgrade_multipliers(su, item_upgrades.get(structure.iid, {}))
+            damage_mult = upg.damage
+            range_mult  = upg.range
+            reload_mult = upg.reload
 
             # Apply aura debuffs from rulers
             damage_mult *= (1.0 - structure.aura_damage_modifier)
@@ -484,20 +479,7 @@ class BattleService:
                     flight_time_ms = (distance / structure.shot_speed) * 1000.0 if structure.shot_speed > 0 else 0.0
 
                     # Apply effect_duration and effect_value upgrades to shot effects
-                    shot_effects = dict(structure.effects)
-                    if su and (efdur_lvl > 0 or efval_lvl > 0):
-                        efdur_mult     = 1.0 + (su.effect_duration / 100.0) * efdur_lvl
-                        efval_mult     = 1.0 + (su.effect_value / 100.0) * efval_lvl
-                        efval_mult_inv = 1.0 - (su.effect_value / 100.0) * efval_lvl
-                        for k in ("slow_duration", "burn_duration"):
-                            if k in shot_effects:
-                                shot_effects[k] = shot_effects[k] * efdur_mult
-                        if "burn_dps" in shot_effects:
-                            shot_effects["burn_dps"] = shot_effects["burn_dps"] * efval_mult
-                        if "slow_ratio" in shot_effects:
-                            shot_effects["slow_ratio"] = shot_effects["slow_ratio"] * efval_mult_inv
-                        if "splash_radius" in shot_effects:
-                            shot_effects["splash_radius"] = shot_effects["splash_radius"] * efval_mult
+                    shot_effects = upgraded_effects(structure.effects, upg)
 
                     shot = Shot(
                         damage=structure.damage * damage_mult,
