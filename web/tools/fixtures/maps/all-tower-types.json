@@ -1,0 +1,343 @@
+{
+ "_source": "large.json with its towers replaced round-robin by all tower types from structures.yaml (performance budgets, P7)",
+ "tiles": {
+  "-10,17": "BASIC_TOWER",
+  "-10,18": "SLING_TOWER",
+  "-10,19": "DOUBLE_SLING_TOWER",
+  "-10,20": "empty",
+  "-10,21": "SPIKE_TRAP",
+  "-10,22": "ARROW_TOWER",
+  "-10,23": "empty",
+  "-10,24": "BALLISTA_TOWER",
+  "-10,25": "empty",
+  "-10,26": "FIRE_TOWER",
+  "-10,27": "empty",
+  "-11,19": "COLD_TOWER",
+  "-11,20": "empty",
+  "-11,21": "CATAPULTS",
+  "-11,22": "castle",
+  "-11,23": "empty",
+  "-11,24": "ARBELESTE_TOWER",
+  "-11,25": "empty",
+  "-11,26": "CROSSBOW_TOWER",
+  "-11,27": "empty",
+  "-12,20": "TAR_TOWER",
+  "-12,21": "empty",
+  "-12,22": "HEAVY_TOWER",
+  "-12,23": "BOILING_OIL",
+  "-12,24": "CANNON_TOWER",
+  "-12,25": "empty",
+  "-12,26": "RIFLE_TOWER",
+  "-12,27": "empty",
+  "-12,28": "BOMBARD_TOWER",
+  "-13,21": "ICE_TOWER",
+  "-13,22": "empty",
+  "-13,23": "empty",
+  "-13,24": "empty",
+  "-13,25": "empty",
+  "-13,26": "FLAME_THROWER",
+  "-13,27": "empty",
+  "-14,22": "STEAM_CANNON",
+  "-14,23": "SHOCK_TOWER",
+  "-14,24": "GATLING_TOWER",
+  "-14,25": "PARALYZNG_TOWER",
+  "-14,26": "NAPALM_THROWER",
+  "-14,27": "empty",
+  "-15,24": "MG_TOWER",
+  "-15,25": "empty",
+  "-15,26": "empty",
+  "-15,27": "empty",
+  "-15,28": "RADAR_TOWER",
+  "-16,24": "ANTI_AIR_TOWER",
+  "-16,25": "empty",
+  "-16,26": "SNIPER_TOWER",
+  "-16,27": "LASER_TOWER",
+  "-16,28": "ROCKET_TOWER",
+  "-16,29": "spawnpoint",
+  "-17,25": "BASIC_TOWER",
+  "-17,26": "empty",
+  "-17,27": "empty",
+  "-17,28": "empty",
+  "-17,29": "empty",
+  "-18,26": "SLING_TOWER",
+  "-4,15": "DOUBLE_SLING_TOWER",
+  "-4,16": "SPIKE_TRAP",
+  "-4,17": "ARROW_TOWER",
+  "-4,18": "BALLISTA_TOWER",
+  "-4,19": "FIRE_TOWER",
+  "-4,20": "COLD_TOWER",
+  "-4,21": "CATAPULTS",
+  "-4,22": "ARBELESTE_TOWER",
+  "-5,15": "CROSSBOW_TOWER",
+  "-5,16": "empty",
+  "-5,17": "empty",
+  "-5,18": "empty",
+  "-5,19": "empty",
+  "-5,20": "empty",
+  "-5,21": "empty",
+  "-5,22": "empty",
+  "-5,23": "TAR_TOWER",
+  "-6,15": "HEAVY_TOWER",
+  "-6,16": "empty",
+  "-6,17": "BOILING_OIL",
+  "-6,18": "CANNON_TOWER",
+  "-6,19": "RIFLE_TOWER",
+  "-6,20": "BOMBARD_TOWER",
+  "-6,21": "ICE_TOWER",
+  "-6,22": "FLAME_THROWER",
+  "-6,23": "empty",
+  "-6,24": "STEAM_CANNON",
+  "-7,15": "SHOCK_TOWER",
+  "-7,16": "empty",
+  "-7,17": "GATLING_TOWER",
+  "-7,18": "empty",
+  "-7,19": "empty",
+  "-7,20": "empty",
+  "-7,21": "empty",
+  "-7,22": "empty",
+  "-7,23": "PARALYZNG_TOWER",
+  "-7,24": "empty",
+  "-7,25": "NAPALM_THROWER",
+  "-8,16": "empty",
+  "-8,17": "MG_TOWER",
+  "-8,18": "empty",
+  "-8,19": "RADAR_TOWER",
+  "-8,20": "ANTI_AIR_TOWER",
+  "-8,21": "SNIPER_TOWER",
+  "-8,22": "LASER_TOWER",
+  "-8,23": "empty",
+  "-8,24": "ROCKET_TOWER",
+  "-8,25": "empty",
+  "-8,26": "BASIC_TOWER",
+  "-9,16": "SLING_TOWER",
+  "-9,17": "empty",
+  "-9,18": "empty",
+  "-9,19": "DOUBLE_SLING_TOWER",
+  "-9,20": "empty",
+  "-9,21": "empty",
+  "-9,22": "empty",
+  "-9,23": "SPIKE_TRAP",
+  "-9,24": "empty",
+  "-9,25": "ARROW_TOWER",
+  "-9,26": "empty",
+  "-9,27": "BALLISTA_TOWER"
+ },
+ "path": [
+  [
+   -16,
+   29
+  ],
+  [
+   -17,
+   29
+  ],
+  [
+   -17,
+   28
+  ],
+  [
+   -17,
+   27
+  ],
+  [
+   -17,
+   26
+  ],
+  [
+   -16,
+   25
+  ],
+  [
+   -15,
+   25
+  ],
+  [
+   -15,
+   26
+  ],
+  [
+   -15,
+   27
+  ],
+  [
+   -14,
+   27
+  ],
+  [
+   -13,
+   27
+  ],
+  [
+   -12,
+   27
+  ],
+  [
+   -11,
+   27
+  ],
+  [
+   -10,
+   27
+  ],
+  [
+   -9,
+   26
+  ],
+  [
+   -8,
+   25
+  ],
+  [
+   -7,
+   24
+  ],
+  [
+   -6,
+   23
+  ],
+  [
+   -5,
+   22
+  ],
+  [
+   -5,
+   21
+  ],
+  [
+   -5,
+   20
+  ],
+  [
+   -5,
+   19
+  ],
+  [
+   -5,
+   18
+  ],
+  [
+   -5,
+   17
+  ],
+  [
+   -5,
+   16
+  ],
+  [
+   -6,
+   16
+  ],
+  [
+   -7,
+   16
+  ],
+  [
+   -8,
+   16
+  ],
+  [
+   -9,
+   17
+  ],
+  [
+   -9,
+   18
+  ],
+  [
+   -8,
+   18
+  ],
+  [
+   -7,
+   18
+  ],
+  [
+   -7,
+   19
+  ],
+  [
+   -7,
+   20
+  ],
+  [
+   -7,
+   21
+  ],
+  [
+   -7,
+   22
+  ],
+  [
+   -8,
+   23
+  ],
+  [
+   -9,
+   24
+  ],
+  [
+   -10,
+   25
+  ],
+  [
+   -11,
+   25
+  ],
+  [
+   -12,
+   25
+  ],
+  [
+   -13,
+   25
+  ],
+  [
+   -13,
+   24
+  ],
+  [
+   -13,
+   23
+  ],
+  [
+   -13,
+   22
+  ],
+  [
+   -12,
+   21
+  ],
+  [
+   -11,
+   20
+  ],
+  [
+   -10,
+   20
+  ],
+  [
+   -9,
+   20
+  ],
+  [
+   -9,
+   21
+  ],
+  [
+   -9,
+   22
+  ],
+  [
+   -10,
+   23
+  ],
+  [
+   -11,
+   23
+  ],
+  [
+   -11,
+   22
+  ]
+ ]
+}

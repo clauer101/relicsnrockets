@@ -3,7 +3,7 @@
  * Run with: node tests/test_format.test.js
  */
 
-import { fmtEffort, fmtSecs } from '../js/lib/format.js';
+import { fmtEffort, fmtSecs, fmtBytes } from '../js/lib/format.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -24,6 +24,12 @@ test('fmtEffort: 1000000 → 1.0M', () => eq(fmtEffort(1000000), '1.0M'));
 test('fmtEffort: 1500000 → 1.5M', () => eq(fmtEffort(1500000), '1.5M'));
 test('fmtEffort: 999 stays as integer', () => eq(fmtEffort(999), '999'));
 test('fmtEffort: zero', () => eq(fmtEffort(0), '0'));
+
+// ── fmtBytes ─────────────────────────────────────────────────────────────────
+
+test('fmtBytes: bytes', () => eq(fmtBytes(512), '512 B'));
+test('fmtBytes: kilobytes', () => eq(fmtBytes(1536), '1.5 KB'));
+test('fmtBytes: megabytes', () => eq(fmtBytes(3.25 * 1048576), '3.3 MB'));
 
 // ── fmtSecs ──────────────────────────────────────────────────────────────────
 

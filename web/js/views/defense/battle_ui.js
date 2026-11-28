@@ -23,6 +23,7 @@
 
 import { buildBattleSummaryHtml } from '../../lib/battle_summary_html.js';
 import { escHtml } from '../../lib/html.js';
+import { formatBattleClock, nextWaveText } from '../../lib/battle_time.js';
 
 export function createBattleUi(ctx) {
   let _statusLoopId = null;
@@ -355,23 +356,15 @@ export function createBattleUi(ctx) {
     if (el) el.textContent = text;
   }
 
-  function _formatTime(ms) {
-    const totalSec = Math.floor(Math.abs(ms) / 1000);
-    const min = Math.floor(totalSec / 60);
-    const sec = totalSec % 60;
-    const sign = ms < 0 ? '-' : '';
-    return `${sign}${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-  }
-
   function updateStatusPanel() {
     const bs = ctx.getBattleState();
     const elapsedEl = ctx.getContainer().querySelector('#battle-elapsed');
     if (elapsedEl) {
       if (bs.phase === 'traveling' && bs.eta_seconds != null) {
         bs.eta_seconds = Math.max(0, bs.eta_seconds - 0.1);
-        elapsedEl.textContent = _formatTime(-bs.eta_seconds * 1000);
+        elapsedEl.textContent = formatBattleClock(-bs.eta_seconds * 1000);
       } else if (bs.phase !== 'traveling') {
-        elapsedEl.textContent = _formatTime(bs.elapsed_ms);
+        elapsedEl.textContent = formatBattleClock(bs.elapsed_ms);
       }
     }
   }
@@ -438,19 +431,7 @@ export function createBattleUi(ctx) {
     }
 
     // Siege / in_battle: smooth client-side countdown using server eta_ms + elapsed time since receipt
-    if (!_waveInfoSnapshot) {
-      nextWaveEl.textContent = bs.phase === 'in_battle' ? 'All waves done' : '-';
-      return;
-    }
-
-    const { wave_info: wi, receivedAt } = _waveInfoSnapshot;
-    const elapsedSinceReceipt = performance.now() - receivedAt;
-    const siegeRemainingMs =
-      bs.phase === 'in_siege' && bs.time_since_start_s < 0 ? -bs.time_since_start_s * 1000 : 0;
-    const remainingMs = siegeRemainingMs + (wi.eta_ms ?? 0) - elapsedSinceReceipt;
-    const etaSec = Math.ceil(remainingMs / 1000);
-    const timeStr = etaSec > 0 ? `${etaSec}s` : 'now';
-    nextWaveEl.textContent = `Next Wave (${wi.wave_index}/${wi.total_waves}): ${wi.critter_count}× ${wi.critter_name}, eta: ${timeStr}`;
+    nextWaveEl.textContent = nextWaveText(bs.phase, _waveInfoSnapshot, bs.time_since_start_s, performance.now());
   }
 
   // ── Summary overlay ───────────────────────────────────────

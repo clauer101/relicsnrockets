@@ -1,0 +1,294 @@
+/**
+ * Live battle (F14–F22): connects the battle WebSocket (classic
+ * views/defense/ws.js, reused) and turns its messages into battle state,
+ * 3D layers, flying icons, the status widget and the summary overlay.
+ *
+ * Own defense: connects while the summary lists an active incoming attack.
+ * Spectating (`#spectate=<uid>`): always connected, editing locked, the map
+ * comes from battle_setup.
+ * Replay (`#replay=<key>`): never connected; controllers/replay.js feeds the
+ * recorded messages into handleMessage() and shows its own panel.
+ */
+
+import { rest } from '../../rest.js';
+import { state as store } from '../../state.js';
+import { hexKey } from '../../lib/hex.js';
+import { pickWatchedAttack } from '../../lib/attacks.js';
+import { createBattleWs } from '../../views/defense/ws.js';
+import { _ERA_COLORS } from '../../views/defense/era_data.js';
+import { isTowerType } from '../rules/map_rules.js';
+
+const SUMMARY_DELAY_MS = 1500;   // classic: battle units stay visible briefly after the end
+const SETUP_CHECK_MS = 1500;     // re-request setup if it produced no path
+
+export class BattleController {
+  /**
+   * @param {object} d
+   * @param {import('../scene/world_scene.js').WorldScene} d.world
+   * @param {import('../state/map_state.js').MapState} d.mapState
+   * @param {import('../state/battle_state.js').BattleState} d.battle
+   * @param {import('../scene/critters.js').CrittersLayer} d.critters
+   * @param {import('../scene/shots.js').ShotsLayer} d.shots
+   * @param {import('../scene/battle_hud.js').BattleHud} d.hud
+   * @param {import('../scene/structures.js').StructuresLayer} d.structures
+   * @param {import('./editor.js').EditorController} d.editor
+   * @param {import('../ui/overlay_manager.js').OverlayManager} d.overlays
+   * @param {import('../scene/picking.js').Picker} d.picker
+   * @param {import('../ui/flying_icons.js').FlyingIcons} d.flying
+   * @param {import('../ui/battle_status.js').BattleStatus} d.status
+   * @param {import('../ui/map_banner.js').MapBanner} d.banner
+   * @param {(summary:object) => void} d.onHudSummary  HUD refresh
+   * @param {number|null} [d.spectateUid]
+   * @param {number|null} [d.attackId]
+   * @param {boolean} [d.replay]  replay mode: no socket, no status widget, no server calls
+   */
+  constructor(d) {
+    Object.assign(this, d);
+    this.spectateUid = d.spectateUid ?? null;
+    this.attackId = d.attackId ?? null;
+    this.replay = !!d.replay;
+    this._summaryTimer = null;
+    this.meta = { attackerLabel: '', defenderName: null, defenderUid: null, elapsedMs: 0, elapsedAt: 0, timeSinceStartS: 0 };
+    this._stopTicker = null;
+    this._setupTimer = null;
+    this.ws = createBattleWs(this._wsContext());
+    this.editor.onSelect = (hexes, value) => {
+      for (const { q, r } of hexes) this.ws.send({ type: 'set_structure_select', hex_q: q, hex_r: r, select: value });
+    };
+    this._onVisibility = () => {
+      if (document.visibilityState === 'hidden') this.ws.disconnect();
+      else this._connect();
+    };
+    document.addEventListener('visibilitychange', this._onVisibility);
+  }
+
+  start() {
+    if (this.spectateUid != null) this.editor.locked = true;
+    this._connect();
+  }
+
+  /** Called with every fresh summary (HUD refresh) — connects when an attack is active. */
+  onSummary(summary) {
+    this._follow(pickWatchedAttack(summary.attacks_incoming || []));
+    this._connect();
+  }
+
+  /**
+   * Watch another incoming attack. The world stays open for hours (the classic
+   * view re-picks on every visit), so it follows the most urgent attack — e.g.
+   * from a traveling attack to one that just entered its siege — and re-registers
+   * for its battle_setup. Never switches away from a running battle.
+   */
+  _follow(attackId) {
+    if (this.replay || this.spectateUid != null || this.battle.phase === 'in_battle' || attackId === this.attackId) return;
+    this.attackId = attackId;
+    if (attackId != null && this.ws.isConnected()) this.ws.requestResetup();
+  }
+
+  _connect() {
+    if (this.replay) return;
+    if (this.spectateUid != null) this.ws.connect();
+    else this.ws.connectIfNeeded();
+  }
+
+  _wsContext() {
+    return {
+      rest,
+      getSt: () => store,
+      getPendingAttackId: () => this.attackId,
+      getSpectateUid: () => this.spectateUid,
+      getBattleState: () => ({ phase: this.battle.phase }),
+      onMessage: (msg) => this._onMessage(msg),
+      addDebugLog: (text) => { if (store.summary?.is_dev) console.debug(`[battle] ${text}`); },
+      updateBattleStatusVisibility: (visible) => {
+        if (!visible && this.battle.phase !== 'finished') this.status.hide();
+      },
+      updateStatusFromBattleMsg: () => this._renderStatus(),
+      setBattlePhase: (phase) => this._setPhase(phase),
+      setPendingAttackId: (id) => { this.attackId = id; },
+      // A siege starting on the socket beats the 10 s summary refresh ("Fight now" targets it).
+      onAttackPhaseChanged: (msg) => {
+        if (msg.attack_id != null && (msg.new_phase === 'in_siege' || msg.new_phase === 'in_battle')) this._follow(msg.attack_id);
+      },
+      setFakeWaveInfo: (waveInfo) => this.battle.setWaveInfo(waveInfo),
+    };
+  }
+
+  /** One battle message (from the socket, or a recorded replay event). */
+  handleMessage(msg) {
+    return this._onMessage(msg);
+  }
+
+  _onMessage(msg) {
+    switch (msg.type) {
+      case 'battle_setup': return this._onSetup(msg);
+      case 'battle_update': return this._onUpdate(msg);
+      case 'battle_status': return this._onStatus(msg);
+      case 'structure_update': return this._onStructureUpdate(msg);
+      case 'battle_summary': return this._onSummaryMsg(msg);
+      default: return undefined;
+    }
+  }
+
+  // ── Message handlers ──────────────────────────────────────
+
+  _onSetup(msg) {
+    const playback = this.battle.playbackSpeed;
+    this.battle.reset();
+    this.battle.playbackSpeed = playback;
+    clearTimeout(this._summaryTimer); // a replay restart must not be cleared by the last end
+    this._clearLayers();
+    const attack = (store.summary?.attacks_incoming || []).find((a) => a.attack_id === this.attackId);
+    this.battle.phase = attack?.phase === 'in_battle' || attack?.phase === 'in_siege' ? attack.phase : 'waiting';
+    this.meta.elapsedMs = (attack?.battle_elapsed_seconds ?? 0) * 1000;
+    this.meta.elapsedAt = performance.now();
+    this.meta.defenderUid = msg.defender_uid ?? null;
+    this.meta.defenderName = this._foreign ? msg.defender_name || null : null;
+    this.meta.attackerLabel = msg.attacker_army_name || msg.attacker_name || '';
+
+    // Keep local edits that are not saved yet (classic behavior).
+    if (msg.tiles && !this.editor.busy) this.mapState.setFromServer({ tiles: msg.tiles, path: msg.path });
+    else if (msg.path) this.mapState.setPath(msg.path);
+    this.battle.setStructures(msg.structures || []);
+    if (!this.editor.busy) this._applyStructureSelects(msg.structures || []);
+    if (msg.defender_max_life != null) this.battle.defenderMaxLife = msg.defender_max_life;
+    this._setPhase(this.battle.phase);
+
+    clearTimeout(this._setupTimer);
+    this._setupTimer = setTimeout(() => {
+      if (this.mapState.path.length < 2) this.ws.requestResetup();
+    }, SETUP_CHECK_MS);
+  }
+
+  _onUpdate(msg) {
+    clearTimeout(this._setupTimer);
+    const { removed, newShots } = this.battle.applyUpdate(msg);
+    if (this.battle.phase !== 'in_battle' && this.battle.critters.size) this._setPhase('in_battle');
+    for (const shot of newShots) this.structures.fire(this.shots.towerKey(shot));
+    const path = this.mapState.path;
+    for (const rc of removed) {
+      if (rc.reason === 'died') this.flying.coin(this.picker.projectPathProgress(path, rc.path_progress ?? 0), rc.value);
+      else if (rc.reason === 'reached') this.flying.heart(this.picker.projectPathProgress(path, 1), rc.damage);
+    }
+    this._ensureTicker();
+  }
+
+  _onStatus(msg) {
+    this.meta.attackerLabel = msg.attacker_army_name || msg.attacker_name || this.meta.attackerLabel;
+    if (msg.attacker_username) this.meta.attackerLabel += ` (${msg.attacker_username})`;
+    if (this._foreign) this.meta.defenderName = msg.defender_name || this.meta.defenderName;
+    if (msg.time_since_start_s != null) {
+      this.meta.timeSinceStartS = msg.time_since_start_s;
+      this.meta.elapsedMs = msg.time_since_start_s * 1000;
+      this.meta.elapsedAt = performance.now();
+    }
+    if ('wave_info' in msg) this.battle.setWaveInfo(msg.wave_info);
+    if (this._foreign && msg.defender_era && _ERA_COLORS[msg.defender_era]) {
+      this.structures.setEraColor(_ERA_COLORS[msg.defender_era]);
+    }
+    this._setPhase(msg.phase || 'waiting');
+  }
+
+  _onStructureUpdate(msg) {
+    if (!Array.isArray(msg.structures)) return;
+    const changes = [];
+    for (const [key, tile] of this.mapState.tiles) if (isTowerType(tile.type)) changes.push([key, { type: 'empty' }]);
+    this.mapState.applyChanges(changes);
+    this.battle.setStructures(msg.structures);
+    this._applyStructureSelects(msg.structures, true);
+  }
+
+  _onSummaryMsg(msg) {
+    this._setPhase('finished');
+    this._summaryTimer = setTimeout(() => {
+      this.battle.clearUnits();
+      this._clearLayers();
+      if (this.replay) {
+        this._stopTickerIfIdle();
+        return; // the recorded map stays as it was
+      }
+      this.mapState.setPath(msg.path);
+      if (!msg.path) this.banner.show('⚠️ No path from spawn to castle — please remove obstacles.');
+      this._stopTickerIfIdle();
+    }, SUMMARY_DELAY_MS);
+    this.overlays.open('battle-summary', {
+      msg, defenderUid: this.meta.defenderUid, defenderName: msg.defender_name || this.meta.defenderName, observer: this.replay,
+    });
+    if (!this._foreign) {
+      rest.getSummary().then((s) => {
+        this.onHudSummary(s);
+        this.onSummary(s);
+      }).catch(() => {});
+    }
+  }
+
+  // ── Helpers ───────────────────────────────────────────────
+
+  /** Showing someone else's battle (spectating or a replay): their names and era, no own refresh. */
+  get _foreign() {
+    return this.replay || this.spectateUid != null;
+  }
+
+  /** Towers from setup/structure_update onto the map (with their target mode). */
+  _applyStructureSelects(structures, all = false) {
+    const changes = structures
+      .filter((s) => all || (s.select && s.select !== 'first'))
+      .map((s) => [hexKey(s.q, s.r), { type: s.iid, ...(s.select && s.select !== 'first' ? { select: s.select } : {}) }]);
+    if (changes.length) this.mapState.applyChanges(changes);
+  }
+
+  _setPhase(phase) {
+    this.battle.phase = phase;
+    this.editor.inBattle = phase === 'in_battle';
+    this._renderStatus();
+    if (phase === 'in_battle') this._ensureTicker();
+  }
+
+  _renderStatus() {
+    if (this.replay) return; // the replay panel shows the state
+    const { phase } = this.battle;
+    if (phase === 'waiting' && !this.ws.isConnected()) return;
+    this.status.show({
+      phase,
+      ...this.meta,
+      waveSnapshot: this.battle.waveSnapshot,
+      canFightNow: this.spectateUid == null && this.attackId != null && phase === 'in_siege',
+    });
+  }
+
+  /** "Fight now": end the siege early (own defense only). */
+  async fightNow() {
+    if (this.attackId == null) return;
+    const resp = await rest.skipSiege(this.attackId);
+    if (resp?.success === false) this.banner.show(`⚠️ ${resp.error || 'Could not start the battle'}`, { level: 'error' });
+  }
+
+  _ensureTicker() {
+    if (this._stopTicker) return;
+    this._stopTicker = this.world.addTicker((dt) => this._frame(dt));
+  }
+
+  _stopTickerIfIdle() {
+    if (this._stopTicker && !this.battle.active && this.battle.phase !== 'in_battle') {
+      this._stopTicker();
+      this._stopTicker = null;
+    }
+  }
+
+  _frame(dt) {
+    this.critters.update(dt);
+    for (const shot of this.battle.shots.values()) {
+      const target = this.critters.centerOf(shot.target_cid);
+      if (target) this.structures.aim(this.shots.towerKey(shot), target);
+    }
+    this.shots.update();
+    this.hud.update();
+    if (this.battle.phase === 'finished') this._stopTickerIfIdle();
+  }
+
+  _clearLayers() {
+    this.critters.clear();
+    this.shots.clear();
+    this.hud.clear();
+  }
+}

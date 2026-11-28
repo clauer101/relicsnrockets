@@ -1,0 +1,125 @@
+/**
+ * Entry point of the 3D app (world.html).
+ *
+ * Served at `/` only when the webserver runs with APP_SHELL=world (dev). The
+ * classic app is then reachable at `/classic`. See tasks/3D_MAP_MIGRATION.md.
+ *
+ * Boot: REST base URL → auth (stored token or login overlay) → summary/items →
+ * 3D scene (three.js is loaded only after login) → HUD bar → dev tools.
+ */
+
+import { rest } from '../rest.js';
+import { state } from '../state.js';
+import { OverlayManager } from './ui/overlay_manager.js';
+import { registerLoginOverlay } from './ui/overlays/login.js';
+import { HudBar } from './ui/hud_bar.js';
+
+const SUMMARY_REFRESH_MS = 10000; // also how fast a starting attack is noticed
+
+const params = new URLSearchParams(window.location.search);
+const restParam = params.get('rest');
+rest.init(restParam || window.location.origin);
+
+/** URL of the classic app, keeping the ?rest= override for direct-to-server setups. */
+function classicUrl(hash = '') {
+  return `/classic${restParam ? `?rest=${encodeURIComponent(restParam)}` : ''}${hash}`;
+}
+
+/** `#spectate=<uid>[&attack=<id>]` → watch another empire's battle. */
+function spectateFromHash() {
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const uid = Number(hash.get('spectate'));
+  if (!Number.isInteger(uid) || uid <= 0) return null;
+  const attackId = Number(hash.get('attack'));
+  return { uid, attackId: Number.isInteger(attackId) && attackId > 0 ? attackId : null };
+}
+
+/** `#replay=<key>` → play back a recorded battle. */
+function replayFromHash() {
+  const key = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('replay');
+  return key && /^[A-Za-z0-9_-]+$/.test(key) ? key : null;
+}
+
+function setBootStatus(text, isError = false) {
+  const el = document.getElementById('boot-status');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle('boot-status--error', isError);
+  el.hidden = !text;
+}
+
+/** Unobtrusive progress pill (model downloads); empty text hides it. */
+function setLoadingStatus(text) {
+  const el = document.getElementById('loading-status');
+  el.textContent = text;
+  el.hidden = !text;
+}
+
+async function ensureLoggedIn(overlays) {
+  if (await rest.tryAutoLogin()) return;
+  setBootStatus('');
+  await overlays.open('login');
+}
+
+async function boot() {
+  const overlays = new OverlayManager(document.getElementById('overlay-root'));
+  registerLoginOverlay(overlays, { classicUrl });
+
+  await ensureLoggedIn(overlays);
+  setBootStatus('Loading empire…');
+  const summary = state.summary ?? (await rest.getSummary());
+  const items = await rest.getItems();
+
+  const hud = new HudBar(document.getElementById('hud-bar'), {
+    classicUrl: classicUrl(),
+    onLogout: () => {
+      rest.logout();
+      window.location.reload();
+    },
+  });
+  hud.update(summary);
+
+  setBootStatus('Loading 3D engine…');
+  const { startWorld } = await import('./world_app.js');
+  setBootStatus('Loading map…');
+  // ?harness=<fixture> shows a map fixture instead of the own map — dev only
+  const harness = summary.is_dev ? params.get('harness') : null;
+  const replay = replayFromHash();
+  const app = await startWorld({
+    summary, items, overlays, harness, classicUrl, replay,
+    spectate: replay ? null : spectateFromHash(),
+    onLoading: setLoadingStatus,
+    onSummary: (s) => hud.update(s),
+  });
+  if (!harness) app.battleCtl.onSummary(summary);
+
+  setInterval(async () => {
+    try {
+      const fresh = await rest.getSummary();
+      hud.update(fresh);
+      if (!harness) app.battleCtl.onSummary(fresh);
+    } catch (err) {
+      console.warn('[world] summary refresh failed:', err.message);
+    }
+  }, SUMMARY_REFRESH_MS);
+
+  if (summary.is_dev) {
+    const [{ DebugOverlay }, { CoordLabels }, { createStress }] = await Promise.all([
+      import('./dev/debug_overlay.js'),
+      import('./dev/coord_labels.js'),
+      import('./dev/stress.js'),
+    ]);
+    new DebugOverlay(app.world);
+    new CoordLabels(app.world, app.state);
+    // Test/debug hook for Playwright contract tests — dev only.
+    window.__world = {
+      ready: true, ...app, overlays, summary: state.summary, stress: createStress(app, items.catalog || {}),
+    };
+  }
+  setBootStatus('');
+}
+
+boot().catch((err) => {
+  console.error('[world] boot failed:', err);
+  setBootStatus(`Failed to start: ${err.message}`, true);
+});

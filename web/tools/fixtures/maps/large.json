@@ -1,0 +1,343 @@
+{
+ "_source": "GET /api/admin/map-overview on dev (saved), path via hexAStar spawnpoint→castle",
+ "tiles": {
+  "-10,17": "RADAR_TOWER",
+  "-10,18": "RADAR_TOWER",
+  "-10,19": "FLAME_THROWER",
+  "-10,20": "empty",
+  "-10,21": "RADAR_TOWER",
+  "-10,22": "ICE_TOWER",
+  "-10,23": "empty",
+  "-10,24": "RADAR_TOWER",
+  "-10,25": "empty",
+  "-10,26": "FLAME_THROWER",
+  "-10,27": "empty",
+  "-11,19": "RADAR_TOWER",
+  "-11,20": "empty",
+  "-11,21": "ANTI_AIR_TOWER",
+  "-11,22": "castle",
+  "-11,23": "empty",
+  "-11,24": "RADAR_TOWER",
+  "-11,25": "empty",
+  "-11,26": "ANTI_AIR_TOWER",
+  "-11,27": "empty",
+  "-12,20": "RADAR_TOWER",
+  "-12,21": "empty",
+  "-12,22": "ANTI_AIR_TOWER",
+  "-12,23": "ANTI_AIR_TOWER",
+  "-12,24": "RADAR_TOWER",
+  "-12,25": "empty",
+  "-12,26": "LASER_TOWER",
+  "-12,27": "empty",
+  "-12,28": "SHOCK_TOWER",
+  "-13,21": "FLAME_THROWER",
+  "-13,22": "empty",
+  "-13,23": "empty",
+  "-13,24": "empty",
+  "-13,25": "empty",
+  "-13,26": "FLAME_THROWER",
+  "-13,27": "empty",
+  "-14,22": "COLD_TOWER",
+  "-14,23": "RADAR_TOWER",
+  "-14,24": "FLAME_THROWER",
+  "-14,25": "ANTI_AIR_TOWER",
+  "-14,26": "COLD_TOWER",
+  "-14,27": "empty",
+  "-15,24": "RADAR_TOWER",
+  "-15,25": "empty",
+  "-15,26": "empty",
+  "-15,27": "empty",
+  "-15,28": "RADAR_TOWER",
+  "-16,24": "FLAME_THROWER",
+  "-16,25": "empty",
+  "-16,26": "RADAR_TOWER",
+  "-16,27": "RADAR_TOWER",
+  "-16,28": "LASER_TOWER",
+  "-16,29": "spawnpoint",
+  "-17,25": "ANTI_AIR_TOWER",
+  "-17,26": "empty",
+  "-17,27": "empty",
+  "-17,28": "empty",
+  "-17,29": "empty",
+  "-18,26": "COLD_TOWER",
+  "-4,15": "RADAR_TOWER",
+  "-4,16": "FLAME_THROWER",
+  "-4,17": "RADAR_TOWER",
+  "-4,18": "FLAME_THROWER",
+  "-4,19": "RADAR_TOWER",
+  "-4,20": "RADAR_TOWER",
+  "-4,21": "ANTI_AIR_TOWER",
+  "-4,22": "COLD_TOWER",
+  "-5,15": "RADAR_TOWER",
+  "-5,16": "empty",
+  "-5,17": "empty",
+  "-5,18": "empty",
+  "-5,19": "empty",
+  "-5,20": "empty",
+  "-5,21": "empty",
+  "-5,22": "empty",
+  "-5,23": "FLAME_THROWER",
+  "-6,15": "RADAR_TOWER",
+  "-6,16": "empty",
+  "-6,17": "RADAR_TOWER",
+  "-6,18": "COLD_TOWER",
+  "-6,19": "ANTI_AIR_TOWER",
+  "-6,20": "FLAME_THROWER",
+  "-6,21": "RADAR_TOWER",
+  "-6,22": "FLAME_THROWER",
+  "-6,23": "empty",
+  "-6,24": "LASER_TOWER",
+  "-7,15": "COLD_TOWER",
+  "-7,16": "empty",
+  "-7,17": "RADAR_TOWER",
+  "-7,18": "empty",
+  "-7,19": "empty",
+  "-7,20": "empty",
+  "-7,21": "empty",
+  "-7,22": "empty",
+  "-7,23": "ANTI_AIR_TOWER",
+  "-7,24": "empty",
+  "-7,25": "RADAR_TOWER",
+  "-8,16": "empty",
+  "-8,17": "FLAME_THROWER",
+  "-8,18": "empty",
+  "-8,19": "RADAR_TOWER",
+  "-8,20": "RADAR_TOWER",
+  "-8,21": "RADAR_TOWER",
+  "-8,22": "COLD_TOWER",
+  "-8,23": "empty",
+  "-8,24": "RADAR_TOWER",
+  "-8,25": "empty",
+  "-8,26": "RADAR_TOWER",
+  "-9,16": "FLAME_THROWER",
+  "-9,17": "empty",
+  "-9,18": "empty",
+  "-9,19": "ANTI_AIR_TOWER",
+  "-9,20": "empty",
+  "-9,21": "empty",
+  "-9,22": "empty",
+  "-9,23": "RADAR_TOWER",
+  "-9,24": "empty",
+  "-9,25": "ANTI_AIR_TOWER",
+  "-9,26": "empty",
+  "-9,27": "COLD_TOWER"
+ },
+ "path": [
+  [
+   -16,
+   29
+  ],
+  [
+   -17,
+   29
+  ],
+  [
+   -17,
+   28
+  ],
+  [
+   -17,
+   27
+  ],
+  [
+   -17,
+   26
+  ],
+  [
+   -16,
+   25
+  ],
+  [
+   -15,
+   25
+  ],
+  [
+   -15,
+   26
+  ],
+  [
+   -15,
+   27
+  ],
+  [
+   -14,
+   27
+  ],
+  [
+   -13,
+   27
+  ],
+  [
+   -12,
+   27
+  ],
+  [
+   -11,
+   27
+  ],
+  [
+   -10,
+   27
+  ],
+  [
+   -9,
+   26
+  ],
+  [
+   -8,
+   25
+  ],
+  [
+   -7,
+   24
+  ],
+  [
+   -6,
+   23
+  ],
+  [
+   -5,
+   22
+  ],
+  [
+   -5,
+   21
+  ],
+  [
+   -5,
+   20
+  ],
+  [
+   -5,
+   19
+  ],
+  [
+   -5,
+   18
+  ],
+  [
+   -5,
+   17
+  ],
+  [
+   -5,
+   16
+  ],
+  [
+   -6,
+   16
+  ],
+  [
+   -7,
+   16
+  ],
+  [
+   -8,
+   16
+  ],
+  [
+   -9,
+   17
+  ],
+  [
+   -9,
+   18
+  ],
+  [
+   -8,
+   18
+  ],
+  [
+   -7,
+   18
+  ],
+  [
+   -7,
+   19
+  ],
+  [
+   -7,
+   20
+  ],
+  [
+   -7,
+   21
+  ],
+  [
+   -7,
+   22
+  ],
+  [
+   -8,
+   23
+  ],
+  [
+   -9,
+   24
+  ],
+  [
+   -10,
+   25
+  ],
+  [
+   -11,
+   25
+  ],
+  [
+   -12,
+   25
+  ],
+  [
+   -13,
+   25
+  ],
+  [
+   -13,
+   24
+  ],
+  [
+   -13,
+   23
+  ],
+  [
+   -13,
+   22
+  ],
+  [
+   -12,
+   21
+  ],
+  [
+   -11,
+   20
+  ],
+  [
+   -10,
+   20
+  ],
+  [
+   -9,
+   20
+  ],
+  [
+   -9,
+   21
+  ],
+  [
+   -9,
+   22
+  ],
+  [
+   -10,
+   23
+  ],
+  [
+   -11,
+   23
+  ],
+  [
+   -11,
+   22
+  ]
+ ]
+}

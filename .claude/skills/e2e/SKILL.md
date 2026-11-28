@@ -18,6 +18,6 @@ Cleanup of the smoke-test user runs automatically via `web/e2e/globalTeardown.js
 If a run aborts before teardown, delete manually:
 
 ```bash
-curl -s -X DELETE http://localhost:8180/api/admin/user/smoke_test_user \
+curl -s -X DELETE http://localhost:8180/api/admin/users/smoke_test_user \
   -H "Authorization: Bearer $(cat data/dev/admin_token 2>/dev/null)"
 ```

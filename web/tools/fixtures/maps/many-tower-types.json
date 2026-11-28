@@ -1,0 +1,130 @@
+{
+ "_source": "GET /api/admin/map-overview on dev (saved), path via hexAStar spawnpoint→castle",
+ "tiles": {
+  "12,-10": "DOUBLE_SLING_TOWER",
+  "12,-11": "ARBELESTE_TOWER",
+  "12,-12": "ARBELESTE_TOWER",
+  "12,-13": "empty",
+  "12,-9": "ARROW_TOWER",
+  "13,-10": "TAR_TOWER",
+  "13,-11": "empty",
+  "13,-12": "empty",
+  "13,-13": "empty",
+  "13,-14": "CATAPULTS",
+  "13,-15": "CATAPULTS",
+  "14,-10": "DOUBLE_SLING_TOWER",
+  "14,-11": "empty",
+  "14,-12": "TAR_TOWER",
+  "14,-13": "HEAVY_TOWER",
+  "14,-14": "empty",
+  "14,-15": "BALLISTA_TOWER",
+  "14,-16": "BALLISTA_TOWER",
+  "15,-11": "TAR_TOWER",
+  "15,-12": "empty",
+  "15,-13": "spawnpoint",
+  "15,-14": "TAR_TOWER",
+  "15,-15": "empty",
+  "15,-16": "HEAVY_TOWER",
+  "16,-11": "ARROW_TOWER",
+  "16,-12": "HEAVY_TOWER",
+  "16,-13": "HEAVY_TOWER",
+  "16,-14": "TAR_TOWER",
+  "16,-15": "empty",
+  "16,-16": "BALLISTA_TOWER",
+  "17,-12": "empty",
+  "17,-13": "empty",
+  "17,-14": "empty",
+  "17,-15": "empty",
+  "17,-16": "TAR_TOWER",
+  "17,-17": "CATAPULTS",
+  "18,-12": "empty",
+  "18,-13": "TAR_TOWER",
+  "18,-14": "FIRE_TOWER",
+  "18,-15": "HEAVY_TOWER",
+  "18,-16": "HEAVY_TOWER",
+  "18,-17": "CATAPULTS",
+  "19,-13": "empty",
+  "19,-14": "empty",
+  "19,-15": "empty",
+  "19,-16": "empty",
+  "19,-17": "castle"
+ },
+ "path": [
+  [
+   15,
+   -13
+  ],
+  [
+   15,
+   -12
+  ],
+  [
+   14,
+   -11
+  ],
+  [
+   13,
+   -11
+  ],
+  [
+   13,
+   -12
+  ],
+  [
+   13,
+   -13
+  ],
+  [
+   14,
+   -14
+  ],
+  [
+   15,
+   -15
+  ],
+  [
+   16,
+   -15
+  ],
+  [
+   17,
+   -15
+  ],
+  [
+   17,
+   -14
+  ],
+  [
+   17,
+   -13
+  ],
+  [
+   17,
+   -12
+  ],
+  [
+   18,
+   -12
+  ],
+  [
+   19,
+   -13
+  ],
+  [
+   19,
+   -14
+  ],
+  [
+   19,
+   -15
+  ],
+  [
+   19,
+   -16
+  ],
+  [
+   19,
+   -17
+  ]
+ ]
+}

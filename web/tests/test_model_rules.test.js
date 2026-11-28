@@ -1,0 +1,91 @@
+/**
+ * Tests for js/world/scene/model_rules.js — GLB normalization and clip roles
+ * Run with: node tests/test_model_rules.test.js
+ */
+
+import {
+  normalizeTransform, classifyClips, modelUrl, TOWER_FOOTPRINT, CRITTER_HEIGHT, VEHICLE_LENGTH,
+} from '../js/world/scene/model_rules.js';
+
+let passed = 0, failed = 0;
+function test(name, fn) {
+  try { fn(); console.log(`✓ ${name}`); passed++; }
+  catch (e) { console.error(`✗ ${name}\n  ${e.message}`); failed++; }
+}
+function near(a, b, eps = 1e-9) { if (Math.abs(a - b) > eps) throw new Error(`Expected ${b}, got ${a}`); }
+function eq(a, b) {
+  if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`Expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`);
+}
+
+// ── Towers ───────────────────────────────────────────────────────────────────
+
+const tower = { min: [-1.2, -0.05, -1.14], max: [1.2, 5.25, 1.14] }; // arrow_tower
+
+test('tower: widest extent from origin fits the footprint', () => {
+  near(normalizeTransform('structure', tower).scale, TOWER_FOOTPRINT / 1.2);
+});
+test('tower: origin stays at the hex center, bottom lifted to the tile surface', () => {
+  const t = normalizeTransform('structure', tower);
+  near(t.offset[0], 0);
+  near(t.offset[2], 0);
+  near(t.offset[1], 0.05 * t.scale);
+});
+test('tower: protruding barrel counts toward the footprint', () => {
+  const t = normalizeTransform('structure', { min: [-1, 0, -1], max: [1.52, 3.43, 1] });
+  near(t.scale, TOWER_FOOTPRINT / 1.52);
+});
+
+// ── Critters ─────────────────────────────────────────────────────────────────
+
+test('critter: infantry scaled to the target height', () => {
+  const t = normalizeTransform('critter', { min: [-1.14, -0.08, -0.99], max: [1.14, 2.87, 0.99] });
+  near(t.scale, CRITTER_HEIGHT / 2.95);
+});
+test('critter: vehicle scaled to the target length and centered', () => {
+  const box = { min: [-1.6, -0.81, -1.59], max: [1.59, 4.25, 6.49] }; // cart
+  const t = normalizeTransform('critter', box);
+  near(t.scale, VEHICLE_LENGTH / 8.08);
+  near(t.offset[2], -((-1.59 + 6.49) / 2) * t.scale);
+});
+
+// ── Overrides ────────────────────────────────────────────────────────────────
+
+test('override: scale multiplies, yaw in degrees, hover lifts', () => {
+  const base = normalizeTransform('critter', { min: [-1, 0, -1], max: [1, 2, 1] });
+  const t = normalizeTransform('critter', { min: [-1, 0, -1], max: [1, 2, 1] },
+    { scale: 2, yaw_offset: 90, hover_height: 0.8, y_offset: 0.1 });
+  near(t.scale, base.scale * 2);
+  near(t.yaw, Math.PI / 2);
+  near(t.hover, 0.8);
+  near(t.offset[1], 0.9);
+});
+
+// ── Clip roles ───────────────────────────────────────────────────────────────
+
+test('clips: critter walks with its first clip', () => {
+  eq(classifyClips('critter', ['Walking_B']), { walk: 'Walking_B', aim: null, fire: [], ambient: [] });
+});
+test('clips: tower roles from names', () => {
+  const c = classifyClips('structure', [
+    'boiling_oil_flag_wave', 'boiling_oil_hang_fire0_flicker', 'boiling_oil_turret_rotate', 'boiling_oil_pour',
+  ]);
+  eq(c.aim, 'boiling_oil_turret_rotate');
+  eq(c.fire, ['boiling_oil_pour']);
+  eq(c.ambient, ['boiling_oil_flag_wave', 'boiling_oil_hang_fire0_flicker']);
+});
+test('clips: numbered duplicate fire clips are fire clips', () => {
+  eq(classifyClips('structure', ['x_turret_rotate', 'x_bow_shoot.003', 'x_spin1']).fire, ['x_bow_shoot.003', 'x_spin1']);
+});
+test('clips: override wins', () => {
+  eq(classifyClips('structure', ['a', 'b'], { aim: 'a', fire: ['b'] }), { walk: null, aim: 'a', fire: ['b'], ambient: [] });
+});
+
+// ── Variants ─────────────────────────────────────────────────────────────────
+
+test('modelUrl: logical model id → per-quality file URL', () => {
+  eq(modelUrl('assets/3d/structures/basic_tower.glb', 'hi'), '/assets/3d/structures/hi/basic_tower.glb');
+  eq(modelUrl('assets/3d/critters/mech_warrior.glb', 'lo'), '/assets/3d/critters/lo/mech_warrior.glb');
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

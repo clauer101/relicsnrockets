@@ -66,6 +66,7 @@ def _make_services(empire: Optional[Empire] = None) -> Any:
     svc.attack_service = attack_service
     svc.router = router
     svc.database = None
+    svc.game_config = None  # same default as conftest; avoids MagicMock arithmetic
     return svc
 
 

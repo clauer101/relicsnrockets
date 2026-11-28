@@ -21,16 +21,36 @@ export const TEST_EMPIRE = 'SmokeEmpire';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8100';
 const API_URL  = process.env.API_URL  || 'http://localhost:8180';
+// Dev serves the new 3D app at `/` (APP_SHELL=world) and the classic app at `/classic`.
+// Set CLASSIC_PATH=/ when testing a webserver without APP_SHELL=world.
+const CLASSIC_PATH = process.env.CLASSIC_PATH ?? '/classic';
 
 // Cache the login token for the test session to avoid hitting the 5/minute rate limit
 let _cachedToken = null;
 
-/** URL to open in browser — appends ?rest= when API differs from BASE */
+// Direct-to-webserver setups (no nginx) must tell the SPA where the API lives.
+const NEEDS_REST_PARAM = new URL(BASE_URL).origin !== new URL(API_URL).origin;
+
+function restQuery() {
+  return NEEDS_REST_PARAM ? `?rest=${API_URL}` : '';
+}
+
+/** URL of the classic app — appends ?rest= when API differs from BASE */
 export function appUrl(hash = '') {
-  const base = new URL(BASE_URL);
-  const api  = new URL(API_URL);
-  const restParam = (base.origin !== api.origin) ? `?rest=${API_URL}` : '';
-  return `${BASE_URL}/${restParam}${hash}`;
+  return `${BASE_URL}${CLASSIC_PATH}${restQuery()}${hash}`;
+}
+
+/** URL of the new 3D app (`/` on dev), with optional extra query params (e.g. {harness}) */
+export function worldUrl(hash = '', params = {}) {
+  const query = new URLSearchParams(params);
+  if (NEEDS_REST_PARAM) query.set('rest', API_URL);
+  const qs = query.toString();
+  return `${BASE_URL}/${qs ? `?${qs}` : ''}${hash}`;
+}
+
+/** Absolute URL of a path on the web server, e.g. webUrl('/tools/fixtures/maps/x.json') */
+export function webUrl(path) {
+  return `${BASE_URL}${path}`;
 }
 
 /**

@@ -371,6 +371,19 @@ Returns the full item catalog (buildings, knowledge, structures, critters, artif
 }
 ```
 
+Tower (`structures`) and critter (`critters`) entries, both in their own sections and in
+`catalog`, carry a `model` field: the logical GLB path relative to the web root
+(e.g. `"assets/3d/structures/basic_tower.glb"`), or `null` when no 3D model exists yet.
+The files exist in two detail variants next to it — `…/structures/hi/basic_tower.glb`
+(desktop) and `…/structures/lo/basic_tower.glb` (mobile); the client picks one.
+The 3D client resolves models by `iid` from this catalog.
+
+Entries in `structures` (towers available to the empire) also carry server-computed values,
+so clients never derive them:
+- `effective` — `{damage, range, reload_time_ms, effects, upgrade_level}` including the
+  empire's item upgrades for that tower (ruler aura debuffs are battle-time only).
+- `sell_refund` — gold refunded when one tower of this type is sold.
+
 ---
 
 ### `GET /api/empire/effect-sources`  🔐

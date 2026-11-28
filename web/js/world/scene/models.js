@@ -1,0 +1,279 @@
+/**
+ * Model cache for the 3D world: each GLB is loaded once per session, prepared
+ * once (normalization, draw-call reduction) and instantiated per map tile.
+ *
+ * Draw-call reduction (towers: 130–770 primitives each, critters up to 131): meshes are
+ * grouped by their nearest animated ancestor (the nodes the clips drive) and
+ * merged per material within each group. Animations keep working because the
+ * animated nodes stay in the hierarchy and carry their merged meshes; meshes
+ * with morph targets (flags, fire) are left as they are. Skinned critter body
+ * parts are merged per material when they share skeleton and bind pose.
+ * Materials that differ only in color are unified first (vertex colors).
+ */
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { animatedNodes, loadModel, loadModelOverrides, placeNormalized } from './model_loader.js';
+import { modelUrl } from './model_rules.js';
+
+export class ModelCache {
+  /**
+   * @param {{quality?:'hi'|'lo', onProgress?:(loadedBytes:number, totalBytes:number) => void}} [opts]
+   *   quality: model detail variant to load (see world/quality.js)
+   */
+  constructor({ quality = 'hi', onProgress } = {}) {
+    this.quality = quality;
+    /** @type {Map<string, Promise<object>>} */
+    this._entries = new Map();
+    this._overrides = loadModelOverrides();
+    this._onProgress = onProgress;
+    /** @type {Map<string, {loaded:number, total:number}>} */
+    this._progress = new Map();
+  }
+
+  /**
+   * Load and prepare a model once (in this cache's quality variant).
+   * @param {string} model  logical model path from the catalog, e.g. 'assets/3d/structures/basic_tower.glb'
+   * @param {'structure'|'critter'} kind
+   */
+  get(model, kind) {
+    if (!this._entries.has(model)) {
+      this._entries.set(model, this._load(model, kind));
+    }
+    return this._entries.get(model);
+  }
+
+  async _load(model, kind) {
+    const overrides = await this._overrides;
+    const override = overrides[model] || {};
+    const url = modelUrl(model, this.quality);
+    const loaded = await loadModel(url, kind, {
+      override,
+      onProgress: (bytes, total) => this._reportProgress(url, bytes, total),
+    });
+    unifyColorMaterials(loaded.scene);
+    mergeByAnimatedGroup(loaded.scene, loaded.animations);
+    if (kind === 'critter') mergeSkinnedByMaterial(loaded.scene);
+    return { ...loaded, kind, override, model };
+  }
+
+  _reportProgress(url, loaded, total) {
+    this._progress.set(url, { loaded, total });
+    let sumLoaded = 0;
+    let sumTotal = 0;
+    for (const p of this._progress.values()) {
+      sumLoaded += p.loaded;
+      sumTotal += p.total;
+    }
+    this._onProgress?.(sumLoaded, sumTotal);
+  }
+
+  /**
+   * Create a placed instance of a prepared model.
+   * @returns {{object:THREE.Object3D, root:THREE.Object3D, mixer:THREE.AnimationMixer|null,
+   *   actions:Object<string, THREE.AnimationAction>}}
+   */
+  instantiate(entry) {
+    const root = entry.kind === 'critter' ? shareSkeletons(cloneSkinned(entry.scene)) : entry.scene.clone();
+    const object = placeNormalized(root, entry.transform);
+    let mixer = null;
+    const actions = {};
+    if (entry.animations.length) {
+      mixer = new THREE.AnimationMixer(root);
+      for (const clip of entry.animations) actions[clip.name] = mixer.clipAction(clip);
+    }
+    return { object, root, mixer, actions };
+  }
+}
+
+const MATERIAL_TEXTURES = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap'];
+
+/** Everything about a material except its base color (materials equal here can share one). */
+function materialSignature(m) {
+  return JSON.stringify([
+    m.type, ...MATERIAL_TEXTURES.map((k) => m[k]?.uuid ?? null), m.transparent, m.opacity, m.alphaTest, m.side,
+    m.roughness, m.metalness, m.emissive?.getHex(), m.emissiveIntensity, m.vertexColors, m.flatShading, m.wireframe,
+    m.depthWrite, m.blending, Object.keys(m.defines || {}).join(),
+  ]);
+}
+
+/**
+ * Merge materials that differ only in their base color: the color moves into a
+ * vertex color attribute (multiplied in the shader exactly like the material
+ * color), so the meshes share one material and later merges combine them.
+ * Many critter models use one material per color swatch (WARRIOR: 30 → 7).
+ * @param {THREE.Object3D} root
+ */
+export function unifyColorMaterials(root) {
+  const groups = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    const key = materialSignature(o.material);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(o);
+  });
+  const colored = new Map(); // geometry → material it was colored for
+  for (const meshes of groups.values()) {
+    if (new Set(meshes.map((m) => m.material)).size < 2) continue;
+    const shared = meshes[0].material.clone();
+    shared.color.set(0xffffff);
+    shared.vertexColors = true;
+    for (const mesh of meshes) {
+      let geometry = mesh.geometry;
+      if (colored.has(geometry) && colored.get(geometry) !== mesh.material) geometry = geometry.clone();
+      colored.set(geometry, mesh.material);
+      const { r, g, b } = mesh.material.color;
+      const count = geometry.attributes.position.count;
+      const existing = mesh.material.vertexColors ? geometry.attributes.color : null;
+      const colors = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        colors[i * 3] = r * (existing ? existing.getX(i) : 1);
+        colors[i * 3 + 1] = g * (existing ? existing.getY(i) : 1);
+        colors[i * 3 + 2] = b * (existing ? existing.getZ(i) : 1);
+      }
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      mesh.geometry = geometry;
+      mesh.material = shared;
+    }
+  }
+}
+
+/**
+ * Let skinned meshes with the same bones use one Skeleton (a clone gives every
+ * mesh its own): one bone texture and one skinning update per critter instead
+ * of one per body part.
+ * @param {THREE.Object3D} root  a freshly cloned critter (skeletons not uploaded yet)
+ */
+export function shareSkeletons(root) {
+  const shared = new Map();
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const key = o.skeleton.bones.map((b) => b.uuid).join(',') + '|'
+      + o.skeleton.boneInverses.map((m) => m.elements.join(',')).join(';');
+    const skeleton = shared.get(key);
+    if (!skeleton) shared.set(key, o.skeleton);
+    else if (skeleton !== o.skeleton) o.bind(skeleton, o.bindMatrix);
+  });
+  return root;
+}
+
+/**
+ * Merge skinned meshes that share skeleton (same bones and inverses), bind
+ * matrix, world transform and material — one draw call per material instead
+ * of one per body part. Meshes that differ in any of these stay separate.
+ * @param {THREE.Object3D} root
+ */
+export function mergeSkinnedByMaterial(root) {
+  root.updateMatrixWorld(true);
+  const skinned = [];
+  root.traverse((o) => {
+    if (o.isSkinnedMesh && !Object.keys(o.geometry.morphAttributes).length) skinned.push(o);
+  });
+  const buckets = new Map();
+  for (const mesh of skinned) {
+    const bones = mesh.skeleton.bones.map((b) => b.uuid).join(',');
+    const inverses = mesh.skeleton.boneInverses.map((m) => m.elements.join(',')).join(';');
+    const key = [bones, inverses, mesh.bindMatrix.elements.join(','), mesh.matrixWorld.elements.join(','),
+      mesh.material.uuid, layoutSignature(mesh.geometry)].join('|');
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(mesh);
+  }
+  for (const meshes of buckets.values()) {
+    if (meshes.length < 2) continue;
+    const merged = mergeGeometries(meshes.map((m) => m.geometry), false);
+    if (!merged) continue;
+    const [first] = meshes;
+    const mesh = new THREE.SkinnedMesh(merged, first.material);
+    mesh.name = first.name;
+    mesh.position.copy(first.position);
+    mesh.quaternion.copy(first.quaternion);
+    mesh.scale.copy(first.scale);
+    mesh.castShadow = first.castShadow;
+    mesh.receiveShadow = first.receiveShadow;
+    mesh.frustumCulled = false;
+    first.parent.add(mesh);
+    mesh.updateMatrixWorld(true);
+    mesh.bind(first.skeleton, first.bindMatrix);
+    for (const m of meshes) {
+      m.parent.remove(m);
+      m.geometry.dispose();
+    }
+  }
+}
+
+/** Signature of a geometry's attribute layout; only equal layouts can be merged. */
+function layoutSignature(geometry) {
+  const attrs = Object.entries(geometry.attributes)
+    .map(([name, a]) => `${name}:${a.array.constructor.name}:${a.itemSize}:${a.normalized}`)
+    .sort()
+    .join('|');
+  return `${attrs}#${geometry.index ? 'i' : 'n'}`;
+}
+
+/**
+ * Merge a model's meshes per (animated group, material, attribute layout) in place.
+ * @param {THREE.Object3D} root
+ * @param {THREE.AnimationClip[]} animations
+ */
+export function mergeByAnimatedGroup(root, animations) {
+  root.updateMatrixWorld(true);
+  const animated = animatedNodes(root, animations);
+  const groupOf = (obj) => {
+    for (let o = obj; o && o !== root; o = o.parent) if (animated.has(o)) return o;
+    return root;
+  };
+
+  // Morph-target meshes (waving flags, flickering fire) are animated through their
+  // own morphTargetInfluences and must stay untouched; so must skinned meshes.
+  const meshes = [];
+  root.traverse((o) => {
+    if (o.isMesh && !o.isSkinnedMesh && !Object.keys(o.geometry.morphAttributes).length) meshes.push(o);
+  });
+
+  // 1. Bake every mesh into the space of its group and bucket it.
+  const buckets = new Map();
+  const relative = new THREE.Matrix4();
+  for (const mesh of meshes) {
+    const group = groupOf(mesh);
+    relative.copy(group.matrixWorld).invert().multiply(mesh.matrixWorld);
+    const geometry = mesh.geometry.clone().applyMatrix4(relative);
+    const key = `${group.uuid}/${mesh.material.uuid}/${layoutSignature(geometry)}`;
+    if (!buckets.has(key)) buckets.set(key, { group, material: mesh.material, geometries: [] });
+    buckets.get(key).geometries.push(geometry);
+  }
+
+  // 2. Replace mesh nodes by plain nodes (names/transforms kept for the clips).
+  const replaced = new Map();
+  for (const mesh of meshes) {
+    const node = new THREE.Object3D();
+    node.name = mesh.name;
+    node.position.copy(mesh.position);
+    node.quaternion.copy(mesh.quaternion);
+    node.scale.copy(mesh.scale);
+    while (mesh.children.length) node.add(mesh.children[0]);
+    const parent = mesh.parent;
+    parent.children[parent.children.indexOf(mesh)] = node;
+    node.parent = parent;
+    mesh.parent = null;
+    mesh.geometry.dispose();
+    replaced.set(mesh, node);
+  }
+
+  // 3. Attach one merged mesh per bucket to its group.
+  for (const { group, material, geometries } of buckets.values()) {
+    const merged = geometries.length === 1 ? geometries[0] : mergeGeometries(geometries, false);
+    if (!merged) {
+      console.warn('[models] could not merge a mesh group; keeping parts separate');
+    }
+    const target = replaced.get(group) || group;
+    for (const geometry of merged ? [merged] : geometries) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      target.add(mesh);
+    }
+    if (merged && geometries.length > 1) geometries.forEach((g) => g.dispose());
+  }
+  root.updateMatrixWorld(true);
+}

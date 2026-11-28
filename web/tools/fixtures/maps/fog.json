@@ -1,0 +1,1036 @@
+{
+ "_source": "many-tower-types.json + synthetic GET /api/map/neighbors (enemy uid 9001 on the east side), web/tools/fixtures/maps",
+ "tiles": {
+  "12,-10": "DOUBLE_SLING_TOWER",
+  "12,-11": "ARBELESTE_TOWER",
+  "12,-12": "ARBELESTE_TOWER",
+  "12,-13": "empty",
+  "12,-9": "ARROW_TOWER",
+  "13,-10": "TAR_TOWER",
+  "13,-11": "empty",
+  "13,-12": "empty",
+  "13,-13": "empty",
+  "13,-14": "CATAPULTS",
+  "13,-15": "CATAPULTS",
+  "14,-10": "DOUBLE_SLING_TOWER",
+  "14,-11": "empty",
+  "14,-12": "TAR_TOWER",
+  "14,-13": "HEAVY_TOWER",
+  "14,-14": "empty",
+  "14,-15": "BALLISTA_TOWER",
+  "14,-16": "BALLISTA_TOWER",
+  "15,-11": "TAR_TOWER",
+  "15,-12": "empty",
+  "15,-13": "spawnpoint",
+  "15,-14": "TAR_TOWER",
+  "15,-15": "empty",
+  "15,-16": "HEAVY_TOWER",
+  "16,-11": "ARROW_TOWER",
+  "16,-12": "HEAVY_TOWER",
+  "16,-13": "HEAVY_TOWER",
+  "16,-14": "TAR_TOWER",
+  "16,-15": "empty",
+  "16,-16": "BALLISTA_TOWER",
+  "17,-12": "empty",
+  "17,-13": "empty",
+  "17,-14": "empty",
+  "17,-15": "empty",
+  "17,-16": "TAR_TOWER",
+  "17,-17": "CATAPULTS",
+  "18,-12": "empty",
+  "18,-13": "TAR_TOWER",
+  "18,-14": "FIRE_TOWER",
+  "18,-15": "HEAVY_TOWER",
+  "18,-16": "HEAVY_TOWER",
+  "18,-17": "CATAPULTS",
+  "19,-13": "empty",
+  "19,-14": "empty",
+  "19,-15": "empty",
+  "19,-16": "empty",
+  "19,-17": "castle"
+ },
+ "path": [
+  [
+   15,
+   -13
+  ],
+  [
+   15,
+   -12
+  ],
+  [
+   14,
+   -11
+  ],
+  [
+   13,
+   -11
+  ],
+  [
+   13,
+   -12
+  ],
+  [
+   13,
+   -13
+  ],
+  [
+   14,
+   -14
+  ],
+  [
+   15,
+   -15
+  ],
+  [
+   16,
+   -15
+  ],
+  [
+   17,
+   -15
+  ],
+  [
+   17,
+   -14
+  ],
+  [
+   17,
+   -13
+  ],
+  [
+   17,
+   -12
+  ],
+  [
+   18,
+   -12
+  ],
+  [
+   19,
+   -13
+  ],
+  [
+   19,
+   -14
+  ],
+  [
+   19,
+   -15
+  ],
+  [
+   19,
+   -16
+  ],
+  [
+   19,
+   -17
+  ]
+ ],
+ "neighbors": {
+  "vision_radius": 3,
+  "neighbor_tiles": [
+   {
+    "q": 10,
+    "r": -10,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 10,
+    "r": -9,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 10,
+    "r": -8,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 10,
+    "r": -11,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 10,
+    "r": -12,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 11,
+    "r": -14,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 10,
+    "r": -13,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 13,
+    "r": -8,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 10,
+    "r": -7,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 11,
+    "r": -7,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 12,
+    "r": -7,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 13,
+    "r": -17,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 12,
+    "r": -16,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 11,
+    "r": -15,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 15,
+    "r": -9,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 14,
+    "r": -8,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 16,
+    "r": -18,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 15,
+    "r": -18,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 14,
+    "r": -18,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 17,
+    "r": -10,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 16,
+    "r": -9,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 19,
+    "r": -19,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 18,
+    "r": -19,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 17,
+    "r": -19,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 20,
+    "r": -12,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 19,
+    "r": -11,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 18,
+    "r": -10,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 20,
+    "r": -19,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 21,
+    "r": -13,
+    "uid": 9001,
+    "iid": "path",
+    "tile_type": "path"
+   },
+   {
+    "q": 21,
+    "r": -14,
+    "uid": 9001,
+    "iid": "path",
+    "tile_type": "path"
+   },
+   {
+    "q": 21,
+    "r": -15,
+    "uid": 9001,
+    "iid": "path",
+    "tile_type": "path"
+   },
+   {
+    "q": 21,
+    "r": -16,
+    "uid": 9001,
+    "iid": "path",
+    "tile_type": "path"
+   },
+   {
+    "q": 21,
+    "r": -17,
+    "uid": 9001,
+    "iid": "path",
+    "tile_type": "path"
+   },
+   {
+    "q": 21,
+    "r": -18,
+    "uid": 9001,
+    "iid": "path",
+    "tile_type": "path"
+   },
+   {
+    "q": 21,
+    "r": -19,
+    "uid": 9001,
+    "iid": "path",
+    "tile_type": "path"
+   },
+   {
+    "q": 9,
+    "r": -10,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 9,
+    "r": -9,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 9,
+    "r": -8,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 9,
+    "r": -7,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 9,
+    "r": -11,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 9,
+    "r": -12,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 10,
+    "r": -14,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 9,
+    "r": -13,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 13,
+    "r": -7,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 9,
+    "r": -6,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 10,
+    "r": -6,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 11,
+    "r": -6,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 12,
+    "r": -6,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 13,
+    "r": -18,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 12,
+    "r": -17,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 11,
+    "r": -16,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 10,
+    "r": -15,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 15,
+    "r": -8,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 14,
+    "r": -7,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 16,
+    "r": -19,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 15,
+    "r": -19,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 14,
+    "r": -19,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 17,
+    "r": -9,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 16,
+    "r": -8,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 20,
+    "r": -20,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 19,
+    "r": -20,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 18,
+    "r": -20,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 17,
+    "r": -20,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 21,
+    "r": -12,
+    "uid": 9001,
+    "iid": "castle",
+    "tile_type": "castle"
+   },
+   {
+    "q": 20,
+    "r": -11,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 19,
+    "r": -10,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 18,
+    "r": -9,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 21,
+    "r": -20,
+    "uid": 9001,
+    "iid": "spawnpoint",
+    "tile_type": "spawnpoint"
+   },
+   {
+    "q": 22,
+    "r": -13,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 22,
+    "r": -14,
+    "uid": 9001,
+    "iid": "ARROW_TOWER",
+    "tile_type": "ARROW_TOWER"
+   },
+   {
+    "q": 22,
+    "r": -15,
+    "uid": 9001,
+    "iid": "ARROW_TOWER",
+    "tile_type": "ARROW_TOWER"
+   },
+   {
+    "q": 22,
+    "r": -16,
+    "uid": 9001,
+    "iid": "ARROW_TOWER",
+    "tile_type": "ARROW_TOWER"
+   },
+   {
+    "q": 22,
+    "r": -17,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 22,
+    "r": -18,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 22,
+    "r": -19,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 22,
+    "r": -20,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 8,
+    "r": -10,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 8,
+    "r": -9,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 8,
+    "r": -8,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 8,
+    "r": -7,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 8,
+    "r": -6,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 8,
+    "r": -11,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 8,
+    "r": -12,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 9,
+    "r": -14,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 8,
+    "r": -13,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 13,
+    "r": -6,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 8,
+    "r": -5,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 9,
+    "r": -5,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 10,
+    "r": -5,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 11,
+    "r": -5,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 12,
+    "r": -5,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 13,
+    "r": -19,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 12,
+    "r": -18,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 11,
+    "r": -17,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 10,
+    "r": -16,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 9,
+    "r": -15,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 15,
+    "r": -7,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 14,
+    "r": -6,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 16,
+    "r": -20,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 15,
+    "r": -20,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 14,
+    "r": -20,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 17,
+    "r": -8,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 16,
+    "r": -7,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 21,
+    "r": -21,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 20,
+    "r": -21,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 19,
+    "r": -21,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 18,
+    "r": -21,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 17,
+    "r": -21,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 22,
+    "r": -12,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 21,
+    "r": -11,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 20,
+    "r": -10,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 19,
+    "r": -9,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 18,
+    "r": -8,
+    "uid": null,
+    "iid": null,
+    "tile_type": null
+   },
+   {
+    "q": 22,
+    "r": -21,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 23,
+    "r": -13,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 23,
+    "r": -14,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 23,
+    "r": -15,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 23,
+    "r": -16,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 23,
+    "r": -17,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 23,
+    "r": -18,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 23,
+    "r": -19,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 23,
+    "r": -20,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   },
+   {
+    "q": 23,
+    "r": -21,
+    "uid": 9001,
+    "iid": "empty",
+    "tile_type": "empty"
+   }
+  ],
+  "enemy_paths": {
+   "9001": [
+    {
+     "q": 21,
+     "r": -20
+    },
+    {
+     "q": 21,
+     "r": -19
+    },
+    {
+     "q": 21,
+     "r": -18
+    },
+    {
+     "q": 21,
+     "r": -17
+    },
+    {
+     "q": 21,
+     "r": -16
+    },
+    {
+     "q": 21,
+     "r": -15
+    },
+    {
+     "q": 21,
+     "r": -14
+    },
+    {
+     "q": 21,
+     "r": -13
+    },
+    {
+     "q": 21,
+     "r": -12
+    }
+   ]
+  }
+ }
+}

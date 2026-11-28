@@ -12,8 +12,10 @@ import {
   hexKey,
   parseKey,
   hexNeighbors,
-  hexAStar,
 } from './hex.js';
+import { parseServerTiles, serializeTiles, voidNeighborKeys } from './map_tiles.js';
+import { visionRings, borderEdges, clipPaths, parseNeighborTiles, enemyStructures } from './fog_geometry.js';
+import { mergeCritter, advanceRenderProgress, shotFromUpdate, shotKey } from './critter_motion.js';
 import { CritterSprite, critterSpriteWidth, critterSpriteCenterY } from './critter_sprite.js';
 
 /** Tile type definitions with visual styling. */
@@ -245,18 +247,8 @@ export class HexGrid {
    * Void tiles are purely visual (client-side) and not persisted.
    */
   addVoidNeighbors() {
-    const realKeys = new Set();
-    for (const [key, data] of this.tiles) {
-      if (data.type !== 'void') realKeys.add(key);
-    }
-    for (const key of realKeys) {
-      const { q, r } = parseKey(key);
-      for (const nb of hexNeighbors(q, r)) {
-        const nbKey = hexKey(nb.q, nb.r);
-        if (!this.tiles.has(nbKey)) {
-          this.tiles.set(nbKey, { type: 'void' });
-        }
-      }
+    for (const key of voidNeighborKeys(this.tiles)) {
+      this.tiles.set(key, { type: 'void' });
     }
     this._invalidateBase();
     this._dirty = true;
@@ -789,15 +781,7 @@ export class HexGrid {
 
   /** Export map as JSON-serializable object. Excludes void tiles. */
   toJSON() {
-    const tiles = {};
-    for (const [key, data] of this.tiles) {
-      if (data.type === 'void') continue; // void tiles are client-side only
-      if (data.select && data.select !== 'first') {
-        tiles[key] = { type: data.type || 'empty', select: data.select };
-      } else {
-        tiles[key] = data.type || 'empty';
-      }
-    }
+    const tiles = serializeTiles(this.tiles);
     return {
       version: 1,
       cols: this.cols,
@@ -813,9 +797,7 @@ export class HexGrid {
    * cache nor enlarges the base canvas.
    */
   setNeighborTiles(neighborTiles) {
-    this._neighborTiles = new Map(
-      neighborTiles.map(t => [`${t.q},${t.r}`, { uid: t.uid ?? null, iid: t.iid ?? null, tile_type: t.tile_type ?? null }])
-    );
+    this._neighborTiles = parseNeighborTiles(neighborTiles);
     this._invalidateStatic();
     this._dirty = true;
   }
@@ -830,8 +812,7 @@ export class HexGrid {
 
     // Only create tiles that exist in the data — no 6x6 prefill
     this._castlePos = null;
-    for (const [key, tileData] of Object.entries(data.tiles)) {
-      const td = typeof tileData === 'string' ? { type: tileData } : tileData;
+    for (const [key, td] of parseServerTiles(data.tiles)) {
       this.tiles.set(key, td);
       if (td.type === 'castle') {
         const [q, r] = key.split(',').map(Number);
@@ -1012,30 +993,8 @@ export class HexGrid {
 
   /** Update or add a critter with server data. */
   updateBattleCritter(data) {
-    // Merge with existing entry: static fields only present on first send.
-    const existing = this.battleCritters.get(data.cid) || {};
-    const now = performance.now();
-    // For smooth rendering: keep a _renderProgress that lags behind server value.
-    // On first appearance, snap to server position. Afterwards, let the render loop
-    // smoothly advance _renderProgress toward path_progress each frame.
-    const isNew = existing._progressTs == null;
-    this.battleCritters.set(data.cid, {
-      iid:               data.iid         ?? existing.iid,
-      max_health:        data.max_health  ?? existing.max_health,
-      scale:             data.scale       ?? existing.scale       ?? 1.0,
-      sprite_y_offset:   data.sprite_y_offset ?? existing.sprite_y_offset ?? 0,
-      sprite_key:        data.sprite_key  ?? existing.sprite_key  ?? '',
-      aura_radius:       data.aura_radius ?? existing.aura_radius ?? 0,
-      speed:             data.speed       ?? existing.speed       ?? 0,
-      path_length:       data.path_length ?? existing.path_length ?? 1,
-      path_progress:     data.path_progress,
-      health:            data.health,
-      slow_remaining_ms: data.slow_remaining_ms || 0,
-      burn_remaining_ms: data.burn_remaining_ms || 0,
-      in_aura:           data.in_aura ?? false,
-      _renderProgress:   isNew ? data.path_progress : (existing._renderProgress ?? data.path_progress),
-      _progressTs:       now,
-    });
+    // Static fields arrive only with the first send; smoothing state is kept.
+    this.battleCritters.set(data.cid, mergeCritter(this.battleCritters.get(data.cid), data, performance.now()));
     this.battleActive = true;
   }
 
@@ -1092,30 +1051,16 @@ export class HexGrid {
   updateBattleShot(data) {
     // data: { source_sid, target_cid, path_progress }
     // Static visual fields are looked up from _structureBySid (populated in battle_setup).
-    const shot_id = `${data.source_sid}_${data.target_cid}`;
-
-    if (data.path_progress >= 1.0) {
+    const shot_id = shotKey(data);
+    // Prefer static data from battle_setup; fall back to per-shot fields (old replays)
+    const shot = shotFromUpdate(data, this._structureBySid.get(data.source_sid));
+    if (!shot) {
       this.battleShots.delete(shot_id);
       return;
     }
-
-    // Prefer static data from battle_setup; fall back to per-shot fields (old replays)
-    const struct = this._structureBySid.get(data.source_sid) || {};
-    const rawSprite = data.shot_sprite ?? struct.shot_sprite ?? null;
-    const shotSpriteUrl = rawSprite ? '/' + rawSprite : null;
-    if (shotSpriteUrl) this._ensureSpriteLoaded(shotSpriteUrl, false);
-
-    this.battleShots.set(shot_id, {
-      source_sid:          data.source_sid,
-      target_cid:          data.target_cid,
-      shot_type:           data.shot_type           ?? struct.shot_type           ?? 0,
-      shot_sprite:         shotSpriteUrl,
-      shot_sprite_scale:   data.shot_sprite_scale   ?? struct.shot_sprite_scale   ?? 1.0,
-      path_progress:       data.path_progress,
-      origin_q:            data.origin_q            ?? struct.q                   ?? 0,
-      origin_r:            data.origin_r            ?? struct.r                   ?? 0,
-      projectile_y_offset: data.projectile_y_offset ?? struct.projectile_y_offset ?? 0.0,
-    });
+    shot.shot_sprite = shot.shot_sprite ? '/' + shot.shot_sprite : null;
+    if (shot.shot_sprite) this._ensureSpriteLoaded(shot.shot_sprite, false);
+    this.battleShots.set(shot_id, shot);
     this.battleActive = true;
   }
 
@@ -1453,17 +1398,8 @@ export class HexGrid {
     // Enemy paths — clipped to visible area
     if (this._enemyPaths.size > 0) {
       const visibleKeys = new Set([...this.tiles.keys(), ...(this._lastInnerKeys ?? new Set())]);
-      for (const [, path] of this._enemyPaths) {
-        let segment = [];
-        for (const p of path) {
-          if (visibleKeys.has(`${p.q},${p.r}`)) {
-            segment.push(hexToPixel(p.q, p.r, sz));
-          } else {
-            if (segment.length > 1) allSegments.push({ points: segment, alpha: 0.75 });
-            segment = [];
-          }
-        }
-        if (segment.length > 1) allSegments.push({ points: segment, alpha: 0.75 });
+      for (const segment of clipPaths(this._enemyPaths.values(), visibleKeys)) {
+        allSegments.push({ points: segment.map(({ q, r }) => hexToPixel(q, r, sz)), alpha: 0.75 });
       }
     }
 
@@ -1578,21 +1514,8 @@ export class HexGrid {
       const critterScale = critter.scale ?? 1.0;
       const spriteSize = critterSpriteWidth(sz, critterScale);
 
-      // Smooth rendering: advance _renderProgress toward server path_progress at a constant rate.
-      // How much progress the critter covers per ms (measured from speed + path_length).
-      const progressPerMs = critter.speed > 0 && critter.path_length > 0
-        ? (critter.speed / 1000) / critter.path_length
-        : 0;
-      // Advance renderProgress by one frame's worth of movement.
-      let renderProgress = critter._renderProgress ?? critter.path_progress;
-      if (progressPerMs > 0) {
-        renderProgress = Math.min(critter.path_progress, renderProgress + progressPerMs * dtFrameMs);
-      } else {
-        // Snap if no speed info.
-        renderProgress = critter.path_progress;
-      }
-      // Write back so next frame continues from here.
-      critter._renderProgress = renderProgress;
+      // Smooth rendering: advance toward the server path_progress, never past it.
+      const renderProgress = advanceRenderProgress(critter, dtFrameMs);
 
       const { x, y } = this._getCritterPixelPos(renderProgress, sz);
       const spriteKey = this._critterSpriteKey(critter);
@@ -1787,29 +1710,7 @@ export class HexGrid {
     if (this._neighborTiles.size === 0 && this.tiles.size === 0) return;
     const sz = this.hexSize;
 
-    // BFS: innerKeys = (visionRadius-1) steps outside own tiles, no fog.
-    //      ring1Keys  = the visionRadius-th ring, rendered with fog overlay.
-    const innerKeys = new Set();
-    let frontier = new Set(this.tiles.keys());
-    for (let step = 0; step < this.visionRadius - 1; step++) {
-      const next = new Set();
-      for (const key of frontier) {
-        const { q, r } = parseKey(key);
-        for (const { q: nq, r: nr } of hexNeighbors(q, r)) {
-          const nk = `${nq},${nr}`;
-          if (!this.tiles.has(nk) && !innerKeys.has(nk)) { innerKeys.add(nk); next.add(nk); }
-        }
-      }
-      frontier = next;
-    }
-    const ring1Keys = new Set();
-    for (const key of frontier) {
-      const { q, r } = parseKey(key);
-      for (const { q: nq, r: nr } of hexNeighbors(q, r)) {
-        const nk = `${nq},${nr}`;
-        if (!this.tiles.has(nk) && !innerKeys.has(nk)) ring1Keys.add(nk);
-      }
-    }
+    const { inner: innerKeys, ring: ring1Keys } = visionRings(this.tiles, this.visionRadius);
 
     const _buildPath = (keys) => {
       const p = new Path2D();
@@ -1851,92 +1752,24 @@ export class HexGrid {
       ctx.restore();
     }
 
-    // Border edges: draw a colored line segment for each edge where the two
-    // adjacent tiles have different owners (void/fog count as "no owner",
-    // which differs from "self"). Green = own-empire boundary, red =
-    // enemy-empire boundary.
-    //
-    // Edge-index mapping: neighbor i (= DIRS[i]) does NOT face the edge
-    // corner[i]→corner[i+1]. With flat-top hexes and y-down screen coords
-    // the correct edge start is (6 - i) % 6 (see plan / hex.js geometry).
-    const edgeStart = i => (6 - i) % 6;
-    const ownerKey = (q, r) => {
-      const k = hexKey(q, r);
-      const own = this.tiles.get(k);
-      if (own && own.type !== 'void') return 'self';
-      const nb = this._neighborTiles.get(k);
-      if (nb && nb.uid != null) return 'e:' + nb.uid;
-      return 'none';
+    // Border edges between owners (green = own empire, red = enemy clusters),
+    // each stroke clipped to the hexes it belongs to.
+    const borders = borderEdges(this.tiles, this._neighborTiles, { inner: innerKeys, ring: ring1Keys });
+    const edgePath = (edges) => {
+      const path = new Path2D();
+      for (const { key, corner } of edges) {
+        const { q, r } = parseKey(key);
+        const { x, y } = hexToPixel(q, r, sz);
+        const c = hexCorners(x, y, sz);
+        path.moveTo(c[corner].x, c[corner].y);
+        path.lineTo(c[(corner + 1) % 6].x, c[(corner + 1) % 6].y);
+      }
+      return path;
     };
-
-    const greenEdges = new Path2D();
-    const greenClip = new Path2D();
-    const redEdges = new Path2D();
-    const redClip = new Path2D();
-
-    const addHexToPath = (path, x, y) => {
-      const c = hexCorners(x, y, sz);
-      path.moveTo(c[0].x, c[0].y);
-      for (let i = 1; i < 6; i++) path.lineTo(c[i].x, c[i].y);
-      path.closePath();
-    };
-
-    // Green pass — own empire boundary, not against fog ring.
-    for (const [key, data] of this.tiles) {
-      if (data.type === 'void') continue;
-      const { q, r } = parseKey(key);
-      const { x, y } = hexToPixel(q, r, sz);
-      const corners = hexCorners(x, y, sz);
-      addHexToPath(greenClip, x, y);
-      const neighbors = hexNeighbors(q, r);
-      for (let i = 0; i < 6; i++) {
-        const nb = neighbors[i];
-        const nk = `${nb.q},${nb.r}`;
-        if (ownerKey(nb.q, nb.r) === 'self') continue;
-        if (ring1Keys.has(nk)) continue;
-        const j = edgeStart(i);
-        greenEdges.moveTo(corners[j].x, corners[j].y);
-        greenEdges.lineTo(corners[(j + 1) % 6].x, corners[(j + 1) % 6].y);
-      }
-    }
-    // Green pass for visible (innerKeys) non-enemy tiles — draw outline on all sides except fog ring.
-    for (const key of innerKeys) {
-      if (this._neighborTiles.get(key)?.uid != null) continue; // enemy tiles handled in red pass
-      const { q, r } = parseKey(key);
-      const { x, y } = hexToPixel(q, r, sz);
-      const corners = hexCorners(x, y, sz);
-      addHexToPath(greenClip, x, y);
-      const neighbors = hexNeighbors(q, r);
-      for (let i = 0; i < 6; i++) {
-        const nb = neighbors[i];
-        const nk = `${nb.q},${nb.r}`;
-        if (this.tiles.has(nk) || innerKeys.has(nk)) continue; // shared interior
-        if (ring1Keys.has(nk)) continue;
-        const j = edgeStart(i);
-        greenEdges.moveTo(corners[j].x, corners[j].y);
-        greenEdges.lineTo(corners[(j + 1) % 6].x, corners[(j + 1) % 6].y);
-      }
-    }
-
-    // Red pass — enemy cluster boundary, not against fog ring.
-    for (const [key, ndata] of this._neighborTiles) {
-      if (ndata.uid == null) continue;
-      const selfKey = 'e:' + ndata.uid;
-      const { q, r } = parseKey(key);
-      const { x, y } = hexToPixel(q, r, sz);
-      const corners = hexCorners(x, y, sz);
-      addHexToPath(redClip, x, y);
-      const neighbors = hexNeighbors(q, r);
-      for (let i = 0; i < 6; i++) {
-        const nb = neighbors[i];
-        const nk = `${nb.q},${nb.r}`;
-        if (ownerKey(nb.q, nb.r) === selfKey) continue;
-        if (ring1Keys.has(nk)) continue;
-        const j = edgeStart(i);
-        redEdges.moveTo(corners[j].x, corners[j].y);
-        redEdges.lineTo(corners[(j + 1) % 6].x, corners[(j + 1) % 6].y);
-      }
-    }
+    const greenEdges = edgePath(borders.own);
+    const greenClip = _buildPath(borders.ownHexes);
+    const redEdges = edgePath(borders.enemy);
+    const redClip = _buildPath(borders.enemyHexes);
 
     const lw = 3 / this.zoom;
     ctx.save();
@@ -1961,15 +1794,8 @@ export class HexGrid {
 
   _renderEnemySprites(ctx) {
     const sz = this.hexSize;
-    const NON_STRUCTURE_TILE = new Set(['empty', 'void', 'blocked', 'land']);
     const enemySprites = [];
-    for (const [key, data] of this._neighborTiles) {
-      if (data.uid == null) continue;
-      // tile_type tells us the hex type (path/castle/spawnpoint/empty)
-      // iid tells us what structure is on top (tower iid or same as tile_type)
-      const tt = (data.tile_type ?? data.iid)?.toLowerCase();
-      const spriteIid = data.iid;
-      if (!spriteIid || NON_STRUCTURE_TILE.has(tt)) continue;
+    for (const { key, iid: spriteIid } of enemyStructures(this._neighborTiles)) {
       const { q, r } = parseKey(key);
       const { x, y } = hexToPixel(q, r, sz);
       enemySprites.push({ iid: spriteIid, x, y });

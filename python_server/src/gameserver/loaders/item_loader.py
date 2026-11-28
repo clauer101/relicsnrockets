@@ -60,6 +60,7 @@ def _parse_section(type_key: str, section: dict[str, Any]) -> list[ItemDetails]:
             projectile_y_offset=float(attrs.get("projectile_y_offset", 0.0)),
             select=attrs.get("select", "first"),
             sprite=attrs.get("sprite", None),
+            model=attrs.get("model", None),
             speed=float(attrs.get("speed", 0)),
             health=float(attrs.get("health", 0)),
             armour=float(attrs.get("armour", 0)),

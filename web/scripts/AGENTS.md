@@ -6,6 +6,9 @@ This directory holds Node scripts that run as part of the frontend build pipelin
 
 - `optimize-assets.mjs` — converts JPG/PNG sprites to WebP siblings. Runs before `vite build`.
 - `build-api-page.mjs` — generates `web/api.html` from `docs/API.md`. Public API documentation page targeting external AI developers.
+- `validate-models.mjs` — checks the 3D models against the YAML `model` fields and writes `assets/3d/COVERAGE.md` (runs in `npm run build`).
+- `check-bundle.mjs` — bundle gate after `vite build`: three.js only in the 3D chunk, classic JS growth limit.
+- `measure-3d-budgets.mjs` — manual, dev only: draw calls/triangles/textures of the 3D world on a harness map with 100 synthetic critters per era mix (`node scripts/measure-3d-budgets.mjs [hi|lo] [fixture]`).
 
 ## Public API Documentation Page
 

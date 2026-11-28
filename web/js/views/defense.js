@@ -8,6 +8,7 @@
  *  - defense/battle_ui.js  — battle message handlers, status panel, summary overlay
  */
 
+import { pickWatchedAttack } from '../lib/attacks.js';
 import { HexGrid, getTileType, registerTileType } from '../lib/hex_grid.js';
 import { hexKey, parseKey } from '../lib/hex.js';
 import { eventBus } from '../events.js';
@@ -1151,24 +1152,7 @@ async function enter() {
   }
 
   if (_pendingAttackId == null) {
-    const incoming = st.summary?.attacks_incoming || [];
-    const battleAttack = incoming.find((a) => a.phase === 'in_battle');
-    if (battleAttack) {
-      _pendingAttackId = battleAttack.attack_id;
-    } else {
-      const siegeAttacks = incoming.filter((a) => a.phase === 'in_siege');
-      if (siegeAttacks.length > 0) {
-        const soonest = siegeAttacks.reduce((a, b) =>
-          (a.siege_time ?? Infinity) <= (b.siege_time ?? Infinity) ? a : b
-        );
-        _pendingAttackId = soonest.attack_id;
-      } else if (incoming.length > 0) {
-        const nearest = incoming.reduce((a, b) =>
-          (a.eta_seconds ?? Infinity) <= (b.eta_seconds ?? Infinity) ? a : b
-        );
-        _pendingAttackId = nearest.attack_id;
-      }
-    }
+    _pendingAttackId = pickWatchedAttack(st.summary?.attacks_incoming || []);
   }
 
   _unsub.push(

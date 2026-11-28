@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "_doc": "Per-model fine tuning on top of the automatic normalization in web/js/world/scene/model_rules.js. Keys are model paths as in the YAML `model` field. Fields: scale (multiplier), yaw_offset (degrees), y_offset (world units), hover_height (world units), aim_yaw_offset (degrees, towers: turret rest direction), clips {walk|aim|fire|ambient}, approved (visually checked in tools/hexmap-3d.html), notes.",
+  "models": {
+    "assets/3d/critters/heli.glb": { "hover_height": 0.8, "notes": "flying" },
+    "assets/3d/critters/drone.glb": { "hover_height": 0.8, "notes": "flying" }
+  }
+}

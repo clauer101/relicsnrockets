@@ -3,51 +3,59 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D Hex Map Prototype</title>
+  <title>3D Model Gallery</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; overflow: hidden; }
     body {
       font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
-      background: #0d1117; color: #c9d1d9;
+      background: #0d1117; color: #c9d1d9; font-size: 12px;
     }
-    #stage { position: fixed; inset: 38px 0 0 0; }
+    #layout { position: fixed; inset: 38px 0 0 0; display: grid; grid-template-columns: 240px 1fr 300px; }
+    #sidebar, #info { background: #161b22; overflow-y: auto; }
+    #sidebar { border-right: 1px solid #30363d; }
+    #info { border-left: 1px solid #30363d; padding: 12px; line-height: 1.6; }
+    #stage { position: relative; min-width: 0; }
     #stage canvas { display: block; }
-
-    .panel {
-      position: fixed; z-index: 10;
-      background: rgba(22, 27, 34, 0.88); border: 1px solid #30363d; border-radius: 8px;
-      padding: 12px 14px; font-size: 0.78rem; line-height: 1.6;
-      backdrop-filter: blur(4px);
+    #search {
+      width: calc(100% - 16px); margin: 8px; padding: 5px 8px; font: inherit;
+      background: #0d1117; color: inherit; border: 1px solid #30363d; border-radius: 4px;
     }
-    .panel h2 { color: #58a6ff; font-size: 0.9rem; margin-bottom: 4px; }
-    .dim { color: #8b949e; }
-    #info { top: 50px; left: 12px; width: 260px; }
-    #controls { bottom: 12px; left: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    #controls button {
+    .group { color: #58a6ff; font-weight: bold; padding: 8px 10px 4px; }
+    .entry {
+      display: flex; justify-content: space-between; gap: 6px;
+      padding: 3px 10px; cursor: pointer; border-left: 3px solid transparent;
+    }
+    .entry:hover { background: #1f2630; }
+    .entry.active { border-left-color: #58a6ff; background: #1f2630; }
+    .entry .era { color: #8b949e; }
+    .entry.placeholder .name { color: #8b949e; font-style: italic; }
+    .entry .ok { color: #3fb950; }
+    h2 { color: #58a6ff; font-size: 0.95rem; margin-bottom: 6px; word-break: break-all; }
+    h3 { color: #8b949e; font-size: 0.75rem; text-transform: uppercase; margin: 12px 0 4px; }
+    dl { display: grid; grid-template-columns: 100px 1fr; gap: 1px 6px; }
+    dt { color: #8b949e; }
+    dd { word-break: break-all; }
+    .clip { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .role { font-size: 0.7rem; padding: 0 5px; border-radius: 3px; background: #21262d; }
+    .role.aim { color: #d29922; } .role.fire { color: #f85149; }
+    .role.ambient { color: #3fb950; } .role.walk { color: #58a6ff; }
+    button, select, textarea {
       font: inherit; background: #21262d; color: #c9d1d9;
-      border: 1px solid #30363d; border-radius: 4px; padding: 3px 10px; cursor: pointer;
+      border: 1px solid #30363d; border-radius: 4px; padding: 2px 8px;
     }
-    #controls button:hover { border-color: #58a6ff; }
-    #controls label { display: flex; gap: 6px; align-items: center; }
-    #selected dt { color: #8b949e; float: left; width: 90px; }
-    #selected dd { margin-left: 90px; }
-
-    #loading {
-      position: fixed; inset: 38px 0 0 0; z-index: 20;
-      display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center;
-      background: #0d1117;
+    button { cursor: pointer; } button:hover { border-color: #58a6ff; }
+    .slider { display: grid; grid-template-columns: 100px 1fr 48px; align-items: center; gap: 6px; }
+    textarea { width: 100%; height: 110px; resize: vertical; margin-top: 6px; font-size: 11px; }
+    #status {
+      position: absolute; left: 10px; top: 10px; padding: 6px 10px; border-radius: 6px;
+      background: rgba(22, 27, 34, 0.88); border: 1px solid #30363d; pointer-events: none;
     }
-    #loading .bar { width: 260px; height: 6px; background: #21262d; border-radius: 3px; overflow: hidden; }
-    #loading .fill { height: 100%; width: 0; background: #58a6ff; transition: width 0.15s; }
-    #loading.error { color: #f85149; }
-
-    .hex-label {
-      font-size: 10px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000;
-      pointer-events: none; user-select: none;
-    }
-    @media (max-width: 600px) {
-      #info { width: calc(100% - 24px); }
+    #status.error { color: #f85149; }
+    .muted { color: #8b949e; }
+    @media (max-width: 900px) {
+      #layout { grid-template-columns: 1fr; grid-template-rows: 30vh 1fr 35vh; }
+      #sidebar, #info { border: 0; }
     }
   </style>
   <script type="importmap">
@@ -62,86 +70,35 @@
 <body>
 <script src="nav.js"></script>
 
-<div id="stage"></div>
-
-<div id="loading">
-  <div id="loading-text">Loading models…</div>
-  <div class="bar"><div class="fill" id="loading-fill"></div></div>
-</div>
-
-<div class="panel" id="info">
-  <h2>3D Hex Map Prototype</h2>
-  <div class="dim">Left drag: pan · Right drag: rotate · Wheel: zoom · Click: select tile</div>
-  <hr style="border:0;border-top:1px solid #30363d;margin:8px 0" />
-  <dl id="selected"><span class="dim">No tile selected</span></dl>
-</div>
-
-<div class="panel" id="controls">
-  <button id="btn-pause">Pause</button>
-  <label>Speed <input id="speed" type="range" min="0.2" max="4" step="0.1" value="1.2" /> <span id="speed-val">1.2</span> tiles/s</label>
-  <label><input id="labels" type="checkbox" /> Coordinates</label>
+<div id="layout">
+  <aside id="sidebar">
+    <input id="search" type="search" placeholder="Filter models…" />
+    <div id="list"><div class="group">Loading catalog…</div></div>
+  </aside>
+  <main id="stage"><div id="status">Select a model</div></main>
+  <aside id="info"><span class="muted">Towers aim at the orbiting red target and fire every 2.5 s.
+    Critters walk around the center hex; the yellow arrow shows the walking direction.</span></aside>
 </div>
 
 <script type="module">
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MapControls } from 'three/addons/controls/MapControls.js';
-import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { hexDisk, hexRing } from '/js/lib/hex.js';
+import { hexToWorld as hexWorld } from '/js/world/scene/terrain.js';
+import { TILE_TOP, normalizeTransform, modelUrl } from '/js/world/scene/model_rules.js';
 import {
-  hexKey, hexDisk, hexDistance, hexToPixel, pixelToHex, hexCorners, hexAStar, critterHexPos,
-} from '/js/lib/hex.js';
+  loadModel, loadModelOverrides, placeNormalized, clipTargetNode, aimAt, disposeModel,
+  DEFAULT_MAX_TEXTURE_SIZE,
+} from '/js/world/scene/model_loader.js';
 
-// ── Configuration ───────────────────────────────────────────
-const MAP_RADIUS = 5;
-const TILE_TOP = 0.30;             // top surface of hex_tile.glb
-const SELECT_LIFT = 0.08;
-const TOWER_HEX = { q: 1, r: 1 };
-const TOWER_SCALE = 0.7;
-const TOWER_RANGE = 2.5;           // in hex units (1 = neighbor distance)
-const CRITTER_SCALE = 0.35;
-const CRITTER_YAW_OFFSET = 0;      // adjust if the model does not face +Z
-const WAYPOINTS = [
-  { q: 5, r: 0 }, { q: 2, r: 2 }, { q: -3, r: 3 }, { q: -3, r: 0 }, { q: 0, r: 0 },
-];
-const OBSTACLES = [
-  { q: 3, r: 0 }, { q: 3, r: 1 }, { q: 0, r: 3 }, { q: -2, r: 1 }, { q: -1, r: -2 }, { q: 2, r: -3 },
-];
-const COLORS = {
-  grass: new THREE.Color(0xffffff),
-  path: new THREE.Color(0xc89a62),
-  obstacle: new THREE.Color(0x5a5a5a),
-  selected: new THREE.Color(0x9fd4ff),
-};
-const HEX_UNIT = Math.sqrt(3);     // world distance between adjacent tile centers
+const SQRT3 = Math.sqrt(3);
+const FIRE_INTERVAL = 2.5;
 
-/** Axial hex (may be fractional) → world position on the XZ plane. */
-function hexToWorld(q, r, y = TILE_TOP) {
-  const p = hexToPixel(q, r, 1);
-  return new THREE.Vector3(p.x, y, p.y);
-}
-
-// ── Map model ───────────────────────────────────────────────
-const tiles = new Map(); // key → { q, r, type, index }
-hexDisk(0, 0, MAP_RADIUS).forEach((h, index) => {
-  tiles.set(hexKey(h.q, h.r), { q: h.q, r: h.r, type: 'grass', index });
-});
-for (const o of OBSTACLES) tiles.get(hexKey(o.q, o.r)).type = 'obstacle';
-tiles.get(hexKey(TOWER_HEX.q, TOWER_HEX.r)).type = 'tower';
-
-const isWalkable = (q, r) => {
-  const t = tiles.get(hexKey(q, r));
-  return !!t && t.type !== 'obstacle' && t.type !== 'tower';
-};
-const path = [];
-for (let i = 0; i < WAYPOINTS.length - 1; i++) {
-  const seg = hexAStar(WAYPOINTS[i], WAYPOINTS[i + 1], isWalkable);
-  if (!seg) throw new Error(`No path between waypoints ${i} and ${i + 1}`);
-  path.push(...(i === 0 ? seg : seg.slice(1)));
-}
-for (const p of path) tiles.get(hexKey(p.q, p.r)).type = 'path';
-
-// ── Renderer, scene, camera ─────────────────────────────────
+// ── Scene ───────────────────────────────────────────────────
 const stage = document.getElementById('stage');
+const statusEl = document.getElementById('status');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -150,308 +107,315 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
 
-const labelRenderer = new CSS2DRenderer();
-labelRenderer.domElement.style.cssText = 'position:absolute;inset:0;pointer-events:none';
-stage.appendChild(labelRenderer.domElement);
-
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b2430);
-scene.fog = new THREE.Fog(0x1b2430, 30, 60);
-
-const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
-camera.position.set(0, 16, 16);
-
-const controls = new MapControls(camera, renderer.domElement);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
+camera.position.set(0, 4.2, 4.6);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.6, 0);
 controls.enableDamping = true;
-controls.minDistance = 4;
-controls.maxDistance = 35;
-controls.maxPolarAngle = THREE.MathUtils.degToRad(70);
-controls.target.set(0, 0, 0);
-const PAN_LIMIT = MAP_RADIUS * HEX_UNIT;
-controls.addEventListener('change', () => {
-  const t = controls.target;
-  const len = Math.hypot(t.x, t.z);
-  if (len > PAN_LIMIT) {
-    const k = PAN_LIMIT / len;
-    const dx = t.x * k - t.x, dz = t.z * k - t.z;
-    t.x += dx; t.z += dz;
-    camera.position.x += dx; camera.position.z += dz;
-  }
-});
+controls.maxPolarAngle = THREE.MathUtils.degToRad(85);
 
 scene.add(new THREE.HemisphereLight(0xdfefff, 0x3a3020, 1.2));
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
-sun.position.set(12, 20, 8);
+sun.position.set(5, 9, 4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
-sun.shadow.bias = -0.0005;
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
 scene.add(sun);
-
-const ground = new THREE.Mesh(
-  new THREE.CircleGeometry(40, 64).rotateX(-Math.PI / 2),
-  new THREE.MeshStandardMaterial({ color: 0x24301f, roughness: 1 }),
-);
-ground.position.y = -0.01;
-ground.receiveShadow = true;
-scene.add(ground);
 
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h);
-  labelRenderer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-window.addEventListener('resize', resize);
-resize();
+new ResizeObserver(resize).observe(stage);
 
-// ── Tiles: one InstancedMesh per tile primitive ─────────────
-function buildTiles(gltf) {
-  const parts = [];
+// Hex tiles (radius 1 disk around the center)
+new GLTFLoader().load('/assets/3d/tiles/hex_tile.glb', (gltf) => {
   gltf.scene.updateMatrixWorld(true);
-  gltf.scene.traverse((o) => { if (o.isMesh) parts.push(o); });
-  const meshes = parts.map((part) => {
-    const geom = part.geometry.clone().applyMatrix4(part.matrixWorld);
-    const im = new THREE.InstancedMesh(geom, part.material, tiles.size);
+  const hexes = hexDisk(0, 0, 1);
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const im = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material, hexes.length);
+    hexes.forEach((h, i) => im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(hexWorld(h.q, h.r, 0))));
     im.receiveShadow = true;
-    im.castShadow = true;
     scene.add(im);
-    return im;
   });
-  for (const t of tiles.values()) writeTile(t, meshes);
-  return meshes;
-}
+});
 
-const _m = new THREE.Matrix4();
-function writeTile(t, meshes = tileMeshes) {
-  const lifted = selectedKey === hexKey(t.q, t.r);
-  _m.makeTranslation(hexToWorld(t.q, t.r, lifted ? SELECT_LIFT : 0));
-  const color = lifted ? COLORS.selected : (COLORS[t.type] || COLORS.grass);
-  for (const im of meshes) {
-    im.setMatrixAt(t.index, _m);
-    im.setColorAt(t.index, color);
-    im.instanceMatrix.needsUpdate = true;
-    im.instanceColor.needsUpdate = true;
-  }
-}
+// Ring path around the center hex (used for critter walk and tower target)
+const ring = hexRing(0, 0, 1).map((h) => hexWorld(h.q, h.r));
+const ringCurve = new THREE.CatmullRomCurve3(ring, true, 'centripetal');
+const ringLen = ringCurve.getLength();
 
-// ── Tower ───────────────────────────────────────────────────
-function buildTower(gltf) {
-  const tower = gltf.scene;
-  // The model ships with its own square ground patch, grass and field stones
-  // that overhang the hex — hide them so the tower sits inside its tile.
-  // (GLTFLoader strips the "." from node names: basic_tower.ground → basic_towerground.)
-  tower.traverse((o) => {
-    if (/(ground|grass_tufts|field_stone\d*)$/.test(o.name)) o.visible = false;
-    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
-  });
-  tower.scale.setScalar(TOWER_SCALE);
-  tower.position.copy(hexToWorld(TOWER_HEX.q, TOWER_HEX.r));
-  scene.add(tower);
-  const mixer = new THREE.AnimationMixer(tower);
-  for (const clip of gltf.animations) mixer.clipAction(clip).play();
-  return mixer;
-}
-
-const rangeRing = new THREE.Group();
-{
-  const r = TOWER_RANGE * HEX_UNIT;
-  const fill = new THREE.Mesh(
-    new THREE.CircleGeometry(r, 64).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0x58a6ff, transparent: true, opacity: 0.12, depthWrite: false }),
-  );
-  const edge = new THREE.Mesh(
-    new THREE.RingGeometry(r - 0.06, r, 96).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0x58a6ff, transparent: true, opacity: 0.8, depthWrite: false }),
-  );
-  rangeRing.add(fill, edge);
-  rangeRing.position.copy(hexToWorld(TOWER_HEX.q, TOWER_HEX.r, TILE_TOP + 0.02));
-  rangeRing.visible = false;
-  scene.add(rangeRing);
-}
-
-// ── Critter ─────────────────────────────────────────────────
-function buildCritter(gltf) {
-  const model = gltf.scene;
-  model.traverse((o) => {
-    if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
-  });
-  model.scale.setScalar(CRITTER_SCALE);
-  scene.add(model);
-  const mixer = new THREE.AnimationMixer(model);
-  const walk = gltf.animations.find((a) => a.name === 'Walking_B') || gltf.animations[0];
-  if (walk) mixer.clipAction(walk).play();
-  return { critter: model, critterMixer: mixer };
-}
-
-let progress = 0;
-let speed = 1.2;     // tiles per second
-let paused = false;
-let critterYaw = null;
-
-function updateCritter(dt) {
-  if (!paused) {
-    progress += (dt * speed) / (path.length - 1);
-    if (progress >= 1) { progress = 0; critterYaw = null; }
-    critterMixer.update(dt * speed / 1.2);
-  }
-  const cur = critterHexPos(path, progress);
-  const ahead = critterHexPos(path, Math.min(progress + 0.15 / (path.length - 1), 1));
-  const pos = hexToWorld(cur.q, cur.r);
-  const next = hexToWorld(ahead.q, ahead.r);
-  critter.position.copy(pos);
-  const dx = next.x - pos.x, dz = next.z - pos.z;
-  if (dx * dx + dz * dz > 1e-6) {
-    const target = Math.atan2(dx, dz) + CRITTER_YAW_OFFSET;
-    if (critterYaw === null) critterYaw = target;
-    let diff = target - critterYaw;
-    diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // shortest way round
-    critterYaw += diff * Math.min(1, dt * 10);
-    critter.rotation.y = critterYaw;
-  }
-}
-
-// ── Path line & coordinate labels ───────────────────────────
-function buildPathLine() {
-  const pts = path.map((p) => hexToWorld(p.q, p.r, TILE_TOP + 0.03));
-  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.2);
-  const tube = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, path.length * 12, 0.05, 6, false),
-    new THREE.MeshBasicMaterial({ color: 0xffd28a, transparent: true, opacity: 0.7 }),
-  );
-  scene.add(tube);
-}
-
-const labels = new THREE.Group();
-function buildLabels() {
-  for (const t of tiles.values()) {
-    const el = document.createElement('div');
-    el.className = 'hex-label';
-    el.textContent = `${t.q},${t.r}`;
-    const obj = new CSS2DObject(el);
-    obj.position.copy(hexToWorld(t.q, t.r, TILE_TOP + 0.05));
-    labels.add(obj);
-  }
-  labels.visible = false;
-  scene.add(labels);
-}
-
-// ── Picking ─────────────────────────────────────────────────
-const raycaster = new THREE.Raycaster();
-const pickPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TILE_TOP);
-const _ndc = new THREE.Vector2();
-const _hit = new THREE.Vector3();
-
-function pickHex(e) {
-  const rect = renderer.domElement.getBoundingClientRect();
-  _ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-  raycaster.setFromCamera(_ndc, camera);
-  if (!raycaster.ray.intersectPlane(pickPlane, _hit)) return null;
-  const h = pixelToHex(_hit.x, _hit.z, 1);
-  return tiles.get(hexKey(h.q, h.r)) || null;
-}
-
-const hoverOutline = new THREE.LineLoop(
-  new THREE.BufferGeometry().setFromPoints(hexCorners(0, 0, 0.96).map((c) => new THREE.Vector3(c.x, 0, c.y))),
-  new THREE.LineBasicMaterial({ color: 0xffffff }),
+const dummy = new THREE.Mesh(
+  new THREE.CapsuleGeometry(0.12, 0.3, 4, 12),
+  new THREE.MeshStandardMaterial({ color: 0xf85149 }),
 );
-hoverOutline.visible = false;
-scene.add(hoverOutline);
+dummy.castShadow = true;
+scene.add(dummy);
 
-let selectedKey = null;
-const canvas = renderer.domElement;
-let downX = 0, downY = 0;
+const arrow = new THREE.Mesh(
+  new THREE.ConeGeometry(0.08, 0.25, 12).rotateX(Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xffd33d }),
+);
+scene.add(arrow);
 
-canvas.addEventListener('pointermove', (e) => {
-  const t = pickHex(e);
-  hoverOutline.visible = !!t;
-  if (t) {
-    const lift = selectedKey === hexKey(t.q, t.r) ? SELECT_LIFT : 0;
-    hoverOutline.position.copy(hexToWorld(t.q, t.r, TILE_TOP + lift + 0.01));
+// Footprint guide: the hex inner circle the tower must fit into
+const footprint = new THREE.Mesh(
+  new THREE.RingGeometry(0.84, 0.866, 64).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0x58a6ff, transparent: true, opacity: 0.6 }),
+);
+footprint.position.y = TILE_TOP + 0.005;
+scene.add(footprint);
+
+// ── State ───────────────────────────────────────────────────
+let overrides = {};
+let entries = [];
+let current = null;       // { entry, model, holder, mixer, actions, aimNode, restQuat, tune }
+let loadToken = 0;
+let maxTex = DEFAULT_MAX_TEXTURE_SIZE;
+let quality = 'hi'; // model detail variant: hi (desktop) | lo (mobile)
+let walkT = 0;
+let fireT = 0;
+
+// ── Catalog ─────────────────────────────────────────────────
+async function loadCatalog() {
+  const token = localStorage.getItem('e3_jwt_token');
+  const r = await fetch('/api/empire/items', { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!r.ok) throw new Error(`GET /api/empire/items → ${r.status}`);
+  const { catalog = {} } = await r.json();
+  return Object.entries(catalog)
+    .filter(([, v]) => v.item_type === 'structure' || v.item_type === 'critter')
+    .map(([iid, v]) => ({
+      iid, name: v.name, era: v.era || '', model: v.model || null,
+      kind: v.item_type === 'structure' ? 'structure' : 'critter',
+    }));
+}
+
+function renderList() {
+  const filter = document.getElementById('search').value.trim().toLowerCase();
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  for (const [kind, label] of [['structure', 'Towers'], ['critter', 'Critters']]) {
+    const items = entries.filter((e) => e.kind === kind &&
+      (!filter || e.iid.toLowerCase().includes(filter) || e.name.toLowerCase().includes(filter)));
+    const head = document.createElement('div');
+    head.className = 'group';
+    head.textContent = `${label} (${items.length})`;
+    list.appendChild(head);
+    for (const e of items) {
+      const div = document.createElement('div');
+      div.className = `entry${e.model ? '' : ' placeholder'}${current?.entry === e ? ' active' : ''}`;
+      const approved = e.model && overrides[e.model]?.approved ? '<span class="ok">✓</span> ' : '';
+      div.innerHTML = `<span class="name">${approved}${e.name}</span><span class="era">${e.era}</span>`;
+      div.title = e.model || 'no model (placeholder)';
+      div.addEventListener('click', () => select(e));
+      list.appendChild(div);
+    }
   }
-  canvas.style.cursor = t ? 'pointer' : '';
-});
-canvas.addEventListener('pointerleave', () => { hoverOutline.visible = false; });
-canvas.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
-canvas.addEventListener('pointerup', (e) => {
-  if (e.button !== 0 || Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return; // was a drag
-  selectTile(pickHex(e));
-});
-
-function selectTile(t) {
-  const prev = selectedKey && tiles.get(selectedKey);
-  selectedKey = t ? hexKey(t.q, t.r) : null;
-  if (prev) writeTile(prev);
-  if (t) writeTile(t);
-  rangeRing.visible = !!t && t.type === 'tower';
-  const out = document.getElementById('selected');
-  if (!t) { out.innerHTML = '<span class="dim">No tile selected</span>'; return; }
-  const pathIdx = path.findIndex((p) => p.q === t.q && p.r === t.r);
-  out.innerHTML = `
-    <dt>Hex</dt><dd>q ${t.q}, r ${t.r}</dd>
-    <dt>Type</dt><dd>${t.type}</dd>
-    <dt>To tower</dt><dd>${hexDistance(t, TOWER_HEX)} tiles</dd>
-    ${pathIdx >= 0 ? `<dt>Path step</dt><dd>${pathIdx + 1} / ${path.length}</dd>` : ''}
-  `;
 }
 
-// ── Controls ────────────────────────────────────────────────
-document.getElementById('btn-pause').addEventListener('click', (e) => {
-  paused = !paused;
-  e.target.textContent = paused ? 'Play' : 'Pause';
-});
-document.getElementById('speed').addEventListener('input', (e) => {
-  speed = Number(e.target.value);
-  document.getElementById('speed-val').textContent = speed.toFixed(1);
-});
-document.getElementById('labels').addEventListener('change', (e) => { labels.visible = e.target.checked; });
+// ── Model selection ─────────────────────────────────────────
+function clearCurrent() {
+  if (!current) return;
+  scene.remove(current.holder);
+  current.mixer?.stopAllAction();
+  disposeModel(current.model.scene);
+  current = null;
+}
 
-// ── Loading ─────────────────────────────────────────────────
-const loadingEl = document.getElementById('loading');
-const loader = new GLTFLoader();
-const bytes = {};
-function loadGlb(url) {
-  return loader.loadAsync(url, (e) => {
-    bytes[url] = e;
-    let done = 0, sum = 0;
-    for (const v of Object.values(bytes)) { done += v.loaded; sum += v.total || v.loaded; }
-    document.getElementById('loading-fill').style.width = `${(done / Math.max(sum, 1)) * 100}%`;
-    document.getElementById('loading-text').textContent =
-      `Loading models… ${(done / 1048576).toFixed(1)} / ${(sum / 1048576).toFixed(1)} MB`;
+async function select(entry) {
+  const token = ++loadToken;
+  clearCurrent();
+  renderList();
+  renderInfo(entry, null);
+  if (!entry.model) {
+    statusEl.textContent = `${entry.iid}: no model — the world renders a placeholder`;
+    return;
+  }
+  statusEl.className = '';
+  statusEl.textContent = `Loading ${entry.model}…`;
+  const t0 = performance.now();
+  try {
+    const model = await loadModel(modelUrl(entry.model, quality), entry.kind, {
+      override: overrides[entry.model] || {},
+      maxTextureSize: maxTex,
+      onProgress: (l, t) => { statusEl.textContent = `Loading ${entry.model}… ${(l / 1048576).toFixed(1)} / ${(t / 1048576).toFixed(1)} MB`; },
+    });
+    if (token !== loadToken) { disposeModel(model.scene); return; }
+    const loadMs = performance.now() - t0;
+    const instance = entry.kind === 'critter' ? cloneSkinned(model.scene) : model.scene;
+    const holder = placeNormalized(instance, model.transform);
+    scene.add(holder);
+    const mixer = new THREE.AnimationMixer(instance);
+    const actions = Object.fromEntries(model.animations.map((c) => [c.name, mixer.clipAction(c)]));
+    for (const name of [...model.clips.ambient, model.clips.walk].filter(Boolean)) actions[name]?.play();
+    for (const name of model.clips.fire) {
+      actions[name].setLoop(THREE.LoopOnce, 1);
+      actions[name].clampWhenFinished = false;
+    }
+    const aimClip = model.animations.find((c) => c.name === model.clips.aim);
+    const aimNode = aimClip ? clipTargetNode(instance, aimClip) : null;
+    const tune = { ...{ scale: 1, yaw_offset: 0, y_offset: 0, hover_height: 0, aim_yaw_offset: 0 }, ...(overrides[entry.model] || {}) };
+    current = { entry, model, holder, mixer, actions, aimNode, restQuat: aimNode?.quaternion.clone(), tune, loadMs };
+    walkT = 0;
+    fireT = 0;
+    statusEl.textContent = `${entry.iid} — ${entry.model}`;
+    renderInfo(entry, current);
+  } catch (err) {
+    console.error(err);
+    statusEl.className = 'error';
+    statusEl.textContent = `Failed to load ${entry.model}: ${err.message}`;
+  }
+}
+
+function applyTune() {
+  const { model, holder, tune, entry } = current;
+  const t = normalizeTransform(entry.kind, model.rawBox, tune);
+  model.transform = t;
+  const facing = holder.children[0];
+  const inner = facing.children[0];
+  inner.scale.setScalar(t.scale);
+  inner.position.fromArray(t.offset);
+  facing.rotation.y = t.yaw;
+  document.getElementById('json').value = overrideJson();
+  document.getElementById('derived').textContent = t.scale.toFixed(4);
+}
+
+function overrideJson() {
+  const { entry, tune } = current;
+  const out = {};
+  const defaults = { scale: 1, yaw_offset: 0, y_offset: 0, hover_height: 0, aim_yaw_offset: 0 };
+  for (const [k, def] of Object.entries(defaults)) if (Number(tune[k]) !== def) out[k] = Number(tune[k]);
+  for (const k of ['clips', 'notes']) if (tune[k]) out[k] = tune[k];
+  if (tune.approved) out.approved = true;
+  return `"${entry.model}": ${JSON.stringify(out)}`;
+}
+
+// ── Info panel ──────────────────────────────────────────────
+function renderInfo(entry, cur) {
+  const info = document.getElementById('info');
+  if (!cur) {
+    info.innerHTML = `<h2>${entry.name}</h2><dl><dt>IID</dt><dd>${entry.iid}</dd><dt>Era</dt><dd>${entry.era}</dd>
+      <dt>Model</dt><dd>${entry.model || '— (placeholder)'}</dd></dl>`;
+    return;
+  }
+  const { model } = cur;
+  const b = model.rawBox;
+  const size = b.max.map((v, i) => (v - b.min[i]).toFixed(2)).join(' × ');
+  const roleOf = (n) => (n === model.clips.aim ? 'aim' : n === model.clips.walk ? 'walk'
+    : model.clips.fire.includes(n) ? 'fire' : 'ambient');
+  const sliders = [
+    ['scale', 0.3, 2, 0.05], ['yaw_offset', -180, 180, 15], ['y_offset', -0.5, 0.5, 0.01],
+    ['hover_height', 0, 1.5, 0.05], ...(entry.kind === 'structure' ? [['aim_yaw_offset', -180, 180, 15]] : []),
+  ];
+  info.innerHTML = `
+    <h2>${entry.name}</h2>
+    <dl>
+      <dt>IID</dt><dd>${entry.iid}</dd><dt>Era</dt><dd>${entry.era}</dd>
+      <dt>Model</dt><dd>${entry.model} (${quality})</dd>
+      <dt>File</dt><dd>${(model.bytes / 1048576).toFixed(1)} MB, ${cur.loadMs.toFixed(0)} ms</dd>
+      <dt>Raw size</dt><dd>${size}</dd>
+      <dt>Scale</dt><dd id="derived">${model.transform.scale.toFixed(4)}</dd>
+      <dt>Render</dt><dd id="render-stats">–</dd>
+    </dl>
+    <h3>Clips (${model.animations.length})</h3>
+    <div>${model.animations.map((c) => `<div class="clip"><span>${c.name}</span>
+      <span><span class="role ${roleOf(c.name)}">${roleOf(c.name)}</span>
+      <button data-clip="${c.name}">▶</button></span></div>`).join('') || '<span class="muted">none</span>'}</div>
+    <h3>Tuning → models.json</h3>
+    ${sliders.map(([k, min, max, step]) => `<label class="slider"><span>${k}</span>
+      <input type="range" data-tune="${k}" min="${min}" max="${max}" step="${step}" value="${cur.tune[k]}" />
+      <span id="v-${k}">${cur.tune[k]}</span></label>`).join('')}
+    <label class="slider"><span>approved</span><input type="checkbox" id="approved" ${cur.tune.approved ? 'checked' : ''} /></label>
+    <label class="slider"><span>variant</span><select id="quality">
+      ${['hi', 'lo'].map((v) => `<option value="${v}" ${v === quality ? 'selected' : ''}>${v === 'hi' ? 'hi (desktop)' : 'lo (mobile)'}</option>`).join('')}
+    </select></label>
+    <label class="slider"><span>texture cap</span><select id="texcap">
+      ${[512, 1024, 2048, 8192].map((v) => `<option value="${v}" ${v === maxTex ? 'selected' : ''}>${v === 8192 ? 'off' : `${v} px`}</option>`).join('')}
+    </select></label>
+    <textarea id="json" readonly>${overrideJson()}</textarea>
+    <button id="copy">Copy entry</button>`;
+  info.querySelectorAll('[data-clip]').forEach((btn) => btn.addEventListener('click', () => {
+    const a = cur.actions[btn.dataset.clip];
+    a.reset().setLoop(THREE.LoopOnce, 1).play();
+  }));
+  info.querySelectorAll('[data-tune]').forEach((inp) => inp.addEventListener('input', () => {
+    cur.tune[inp.dataset.tune] = Number(inp.value);
+    document.getElementById(`v-${inp.dataset.tune}`).textContent = inp.value;
+    applyTune();
+  }));
+  document.getElementById('approved').addEventListener('change', (e) => {
+    cur.tune.approved = e.target.checked;
+    document.getElementById('json').value = overrideJson();
   });
-}
-
-let tileMeshes, towerMixer, critter, critterMixer;
-try {
-  const [tileGltf, towerGltf, critterGltf] = await Promise.all([
-    loadGlb('/assets/3d/hex_tile.glb'),
-    loadGlb('/assets/3d/basic_tower.glb'),
-    loadGlb('/assets/3d/handgunner.glb'),
-  ]);
-  tileMeshes = buildTiles(tileGltf);
-  towerMixer = buildTower(towerGltf);
-  ({ critter, critterMixer } = buildCritter(critterGltf));
-  buildPathLine();
-  buildLabels();
-  loadingEl.remove();
-} catch (err) {
-  console.error(err);
-  loadingEl.classList.add('error');
-  document.getElementById('loading-text').textContent = `Failed to load models: ${err.message}`;
-  throw err;
+  document.getElementById('quality').addEventListener('change', (e) => {
+    quality = e.target.value;
+    select(entry);
+  });
+  document.getElementById('texcap').addEventListener('change', (e) => {
+    maxTex = Number(e.target.value);
+    select(entry);
+  });
+  document.getElementById('copy').addEventListener('click', () => navigator.clipboard?.writeText(overrideJson()));
 }
 
 // ── Loop ────────────────────────────────────────────────────
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
+  walkT = (walkT + (dt * 0.5) / ringLen * SQRT3) % 1;
+  const p = ringCurve.getPointAt(walkT);
+  const ahead = ringCurve.getPointAt((walkT + 0.01) % 1);
+  const yaw = Math.atan2(ahead.x - p.x, ahead.z - p.z);
+  arrow.position.set(p.x, TILE_TOP + 0.03, p.z).addScaledVector(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), 0.35);
+  arrow.rotation.y = yaw;
+
+  const isCritter = current?.entry.kind === 'critter';
+  dummy.visible = !isCritter;
+  footprint.visible = !isCritter;
+  dummy.position.set(p.x, TILE_TOP + 0.27, p.z);
+
+  if (current) {
+    current.mixer.update(dt);
+    if (isCritter) {
+      current.holder.position.set(p.x, 0, p.z);
+      current.holder.rotation.y = yaw;
+    } else {
+      current.holder.position.set(0, 0, 0);
+      if (current.aimNode) {
+        aimAt(current.aimNode, current.restQuat, dummy.position, THREE.MathUtils.degToRad(current.tune.aim_yaw_offset));
+      }
+      fireT += dt;
+      if (fireT >= FIRE_INTERVAL) {
+        fireT = 0;
+        for (const name of current.model.clips.fire) current.actions[name].reset().play();
+      }
+    }
+  }
   controls.update();
-  towerMixer.update(dt);
-  updateCritter(dt);
   renderer.render(scene, camera);
-  labelRenderer.render(scene, camera);
+  const stats = document.getElementById('render-stats');
+  if (stats) {
+    const { calls, triangles } = renderer.info.render;
+    stats.textContent = `${calls} calls, ${triangles} tris, ${renderer.info.memory.textures} tex`;
+  }
 });
+
+// ── Boot ────────────────────────────────────────────────────
+document.getElementById('search').addEventListener('input', renderList);
+try {
+  [overrides, entries] = await Promise.all([loadModelOverrides(), loadCatalog()]);
+  renderList();
+  const first = entries.find((e) => e.model);
+  if (first) select(first);
+} catch (err) {
+  console.error(err);
+  document.getElementById('list').innerHTML = `<div class="group" style="color:#f85149">${err.message}</div>`;
+}
 </script>
 </body>
 </html>
