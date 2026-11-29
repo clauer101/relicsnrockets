@@ -372,7 +372,7 @@ BOMBARD_TOWER:
   select: first
   costs: {gold: 135000}
   effects: {splash_radius: 0.4} 
-  requirements: [MECHANICAL_ENGINEERING, STEAM_ENGINE]
+  requirements: [MECHANICAL_ENGINEERING]
 
 ICE_TOWER:
   tower_type: slow
@@ -666,4 +666,4 @@ ROCKET_TOWER:
   select: first
   costs: {gold: 1000000}
   effects: {splash_radius: 0.5}
-  requirements: [ROCKET_SCIENCE, ROCKET_SILO, CYBER_COMMAND]
+  requirements: [ROCKET_SCIENCE, CYBER_COMMAND]
