@@ -34,6 +34,7 @@ from gameserver.models.hex import HexCoord
 from gameserver.models.shot import Shot
 from gameserver.util.sprites import sprite_key
 from gameserver.engine.hex_pathfinding import critter_hex_pos, hex_world_distance
+from gameserver.engine.critter_stats import upgraded_critter_stats
 from gameserver.engine.structure_stats import upgrade_multipliers, upgraded_effects
 
 # Visual shot type constants (sent to client for rendering only)
@@ -558,6 +559,15 @@ class BattleService:
 
     # -- Army wave dispatch ---------
 
+    def describe_wave(self, w: Any) -> tuple[str, int]:
+        """Display name of a wave's critter and how many of them the wave spawns."""
+        ruler_cfg = self._rulers.get(w.iid)
+        if ruler_cfg is not None:
+            return ruler_cfg.get("name", w.iid), 1
+        item = self._items_by_iid.get(w.iid)
+        critter_name = item.name if item else w.iid
+        return critter_name, max(1, round(w.slots / self._get_wave_critter_slot_cost(w)))
+
     def build_upcoming_waves(self, armies: "dict[Any, Any]") -> list[dict[str, Any]]:
         """Return sorted list of next unstarted waves across all armies with eta_ms."""
         upcoming: list[dict[str, Any]] = []
@@ -568,15 +578,7 @@ class BattleService:
                     continue  # fully spent
                 if w.num_critters_spawned > 0:
                     continue  # active wave, currently spawning
-                ruler_cfg = self._rulers.get(w.iid)
-                if ruler_cfg is not None:
-                    critter_name = ruler_cfg.get("name", w.iid)
-                    critter_count = 1
-                else:
-                    item = self._items_by_iid.get(w.iid)
-                    critter_name = item.name if item else w.iid
-                    critter_slot_cost = self._get_wave_critter_slot_cost(w)
-                    critter_count = max(1, round(w.slots / critter_slot_cost))
+                critter_name, critter_count = self.describe_wave(w)
                 upcoming.append({
                     "army_uid": army.uid,
                     "wave_index": i + 1,
@@ -617,10 +619,8 @@ class BattleService:
 
         cu = self._gc.critter_upgrades if self._gc else None
         if cu and attacker_item_upgrades:
-            iid_upgrades = attacker_item_upgrades.get(iid, {})
-            health *= 1.0 + (cu.health / 100.0) * iid_upgrades.get("health", 0)
-            speed  *= 1.0 + (cu.speed  / 100.0) * iid_upgrades.get("speed",  0)
-            armour *= 1.0 + (cu.armour / 100.0) * iid_upgrades.get("armour", 0)
+            up = upgraded_critter_stats(cu, attacker_item_upgrades.get(iid, {}), health, speed, armour)
+            health, speed, armour = up.health, up.speed, up.armour
 
         return Critter(
             cid=_new_cid(),
@@ -819,11 +819,13 @@ class BattleService:
                     critter.path = battle.critter_path
                     critter.owner_uid = uid
                     if cu and attacker_item_upgrades and ruler_cfg is None:
-                        iid_upgrades = attacker_item_upgrades.get(critter.iid, {})
-                        critter.health *= 1.0 + (cu.health / 100.0) * iid_upgrades.get("health", 0)
-                        critter.max_health = critter.health
-                        critter.speed  *= 1.0 + (cu.speed  / 100.0) * iid_upgrades.get("speed",  0)
-                        critter.armour *= 1.0 + (cu.armour / 100.0) * iid_upgrades.get("armour", 0)
+                        up = upgraded_critter_stats(
+                            cu, attacker_item_upgrades.get(critter.iid, {}),
+                            critter.health, critter.speed, critter.armour,
+                        )
+                        critter.health = critter.max_health = up.health
+                        critter.speed = up.speed
+                        critter.armour = up.armour
                     battle.critters[critter.cid] = critter
                     battle.critters_spawned += 1
                     log.debug("[SPAWN] Critter cid=%d (%s) owner=%d wave=%d (%.2f/%.2f, path=%d)",

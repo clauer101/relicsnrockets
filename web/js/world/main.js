@@ -5,7 +5,8 @@
  * classic app is then reachable at `/classic`. See tasks/3D_MAP_MIGRATION.md.
  *
  * Boot: REST base URL → auth (stored token or login overlay) → summary/items →
- * 3D scene (three.js is loaded only after login) → HUD bar → dev tools.
+ * HUD (ribbon, overview, dock, panels) → 3D scene (three.js is loaded only
+ * after login) → dev tools.
  */
 
 import { rest } from '../rest.js';
@@ -13,6 +14,13 @@ import { state } from '../state.js';
 import { OverlayManager } from './ui/overlay_manager.js';
 import { registerLoginOverlay } from './ui/overlays/login.js';
 import { HudBar } from './ui/hud_bar.js';
+import { Dock } from './ui/dock.js';
+import { Overview } from './ui/overview.js';
+import { registerQueuePanels } from './ui/overlays/queue_panels.js';
+import { registerTechtreePanel } from './ui/overlays/techtree.js';
+import { registerSettingsPanel } from './ui/overlays/settings.js';
+import { registerWorkshopPanel } from './ui/overlays/workshop_panel.js';
+import { registerArmyPanel } from './ui/overlays/army_panel.js';
 
 const SUMMARY_REFRESH_MS = 10000; // also how fast a starting attack is noticed
 
@@ -70,14 +78,21 @@ async function boot() {
   const summary = state.summary ?? (await rest.getSummary());
   const items = await rest.getItems();
 
-  const hud = new HudBar(document.getElementById('hud-bar'), {
+  registerQueuePanels(overlays);
+  registerTechtreePanel(overlays, { classicUrl });
+  registerWorkshopPanel(overlays);
+  registerArmyPanel(overlays);
+  registerSettingsPanel(overlays, {
     classicUrl: classicUrl(),
     onLogout: () => {
       rest.logout();
       window.location.reload();
     },
   });
+  const hud = new HudBar(document.getElementById('hud-bar'), overlays);
   hud.update(summary);
+  new Overview(document.getElementById('hud-left'), overlays);
+  new Dock(document.getElementById('hud-dock'), overlays);
 
   setBootStatus('Loading 3D engine…');
   const { startWorld } = await import('./world_app.js');

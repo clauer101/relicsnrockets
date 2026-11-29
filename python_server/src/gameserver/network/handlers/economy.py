@@ -925,44 +925,21 @@ async def handle_buy_item_upgrade(
     if empire is None:
         return {"success": False, "error": f"No empire found for uid {sender_uid}"}
 
-    # Validate stat
-    valid_structure_stats = {"damage", "range", "reload", "effect_duration", "effect_value"}
-    valid_critter_stats   = {"health", "speed", "armour"}
     item = svc.upgrade_provider.items.get(iid) if svc.upgrade_provider else None
     if item is None:
         return {"success": False, "error": f"Unknown item: {iid}"}
 
-    from gameserver.models.items import ItemType
-    if item.item_type == ItemType.STRUCTURE:
-        valid_stats = valid_structure_stats
-    elif item.item_type == ItemType.CRITTER:
-        valid_stats = valid_critter_stats
-    else:
+    from gameserver.engine.workshop import MAX_UPGRADE_LEVEL, applicable_stats
+    valid_stats = [v.stat for v in applicable_stats(item)]
+    if not valid_stats:
         return {"success": False, "error": f"Item {iid} is not upgradeable"}
-
+    # effect_duration/effect_value only exist for towers whose shot effects carry
+    # a matching key — a level on any other tower would never apply in combat.
     if stat not in valid_stats:
+        if stat in ("effect_duration", "effect_value"):
+            return {"success": False, "error": f"{iid} has no effect that '{stat}' would modify"}
         return {"success": False, "error": f"Invalid stat '{stat}' for {iid} (valid: {sorted(valid_stats)})"}
 
-    # effect_duration/effect_value only apply to structures whose shot effects
-    # actually carry a matching key (see battle_service._step_towers) —
-    # slow_duration/burn_duration for effect_duration, slow_ratio/burn_dps/
-    # splash_radius for effect_value. A tower with no matching effect (e.g.
-    # plain damage towers like HEAVY_TOWER, effects={}) would silently waste
-    # gold on a level that never applies in combat. The web client already
-    # hides these stats for such towers in its upgrade UI; this closes the
-    # same gap for direct API callers (bots).
-    if item.item_type == ItemType.STRUCTURE and stat in ("effect_duration", "effect_value"):
-        effects = item.effects or {}
-        applies = (
-            ("slow_duration" in effects or "burn_duration" in effects)
-            if stat == "effect_duration"
-            else ("slow_ratio" in effects or "burn_dps" in effects or "splash_radius" in effects)
-        )
-        if not applies:
-            return {"success": False,
-                    "error": f"{iid} has no effect that '{stat}' would modify"}
-
-    MAX_UPGRADE_LEVEL = 20
     current_level = empire.item_upgrades.get(iid, {}).get(stat, 0)
     if current_level >= MAX_UPGRADE_LEVEL:
         return {"success": False, "error": f"Stat '{stat}' is already at max level ({MAX_UPGRADE_LEVEL})"}
@@ -1008,4 +985,28 @@ async def handle_buy_item_upgrade(
         "gold": round(empire.resources.get("gold", 0.0), 2),
         "next_price": round(next_price, 2),
         "item_upgrades": dict(empire.item_upgrades),
+    }
+
+
+def handle_workshop_request(sender_uid: int) -> dict[str, Any]:
+    """Workshop rows for the empire: unlocked towers / critters with upgrade
+    levels, current and next stat values and the price of the next level."""
+    from gameserver.engine.workshop import MAX_UPGRADE_LEVEL, workshop_view
+    svc = _svc()
+    empire = svc.empire_service.get(sender_uid)
+    if empire is None:
+        return {"error": f"No empire found for uid {sender_uid}"}
+    completed = {iid for iid, rem in empire.buildings.items() if rem <= 0}
+    completed |= {iid for iid, rem in empire.knowledge.items() if rem <= 0}
+    items = list(svc.upgrade_provider.items.values()) if svc.upgrade_provider else []
+    view = workshop_view(
+        empire, items, completed, svc.game_config,
+        lambda iid: svc.empire_service._item_upgrade_price(empire, iid, ""),
+        svc.empire_service._item_era_index,
+    )
+    return {
+        "unlocked": empire.get_effect("enable_workshop", 0.0) > 0,
+        "max_level": MAX_UPGRADE_LEVEL,
+        "gold": round(empire.resources.get("gold", 0.0), 2),
+        **view,
     }

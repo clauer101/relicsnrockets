@@ -5,109 +5,28 @@
 import { eventBus } from '../events.js';
 import { pageTitle } from '../lib/page_title.js';
 import { rest } from '../rest.js';
-import { escHtml, hilite } from '../lib/html.js';
-import { ERA_KEYS, ERA_YAML_TO_KEY, ERA_ROMAN, ERA_LABEL_EN } from '../lib/eras.js';
+import { escHtml } from '../lib/html.js';
 import { isGameFrozen } from '../lib/game_state.js';
 import { showSpyReportOverlay, hideSpyReportOverlay } from '../lib/spy_report_overlay.js';
-import { fmtHoursMins } from '../lib/format.js';
-import { detectSheetGrid } from '../lib/sprite_grid.js';
+import { fmtTravelTime } from '../lib/format.js';
+import { drawSpriteThumbs } from '../lib/sprite_thumbs.js';
+import { loadEmpires, empireName, bindEmpireAutocomplete } from '../lib/empire_autocomplete.js';
+import { initWaveDragDrop } from '../lib/wave_drag.js';
+import { armyEffectsHtml } from '../lib/army_effects.js';
+import {
+  MAX_ERA_INDEX, eraOf, activeSpy, armyAttacks, attackStatus, waveTile, pickerOptions, spawnOnDeathText,
+} from '../lib/army_model.js';
 
-/** @type {import('../api.js').ApiClient} */
-let api;
 /** @type {import('../state.js').StateStore} */
 let st;
 /** @type {HTMLElement} */
 let container;
 let _unsub = [];
-let _availableCritters = [];
-let _critterSprites = {}; // iid → {sprite, animation} for all critters incl. locked
-let _empiresCache = [];
-/** iid.toUpperCase() → Roman numeral string (e.g. "III") */
-let _critterEraRoman = {};
-let _critUpgDef = null; // critter_upgrade_def from era-map
-let _waveEraCosts = []; // wave_era_costs from era-map
-let _critterSlotParams = null; // {u, y, z, v}
 let _etaTicker = null; // interval for live ETA countdown
 let _resetScroll = false; // set when navigating here from external context (e.g. attack button)
 
-function _waveEraPrice(eraIndex) {
-  if (!_waveEraCosts.length) return 0;
-  if (eraIndex < _waveEraCosts.length) return _waveEraCosts[eraIndex];
-  return _waveEraCosts[_waveEraCosts.length - 1];
-}
-
-function _slotPrice(slots) {
-  const p = _critterSlotParams;
-  if (!p) return 0;
-  return p.u + slots * p.y * Math.pow(slots + p.z, p.v);
-}
-
-function _applyCritUpgrades(c) {
-  const upgrades = st.summary?.item_upgrades?.[c.iid] ?? {};
-  const d = _critUpgDef;
-  if (!d) return c;
-  const hpLvl = upgrades.health ?? 0;
-  const spdLvl = upgrades.speed ?? 0;
-  const armLvl = upgrades.armour ?? 0;
-  return {
-    ...c,
-    health: c.health * (1 + (d.health / 100) * hpLvl),
-    speed: c.speed * (1 + (d.speed / 100) * spdLvl),
-    armour: (c.armour || 0) * (1 + (d.armour / 100) * armLvl),
-  };
-}
-
-function _buildCritterEraRoman() {
-  _critterEraRoman = {};
-  const critters = st.items?.critters || {};
-  for (const [iid, info] of Object.entries(critters)) {
-    const key = ERA_YAML_TO_KEY[info.era] || null;
-    if (!key) continue;
-    const idx = ERA_KEYS.indexOf(key);
-    const roman = idx >= 0 ? ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][idx] : '';
-    _critterEraRoman[iid.toUpperCase()] = roman;
-  }
-}
-
-function _spawnOnDeathHtml(spawn) {
-  const entries = Object.entries(spawn || {}).filter(([, n]) => n > 0);
-  if (!entries.length) return '';
-  const critters = st.items?.critters || {};
-  const parts = entries.map(([iid, n]) => {
-    const name = critters[iid]?.name || iid;
-    return `${n}× ${name}`;
-  });
-  return `<span class="cpt-stat cpt-spawn" title="Spawns on death">↳ ${parts.join(', ')}</span>`;
-}
-
-function _armyEffectRows(effectKey, completedBuildings, completedResearch, items, fmt) {
-  const rows = [];
-  for (const iid of completedBuildings || []) {
-    const item = items?.buildings?.[iid];
-    const val = item?.effects?.[effectKey];
-    if (val)
-      rows.push(
-        `<div class="panel-row"><span class="label">${fmt(val)}</span><span class="value" style="color:#ccc">${item.name || iid}</span></div>`
-      );
-  }
-  for (const iid of completedResearch || []) {
-    const item = items?.knowledge?.[iid];
-    const val = item?.effects?.[effectKey];
-    if (val)
-      rows.push(
-        `<div class="panel-row"><span class="label">${fmt(val)}</span><span class="value" style="color:#ccc">${item.name || iid}</span></div>`
-      );
-  }
-  if (!rows.length)
-    return `<div style="color:#555;font-size:0.85em;padding:2px 0">No items contribute yet</div>`;
-  return rows.join('');
-}
-
 async function _showArmyEffectsOverlay() {
   document.querySelector('.army-effects-overlay')?.remove();
-  const summary = st.summary || {};
-  const effects = summary.effects || {};
-
   const overlay = document.createElement('div');
   overlay.className = 'prod-overlay army-effects-overlay';
   overlay.innerHTML = `<div class="prod-overlay-box"><button class="prod-overlay-close" title="Close">✕</button><div style="color:#888;padding:20px">Loading…</div></div>`;
@@ -115,100 +34,15 @@ async function _showArmyEffectsOverlay() {
     if (e.target === overlay || e.target.classList.contains('prod-overlay-close')) overlay.remove();
   });
   document.body.appendChild(overlay);
-
-  let effectSources = {};
-  try { effectSources = await rest.getEffectSources(); } catch (_) {}
-
-  const eraBase = summary.era_travel_base_seconds ?? summary.travel_time_seconds ?? 0;
-  const travelOffset = effects.travel_offset || 0;
-  const travelTotal = summary.travel_time_seconds ?? (eraBase + travelOffset);
-
-  function _fmtPct(v) { return (v * 100).toFixed(1) + '%'; }
-
-  function section(icon, title, color, rows, footer) {
-    const footerHtml = footer
-      ? `<div class="panel-row" style="border-top:1px solid #444;margin-top:6px;padding-top:6px"><span class="label" style="color:#ddd;font-weight:bold">Total</span><span class="value" style="color:#fff;font-weight:bold">${footer}</span></div>`
-      : '';
-    return `<div class="prod-overlay-section"><div class="prod-overlay-title"><span style="color:${color}">${icon} ${title}</span></div>${rows}${footerHtml}</div>`;
-  }
-
-  const _items = st.items;
-  function _name(iid) {
-    return _items?.buildings?.[iid]?.name || _items?.knowledge?.[iid]?.name || _items?.catalog?.[iid]?.name || iid;
-  }
-  function sourceRows(key, fmt, rulerName) {
-    const src = effectSources[key] || {};
-    let html = '';
-    for (const [iid, v] of Object.entries(src.buildings || {}))
-      if (v) html += `<div class="panel-row"><span class="label">${fmt(v)}</span><span class="value">${_name(iid)}</span></div>`;
-    for (const [iid, v] of Object.entries(src.knowledge || {}))
-      if (v) html += `<div class="panel-row"><span class="label">${fmt(v)}</span><span class="value">${_name(iid)}</span></div>`;
-    for (const [iid, v] of Object.entries(src.artifacts || {}))
-      if (v) html += `<div class="panel-row"><span class="label">${fmt(v)}</span><span class="value" style="color:#FFD700">⚜ ${_name(iid)}</span></div>`;
-    for (const [iid, v] of Object.entries(src.trophies || {}))
-      if (v) html += `<div class="panel-row"><span class="label">${fmt(v)}</span><span class="value" style="color:#cd7f32">🏆 ${_name(iid)}</span></div>`;
-    if (src.ruler && rulerName)
-      html += `<div class="panel-row"><span class="label">${fmt(src.ruler)}</span><span class="value" style="color:#FFD700">👑 ${rulerName}</span></div>`;
-    if (src.end_rally)
-      html += `<div class="panel-row"><span class="label">${fmt(src.end_rally)}</span><span class="value" style="color:#87CEEB">⚔ End Rally</span></div>`;
-    if (src.era)
-      html += `<div class="panel-row"><span class="label">${fmt(src.era)}</span><span class="value" style="color:#87CEEB">Era</span></div>`;
-    return html || `<div style="color:#555;font-size:0.85em;padding:2px 0">No items contribute yet</div>`;
-  }
-
-  const rulerName = summary.ruler?.name || '';
-  const baseVictory = summary.base_artifact_steal_victory ?? 0;
-  const baseDefeat = summary.base_artifact_steal_defeat ?? 0;
-  const stealVictoryMod = effects.artifact_steal_victory_modifier || 0;
-  const stealDefeatMod = effects.artifact_steal_defeat_modifier || 0;
-
-  const travelRows = `<div class="panel-row"><span class="label">${fmtHoursMins(eraBase)}</span><span class="value" style="color:#ccc">Era base (${summary.current_era || '?'})</span></div>`
-    + (travelOffset !== 0 ? sourceRows('travel_offset', (v) => (v < 0 ? '' : '+') + fmtHoursMins(v), rulerName) : '<div style="color:#555;font-size:0.85em;padding:2px 0">No items contribute yet</div>');
-
-  const stealVictoryRows = `<div class="panel-row"><span class="label">${_fmtPct(baseVictory)}</span><span class="value" style="color:#ccc">Base chance</span></div>`
-    + (stealVictoryMod !== 0 ? sourceRows('artifact_steal_victory_modifier', (v) => (v >= 0 ? '+' : '') + _fmtPct(v), rulerName) : '<div style="color:#555;font-size:0.85em;padding:2px 0">No items contribute yet</div>');
-
-  const stealDefeatRows = `<div class="panel-row"><span class="label">${_fmtPct(baseDefeat)}</span><span class="value" style="color:#ccc">Base chance</span></div>`
-    + (stealDefeatMod !== 0 ? sourceRows('artifact_steal_defeat_modifier', (v) => (v >= 0 ? '+' : '') + _fmtPct(v), rulerName) : '<div style="color:#555;font-size:0.85em;padding:2px 0">No items contribute yet</div>');
-
-  const spyIntelRow = (label, val) =>
-    `<div class="panel-row"><span class="label" style="color:#ccc">${label}</span><span class="value" style="color:${val > 0 ? '#4fc3f7' : '#555'};font-weight:bold">${val > 0 ? 'Active' : 'No'}</span></div>`;
-  const spyContent =
-    spyIntelRow('Workshop intel (upgrades) visible in spy reports', effects.spy_workshop || 0)
-    + spyIntelRow('Artifact intel (artifact list) visible in spy reports', effects.spy_artifacts || 0)
-    + spyIntelRow('Ruler intel (name + level) visible in spy reports', effects.spy_ruler || 0)
-    + spyIntelRow('Queue intel (build + research) visible in spy reports', effects.spy_queues || 0);
-
-  const siegeCorruption = effects.enemy_siege_time_modifier || 0;
-  const siegeCorruptionRows = sourceRows('enemy_siege_time_modifier', (v) => `-${(v * 100).toFixed(0)}%`, rulerName)
-    // The per-army checkbox only exists while the effect does — don't advertise it otherwise.
-    + (siegeCorruption > 0
-      ? `<div style="color:#666;font-size:0.8em;padding:4px 0 0">Can be switched off per army — an army with the box unchecked serves the full siege.</div>`
-      : '');
-
-  const box = overlay.querySelector('.prod-overlay-box');
-  box.innerHTML = `
+  const html = await armyEffectsHtml({ summary: st.summary || {}, items: st.items });
+  overlay.querySelector('.prod-overlay-box').innerHTML = `
     <button class="prod-overlay-close" title="Close">✕</button>
     <div style="font-weight:bold;font-size:1.05em;margin-bottom:12px">⚔ Army Effects</div>
-    ${section('🕐', 'Travel Time', '#ffa726', travelRows, fmtHoursMins(travelTotal))}
-    ${section('⚔️', 'Siege Corruption', '#ef9a9a', siegeCorruptionRows, siegeCorruption > 0 ? `-${(siegeCorruption * 100).toFixed(0)}% enemy siege time` : 'No reduction')}
-    ${section('🏆', 'Artifact Steal — Victory', '#c9a84c', stealVictoryRows, _fmtPct(baseVictory + stealVictoryMod))}
-    ${section('💀', 'Artifact Steal — Defeat', '#e57373', stealDefeatRows, _fmtPct(baseDefeat + stealDefeatMod))}
-    ${section('🕵', 'Spy Capabilities', '#4fc3f7', spyContent, '')}
-    <div style="font-size:11px;color:#666;border-top:1px solid #333;margin-top:12px;padding-top:10px;line-height:1.6;">
-      <b style="color:#888;">Culture &amp; Research Loot</b><br>
-      A random share of the defender's culture is stolen, scaled by how much life they lost. Winning doubles the payout; attacking from a higher era halves it.<br>
-      Research loot steals a random portion of progress from one of the defender's unfinished knowledge items — that progress is permanently lost.
-    </div>
-  `;
-  box.addEventListener('click', (e) => {
-    if (e.target.classList.contains('prod-overlay-close')) overlay.remove();
-  });
+    ${html}`;
 }
 
 function init(el, _api, _state) {
   container = el;
-  api = _api;
   st = _state;
 
   container.innerHTML = `
@@ -268,6 +102,20 @@ function init(el, _api, _state) {
       .prod-overlay-close{position:absolute;top:10px;right:12px;background:none;border:none;color:#aaa;font-size:1.4em;cursor:pointer;line-height:1;padding:0}
       .prod-overlay-section{margin-bottom:14px}
       .prod-overlay-title{font-size:0.78em;font-weight:bold;text-transform:uppercase;letter-spacing:.05em;color:#888;margin-bottom:5px;padding-bottom:3px;border-bottom:1px solid var(--border-color,#444)}
+      .prod-overlay-section .panel-row .value{color:#ccc}
+      .fx-none{color:#555;font-size:0.85em;padding:2px 0}
+      .fx-note{color:#666;font-size:0.8em;padding:4px 0 0}
+      .fx-total{border-top:1px solid #444;margin-top:6px;padding-top:6px}
+      .fx-total .label{color:#ddd;font-weight:bold}
+      .prod-overlay-section .fx-total .value{color:#fff;font-weight:bold}
+      .prod-overlay-section .value.fx-artifact{color:#FFD700}
+      .prod-overlay-section .value.fx-trophy{color:#cd7f32}
+      .prod-overlay-section .value.fx-era{color:#87CEEB}
+      .prod-overlay-section .value.fx-on{color:#4fc3f7;font-weight:bold}
+      .prod-overlay-section .value.fx-off{color:#555;font-weight:bold}
+      .fx-h-travel{color:#ffa726}.fx-h-siege{color:#ef9a9a}.fx-h-victory{color:#c9a84c}.fx-h-defeat{color:#e57373}.fx-h-spy{color:#4fc3f7}
+      .fx-footnote{font-size:11px;color:#666;border-top:1px solid #333;margin-top:12px;padding-top:10px;line-height:1.6}
+      .fx-footnote b{color:#888}
       .wave-tile{transition:transform 0.15s ease;}
       .wave-tile--dragging{opacity:0;pointer-events:none;}
       .wave-tile[draggable="true"]{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
@@ -302,23 +150,10 @@ function init(el, _api, _state) {
 
   // ── Global target input ─────────────────────────────────────
   const globalTargetInput = container.querySelector('#global-target-input');
-
-  function _syncGlobalTarget(_name) {
-    // no-op: per-army inputs removed; global input is the single source
-  }
-
   container.querySelector('#global-target-clear').addEventListener('click', () => {
     globalTargetInput.value = '';
-    _syncGlobalTarget('');
   });
-
-  _bindAutocomplete(globalTargetInput);
-  globalTargetInput.addEventListener('input', () => {
-    _syncGlobalTarget(globalTargetInput.value);
-    _updateMapBtn();
-  });
-  globalTargetInput.addEventListener('change', () => _syncGlobalTarget(globalTargetInput.value));
-  globalTargetInput.addEventListener('blur', () => setTimeout(() => _syncGlobalTarget(globalTargetInput.value), 100));
+  bindEmpireAutocomplete(globalTargetInput, container.querySelector('.empire-ac-dropdown'));
 
   // Spy attack button is rendered inside #army-list by renderArmies; listener attached there.
 
@@ -357,17 +192,11 @@ async function enter() {
   _unsub.push(eventBus.on('server:spy_report', _onSpyReport));
 
   // Load once on entry
-  _loadEmpires();
+  loadEmpires();
   try {
     await rest.getSummary();
     updateCreateArmyButton();
-    const [, , eraMap] = await Promise.all([rest.getItems(), rest.getMilitary(), rest.getEraMap()]);
-    if (eraMap) {
-      _critUpgDef = eraMap.critter_upgrade_def ?? null;
-      _waveEraCosts = eraMap.wave_era_costs ?? [];
-      _critterSlotParams = eraMap.critter_slot_params ?? null;
-    }
-    _buildCritterEraRoman();
+    await Promise.all([rest.getItems(), rest.getMilitary()]);
     _updateSpyEta();
   } catch (err) {
     if (!err.message.includes('Unauthorized')) console.error('Failed to load military data:', err);
@@ -380,10 +209,7 @@ async function enter() {
     _resetScroll = true;
     const val = name || String(uid);
     const globalInput = container.querySelector('#global-target-input');
-    if (globalInput) {
-      globalInput.value = val;
-      _updateMapBtn();
-    }
+    if (globalInput) globalInput.value = val;
     const banner = container.querySelector('#attack-target-banner');
     if (banner) banner.style.display = 'none';
   } else {
@@ -652,141 +478,43 @@ async function onChangeCritter(aid, waveIdx, critterIid, currentRulerIid = null)
   }
 }
 
-const _SPRITE_EXTS = ['.webp'];
-
-/**
- * Initialize canvas elements with class .critter-sprite-canvas.
- * Uses data-sprite (exact resolved path) when available.
- * Falls back to data-animation folder or data-iid with extension probing.
- * Extracts the first frame (top-left) from a sprite sheet (grid auto-detected),
- * preserving the original aspect ratio (letterboxed into the canvas).
- * The backing store is sized to the device pixel ratio and the frame is
- * downscaled with high-quality smoothing, so detailed (non-pixel-art)
- * sprites stay crisp on HiDPI screens.
- */
-function _initCritterCanvases(el) {
-  el.querySelectorAll('.critter-sprite-canvas').forEach((canvas) => {
-    const drawFrame = (img) => {
-      // Size the backing store to the displayed size (set by CSS, e.g. 100% of
-      // a picker tile, or by the width/height attributes when CSS sets none).
-      const cssW = canvas.clientWidth || canvas.width;
-      const cssH = canvas.clientHeight || canvas.height;
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.round(cssW * dpr);
-      canvas.height = Math.round(cssH * dpr);
-      // Attribute-sized canvas: keep its layout size now that the attributes grew.
-      if (canvas.clientWidth !== cssW || canvas.clientHeight !== cssH) {
-        canvas.style.width = `${cssW}px`;
-        canvas.style.height = `${cssH}px`;
-      }
-
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      const { frameW: fw, frameH: fh } = detectSheetGrid(img);
-      const scale = Math.min(canvas.width / fw, canvas.height / fh);
-      const dx = Math.floor((canvas.width - fw * scale) / 2);
-      const dy = Math.floor((canvas.height - fh * scale) / 2);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, fw, fh, dx, dy, fw * scale, fh * scale);
-    };
-
-    // If we have an exact resolved path, use it directly
-    const sprite = canvas.dataset.sprite;
-    if (sprite) {
-      const img = new Image();
-      img.onload = () => drawFrame(img);
-      img.onerror = () => {
-        canvas.style.display = 'none';
-      };
-      img.src = sprite;
-      return;
-    }
-
-    // Fallback: probe extensions
-    let baseUrl;
-    const anim = canvas.dataset.animation;
-    if (anim) {
-      const folder = anim.replace(/^\//, '');
-      const name = folder.split('/').pop();
-      baseUrl = `${folder}/${name}`;
-    } else {
-      const iid = canvas.dataset.iid;
-      if (!iid) { canvas.style.display = 'none'; return; }
-      baseUrl = `assets/sprites/critters/${iid.toLowerCase()}/${iid.toLowerCase()}`;
-    }
-    function tryLoad(idx) {
-      if (idx >= _SPRITE_EXTS.length) {
-        canvas.style.display = 'none';
-        return;
-      }
-      const img = new Image();
-      img.onload = () => drawFrame(img);
-      img.onerror = () => tryLoad(idx + 1);
-      img.src = baseUrl + _SPRITE_EXTS[idx];
-    }
-    tryLoad(0);
-  });
+/** Re-open the critter picker of a wave from fresh server data (after a purchase). */
+async function _refreshCritterOverlay(aid, waveIdx) {
+  await Promise.all([rest.getSummary(), rest.getMilitary()]);
+  if (document.getElementById('critter-overlay')?.classList.contains('is-open')) _openCritterOverlay(aid, waveIdx);
 }
 
 /**
- * Return ruler combat stats for display.
- * Uses backend-computed values from summary.ruler.combat_stats (quadratic formula).
- * animation is still read from the item catalog (static sprite metadata).
- * Returns null if data is unavailable.
+ * Open the critter picker overlay for a specific wave: slot and era purchase,
+ * the ruler and all available critters as tiles with server-upgraded stats.
  */
-function _rulerStats(rulerType, _level) {
-  const catalog = st.items?.rulers?.[rulerType];
-  const combat = st.summary?.ruler?.combat_stats;
-  if (!combat) return null;
-  return {
-    health: combat.health,
-    speed: combat.speed,
-    armour: combat.armour,
-    damage: combat.damage,
-    animation: catalog?.critter?.animation || '',
-  };
-}
-
-/**
- * Open the critter picker overlay for a specific wave.
- * Shows all available critters as tiles with stats.
- */
-function _openCritterOverlay(
-  aid,
-  waveIdx,
-  currentIid,
-  maxEra = 0,
-  nextEraPrice = 0,
-  nextSlotPrice = 0,
-  currentSlots = 0,
-  currentRulerIid = null
-) {
+function _openCritterOverlay(aid, waveIdx) {
   const overlay = document.getElementById('critter-overlay');
   const body = document.getElementById('critter-overlay-body');
   if (!overlay || !body) return;
 
+  const opts = pickerOptions({
+    armies: st.military?.armies, available: st.military?.available_critters,
+    ruler: st.summary?.ruler, rulers: st.items?.rulers, aid, waveIdx,
+  });
+  const { wave, maxEra, currentRuler } = opts;
   const currentGold = st.summary?.resources?.gold || 0;
-  const _fx = st.summary?.effects || {};
-  const _waveDiscount = _fx.wave_cost_modifier || 0;
-  const _eraDiscount = _fx.wave_era_cost_modifier || 0;
-  const MAX_ERA_INDEX = 8;
-  const eraKey = ERA_KEYS[maxEra] || ERA_KEYS[0];
-  const eraLabel = ERA_LABEL_EN[eraKey] || eraKey;
-  const eraRoman = ERA_ROMAN[eraKey] || 'I';
+  const nextSlotPrice = wave.next_slot_price || 0;
+  const nextEraPrice = wave.next_era_price || 0;
+  const era = eraOf(maxEra);
+  const nextEra = eraOf(maxEra + 1);
   const isMaxEra = maxEra >= MAX_ERA_INDEX;
   const canAffordEra = !isMaxEra && currentGold >= nextEraPrice;
   const canAffordSlot = currentGold >= nextSlotPrice;
-
-  const nextEraKey = ERA_KEYS[maxEra + 1];
-  const nextEraLabel = nextEraKey ? ERA_LABEL_EN[nextEraKey] : null;
+  const critterNames = st.items?.critters || {};
+  const r = opts.ruler;
 
   body.innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:14px;">
       <!-- Slots -->
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:var(--radius);flex-wrap:wrap;">
         <div style="min-width:0;">
-          <div id="wave-slot-count" style="font-size:18px;font-weight:700;color:var(--accent);line-height:1.1;">${currentSlots}</div>
+          <div id="wave-slot-count" style="font-size:18px;font-weight:700;color:var(--accent);line-height:1.1;">${wave.slots || 0}</div>
           <div style="font-size:10px;color:var(--text-dim);margin-top:2px;">Slots · critters per wave</div>
         </div>
         <button id="wave-slot-upgrade-btn"
@@ -798,7 +526,7 @@ function _openCritterOverlay(
       <!-- Era -->
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:var(--radius);flex-wrap:wrap;">
         <div style="min-width:0;">
-          <div style="font-size:18px;font-weight:700;color:#c9a84c;line-height:1.1;">${eraRoman} <span style="font-size:12px;font-weight:400;color:var(--text-dim);">${eraLabel}</span></div>
+          <div style="font-size:18px;font-weight:700;color:#c9a84c;line-height:1.1;">${era.roman} <span style="font-size:12px;font-weight:400;color:var(--text-dim);">${era.label}</span></div>
           <div style="font-size:10px;color:var(--text-dim);margin-top:2px;">Max era · unlocks critter types</div>
         </div>
         ${
@@ -806,152 +534,74 @@ function _openCritterOverlay(
             ? `<span style="font-size:10px;color:var(--text-dim);flex-shrink:0;">Max</span>`
             : `<button id="wave-era-upgrade-btn"
               style="flex-shrink:0;font-size:11px;padding:4px 10px;background:transparent;color:${canAffordEra ? '#c9a84c' : 'var(--danger)'};border:1px solid ${canAffordEra ? '#c9a84c' : 'var(--danger)'};border-radius:var(--radius);cursor:${canAffordEra ? 'pointer' : 'not-allowed'};opacity:${canAffordEra ? '1' : '0.6'};"
-              data-can-afford="${canAffordEra}" title="${canAffordEra ? `Unlock ${nextEraLabel}` : 'Not enough gold'}">
-              ${ERA_ROMAN[nextEraKey] || ''} · 💰${Math.round(nextEraPrice)}
+              data-can-afford="${canAffordEra}" title="${canAffordEra ? `Unlock ${nextEra.label}` : 'Not enough gold'}">
+              ${nextEra.roman} · 💰${Math.round(nextEraPrice)}
             </button>`
         }
       </div>
     </div>
     <div class="critter-picker-grid">
-      ${(() => {
-        const ruler = st.summary?.ruler;
-        if (!ruler?.type) return '';
-
-        const armies = st.military?.armies || [];
-        let rulerInOtherWave = false;
-        for (const a of armies) {
-          for (let wi = 0; wi < (a.waves || []).length; wi++) {
-            if (a.waves[wi].iid === ruler.type && !(a.aid === aid && wi === waveIdx)) {
-              rulerInOtherWave = true;
-            }
-          }
-        }
-
-        const isSelected = currentRulerIid === ruler.type;
-        const stats = _rulerStats(ruler.type, ruler.level);
-        const animation = stats?.animation || '';
-        const isMuted = rulerInOtherWave && !isSelected;
-
-        return `
-        <button class="critter-pick-tile${isSelected ? ' critter-pick-tile--selected' : ''}${isMuted ? ' critter-pick-tile--muted' : ''}"
-            data-ruler-pick="${ruler.type}"
-            ${isMuted ? 'title="Ruler already assigned to another wave"' : isSelected ? 'title="Click to remove ruler from this wave"' : ''}>
-          <div class="cpt-sprite" style="${isMuted ? 'opacity:0.35;filter:grayscale(1);' : ''}">
-            <canvas class="critter-sprite-canvas" data-animation="${animation}" width="64" height="64"></canvas>
+      ${r ? `
+        <button class="critter-pick-tile${r.selected ? ' critter-pick-tile--selected' : ''}${r.muted ? ' critter-pick-tile--muted' : ''}"
+            data-ruler-pick="${escHtml(r.type)}" ${r.title ? `title="${r.title}"` : ''}>
+          <div class="cpt-sprite" style="${r.muted ? 'opacity:0.35;filter:grayscale(1);' : ''}">
+            <canvas class="critter-sprite-canvas" data-animation="${escHtml(r.animation)}" width="64" height="64"></canvas>
           </div>
-          <div class="cpt-name" style="display:flex;align-items:baseline;gap:4px;overflow:hidden;${isMuted ? 'opacity:0.4;' : ''}">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">👑 ${ruler.name}</span>
-            <span class="era-roman-badge" style="font-size:9px;flex-shrink:0;">Lv.${ruler.level}</span>
+          <div class="cpt-name" style="display:flex;align-items:baseline;gap:4px;overflow:hidden;${r.muted ? 'opacity:0.4;' : ''}">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">👑 ${escHtml(r.name)}</span>
+            <span class="era-roman-badge" style="font-size:9px;flex-shrink:0;">Lv.${r.level}</span>
           </div>
-          <div class="cpt-stats" style="${isMuted ? 'opacity:0.4;' : ''}">
-            ${stats ? `
-              <span class="cpt-stat cpt-hp" title="Health">❤ ${stats.health.toFixed(1)}</span>
-              ${stats.armour ? `<span class="cpt-stat cpt-arm" title="Armour">🛡 ${stats.armour.toFixed(2)}</span>` : ''}
-              <span class="cpt-stat cpt-spd" title="Speed">⚡ ${stats.speed.toFixed(2)}</span>
+          <div class="cpt-stats" style="${r.muted ? 'opacity:0.4;' : ''}">
+            ${r.stats ? `
+              <span class="cpt-stat cpt-hp" title="Health">❤ ${r.stats.health.toFixed(1)}</span>
+              ${r.stats.armour ? `<span class="cpt-stat cpt-arm" title="Armour">🛡 ${r.stats.armour.toFixed(2)}</span>` : ''}
+              <span class="cpt-stat cpt-spd" title="Speed">⚡ ${r.stats.speed.toFixed(2)}</span>
             ` : ''}
           </div>
-        </button>`;
-      })()}
-      ${(() => {
-        const currentArmy = (st.military?.armies || []).find((a) => a.aid === aid);
-        const bossesInArmy = new Set(
-          (currentArmy?.waves || [])
-            .filter((w, wi) => wi !== waveIdx && _availableCritters.find((c) => c.iid === w.iid && c.is_boss))
-            .map((w) => w.iid)
-        );
-        return [..._availableCritters]
-        .reverse()
-        .map((c) => {
-          const isSelected = c.iid === currentIid;
-          const isMuted = (c.era_index ?? 0) > maxEra || (c.is_boss && bossesInArmy.has(c.iid));
-          const u = _applyCritUpgrades(c);
-          const upgLevels = st.summary?.item_upgrades?.[c.iid] ?? {};
-          const totalUpgLvl = Object.values(upgLevels).reduce((a, b) => a + b, 0);
-          return `
-          <button class="critter-pick-tile${isSelected ? ' critter-pick-tile--selected' : ''}${isMuted ? ' critter-pick-tile--muted' : ''}"
-              data-iid="${c.iid}" ${c.is_boss && bossesInArmy.has(c.iid) ? 'title="Boss already used in another wave of this army"' : isMuted ? 'title="Era not unlocked for this wave"' : ''}>
-            <div class="cpt-sprite" style="${isMuted ? 'opacity:0.35;filter:grayscale(1);' : ''}">
-              <canvas class="critter-sprite-canvas" data-iid="${c.iid}" data-sprite="${c.sprite || ''}" data-animation="${c.animation || ''}" width="64" height="64"></canvas>
+        </button>` : ''}
+      ${opts.critters.map(({ critter: c, era: cEra, stats, selected, muted, title }) => {
+        const spawn = spawnOnDeathText(c.spawn_on_death, critterNames);
+        return `
+          <button class="critter-pick-tile${selected ? ' critter-pick-tile--selected' : ''}${muted ? ' critter-pick-tile--muted' : ''}"
+              data-iid="${escHtml(c.iid)}" ${title ? `title="${title}"` : ''}>
+            <div class="cpt-sprite" style="${muted ? 'opacity:0.35;filter:grayscale(1);' : ''}">
+              <canvas class="critter-sprite-canvas" data-iid="${escHtml(c.iid)}" data-sprite="${escHtml(c.sprite || '')}" data-animation="${escHtml(c.animation || '')}" width="64" height="64"></canvas>
             </div>
-            <div class="cpt-name" style="display:flex;align-items:baseline;gap:4px;overflow:hidden;${isMuted ? 'opacity:0.4;' : ''}">
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${c.name}${c.is_boss ? ' 👑' : ''}</span>
-              ${_critterEraRoman[c.iid.toUpperCase()] ? `<span class="era-roman-badge" style="font-size:9px;flex-shrink:0;">${_critterEraRoman[c.iid.toUpperCase()]}</span>` : ''}
-              ${totalUpgLvl > 0 ? `<span style="font-size:9px;color:#c9a84c;flex-shrink:0;">⬆${totalUpgLvl}</span>` : ''}
+            <div class="cpt-name" style="display:flex;align-items:baseline;gap:4px;overflow:hidden;${muted ? 'opacity:0.4;' : ''}">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(c.name)}${c.is_boss ? ' 👑' : ''}</span>
+              <span class="era-roman-badge" style="font-size:9px;flex-shrink:0;">${cEra.roman}</span>
+              ${c.upgrade_level > 0 ? `<span style="font-size:9px;color:#c9a84c;flex-shrink:0;">⬆${c.upgrade_level}</span>` : ''}
             </div>
-            <div class="cpt-stats" style="${isMuted ? 'opacity:0.4;' : ''}">
-              <span class="cpt-stat cpt-hp" title="Health">❤ ${(u.health || 0).toFixed(1)}</span>
-              ${u.armour ? `<span class="cpt-stat cpt-arm" title="Armour">🛡 ${u.armour.toFixed(2)}</span>` : ''}
-              <span class="cpt-stat cpt-spd" title="Speed">⚡ ${(u.speed || 0).toFixed(2)}</span>
+            <div class="cpt-stats" style="${muted ? 'opacity:0.4;' : ''}">
+              <span class="cpt-stat cpt-hp" title="Health">❤ ${(stats.health || 0).toFixed(1)}</span>
+              ${stats.armour ? `<span class="cpt-stat cpt-arm" title="Armour">🛡 ${stats.armour.toFixed(2)}</span>` : ''}
+              <span class="cpt-stat cpt-spd" title="Speed">⚡ ${(stats.speed || 0).toFixed(2)}</span>
               ${c.slots > 1 ? `<span class="cpt-stat cpt-slots" title="Slot cost">${c.slots} Slots</span>` : ''}
               ${c.time_between_ms ? `<span class="cpt-stat cpt-interval" title="Time between spawns">⏱ ${(c.time_between_ms / 1000).toFixed(1)}s</span>` : ''}
-              ${_spawnOnDeathHtml(c.spawn_on_death)}
+              ${spawn ? `<span class="cpt-stat cpt-spawn" title="Spawns on death">↳ ${escHtml(spawn)}</span>` : ''}
             </div>
           </button>`;
-        })
-        .join('');
-      })()}
+      }).join('')}
     </div>
   `;
 
-  _initCritterCanvases(body);
+  drawSpriteThumbs(body);
 
-  // Slot upgrade button
-  const slotUpgradeBtn = body.querySelector('#wave-slot-upgrade-btn');
-  if (slotUpgradeBtn) {
-    slotUpgradeBtn.addEventListener('click', async () => {
-      if (slotUpgradeBtn.getAttribute('data-can-afford') !== 'true') return;
-      slotUpgradeBtn.disabled = true;
-      slotUpgradeBtn.setAttribute('data-can-afford', 'false');
-      const resp = await rest.buyCritterSlot(aid, waveIdx);
-      if (!resp.success) {
-        slotUpgradeBtn.disabled = false;
-        slotUpgradeBtn.setAttribute('data-can-afford', 'true');
+  // Slot / era purchase — the overlay re-renders from the refreshed server data
+  for (const [id, buy] of [
+    ['#wave-slot-upgrade-btn', () => rest.buyCritterSlot(aid, waveIdx)],
+    ['#wave-era-upgrade-btn', () => rest.buyWaveEra(aid, waveIdx)],
+  ]) {
+    const btn = body.querySelector(id);
+    btn?.addEventListener('click', async () => {
+      if (btn.getAttribute('data-can-afford') !== 'true') return;
+      btn.disabled = true;
+      const resp = await buy().catch(() => null);
+      if (!resp?.success) {
+        btn.disabled = false;
         return;
       }
-      const [, milResp] = await Promise.all([rest.getSummary(), rest.getMilitary()]);
-      const updatedArmy = (milResp?.armies || []).find((a) => a.aid === aid);
-      const updatedWave = updatedArmy?.waves?.[waveIdx];
-      const serverNextSlotPrice = updatedWave?.next_slot_price ?? nextSlotPrice;
-      const newSlots = updatedWave?.slots ?? currentSlots + 1;
-      const slotCountEl = body.querySelector('#wave-slot-count');
-      if (slotCountEl) slotCountEl.textContent = newSlots;
-      slotUpgradeBtn.textContent = `+1 · 💰${Math.round(serverNextSlotPrice)}`;
-      slotUpgradeBtn.disabled = false;
-      slotUpgradeBtn.setAttribute('data-can-afford', 'true');
-    });
-  }
-
-  // Era upgrade button
-  const eraUpgradeBtn = body.querySelector('#wave-era-upgrade-btn');
-  if (eraUpgradeBtn) {
-    eraUpgradeBtn.addEventListener('click', async () => {
-      if (eraUpgradeBtn.getAttribute('data-can-afford') !== 'true') return;
-      const newMaxEra = maxEra + 1;
-      const newNextEraPrice = _waveEraPrice(newMaxEra + 1) * Math.max(0, 1 - _eraDiscount);
-      _openCritterOverlay(
-        aid,
-        waveIdx,
-        currentIid,
-        newMaxEra,
-        newNextEraPrice,
-        nextSlotPrice,
-        currentSlots
-      );
-      rest.buyWaveEra(aid, waveIdx).then((resp) => {
-        if (!resp.success) {
-          _openCritterOverlay(
-            aid,
-            waveIdx,
-            currentIid,
-            maxEra,
-            nextEraPrice,
-            nextSlotPrice,
-            currentSlots
-          );
-        } else {
-          Promise.all([rest.getSummary(), rest.getMilitary()]);
-        }
-      });
+      await _refreshCritterOverlay(aid, waveIdx);
     });
   }
 
@@ -960,356 +610,17 @@ function _openCritterOverlay(
     btn.addEventListener('click', async () => {
       if (btn.classList.contains('critter-pick-tile--muted')) return;
       const rulerType = btn.dataset.rulerPick;
+      overlay.classList.remove('is-open');
       if (rulerType) {
         // Toggle: click selected ruler tile removes it, click unselected assigns it
-        overlay.classList.remove('is-open');
-        await onSetRulerWave(aid, waveIdx, currentRulerIid === rulerType ? '' : rulerType);
+        await onSetRulerWave(aid, waveIdx, currentRuler === rulerType ? '' : rulerType);
         return;
       }
-      const iid = btn.dataset.iid;
-      overlay.classList.remove('is-open');
-      await onChangeCritter(aid, waveIdx, iid, currentRulerIid);
+      await onChangeCritter(aid, waveIdx, btn.dataset.iid, currentRuler);
     });
   });
 
   overlay.classList.add('is-open');
-}
-
-/**
- * Wire up drag-and-drop (desktop) and long-press drag (mobile) for wave reordering.
- *
- * Visual model: the dragged tile becomes an invisible placeholder (opacity:0) that
- * stays in its original DOM position. All other tiles shift via CSS transform to
- * slide into their new positions in real time, showing a gap at the drop target.
- * On drop, one insertBefore finalizes the DOM order, clears transforms, and calls
- * the backend. The approach avoids double-reorder bugs.
- */
-function _initWaveDragDrop(wavesContainer, aid) {
-  const tiles = () => [...wavesContainer.querySelectorAll('.wave-tile:not(.wave-tile-add)')];
-
-  let _srcEl      = null;
-  let _srcIdx     = -1;
-  let _dstIdx     = -1;
-  let _cachedStep = 0;   // tile step (width+gap) for same-row shift animation
-  let _tileLefts  = [];  // offsetLeft of each tile at drag start (for shift animation, 1-row)
-  let _tileRects  = [];  // {left,top,right,bottom,width,height} snapshot for 2-D touch detection
-
-  // Slide non-src tiles to visually show a gap at dstIdx.
-  function _applyShifts(srcIdx, dstIdx) {
-    tiles().forEach((t, i) => {
-      if (i === srcIdx) return;
-      let shift = 0;
-      if (srcIdx < dstIdx && i > srcIdx && i < dstIdx) shift = -_cachedStep;
-      else if (srcIdx > dstIdx && i >= dstIdx && i < srcIdx) shift = _cachedStep;
-      t.style.transform = shift ? `translateX(${Math.round(shift)}px)` : '';
-    });
-  }
-
-  // Commit reorder: disable transition → clear transforms instantly → DOM move →
-  // re-enable transition next frame. This prevents the jump-back animation glitch.
-  function _finalize(srcIdx, dstIdx) {
-    if (!_srcEl) return;
-    const all = tiles();
-
-    all.forEach(t => { t.style.transition = 'none'; t.style.transform = ''; });
-    _srcEl.classList.remove('wave-tile--dragging');
-
-    const noMove = dstIdx === srcIdx || dstIdx === srcIdx + 1;
-    let newIds = null;
-    if (!noMove) {
-      const addTile = wavesContainer.querySelector('.wave-tile-add');
-      const refTile = dstIdx >= all.length ? (addTile ?? null) : all[dstIdx];
-      wavesContainer.insertBefore(_srcEl, refTile);
-      newIds = tiles().map(t => parseInt(t.dataset.waveId, 10));
-    }
-
-    _srcEl = null; _srcIdx = -1; _dstIdx = -1; _cachedStep = 0; _tileLefts = []; _tileRects = [];
-
-    requestAnimationFrame(() => tiles().forEach(t => { t.style.transition = ''; }));
-
-    if (newIds) {
-      const _disableBtns = () => wavesContainer.querySelectorAll('.wave-critter-btn').forEach(b => { b.disabled = true; });
-      const _enableBtns  = () => wavesContainer.querySelectorAll('.wave-critter-btn').forEach(b => { b.disabled = false; });
-      if (!newIds.some(isNaN) && new Set(newIds).size === newIds.length) {
-        _disableBtns();
-        rest.reorderWaves(aid, newIds).then(() => rest.getMilitary()).finally(_enableBtns);
-      } else {
-        _disableBtns();
-        rest.getMilitary().finally(_enableBtns);
-      }
-    }
-  }
-
-  function _reset() {
-    if (!_srcEl) return;
-    tiles().forEach(t => { t.style.transition = 'none'; t.style.transform = ''; });
-    _srcEl.classList.remove('wave-tile--dragging');
-    _srcEl = null; _srcIdx = -1; _dstIdx = -1; _cachedStep = 0; _tileLefts = []; _tileRects = [];
-    requestAnimationFrame(() => tiles().forEach(t => { t.style.transition = ''; }));
-  }
-
-  // Row-aware insertion index from touch coordinates.
-  // Groups non-src tiles by visual row, finds the closest row to ty,
-  // then resolves the before/after position by tx within that row.
-  function _dstFromTouch(tx, ty) {
-    const rects = _tileRects;
-    const n = rects.length;
-
-    // Build row groups from non-src tiles (group tiles whose tops differ by < half tile height)
-    const rows = []; // each entry: sorted array of tile indices in one row
-    for (let i = 0; i < n; i++) {
-      if (i === _srcIdx) continue;
-      const top = rects[i].top;
-      let placed = false;
-      for (const row of rows) {
-        if (Math.abs(rects[row[0]].top - top) < rects[i].height * 0.6) {
-          row.push(i); placed = true; break;
-        }
-      }
-      if (!placed) rows.push([i]);
-    }
-    if (rows.length === 0) return _dstIdx;
-
-    // Find the row whose vertical midpoint is closest to ty
-    let bestRow = rows[0];
-    let bestDist = Infinity;
-    for (const row of rows) {
-      const r = rects[row[0]];
-      const dist = Math.abs(ty - (r.top + r.bottom) / 2);
-      if (dist < bestDist) { bestDist = dist; bestRow = row; }
-    }
-
-    // Sort row tiles left→right, then resolve x position
-    bestRow.sort((a, b) => rects[a].left - rects[b].left);
-    for (let k = 0; k < bestRow.length; k++) {
-      const i = bestRow[k];
-      const mid = rects[i].left + rects[i].width / 2;
-      if (tx < mid - _DEADZONE) return i;        // insert before tile i
-      if (tx <= mid + _DEADZONE) return _dstIdx;  // dead zone: keep current
-      if (k === bestRow.length - 1) return i + 1; // after last tile in this row
-    }
-    return _dstIdx;
-  }
-
-  // ── Desktop: HTML5 Drag & Drop ───────────────────────────────────
-  function _onDragStart(e) {
-    const all = tiles();
-    _srcEl      = e.currentTarget;
-    _srcIdx     = all.indexOf(_srcEl);
-    _dstIdx     = _srcIdx;
-    _cachedStep = all.length >= 2 ? all[1].offsetLeft - all[0].offsetLeft : (all[0]?.offsetWidth ?? 80) + 8;
-    _tileLefts  = all.map(t => t.offsetLeft);
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', _srcEl.dataset.waveId);
-    e.dataTransfer.setDragImage(_srcEl, e.offsetX, e.offsetY);
-    requestAnimationFrame(() => _srcEl?.classList.add('wave-tile--dragging'));
-  }
-
-  function _onDragOver(e) {
-    if (!_srcEl) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    const overEl  = e.currentTarget;
-    const overIdx = tiles().indexOf(overEl);
-    if (overIdx === -1 || overEl === _srcEl) return;
-
-    // Dead zone: only commit if cursor is clearly past the midpoint (20% of tile width)
-    const rect   = overEl.getBoundingClientRect();
-    const dzone  = rect.width * 0.2;
-    const mid    = rect.left + rect.width / 2;
-    let dst;
-    if (e.clientX < mid - dzone) dst = overIdx;
-    else if (e.clientX > mid + dzone) dst = overIdx + 1;
-    else return; // in dead zone — keep current dstIdx
-
-    if (dst === _dstIdx) return;
-    _dstIdx = dst;
-    _applyShifts(_srcIdx, _dstIdx);
-  }
-
-  function _onDrop(e) {
-    e.preventDefault();
-    if (!_srcEl) return;
-    _finalize(_srcIdx, _dstIdx === -1 ? _srcIdx : _dstIdx);
-  }
-
-  function _onDragEnd() { _reset(); }
-
-  // ── Mobile: long-press → touch drag ─────────────────────────────
-  let _longPressTimer = null;
-  let _ghost          = null;
-  let _touchStartX    = 0;
-  let _touchStartY    = 0;
-  let _isTouchDrag    = false;
-  const _DEADZONE     = 18; // px: don't flip dstIdx when finger is near tile midpoint
-
-  const _blockSelect = e => e.preventDefault();
-
-  function _cancelLongPress() {
-    clearTimeout(_longPressTimer);
-    _longPressTimer = null;
-    document.removeEventListener('selectstart', _blockSelect);
-  }
-  function _removeGhost() { _ghost?.remove(); _ghost = null; }
-
-  function _onTouchStart(e) {
-    if (e.touches.length !== 1) return;
-    _touchStartX = e.touches[0].clientX;
-    _touchStartY = e.touches[0].clientY;
-    _isTouchDrag = false;
-    const tile = e.currentTarget;
-    document.addEventListener('selectstart', _blockSelect);
-    _longPressTimer = setTimeout(() => {
-      document.removeEventListener('selectstart', _blockSelect);
-      const all   = tiles();
-      _srcEl      = tile;
-      _srcIdx     = all.indexOf(tile);
-      _dstIdx     = _srcIdx;
-      _cachedStep = all.length >= 2 ? all[1].offsetLeft - all[0].offsetLeft : (all[0]?.offsetWidth ?? 80) + 8;
-      _tileLefts  = all.map(t => t.offsetLeft);
-      // Snapshot viewport-relative rects for 2-D touch detection.
-      // getBoundingClientRect is safe here because touchmove prevents scroll during drag.
-      _tileRects  = all.map(t => { const r = t.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; });
-      _isTouchDrag = true;
-      tile.classList.add('wave-tile--dragging');
-      const rect = tile.getBoundingClientRect();
-      _ghost = tile.cloneNode(true);
-      // Canvas pixel content is not copied by cloneNode — replace each with a snapshot img
-      tile.querySelectorAll('canvas').forEach((src, i) => {
-        const dst = _ghost.querySelectorAll('canvas')[i];
-        if (!dst) return;
-        try {
-          const img = document.createElement('img');
-          img.src = src.toDataURL();
-          img.style.cssText = dst.style.cssText;
-          img.style.width  = dst.style.width  || src.style.width  || src.width  + 'px';
-          img.style.height = dst.style.height || src.style.height || src.height + 'px';
-          dst.replaceWith(img);
-        } catch (_) { /* tainted canvas — leave blank */ }
-      });
-      _ghost.style.cssText = `position:fixed;pointer-events:none;z-index:9999;opacity:0.85;` +
-        `width:${rect.width}px;height:${rect.height}px;` +
-        `left:${rect.left + rect.width / 2}px;top:${rect.top + rect.height / 2}px;` +
-        `transform:translate(-50%,-50%) scale(1.08);` +
-        `border-radius:var(--radius,8px);box-shadow:0 6px 24px rgba(0,0,0,0.7);transition:none;`;
-      document.body.appendChild(_ghost);
-      navigator.vibrate?.(40);
-    }, 500);
-  }
-
-  function _onTouchMove(e) {
-    if (!_isTouchDrag) {
-      const dx = e.touches[0].clientX - _touchStartX;
-      const dy = e.touches[0].clientY - _touchStartY;
-      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) _cancelLongPress();
-      return;
-    }
-    e.preventDefault();
-    const tx = e.touches[0].clientX;
-    const ty = e.touches[0].clientY;
-    if (_ghost) { _ghost.style.left = `${tx}px`; _ghost.style.top = `${ty}px`; }
-
-    // 2-D row-aware position detection using cached viewport rects.
-    const newDst = _dstFromTouch(tx, ty);
-
-    if (newDst !== _dstIdx) {
-      _dstIdx = newDst;
-      _applyShifts(_srcIdx, _dstIdx);
-    }
-  }
-
-  function _onTouchEnd() {
-    _cancelLongPress();
-    _removeGhost();
-    if (!_isTouchDrag) { _isTouchDrag = false; return; }
-    _isTouchDrag = false;
-    _finalize(_srcIdx, _dstIdx);
-  }
-
-  // ── Attach listeners ──────────────────────────────────────────────
-  tiles().forEach(tile => {
-    tile.setAttribute('draggable', 'true');
-    tile.addEventListener('dragstart',   _onDragStart);
-    tile.addEventListener('dragover',    _onDragOver);
-    tile.addEventListener('drop',        _onDrop);
-    tile.addEventListener('dragend',     _onDragEnd);
-    tile.addEventListener('touchstart',  _onTouchStart,  { passive: true });
-    tile.addEventListener('touchmove',   _onTouchMove,   { passive: false });
-    tile.addEventListener('touchend',    _onTouchEnd);
-    tile.addEventListener('touchcancel', _onTouchEnd);
-  });
-
-  // Container-level handlers so drops on gaps between tiles are accepted
-  // (without these the browser shows a "forbidden" cursor over the gaps).
-  wavesContainer.addEventListener('dragover', e => {
-    if (!_srcEl) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-  });
-  wavesContainer.addEventListener('drop', e => {
-    e.preventDefault();
-    if (!_srcEl) return;
-    _finalize(_srcIdx, _dstIdx === -1 ? _srcIdx : _dstIdx);
-  });
-}
-
-async function onIncreaseSlots(e) {
-  const btn = e.currentTarget;
-  const canAfford = btn.getAttribute('data-can-afford') === 'true';
-
-  if (!canAfford) {
-    const price = btn.getAttribute('data-price') || '0';
-    const currentGold = st.summary?.resources?.gold || 0;
-    showMessage(
-      btn.closest('.wave-tile'),
-      `Not enough gold (need ${price}, have ${Math.round(currentGold)})`,
-      'error'
-    );
-    return;
-  }
-
-  const aid = parseInt(btn.getAttribute('data-aid'), 10);
-  const waveIdx = parseInt(btn.getAttribute('data-wave-idx'), 10);
-
-  try {
-    const resp = await rest.buyCritterSlot(aid, waveIdx);
-    if (resp.success) {
-      showMessage(
-        btn.closest('.wave-tile'),
-        `✓ Critter added! Cost: ${Math.round(resp.cost)} gold`,
-        'success'
-      );
-      // Reload summary to update prices and gold
-      await rest.getSummary();
-      await rest.getMilitary();
-    } else {
-      showMessage(btn.closest('.wave-tile'), `✗ ${resp.error || 'Failed to add slot'}`, 'error');
-    }
-  } catch (err) {
-    console.error('Failed to increase critter count:', err);
-    showMessage(btn.closest('.wave-tile'), '✗ Network error', 'error');
-  }
-}
-
-async function onDecreaseSlots(e) {
-  const btn = e.currentTarget;
-  const aid = parseInt(btn.getAttribute('data-aid'), 10);
-  const waveIdx = parseInt(btn.getAttribute('data-wave-idx'), 10);
-  const currentCount = parseInt(btn.getAttribute('data-count'), 10) || 1;
-
-  // Don't allow decreasing below 1 slot
-  if (currentCount <= 1) {
-    return;
-  }
-
-  const newCount = currentCount - 1;
-
-  try {
-    await rest.changeWave(aid, waveIdx, undefined, newCount);
-    await rest.getMilitary();
-  } catch (err) {
-    console.error('Failed to decrease critter count:', err);
-  }
 }
 
 /**
@@ -1429,7 +740,7 @@ async function onSpyAttack() {
       statusEl.style.color = 'var(--danger, #e53935)';
       statusEl.textContent = (resp.error || 'Error').slice(0, 60);
     }
-  } catch (err) {
+  } catch {
     spyBtn.disabled = false;
     statusEl.style.color = 'var(--danger, #e53935)';
     statusEl.textContent = 'Network error.';
@@ -1453,9 +764,9 @@ async function onAttackOpponent(e) {
   }
 
   _setAttackBtnState(btn, 'loading', 'Searching…');
-  let targetUid, targetName;
+  let targetUid;
   try {
-    ({ uid: targetUid, name: targetName } = await rest.resolveEmpire(query));
+    ({ uid: targetUid } = await rest.resolveEmpire(query));
   } catch (err) {
     _setAttackBtnState(btn, 'error', err.message);
     setTimeout(() => _setAttackBtnState(btn, 'ready'), 2500);
@@ -1483,137 +794,50 @@ async function onAttackOpponent(e) {
   }
 }
 
-function fmtTravelTime(seconds) {
-  if (!seconds || seconds <= 0) return '';
-  const s = Math.round(seconds);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60),
-    r = s % 60;
-  if (m < 60) return r ? `${m}m ${r}s` : `${m}m`;
-  const h = Math.floor(m / 60),
-    rm = m % 60;
-  return rm ? `${h}h ${rm}m` : `${h}h`;
+/** Spy tile (top of the list); the spy disguises as the first army. */
+function _spyTileHtml(armies) {
+  const spy = activeSpy(st.military?.attacks_outgoing);
+  const travel = st.summary?.travel_time_seconds;
+  const travelLabel = travel ? `✈ ${fmtTravelTime(Math.round(travel / 2))}` : '';
+  const disguise = armies.length
+    ? ` Your spy disguises as "${escHtml(armies[0].name)}".` : '';
+  return `
+    <div class="army-group" style="margin-bottom:12px;">
+      <div class="army-name-header">
+        <div class="army-name">🕵 Spy Army</div>
+        <button id="spy-attack-btn" class="army-attack-btn" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.2;${spy ? 'opacity:0.5;cursor:default;' : ''}" ${spy ? 'disabled' : ''}>
+          ${spy
+            ? `<span>🕵 Dispatched</span><span style="font-size:0.75em;opacity:0.7;">ETA: ${fmtTravelTime(spy.eta_seconds)}</span>`
+            : `<span>🕵 Send Spy</span><span id="spy-eta-label" style="font-size:0.75em;opacity:0.7;">${travelLabel}</span>`}
+        </button>
+      </div>
+      <p id="spy-army-desc" style="font-size:11px;color:var(--text-dim);margin:0 0 10px;">Sends a spy to the target empire.${disguise} The spy reveals enemy defense information.</p>
+      <div id="spy-status-msg" style="font-size:11px;color:var(--text-dim);min-height:14px;"></div>
+    </div>
+    <div class="army-separator"></div>`;
 }
 
-/**
- * How many critters will spawn in a wave given its slot capacity
- * and the slot cost of the selected critter type.
- * @param {number} waveSlots - Total slot capacity of the wave
- * @param {number} critterSlots - Slot cost per critter (default 1)
- * @returns {number}
- */
-function critterCountInWave(waveSlots, critterSlots = 1) {
-  if (!critterSlots || critterSlots <= 0) return Math.max(1, waveSlots);
-  return Math.max(1, Math.floor(waveSlots / critterSlots));
-}
-
-// ── Empire Autocomplete ──────────────────────────────────────────
-
-async function _loadEmpires() {
-  try {
-    const resp = await rest.getEmpires();
-    _empiresCache = resp.empires || [];
-  } catch (err) {
-    console.warn('Failed to load empire list:', err);
-  }
-}
-
-const _escHtml = escHtml;
-const _hilite = (str, q) => hilite(str, q);
-
-function _bindAutocomplete(input) {
-  const dropdown = input.closest('.empire-ac-wrap')?.querySelector('.empire-ac-dropdown');
-  if (!dropdown) return;
-
-  let _activeIdx = -1;
-  let _filtered = [];
-
-  function _render(items, q) {
-    _filtered = items;
-    _activeIdx = -1;
-    if (!items.length) {
-      dropdown.style.display = 'none';
-      return;
-    }
-    const shown = items.slice(0, 12);
-    dropdown.innerHTML = shown
-      .map(
-        (e, i) =>
-          `<div class="empire-ac-item" data-idx="${i}">
-        <span class="eac-label">${_hilite(e.name, q)} <span class="eac-meta">${e.username ? '(@' + _hilite(e.username, q) + ', ' : '('}uid:${_hilite(String(e.uid), q)})${e.is_self ? ' <em>(you)</em>' : ''}</span></span>
-      </div>`
-      )
-      .join('');
-    dropdown.style.display = 'block';
-    dropdown.querySelectorAll('.empire-ac-item').forEach((el) => {
-      el.addEventListener('mousedown', (ev) => {
-        ev.preventDefault();
-        _selectItem(parseInt(el.dataset.idx, 10));
-      });
-    });
-  }
-
-  function _selectItem(idx) {
-    const empire = _filtered[idx];
-    if (!empire) return;
-    input.value = empire.name;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    dropdown.style.display = 'none';
-  }
-
-  function _highlight() {
-    dropdown.querySelectorAll('.empire-ac-item').forEach((el, i) => {
-      el.classList.toggle('empire-ac-item--active', i === _activeIdx);
-    });
-  }
-
-  function _search() {
-    const q = input.value.trim().toLowerCase();
-    if (!q) {
-      dropdown.style.display = 'none';
-      return;
-    }
-    const matches = _empiresCache.filter(
-      (e) =>
-        e.name.toLowerCase().includes(q) ||
-        (e.username || '').toLowerCase().includes(q) ||
-        String(e.uid).includes(q)
-    );
-    _render(matches, q);
-  }
-
-  let _debounceTimer = null;
-  const _debouncedSearch = () => {
-    clearTimeout(_debounceTimer);
-    _debounceTimer = setTimeout(_search, 300);
+/** Attack button content of an army: its attack/spy status, else "Attack" with the travel time. */
+function _attackBtnHtml(real, spy, travelLabel) {
+  const twoLine = (line1, line2) =>
+    `<span style="display:flex;flex-direction:column;align-items:center;gap:1px;"><span>${line1}</span>${line2}</span>`;
+  const statusLines = (atk) => {
+    const { countdown } = attackStatus(atk);
+    const target = `<span style="font-size:0.75em;opacity:0.7;">→ ${escHtml(empireName(atk.defender_uid))}</span>`;
+    if (!countdown) return target;
+    const endTs = Date.now() + countdown.seconds * 1000;
+    return `${target}<span class="eta-live" data-eta-ts="${endTs}" data-eta-prefix="${countdown.prefix}" style="font-size:0.75em;opacity:0.7;">${countdown.prefix}: ${fmtTravelTime(countdown.seconds)}</span>`;
   };
-  input.addEventListener('input', _debouncedSearch);
-  input.addEventListener('focus', () => {
-    if (input.value.trim()) _search();
-  });
-  input.addEventListener('blur', () => {
-    setTimeout(() => {
-      dropdown.style.display = 'none';
-    }, 150);
-  });
-  input.addEventListener('keydown', (e) => {
-    if (dropdown.style.display === 'none') return;
-    const count = Math.min(_filtered.length, 12);
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      _activeIdx = Math.min(_activeIdx + 1, count - 1);
-      _highlight();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      _activeIdx = Math.max(_activeIdx - 1, 0);
-      _highlight();
-    } else if (e.key === 'Enter' && _activeIdx >= 0) {
-      e.preventDefault();
-      _selectItem(_activeIdx);
-    } else if (e.key === 'Escape') {
-      dropdown.style.display = 'none';
-    }
-  });
+  const phaseLabel = (atk) => {
+    const { label } = attackStatus(atk);
+    return label === 'In Siege' ? '🏰 In Siege' : `⚔ ${label}`;
+  };
+  if (real && spy) return twoLine(`${phaseLabel(real)} · 🕵`, statusLines(real));
+  if (spy) return twoLine('🕵 Spy', statusLines(spy));
+  if (real) return twoLine(phaseLabel(real), statusLines(real));
+  return travelLabel
+    ? twoLine('⚔ Attack', `<span style="font-size:0.75em;opacity:0.7;">✈ ${travelLabel}</span>`)
+    : '<span>⚔ Attack</span>';
 }
 
 function renderArmies(data) {
@@ -1626,126 +850,43 @@ function renderArmies(data) {
 
   // Preserve scroll position before re-render
   const scrollY = window.scrollY;
-
-  // Store available critters and sprite lookup for all critters (incl. locked)
-  _availableCritters = data.available_critters || [];
-  _critterSprites = data.critter_sprites || {};
-
   const armies = data.armies || [];
-  // The toggle only means something while the empire actually has the effect;
-  // without it there is nothing to switch off, so the box stays hidden.
-  const hasSiegeCorruption = (st.summary?.effects?.enemy_siege_time_modifier || 0) > 0;
 
   if (armies.length === 0) {
-    const activeSpies0 = (st.military?.attacks_outgoing || []).filter((a) => a.is_spy);
-    const spyDisabled0 = activeSpies0.length > 0;
-    const spyEta0 = spyDisabled0 ? fmtTravelTime(activeSpies0[0].eta_seconds) : '';
-    const spyTravelTime0 = st.summary?.travel_time_seconds;
-    const spyTravelLabel0 = spyTravelTime0 ? `✈ ${fmtTravelTime(Math.round(spyTravelTime0 / 2))}` : '';
-    el.innerHTML = `
-      <div class="army-group" style="margin-bottom:12px;">
-        <div class="army-name-header">
-          <div class="army-name">🕵 Spy Army</div>
-          <button id="spy-attack-btn" class="army-attack-btn" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.2;${spyDisabled0 ? 'opacity:0.5;cursor:default;' : ''}" ${spyDisabled0 ? 'disabled' : ''}>
-            ${spyDisabled0
-              ? `<span>🕵 Dispatched</span><span style="font-size:0.75em;opacity:0.7;">ETA: ${spyEta0}</span>`
-              : `<span>🕵 Send Spy</span><span id="spy-eta-label" style="font-size:0.75em;opacity:0.7;">${spyTravelLabel0}</span>`}
-          </button>
-        </div>
-        <p id="spy-army-desc" style="font-size:11px;color:var(--text-dim);margin:0 0 10px;">Sends a spy to the target empire. The spy reveals enemy defense information.</p>
-        <div id="spy-status-msg" style="font-size:11px;color:var(--text-dim);min-height:14px;"></div>
-      </div>
-      <div class="army-separator"></div>
+    el.innerHTML = `${_spyTileHtml(armies)}
       <div class="empty-state"><div class="empty-icon">⚔</div><p>No armies yet. Create one below to get started.</p></div>`;
     el.querySelector('#spy-attack-btn')?.addEventListener('click', onSpyAttack);
     return;
   }
 
+  // The toggle only means something while the empire actually has the effect;
+  // without it there is nothing to switch off, so the box stays hidden.
+  const hasSiegeCorruption = (st.summary?.effects?.enemy_siege_time_modifier || 0) > 0;
   const currentGold = st.summary?.resources?.gold || 0;
-
   const travelTime = st.summary?.travel_time_seconds;
   const travelLabel = travelTime ? fmtTravelTime(travelTime) : '';
+  const tileCtx = {
+    available: data.available_critters, sprites: data.critter_sprites,
+    rulers: st.items?.rulers, rulerName: st.summary?.ruler?.name,
+  };
 
   el.classList.add('armies-container');
-
-  // Build spy tile HTML
-  const activeSpies = (st.military?.attacks_outgoing || []).filter((a) => a.is_spy);
-  const spyDisabled = activeSpies.length > 0;
-  const spyEta = spyDisabled ? fmtTravelTime(activeSpies[0].eta_seconds) : '';
-  const spyTravelTime = st.summary?.travel_time_seconds;
-  const spyTravelLabel = spyTravelTime ? `✈ ${fmtTravelTime(Math.round(spyTravelTime / 2))}` : '';
-  const firstName = armies.length > 0 ? `"${escHtml(armies[0].name)}"` : 'your first army';
-  const spyTileHtml = `
-    <div class="army-group" style="margin-bottom:12px;">
-      <div class="army-name-header">
-        <div class="army-name">🕵 Spy Army</div>
-        <button id="spy-attack-btn" class="army-attack-btn" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.2;${spyDisabled ? 'opacity:0.5;cursor:default;' : ''}" ${spyDisabled ? 'disabled' : ''}>
-          ${spyDisabled
-            ? `<span>🕵 Dispatched</span><span style="font-size:0.75em;opacity:0.7;">ETA: ${spyEta}</span>`
-            : `<span>🕵 Send Spy</span><span id="spy-eta-label" style="font-size:0.75em;opacity:0.7;">${spyTravelLabel}</span>`}
-        </button>
-      </div>
-      <p id="spy-army-desc" style="font-size:11px;color:var(--text-dim);margin:0 0 10px;">Sends a spy to the target empire. Your spy disguises as ${firstName}. The spy reveals enemy defense information.</p>
-      <div id="spy-status-msg" style="font-size:11px;color:var(--text-dim);min-height:14px;"></div>
-    </div>
-    <div class="army-separator"></div>
-  `;
-
-  el.innerHTML = spyTileHtml + armies
+  el.innerHTML = _spyTileHtml(armies) + armies
     .map((a, idx) => {
-      const realAtk = (st.military?.attacks_outgoing || []).find(
-        (atk) => !atk.is_spy && atk.army_aid === a.aid
-      );
-      const spyAtk = (st.military?.attacks_outgoing || []).find(
-        (atk) => atk.is_spy && atk.army_name === a.name
-      );
-      const armyInBattle = !!realAtk && realAtk.phase === 'in_battle';
-      const btnDisabled = !!realAtk;
-      let btnContent;
-      const _atkPhaseLabel = (atk) => {
-        if (atk.phase === 'in_siege') return '🏰 In Siege';
-        if (atk.phase === 'in_battle') return '⚔ In Battle';
-        return '⚔ Attacking';
-      };
-      const _atkEtaLine = (atk) => {
-        if (atk.phase === 'in_siege') {
-          const endTs = Date.now() + atk.siege_remaining_seconds * 1000;
-          return `<span class="eta-live" data-eta-ts="${endTs}" data-eta-prefix="Siege" style="font-size:0.75em;opacity:0.7;">Siege: ${fmtTravelTime(atk.siege_remaining_seconds)}</span>`;
-        }
-        if (atk.phase === 'traveling' || atk.phase === 'traveling') {
-          const endTs = Date.now() + atk.eta_seconds * 1000;
-          return `<span class="eta-live" data-eta-ts="${endTs}" data-eta-prefix="ETA" style="font-size:0.75em;opacity:0.7;">ETA: ${fmtTravelTime(atk.eta_seconds)}</span>`;
-        }
-        return '';
-      };
-      const _targetName = (atk) => {
-        const emp = _empiresCache.find((e) => e.uid === atk.defender_uid);
-        return emp ? emp.name : `#${atk.defender_uid}`;
-      };
-      const _twoLine = (line1, line2) =>
-        `<span style="display:flex;flex-direction:column;align-items:center;gap:1px;"><span>${line1}</span>${line2}</span>`;
-      if (spyAtk && realAtk) {
-        btnContent = _twoLine(`${_atkPhaseLabel(realAtk)} · 🕵`, `<span style="font-size:0.75em;opacity:0.7;">→ ${escHtml(_targetName(realAtk))}</span>${_atkEtaLine(realAtk)}`);
-      } else if (spyAtk) {
-        btnContent = _twoLine(`🕵 Spy`, `<span style="font-size:0.75em;opacity:0.7;">→ ${escHtml(_targetName(spyAtk))}</span>${_atkEtaLine(spyAtk)}`);
-      } else if (realAtk) {
-        btnContent = _twoLine(_atkPhaseLabel(realAtk), `<span style="font-size:0.75em;opacity:0.7;">→ ${escHtml(_targetName(realAtk))}</span>${_atkEtaLine(realAtk)}`);
-      } else {
-        btnContent = travelLabel
-          ? _twoLine('⚔ Attack', `<span style="font-size:0.75em;opacity:0.7;">✈ ${travelLabel}</span>`)
-          : `<span>⚔ Attack</span>`;
-      }
+      const { real, spy } = armyAttacks(st.military?.attacks_outgoing, a);
+      const armyInBattle = real?.phase === 'in_battle';
+      const btnDisabled = !!real;
       return `
     <div class="army-group" data-aid="${a.aid}" data-in-battle="${armyInBattle}">
       <div class="army-name-header">
-        <div class="army-name">${a.name} <span class="army-id"></span></div>
+        <div class="army-name">${escHtml(a.name)} <span class="army-id"></span></div>
         <button class="army-edit-btn" title="Edit army name" data-aid="${a.aid}">
           <span class="edit-icon">✎</span>
         </button>
         <button class="army-attack-btn" data-aid="${a.aid}" title="Launch attack"
           style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.2;${btnDisabled ? 'opacity:0.5;cursor:default;' : ''}"
           ${btnDisabled ? 'disabled' : ''}>
-          ${btnContent}
+          ${_attackBtnHtml(real, spy, travelLabel)}
         </button>
       </div>
       ${a.steal_multiplier != null && a.steal_multiplier < 1.0 ? `<div style="font-size:10px;color:#555;margin-top:-4px;margin-bottom:4px;">Trash army factor ${a.steal_multiplier.toFixed(2)}: reduced artifact steal chance</div>` : ''}
@@ -1753,52 +894,27 @@ function renderArmies(data) {
         <div class="army-attack-error" style="font-size:11px;color:var(--danger);min-height:14px;"></div>
       </div>
       <div class="waves-container">
-        ${
-          (a.waves || []).length > 0
-            ? `
-          ${(a.waves || [])
-            .map((w, i) => {
-              const nextSlotPrice = w.next_slot_price || 0;
-              const canAffordSlot = currentGold >= nextSlotPrice;
-              const isRulerWave = !!(st.items?.rulers?.[w.iid]);
-              const selectedCritter = _availableCritters.find((c) => c.iid === w.iid);
-              const rulerCatalog = isRulerWave ? st.items?.rulers?.[w.iid] : null;
-              const rulerAnimation = rulerCatalog?.critter?.animation || '';
-              const spriteInfo = isRulerWave
-                ? { animation: rulerAnimation, sprite: '' }
-                : (_critterSprites[w.iid] || {});
-              const critterSlotCost = selectedCritter?.slots || 1;
-              const numCritters = isRulerWave ? 1 : critterCountInWave(w.slots || 0, critterSlotCost);
-              const hasSprite = isRulerWave
-                ? !!rulerAnimation
-                : (w.iid && (spriteInfo.sprite || spriteInfo.animation));
-              const rulerName = isRulerWave ? (st.summary?.ruler?.name || w.iid) : '';
-              return `
-            <div class="wave-tile${isRulerWave ? ' wave-tile--ruler' : ''}" data-aid="${a.aid}" data-wave-idx="${i}" data-wave-id="${w.wave_id}">
-              <button class="wave-critter-btn" data-aid="${a.aid}" data-wave-idx="${i}" data-current-iid="${w.iid || ''}" data-max-era="${w.max_era ?? 0}" data-next-era-price="${w.next_era_price ?? 0}" data-next-slot-price="${w.next_slot_price ?? 0}" data-slots="${w.slots || 0}" data-is-ruler="${isRulerWave ? 'true' : ''}" ${armyInBattle ? 'disabled title="Army is in battle"' : ''} style="${armyInBattle ? 'opacity:0.45;cursor:not-allowed;' : ''}">
+        ${(a.waves || []).map((w, i) => {
+          const t = waveTile(w, tileCtx);
+          const badge = t.isRuler ? '👑' : t.isBoss ? '★' : (t.hasSprite ? t.count : '');
+          return `
+            <div class="wave-tile${t.isRuler ? ' wave-tile--ruler' : ''}" data-aid="${a.aid}" data-wave-idx="${i}" data-wave-id="${w.wave_id}">
+              <button class="wave-critter-btn" data-aid="${a.aid}" data-wave-idx="${i}" ${armyInBattle ? 'disabled title="Army is in battle"' : ''} style="${armyInBattle ? 'opacity:0.45;cursor:not-allowed;' : ''}">
                 <span class="wave-tile__edit-hint">${armyInBattle ? '🔒' : '✎'}</span>
-                ${
-                  hasSprite
-                    ? `<canvas class="wave-tile__sprite critter-sprite-canvas" data-iid="${w.iid || ''}" data-sprite="${spriteInfo.sprite || ''}" data-animation="${spriteInfo.animation || ''}" width="72" height="72"
+                ${t.hasSprite
+                  ? `<canvas class="wave-tile__sprite critter-sprite-canvas" data-iid="${escHtml(w.iid || '')}" data-sprite="${escHtml(t.sprite.sprite || '')}" data-animation="${escHtml(t.sprite.animation || '')}" width="72" height="72"
                         style="image-rendering:pixelated;"></canvas>`
-                    : `<div class="wave-tile__no-critter">＋</div>`
-                }
-                <div class="wave-tile__count">${isRulerWave ? '👑' : selectedCritter?.is_boss ? '★' : (hasSprite ? numCritters : '')}</div>
+                  : `<div class="wave-tile__no-critter">＋</div>`}
+                <div class="wave-tile__count">${badge}</div>
               </button>
               <div class="wave-tile__footer">
-                ${isRulerWave
-                  ? `<span style="font-size:9px;color:#c9a84c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;" title="${rulerName}">👑 ${rulerName}</span>`
+                ${t.isRuler
+                  ? `<span style="font-size:9px;color:#c9a84c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;" title="${escHtml(t.rulerName)}">👑 ${escHtml(t.rulerName)}</span>`
                   : `<span class="wave-tile__slots">${w.slots || 0} Slots</span>
-                     <span class="wave-tile__era era-roman-badge" title="${ERA_LABEL_EN[ERA_KEYS[w.max_era ?? 0]] || ''}" style="font-size:0.75em;">${ERA_ROMAN[ERA_KEYS[w.max_era ?? 0]] || 'I'}</span>`
-                }
+                     <span class="wave-tile__era era-roman-badge" title="${t.era.label}" style="font-size:0.75em;">${t.era.roman}</span>`}
               </div>
-            </div>
-          `;
-            })
-            .join('')}
-        `
-            : ''
-        }
+            </div>`;
+        }).join('')}
         ${(() => {
           if (armyInBattle) return '';
           const wp = a.next_wave_price || 0;
@@ -1828,63 +944,42 @@ function renderArmies(data) {
     })
     .join('');
 
-  // Attach edit button listeners
   el.querySelectorAll('.army-edit-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => onEditArmyName(e));
   });
-
-  // Siege corruption toggle, one per army
   el.querySelectorAll('.army-siege-corruption-cb').forEach((cb) => {
     cb.addEventListener('change', (e) => onToggleSiegeCorruption(e));
   });
-
-  // Attach wave-add button listeners
   el.querySelectorAll('.wave-tile-add').forEach((btn) => {
     btn.addEventListener('click', (e) => onAddWave(e));
   });
-
-  // Attach critter picker button listeners
   el.querySelectorAll('.wave-critter-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const aid = parseInt(btn.getAttribute('data-aid'), 10);
-      const waveIdx = parseInt(btn.getAttribute('data-wave-idx'), 10);
-      const currentIid = btn.getAttribute('data-current-iid') || '';
-      const maxEra = parseInt(btn.getAttribute('data-max-era') || '0', 10);
-      const nextEraPrice = parseFloat(btn.getAttribute('data-next-era-price') || '0');
-      const nextSlotPrice = parseFloat(btn.getAttribute('data-next-slot-price') || '0');
-      const currentSlots = parseInt(btn.getAttribute('data-slots') || '0', 10);
-      const currentRulerIid = btn.getAttribute('data-is-ruler') ? currentIid : null;
-      _openCritterOverlay(
-        aid,
-        waveIdx,
-        currentIid,
-        maxEra,
-        nextEraPrice,
-        nextSlotPrice,
-        currentSlots,
-        currentRulerIid
-      );
+      _openCritterOverlay(parseInt(btn.dataset.aid, 10), parseInt(btn.dataset.waveIdx, 10));
     });
   });
-
-  // Attach spy attack button (rendered inside #army-list now)
-  const spyBtn = el.querySelector('#spy-attack-btn');
-  if (spyBtn) spyBtn.addEventListener('click', onSpyAttack);
-
-  // Attach attack button listeners
+  el.querySelector('#spy-attack-btn')?.addEventListener('click', onSpyAttack);
   el.querySelectorAll('.army-attack-btn:not(#spy-attack-btn)').forEach((btn) => {
     btn.addEventListener('click', (e) => onAttackOpponent(e));
   });
 
-  // Initialize critter sprite canvases (wave buttons)
-  _initCritterCanvases(el);
+  drawSpriteThumbs(el);
 
-  // Wire drag-and-drop reordering for each army's wave container
-  el.querySelectorAll('.army-group[data-aid]').forEach(group => {
-    if (group.dataset.inBattle === 'true') return; // no reorder during active combat
+  // Drag-and-drop reordering per army (not during active combat)
+  el.querySelectorAll('.army-group[data-aid]').forEach((group) => {
+    if (group.dataset.inBattle === 'true') return;
     const wavesContainer = group.querySelector('.waves-container');
-    if (wavesContainer) _initWaveDragDrop(wavesContainer, parseInt(group.dataset.aid, 10));
+    if (!wavesContainer) return;
+    const aid = parseInt(group.dataset.aid, 10);
+    initWaveDragDrop(wavesContainer, {
+      tileSelector: '.wave-tile:not(.wave-tile-add)',
+      addSelector: '.wave-tile-add',
+      lockSelector: '.wave-critter-btn',
+      draggingClass: 'wave-tile--dragging',
+      onReorder: (ids) => rest.reorderWaves(aid, ids).then(() => rest.getMilitary()),
+      onInvalid: () => rest.getMilitary(),
+    });
   });
 
   // Restore scroll position after re-render (skip if we just navigated here externally)

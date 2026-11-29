@@ -260,6 +260,21 @@ class TestArmyRouter:
         army = next(a for a in resp.json()["armies"] if a["aid"] == 1)
         assert army["siege_corruption_enabled"] is False
 
+    async def test_military_payload_reports_upgraded_critter_stats(self, client, svc):
+        from gameserver.loaders.game_config_loader import CritterUpgradeDef
+        from gameserver.models.items import ItemDetails, ItemType
+        svc.upgrade_provider.load([ItemDetails(
+            iid="goblin", name="Goblin", item_type=ItemType.CRITTER, health=10.0, speed=0.5, armour=2.0,
+        )])
+        svc.game_config = MagicMock(critter_upgrades=CritterUpgradeDef(health=5.0, speed=4.0, armour=3.0))
+        svc.empire_service.get(TEST_UID).item_upgrades["goblin"] = {"health": 2, "speed": 1}
+
+        resp = await client.get("/api/empire/military", headers=_auth())
+        c = next(c for c in resp.json()["available_critters"] if c["iid"] == "goblin")
+        assert c["health"] == 10.0  # base stats unchanged
+        assert c["upgrade_level"] == 3
+        assert c["effective"] == {"health": 11.0, "speed": 0.52, "armour": 2.0}
+
     async def test_add_wave(self, client, svc):
         resp = await client.post("/api/army/1/wave", headers=_auth())
         assert resp.status_code == 200
@@ -309,6 +324,22 @@ class TestArmyRouter:
         data = resp.json()
         assert data["success"] is False
         assert "effect" in data["error"].lower()
+
+    async def test_workshop_endpoint_lists_unlocked_items_with_prices(self, client, svc):
+        svc.upgrade_provider.load([
+            ItemDetails(iid="plain_tower", name="Plain", item_type=ItemType.STRUCTURE,
+                        damage=10.0, range=1.5, reload_time_ms=1000.0, effects={}),
+        ])
+        empire = svc.empire_service.get(TEST_UID)
+        empire.effects["enable_workshop"] = 1.0
+        resp = await client.get("/api/empire/workshop", headers=_auth())
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["unlocked"] is True
+        (row,) = data["structures"]
+        assert row["iid"] == "plain_tower"
+        assert row["price"] == round(svc.empire_service._item_upgrade_price(empire, "plain_tower", ""), 2)
+        assert [s["stat"] for s in row["stats"]] == ["damage", "range", "reload"]
 
     async def test_buy_item_upgrade_allows_effect_stat_with_matching_effect(
         self, client, svc):

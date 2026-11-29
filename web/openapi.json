@@ -326,6 +326,31 @@
         ]
       }
     },
+    "/api/empire/workshop": {
+      "get": {
+        "summary": "Get Workshop",
+        "operationId": "get_workshop_api_empire_workshop_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Workshop Api Empire Workshop Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/empire/military": {
       "get": {
         "summary": "Get Military",

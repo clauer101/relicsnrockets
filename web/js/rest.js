@@ -674,6 +674,15 @@ class RestClient {
     return this._put(`/api/army/${aid}/wave-order`, { wave_ids: waveIds });
   }
 
+  /**
+   * Workshop rows: unlocked towers / critters with upgrade levels, current and
+   * next stat values and the next level's price (all server-computed).
+   * @returns {Promise<object>}
+   */
+  async getWorkshop() {
+    return this._get('/api/empire/workshop');
+  }
+
   async buyItemUpgrade(iid, stat) {
     return this._post('/api/item/buy-upgrade', { iid, stat });
   }

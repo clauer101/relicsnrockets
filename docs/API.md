@@ -439,6 +439,8 @@ Returns all armies with their waves, available critters, and current attack stat
       "health": 50.0,
       "armour": 0.0,
       "speed": 1.0,
+      "effective": { "health": 55.0, "speed": 1.0, "armour": 0.0 },  // after workshop upgrades
+      "upgrade_level": 2,              // sum of workshop upgrade levels on this critter
       "time_between_ms": 800,
       "is_boss": false,
       "sprite": "assets/sprites/critters/soldier.webp"
@@ -457,7 +459,9 @@ Returns all armies with their waves, available critters, and current attack stat
       "phase": "traveling",    // "traveling" | "in_siege" | "in_battle" | "retreating"
       "eta_seconds": 240.0,
       "siege_remaining_seconds": 0.0,
-      "is_spy": false
+      "is_spy": false,
+      "wave_count": 4,         // waves of the attacking army (0 when unknown)
+      "first_wave": { "iid": "SWORDMAN", "critter_name": "Swordman", "critter_count": 7 }  // null when unknown
     }
   ],
   "attacks_outgoing": [ ... ]
@@ -880,6 +884,38 @@ As the **defender**, immediately end the siege phase (starts the battle). Only c
 
 ## Item Upgrades
 
+### `GET /api/empire/workshop`  🔐
+Workshop rows: unlocked towers and non-boss critters (newest first) with their
+upgradeable stats, current / next values (same formulas as the battle) and the
+price of the next level. Use this instead of computing prices or values.
+
+**Response**
+```json
+{
+  "unlocked": true,          // false until the enable_workshop effect is active
+  "max_level": 20,           // per stat
+  "gold": 1520.0,
+  "structures": [
+    {
+      "iid": "ICE_TOWER", "name": "Ice Tower", "kind": "structure", "era_index": 2,
+      "sprite": "assets/sprites/towers/ice.webp", "animation": "",
+      "upgrade_level": 3,     // sum of all stat levels on this IID
+      "price": 360.0,         // next level of ANY stat (price depends on upgrade_level)
+      "can_afford": true,
+      "stats": [
+        { "stat": "damage", "label": "Damage", "unit": "", "level": 2, "maxed": false,
+          "value": 12.0, "next_value": 13.0 },
+        { "stat": "effect_value", "label": "Slow Effect", "unit": "", "level": 1, "maxed": false,
+          "value": 0.45, "next_value": 0.4 }   // value null = the item lacks this stat
+      ]
+    }
+  ],
+  "critters": [ /* same shape, stats health | speed | armour */ ]
+}
+```
+Only stats that affect the item are listed: `effect_duration` / `effect_value`
+appear only for towers with a matching shot effect (slow / burn / splash).
+
 ### `POST /api/item/buy-upgrade`  🔐
 Purchase one upgrade level for a structure stat or critter stat.
 
@@ -896,7 +932,7 @@ Purchase one upgrade level for a structure stat or critter stat.
 
 > **Pricing:** Cost = `base_cost × (current_total_levels_on_this_iid + 1)²`  
 > where `base_cost` comes from `era_map.item_upgrade_base_costs[era_index]`.  
-> Current levels are in `summary.item_upgrades[iid]`.
+> The current price per item is in `GET /api/empire/workshop` (`price`).
 
 ---
 
@@ -1119,6 +1155,7 @@ Structure your bot as a recurring loop. Each iteration works through all game di
 ── 1. REFRESH STATE ──────────────────────────────────────────────────────────
   GET /api/empire/summary        → resources, queues, ruler, attacks, effects
   GET /api/empire/military       → armies, waves, incoming/outgoing attacks
+  GET /api/empire/workshop       → upgrade rows with prices and next values
   GET /api/empire/items          → full item catalog with unlock + cost info
   GET /api/empires               → leaderboard + potential targets
   GET /api/messages              → battle reports, chat, unread count

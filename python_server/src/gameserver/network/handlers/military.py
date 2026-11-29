@@ -8,6 +8,7 @@ import html
 import logging
 from typing import Any, Optional
 
+from gameserver.engine.critter_stats import upgraded_critter_stats
 from gameserver.models.messages import GameMessage
 
 log = logging.getLogger(__name__)
@@ -85,8 +86,11 @@ async def handle_military_request(
 
     _item_era_index = svc.empire_service._item_era_index
 
+    cu = svc.game_config.critter_upgrades if svc.game_config else None
     available_critters = []
     for critter in svc.upgrade_provider.available_critters(completed):
+        levels = empire.item_upgrades.get(critter.iid, {})
+        upgraded = upgraded_critter_stats(cu, levels, critter.health, critter.speed, critter.armour)
         available_critters.append({
             "iid": critter.iid,
             "name": critter.name,
@@ -96,6 +100,13 @@ async def handle_military_request(
             "health": critter.health,
             "armour": critter.armour,
             "speed": critter.speed,
+            # Stats after the empire's workshop upgrades, and the summed upgrade levels
+            "effective": {
+                "health": round(upgraded.health, 4),
+                "speed": round(upgraded.speed, 4),
+                "armour": round(upgraded.armour, 4),
+            },
+            "upgrade_level": sum(levels.values()),
             "time_between_ms": critter.time_between_ms,
             "is_boss": critter.is_boss,
             "animation": critter.animation,

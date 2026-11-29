@@ -1,4 +1,4 @@
-> **Status: active** — migration of the hex battle map to a new 3D app (dev only). P0–P6 done 2026-11-28; P7 code done, budgets need model changes (see P7 notes).
+> **Status: active** — migration of the hex battle map to a new 3D app (dev only). P0–P6 done 2026-11-28; P7 code done, budgets need model changes (see P7 notes); HUD v2 (Burgfried) in, all four dock panels native (army + workshop 2026-11-29).
 
 # 3D World Migration Concept
 
@@ -507,8 +507,41 @@ in the classic app. On dev: `/` new app, `/classic` classic. **No `./deploy.sh p
   `bunker`/`rapid_mg_tower`/`torch_tower` variants were deleted. Gallery has a hi/lo
   switch; `validate-models.mjs` and `test_models_3d.py` check both variants.
 
+- **HUD v2 "Burgfried" (2026-11-28):** the HUD follows design A of the claude.ai design
+  canvas "Pfaffenlautern – HUD-Designvorschläge" (artboards `Main` / `MobileA` /
+  `PanelA`). Medieval frame: Cinzel headings, tokens in `css/world.css :root`.
+  - *Ribbon* (`ui/hud_bar.js`): era crest, name/era, gold/culture/lives pills, round
+    Tech tree + Settings buttons. Classic view and logout moved to the Settings panel.
+  - *Overview column* `#hud-left` (`ui/overview.js`): PROGRESS card (active research /
+    building; click opens the panel), below it the battle status (alert card) and the
+    replay panel.
+  - *Dock* `#hud-dock` (`ui/dock.js`): Buildings, Research, Army, Workshop.
+  - *One panel slot:* `OverlayManager` closes the open panel when another panel opens;
+    `onChange()` drives the pressed state of dock and ribbon buttons. Phones (≤ 640 px):
+    the slot is a sheet above the dock.
+  - *Panels:* `buildings` / `research` (`ui/overlays/queue_panels.js`, logic shared
+    with the classic views via `lib/queue_progress.js`), `techtree` (era ladder),
+    `settings` (quality hi/lo, classic view, logout), tower inspector restyled.
+  - *Army* (2026-11-29, `ui/overlays/army_panel.js`, PanelA "army", 500 px slot):
+    target search with autocomplete, spy card, army cards (rename, attack / status
+    with live countdown, wave tiles, add wave, siege corruption toggle, drag reorder),
+    "+ New Army", plus center dialogs critter picker (+slot, wave era, ruler),
+    new army and army effects. Feature parity with the classic `views/army.js`; shared
+    logic in `lib/army_model.js`, `lib/empire_autocomplete.js`, `lib/wave_drag.js`,
+    `lib/sprite_thumbs.js`, `lib/army_effects.js`. Upgraded critter stats now come from
+    the server (`available_critters[].effective` / `upgrade_level`). Missing: the live
+    spy report popup (needs the WebSocket, which the 3D app does not open).
+    E2E: `world.spec.js` "world army" (mocked military data).
+  - *Workshop* (2026-11-29, `ui/overlays/workshop_panel.js`): Towers / Critters tabs,
+    item cards, stat rows with current → next value and the price. All values from the
+    new `GET /api/empire/workshop` (`engine/workshop.py`, same formulas as the battle);
+    the classic `views/workshop.js` uses the same endpoint (its client-side
+    `_calcPrice` / `_currentValue` are gone). `classic_panels.js` removed.
+  - *Shared base* of the four dock panels: `ui/overlays/dock_panel.js`
+    (`registerDockPanel` → one width `.overlay--dock`, 680 px on desktop; `apiCall`,
+    `onStateEvents`, `lockedHtml`, `msgHtml`, `LOADING_HTML`).
+
 ## 8. Later (not part of this plan)
 
-- Remaining views as overlays.
 - Prod rollout: model coverage for eras 1–3, all validation green, two weeks on dev
   without 3D errors, mobile budgets met, explicit approval.

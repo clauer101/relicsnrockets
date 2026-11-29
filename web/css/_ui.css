@@ -337,7 +337,6 @@
 }
 
 .empire-ac-dropdown {
-  display: none;
   position: absolute;
   top: calc(100% + 2px);
   left: 0;
@@ -349,6 +348,10 @@
   z-index: 200;
   max-height: 220px;
   overflow-y: auto;
+}
+
+.empire-ac-dropdown[hidden] {
+  display: none;
 }
 
 .empire-ac-item {
