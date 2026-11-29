@@ -35,7 +35,7 @@ export function registerTowerOverlay(overlays, editor) {
             ${level ? `<div class="upgrade-badge">⬆ Lv ${level}</div>` : ''}
           </div>
         </div>
-        <dl class="kv">
+        <dl class="kv kv--tiles">
           ${info.costs?.gold ? `<dt>Cost</dt><dd>💰 ${fmtRes(info.costs.gold)}</dd>` : ''}
           <dt>Damage</dt><dd>${fmtStat(eff.damage)}</dd>
           <dt>Range</dt><dd>🎯 ${fmtStat(eff.range)} hex</dd>

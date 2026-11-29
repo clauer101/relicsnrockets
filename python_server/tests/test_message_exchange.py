@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from gameserver.models.empire import Empire
-from gameserver.models.army import Army
+from gameserver.models.army import Army, CritterWave
 from gameserver.models.items import ItemDetails, ItemType
 from gameserver.engine.empire_service import EmpireService
 from gameserver.engine.attack_service import AttackService
@@ -209,6 +209,26 @@ class TestHandleSummaryRequest:
         assert result["type"] == "summary_response"
         assert result["uid"] == 100
         assert result["name"] == "TestEmpire"
+
+    @pytest.mark.asyncio
+    async def test_incoming_attack_has_wave_count_and_first_wave(self):
+        attacker = Empire(
+            uid=200, name="Raider", resources={"gold": 0.0, "culture": 0.0, "life": 10.0},
+            armies=[Army(aid=7, uid=200, name="Horde", waves=[
+                CritterWave(wave_id=1, iid="GRUNT", slots=5, num_critters_spawned=0, next_critter_ms=0),
+                CritterWave(wave_id=2, iid="BRUTE", slots=2, num_critters_spawned=0, next_critter_ms=5000),
+            ])],
+        )
+        self.svc.empire_service.register(attacker)
+        attack = self.svc.attack_service.start_attack(
+            attacker_uid=200, defender_uid=100, army_aid=7, empire_service=self.svc.empire_service)
+        assert not isinstance(attack, str), attack
+
+        result = await handle_summary_request(parse_message({"type": "summary_request", "sender": 100}), sender_uid=100)
+
+        [incoming] = result["attacks_incoming"]
+        assert incoming["wave_count"] == 2
+        assert incoming["first_wave"] == {"iid": "GRUNT", "critter_name": "GRUNT", "critter_count": 5}
 
     @pytest.mark.asyncio
     async def test_resources_are_rounded(self):

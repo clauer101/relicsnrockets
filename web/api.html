@@ -46,7 +46,7 @@
   "url": "https://relicsnrockets.io/api.html",
   "image": "https://relicsnrockets.io/assets/sprites/banner.webp",
   "inLanguage": "en",
-  "dateModified": "2026-11-28",
+  "dateModified": "2026-11-29",
   "audience": {
     "@type": "Audience",
     "audienceType": "Developer"
@@ -395,6 +395,7 @@ GET  /api/messages          → read battle reports</code></pre>
 <li class="toc-d3"><a href="#post-apispy-attack">`POST /api/spy-attack`</a></li>
 <li class="toc-d3"><a href="#post-apiattackattack_idskip-siege">`POST /api/attack/{attack_id}/skip-siege`</a></li>
 <li class="toc-d2"><a href="#item-upgrades">Item Upgrades</a></li>
+<li class="toc-d3"><a href="#get-apiempireworkshop">`GET /api/empire/workshop`</a></li>
 <li class="toc-d3"><a href="#post-apiitembuy-upgrade">`POST /api/item/buy-upgrade`</a></li>
 <li class="toc-d2"><a href="#ruler">Ruler</a></li>
 <li class="toc-d3"><a href="#post-apiempirerulerchoose">`POST /api/empire/ruler/choose`</a></li>
@@ -809,6 +810,8 @@ empire&#39;s item upgrades for that tower (ruler aura debuffs are battle-time on
       &quot;health&quot;: 50.0,
       &quot;armour&quot;: 0.0,
       &quot;speed&quot;: 1.0,
+      &quot;effective&quot;: { &quot;health&quot;: 55.0, &quot;speed&quot;: 1.0, &quot;armour&quot;: 0.0 },  // after workshop upgrades
+      &quot;upgrade_level&quot;: 2,              // sum of workshop upgrade levels on this critter
       &quot;time_between_ms&quot;: 800,
       &quot;is_boss&quot;: false,
       &quot;sprite&quot;: &quot;assets/sprites/critters/soldier.webp&quot;
@@ -827,7 +830,9 @@ empire&#39;s item upgrades for that tower (ruler aura debuffs are battle-time on
       &quot;phase&quot;: &quot;traveling&quot;,    // &quot;traveling&quot; | &quot;in_siege&quot; | &quot;in_battle&quot; | &quot;retreating&quot;
       &quot;eta_seconds&quot;: 240.0,
       &quot;siege_remaining_seconds&quot;: 0.0,
-      &quot;is_spy&quot;: false
+      &quot;is_spy&quot;: false,
+      &quot;wave_count&quot;: 4,         // waves of the attacking army (0 when unknown)
+      &quot;first_wave&quot;: { &quot;iid&quot;: &quot;SWORDMAN&quot;, &quot;critter_name&quot;: &quot;Swordman&quot;, &quot;critter_count&quot;: 7 }  // null when unknown
     }
   ],
   &quot;attacks_outgoing&quot;: [ ... ]
@@ -1135,6 +1140,35 @@ still applies to an army already on its way.</p>
 <p><strong>Response:</strong> <code>{ &quot;success&quot;: true, &quot;attack_id&quot;: 7, &quot;phase&quot;: &quot;in_battle&quot; }</code></p>
 <hr>
 <h2 id="item-upgrades">Item Upgrades</h2>
+<h3 id="get-apiempireworkshop"><code>GET /api/empire/workshop</code>  🔐</h3>
+<p>Workshop rows: unlocked towers and non-boss critters (newest first) with their
+upgradeable stats, current / next values (same formulas as the battle) and the
+price of the next level. Use this instead of computing prices or values.</p>
+<p><strong>Response</strong></p>
+<pre><code class="language-json">{
+  &quot;unlocked&quot;: true,          // false until the enable_workshop effect is active
+  &quot;max_level&quot;: 20,           // per stat
+  &quot;gold&quot;: 1520.0,
+  &quot;structures&quot;: [
+    {
+      &quot;iid&quot;: &quot;ICE_TOWER&quot;, &quot;name&quot;: &quot;Ice Tower&quot;, &quot;kind&quot;: &quot;structure&quot;, &quot;era_index&quot;: 2,
+      &quot;sprite&quot;: &quot;assets/sprites/towers/ice.webp&quot;, &quot;animation&quot;: &quot;&quot;,
+      &quot;upgrade_level&quot;: 3,     // sum of all stat levels on this IID
+      &quot;price&quot;: 360.0,         // next level of ANY stat (price depends on upgrade_level)
+      &quot;can_afford&quot;: true,
+      &quot;stats&quot;: [
+        { &quot;stat&quot;: &quot;damage&quot;, &quot;label&quot;: &quot;Damage&quot;, &quot;unit&quot;: &quot;&quot;, &quot;level&quot;: 2, &quot;maxed&quot;: false,
+          &quot;value&quot;: 12.0, &quot;next_value&quot;: 13.0 },
+        { &quot;stat&quot;: &quot;effect_value&quot;, &quot;label&quot;: &quot;Slow Effect&quot;, &quot;unit&quot;: &quot;&quot;, &quot;level&quot;: 1, &quot;maxed&quot;: false,
+          &quot;value&quot;: 0.45, &quot;next_value&quot;: 0.4 }   // value null = the item lacks this stat
+      ]
+    }
+  ],
+  &quot;critters&quot;: [ /* same shape, stats health | speed | armour */ ]
+}
+</code></pre>
+<p>Only stats that affect the item are listed: <code>effect_duration</code> / <code>effect_value</code>
+appear only for towers with a matching shot effect (slow / burn / splash).</p>
 <h3 id="post-apiitembuy-upgrade"><code>POST /api/item/buy-upgrade</code>  🔐</h3>
 <p>Purchase one upgrade level for a structure stat or critter stat.</p>
 <p><strong>Request body</strong></p>
@@ -1146,7 +1180,7 @@ still applies to an army already on its way.</p>
 </code></pre>
 <p><strong>Response:</strong> <code>{ &quot;success&quot;: true }</code> or <code>{ &quot;success&quot;: false, &quot;error&quot;: &quot;...&quot; }</code></p>
 <blockquote>
-<p><strong>Pricing:</strong> Cost = <code>base_cost × (current_total_levels_on_this_iid + 1)²</code><br>where <code>base_cost</code> comes from <code>era_map.item_upgrade_base_costs[era_index]</code>.<br>Current levels are in <code>summary.item_upgrades[iid]</code>.</p>
+<p><strong>Pricing:</strong> Cost = <code>base_cost × (current_total_levels_on_this_iid + 1)²</code><br>where <code>base_cost</code> comes from <code>era_map.item_upgrade_base_costs[era_index]</code>.<br>The current price per item is in <code>GET /api/empire/workshop</code> (<code>price</code>).</p>
 </blockquote>
 <hr>
 <h2 id="ruler">Ruler</h2>
@@ -1446,6 +1480,7 @@ back to a solo <code>members</code> array of length 1 for unallied places.</p>
 <pre><code>── 1. REFRESH STATE ──────────────────────────────────────────────────────────
   GET /api/empire/summary        → resources, queues, ruler, attacks, effects
   GET /api/empire/military       → armies, waves, incoming/outgoing attacks
+  GET /api/empire/workshop       → upgrade rows with prices and next values
   GET /api/empire/items          → full item catalog with unlock + cost info
   GET /api/empires               → leaderboard + potential targets
   GET /api/messages              → battle reports, chat, unread count

@@ -307,6 +307,24 @@ export function fmtHoursMins(s) {
   return neg ? `-${str}` : str;
 }
 
+/** Workshop stat value (server value, shown with two decimals). */
+export function fmtWorkshopValue(v) {
+  return Number(v).toFixed(2);
+}
+
+/** Travel / attack countdown: "45s", "12m 5s", "2h 27m"; empty for none. */
+export function fmtTravelTime(seconds) {
+  if (!seconds || seconds <= 0) return '';
+  const s = Math.round(seconds);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  if (m < 60) return r ? `${m}m ${r}s` : `${m}m`;
+  const h = Math.floor(m / 60);
+  const rm = m % 60;
+  return rm ? `${h}h ${rm}m` : `${h}h`;
+}
+
 export function showIconLegend() {
   document.querySelector('.icon-legend-overlay')?.remove();
   const ov = document.createElement('div');

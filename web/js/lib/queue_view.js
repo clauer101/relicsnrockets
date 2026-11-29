@@ -38,9 +38,10 @@ import { rest } from '../rest.js';
 import { ItemOverlay } from './item_overlay.js';
 import { fmtSecs } from './format.js';
 import { ERA_YAML_TO_KEY, ERA_ROMAN } from './eras.js';
+import { queueProgress, effortPct, goldDiscount, discountedCost, completedAndExcluded, queueItemStatus, sortedQueueEntries } from './queue_progress.js';
 
 export function createQueueView(cfg) {
-  let api, st, container;
+  let st, container;
   let _unsub = [];
   let hideCompleted = true;
   let _overlay = null;
@@ -51,7 +52,6 @@ export function createQueueView(cfg) {
 
   function init(el, _api, _state) {
     container = el;
-    api = _api;
     st = _state;
 
     container.innerHTML = `
@@ -103,9 +103,7 @@ export function createQueueView(cfg) {
     const res = summary?.resources || {};
     return Object.entries(costs)
       .map(([resource, cost]) => {
-        const discounted = resource === 'gold' && buildingDiscount > 0
-          ? cost * Math.max(0, 1 - buildingDiscount)
-          : cost;
+        const discounted = discountedCost(resource, cost, buildingDiscount);
         const canAfford = (res[resource] || 0) >= discounted;
         const color = canAfford ? 'var(--text)' : 'var(--danger)';
         const strike = wasStarted && resource === 'gold';
@@ -131,13 +129,8 @@ export function createQueueView(cfg) {
     const bar = row?.querySelector('.queue-progress-bar');
     if (!row || !cdSpan || !bar) return false;
 
-    const fullEffort = info.effort;
-    const stored = summary[cfg.storedKey]?.[activeQueue];
-    const remaining = stored != null && stored < fullEffort ? stored : fullEffort;
-    const multiplier = cfg.speedFn(summary);
-    const remainSecs = multiplier > 0 ? remaining / multiplier : remaining;
-    const pct = fullEffort > 0 ? Math.max(0, Math.min(100, (1 - remaining / fullEffort) * 100)) : 0;
-    const wasStarted = stored != null && stored < fullEffort;
+    const { fullEffort, multiplier, remainSecs, pct, wasStarted } =
+      queueProgress(summary, info, activeQueue, cfg.storedKey, cfg.speedFn);
 
     cdSpan.textContent = fmtSecs(remainSecs);
     cdSpan.dataset.remain = remainSecs.toFixed(2);
@@ -145,7 +138,7 @@ export function createQueueView(cfg) {
     cdSpan.dataset.mult = multiplier.toFixed(6);
     bar.style.width = pct.toFixed(1) + '%';
 
-    const goldModifier = cfg.categoryKey === 'buildings' ? (summary?.effects?.building_cost_modifier ?? 0) : 0;
+    const goldModifier = goldDiscount(summary, cfg.categoryKey);
     const costsRow = [...row.querySelectorAll('.detail-row')].find((r) =>
       r.querySelector('.detail-label')?.textContent === 'Costs:'
     );
@@ -168,25 +161,13 @@ export function createQueueView(cfg) {
     const summary = st.summary;
     if (!items || !summary) return;
 
-const completed = new Set(cfg.completedKeys.flatMap((k) => summary[k] || []));
     const activeQueue = summary[cfg.queueKey];
     const itemMap = items[cfg.categoryKey] || {};
+    const catalog = items.catalog || {};
+    const { completed, excluded } = completedAndExcluded(summary, catalog, cfg.completedKeys);
+    const statusOf = (iid) => queueItemStatus(iid, { completed, excluded, activeIid: activeQueue });
 
     // Build reverse-requirement map from full catalog
-    const catalog = items.catalog || {};
-
-    // Compute excluded set: items blocked by a completed item's excludes (both directions)
-    const excluded = new Set();
-    for (const compIid of completed) {
-      for (const excl of (catalog[compIid]?.excludes || [])) excluded.add(excl);
-    }
-    for (const [iid, info] of Object.entries(catalog)) {
-      if (!completed.has(iid)) {
-        for (const excl of (info.excludes || [])) {
-          if (completed.has(excl)) excluded.add(iid);
-        }
-      }
-    }
     const _allByIid = Object.assign(
       {},
       items.buildings || {},
@@ -204,11 +185,7 @@ const completed = new Set(cfg.completedKeys.flatMap((k) => summary[k] || []));
       }
     }
 
-    const totalCost = (info) => Object.values(info.costs || {}).reduce((s, v) => s + v, 0);
-    let entries = Object.entries(itemMap).sort(([, a], [, b]) => totalCost(a) - totalCost(b));
-    if (activeQueue) {
-      entries.sort(([a], [b]) => (b === activeQueue) - (a === activeQueue));
-    }
+    let entries = sortedQueueEntries(itemMap, activeQueue);
     if (hideCompleted) {
       entries = entries.filter(([iid]) => !completed.has(iid) && !excluded.has(iid));
     }
@@ -222,13 +199,7 @@ const completed = new Set(cfg.completedKeys.flatMap((k) => summary[k] || []));
     // Fast path: if the row set/order/statuses are unchanged and only the
     // active item's progress advanced, patch its duration/progress-bar/costs
     // in place instead of re-rendering the whole table (avoids flicker).
-    const signature = entries.map(([iid]) => {
-      let status = 'available';
-      if (completed.has(iid)) status = 'completed';
-      else if (excluded.has(iid)) status = 'excluded';
-      else if (iid === activeQueue) status = 'in-progress';
-      return `${iid}:${status}`;
-    }).join('|');
+    const signature = entries.map(([iid]) => `${iid}:${statusOf(iid)}`).join('|');
 
     if (signature === _lastSignature && activeQueue) {
       const patched = _patchActiveRow(el, activeQueue, itemMap[activeQueue], summary);
@@ -238,21 +209,11 @@ const completed = new Set(cfg.completedKeys.flatMap((k) => summary[k] || []));
 
     const rows = entries
       .map(([iid, info]) => {
-        let status = 'available';
-        if (completed.has(iid)) status = 'completed';
-        else if (excluded.has(iid)) status = 'excluded';
-        else if (iid === activeQueue) status = 'in-progress';
-
+        const status = statusOf(iid);
         const badgeText = status === 'in-progress' ? cfg.actionVerb : status;
 
-        const fullEffort = info.effort;
-        const stored = summary[cfg.storedKey]?.[iid];
-        const remaining = stored != null && stored < fullEffort ? stored : fullEffort;
-        const multiplier = cfg.speedFn(summary);
-        const remainSecs = multiplier > 0 ? remaining / multiplier : remaining;
-        const pct =
-          fullEffort > 0 ? Math.max(0, Math.min(100, (1 - remaining / fullEffort) * 100)) : 0;
-        const wasStarted = stored != null && stored < fullEffort;
+        const { fullEffort, multiplier, remainSecs, pct, wasStarted } =
+          queueProgress(summary, info, iid, cfg.storedKey, cfg.speedFn);
 
         const imgUrl = info.image ? `/${info.image}/${info.image.split('/').pop()}.webp` : '';
         const exclusiveGlow = info.excludes?.length > 0 ? 'box-shadow:0 0 0 2px #c9a84c,0 0 10px 2px rgba(201,168,76,0.45);' : '';
@@ -280,7 +241,7 @@ const completed = new Set(cfg.completedKeys.flatMap((k) => summary[k] || []));
         <td class="col-details" data-label="Details">
           <div class="detail-row"><span class="detail-label">Duration:</span> <span style="font-variant-numeric:tabular-nums"${status === 'in-progress' ? ` data-active-cd data-remain="${remainSecs.toFixed(2)}" data-full="${fullEffort}" data-mult="${multiplier.toFixed(6)}"` : ''}>${fmtSecs(remainSecs)}</span></div>
           <div style="background:var(--border-color,#333);border-radius:3px;height:6px;margin:2px 0 4px"><div class="queue-progress-bar" style="background:${cfg.progressColor};width:${pct.toFixed(1)}%;height:100%;border-radius:3px;transition:width .5s"></div></div>
-          ${info.costs && Object.keys(info.costs).length > 0 ? `<div class="detail-row"><span class="detail-label">Costs:</span> ${_fmtCosts(info.costs, summary, wasStarted, cfg.categoryKey === 'buildings' ? (summary?.effects?.building_cost_modifier ?? 0) : 0)}</div>` : ''}
+          ${info.costs && Object.keys(info.costs).length > 0 ? `<div class="detail-row"><span class="detail-label">Costs:</span> ${_fmtCosts(info.costs, summary, wasStarted, goldDiscount(summary, cfg.categoryKey))}</div>` : ''}
           ${info.effects && Object.keys(info.effects).length > 0 ? `<div class="detail-row"><span class="detail-label">Effects:</span>${_fmtEffects(info.effects)}</div>` : ''}
           ${(unlocksMap[iid] || []).length > 0 ? `<div class="detail-row"><span class="detail-label">Required for:</span> ${(unlocksMap[iid] || []).map((u) => { const hypothetical = new Set([...completed, iid]); const allMet = (catalog[u.iid]?.requirements || []).every((r) => hypothetical.has(r)); return _overlay.linkBadge(u.iid, u.name, u.category, allMet ? 'tt-ubadge-ready' : 'tt-ubadge-blocked'); }).join('')}</div>` : ''}
           ${(info.excludes || []).length > 0 ? `<div class="detail-row"><span class="detail-label" style="color:#c9a84c;text-shadow:0 0 6px rgba(201,168,76,0.6);font-weight:600;">✦ Epic Building</span> <span style="color:var(--text-dim,#888);font-size:0.85em;">excludes:</span> ${(info.excludes).map((e) => { const ci = catalog[e]; return ci ? _overlay.linkBadge(e, ci.name || e, ci.item_type || 'building') : `<span class="tt-ubadge">${e}</span>`; }).join('')}</div>` : ''}
@@ -399,7 +360,7 @@ const completed = new Set(cfg.completedKeys.flatMap((k) => summary[k] || []));
     const mult = parseFloat(cdSpan.dataset.mult);
     if (fullEffort > 0 && mult > 0) {
       const remainEffort = remaining * mult;
-      const pct = Math.max(0, Math.min(100, (1 - remainEffort / fullEffort) * 100));
+      const pct = effortPct(fullEffort, remainEffort);
       const bar = cdSpan.closest('td')?.querySelector('.queue-progress-bar');
       if (bar) bar.style.width = pct.toFixed(1) + '%';
     }

@@ -2,13 +2,15 @@
  * Overlay manager — every feature of the 3D app is an overlay on top of the map.
  *
  * Overlays are registered once and opened by name. Open overlays form a stack;
- * Escape (or the close button) closes the topmost dismissible one. On narrow
- * screens panels become bottom sheets (CSS in css/world.css).
+ * Escape (or the close button) closes the topmost dismissible one. Panels share
+ * one slot (right side, a sheet above the dock on phones): opening a panel
+ * closes the other one. CSS in css/world.css.
  *
  * Usage:
  *   overlays.register('tower', {
  *     title: 'Tower',
  *     placement: 'panel',               // 'panel' | 'center'
+ *     className: 'overlay--wide',       // optional extra class (size variants)
  *     mount(body, params, ctl) {        // render into body; return optional cleanup fn
  *       body.textContent = params.iid;
  *       return () => {};
@@ -27,6 +29,8 @@ export class OverlayManager {
     this._defs = new Map();
     /** @type {{name:string, el:HTMLElement, cleanup:Function|null, onClose:Function|null}[]} */
     this._stack = [];
+    /** @type {Set<(openPanel:string|null) => void>} */
+    this._listeners = new Set();
     this._onKey = (e) => {
       if (e.key === 'Escape') this.closeTop();
     };
@@ -35,7 +39,7 @@ export class OverlayManager {
 
   /**
    * @param {string} name
-   * @param {{title?:string, placement?:'panel'|'center', dismissible?:boolean,
+   * @param {{title?:string, placement?:'panel'|'center', dismissible?:boolean, className?:string,
    *          mount:(body:HTMLElement, params:object, ctl:{close:Function, setTitle:Function}) => (Function|void)}} def
    */
   register(name, def) {
@@ -52,17 +56,39 @@ export class OverlayManager {
     return this._stack.at(-1)?.name ?? null;
   }
 
+  /** Name of the open panel (the shared right-side slot), or null. */
+  get openPanel() {
+    return this._stack.find((o) => this._defs.get(o.name).placement === 'panel')?.name ?? null;
+  }
+
   /**
-   * Open an overlay (re-opening an open one replaces it).
+   * Called with the open panel's name (or null) whenever an overlay opens or closes.
+   * @param {(openPanel:string|null) => void} fn
+   * @returns {Function} unsubscribe
+   */
+  onChange(fn) {
+    this._listeners.add(fn);
+    return () => this._listeners.delete(fn);
+  }
+
+  /** Open the overlay, or close it when it is already open (dock buttons). */
+  toggle(name, params = {}) {
+    if (this.isOpen(name)) this.close(name);
+    else this.open(name, params);
+  }
+
+  /**
+   * Open an overlay (re-opening an open one replaces it; a panel replaces the open panel).
    * @returns {Promise<void>} resolves when the overlay is closed
    */
   open(name, params = {}) {
     const def = this._defs.get(name);
     if (!def) throw new Error(`Unknown overlay: ${name}`);
     this.close(name);
+    if (def.placement === 'panel' && this.openPanel) this.close(this.openPanel);
 
     const el = document.createElement('section');
-    el.className = `overlay overlay--${def.placement}`;
+    el.className = `overlay overlay--${def.placement}${def.className ? ` ${def.className}` : ''}`;
     el.dataset.overlay = name;
     el.innerHTML = `
       <header class="overlay__head">
@@ -82,7 +108,13 @@ export class OverlayManager {
       };
       const cleanup = def.mount(el.querySelector('.overlay__body'), params, ctl);
       entry.cleanup = typeof cleanup === 'function' ? cleanup : null;
+      this._emit();
     });
+  }
+
+  _emit() {
+    const panel = this.openPanel;
+    for (const fn of this._listeners) fn(panel);
   }
 
   /** Close an overlay by name (no-op if it is not open). */
@@ -93,6 +125,7 @@ export class OverlayManager {
     entry.cleanup?.();
     entry.el.remove();
     entry.onClose();
+    this._emit();
   }
 
   /** Close the topmost dismissible overlay. */

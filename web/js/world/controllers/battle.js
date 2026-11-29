@@ -69,6 +69,7 @@ export class BattleController {
 
   /** Called with every fresh summary (HUD refresh) — connects when an attack is active. */
   onSummary(summary) {
+    if (!this._foreign) this.status.setIncoming(summary.attacks_incoming || []);
     this._follow(pickWatchedAttack(summary.attacks_incoming || []));
     this._connect();
   }
@@ -252,14 +253,15 @@ export class BattleController {
       phase,
       ...this.meta,
       waveSnapshot: this.battle.waveSnapshot,
+      foreign: this._foreign,
       canFightNow: this.spectateUid == null && this.attackId != null && phase === 'in_siege',
     });
   }
 
-  /** "Fight now": end the siege early (own defense only). */
-  async fightNow() {
-    if (this.attackId == null) return;
-    const resp = await rest.skipSiege(this.attackId);
+  /** "Fight now": end the siege of an army early (own defense only; default: the followed attack). */
+  async fightNow(attackId = this.attackId) {
+    if (attackId == null) return;
+    const resp = await rest.skipSiege(attackId);
     if (resp?.success === false) this.banner.show(`⚠️ ${resp.error || 'Could not start the battle'}`, { level: 'error' });
   }
 

@@ -121,7 +121,7 @@ export async function startWorld({
   const hud = new BattleHud(world, battle, state, critters, structures);
   const flying = new FlyingIcons(document.getElementById('world-stage'));
   let battleCtl = null;
-  const status = new BattleStatus(document.getElementById('overlay-root'), { onFightNow: () => battleCtl.fightNow() });
+  const status = new BattleStatus(document.getElementById('hud-left'), { onFightNow: (attackId) => battleCtl.fightNow(attackId) });
   registerBattleSummaryOverlay(overlays);
   battleCtl = new BattleController({
     world, mapState: state, battle, critters, shots, hud, structures, editor, overlays, picker, flying, status, banner,
@@ -152,7 +152,7 @@ export async function startWorld({
   let replayCtl = null;
   if (replay) {
     let ctl = null;
-    const panel = new ReplayPanel(document.getElementById('overlay-root'), {
+    const panel = new ReplayPanel(document.getElementById('hud-left'), {
       onToggle: () => ctl.toggle(),
       onSpeed: (speed) => ctl.setSpeed(speed),
       closeUrl: window.location.pathname + window.location.search,

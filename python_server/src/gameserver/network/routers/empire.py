@@ -121,6 +121,11 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
         from gameserver.network.handlers.auth import handle_effect_sources_request
         return handle_effect_sources_request(uid)
 
+    @router.get("/api/empire/workshop")
+    async def get_workshop(uid: int = Depends(get_current_uid)) -> dict[str, Any]:
+        from gameserver.network.handlers.economy import handle_workshop_request
+        return handle_workshop_request(uid)
+
     @router.get("/api/empire/military")
     async def get_military(uid: int = Depends(get_current_uid)) -> dict[str, Any]:
         from gameserver.network.handlers import handle_military_request

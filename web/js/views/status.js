@@ -13,6 +13,7 @@ import { escHtml } from '../lib/html.js';
 import { rest } from '../rest.js';
 import { calcBuildSpeed, calcResearchSpeed } from '../lib/speed.js';
 import { isGameFrozen } from '../lib/game_state.js';
+import { sortIncoming } from '../lib/attacks.js';
 /** @type {import('../api.js').ApiClient} */
 let api;
 /** @type {import('../state.js').StateStore} */
@@ -156,13 +157,13 @@ async function refreshEmpires() {
       const incEl = container.querySelector('#attacks-incoming-list');
       const outEl = container.querySelector('#attacks-outgoing-list');
       if (incEl) {
-        const inc = _sortIncoming(summary.attacks_incoming || []);
+        const inc = sortIncoming(summary.attacks_incoming || []);
         incEl.innerHTML = inc.length
           ? inc.map((a) => _attackEntry(a, 'in')).join('')
           : `<div style="color:#666;font-size:0.85em;padding:2px 0">No incoming attacks</div>`;
       }
       if (outEl) {
-        const out = _sortIncoming(summary.attacks_outgoing || []);
+        const out = sortIncoming(summary.attacks_outgoing || []);
         outEl.innerHTML = out.length
           ? out.map((a) => _attackEntry(a, 'out')).join('')
           : `<div style="color:#666;font-size:0.85em;padding:2px 0">No outgoing attacks</div>`;
@@ -222,7 +223,7 @@ function render(data) {
         })()}
         <div class="panel-header">Incoming</div>
         <div id="attacks-incoming-list">${(() => {
-          const inc = _sortIncoming(data.attacks_incoming || []);
+          const inc = sortIncoming(data.attacks_incoming || []);
           if (!inc.length)
             return `<div style="color:#666;font-size:0.85em;padding:2px 0">No incoming attacks</div>`;
           return inc.map((a) => _attackEntry(a, 'in')).join('');
@@ -230,7 +231,7 @@ function render(data) {
 
         <div class="panel-header" style="margin-top:8px">Outgoing</div>
         <div id="attacks-outgoing-list">${(() => {
-          const out = _sortIncoming(data.attacks_outgoing || []);
+          const out = sortIncoming(data.attacks_outgoing || []);
           if (!out.length)
             return `<div style="color:#666;font-size:0.85em;padding:2px 0">No outgoing attacks</div>`;
           return out.map((a) => _attackEntry(a, 'out')).join('');
@@ -1537,20 +1538,6 @@ const PHASE_LABEL = {
   in_battle: { text: 'battle', cls: 'phase-battle' },
 };
 
-// Sort incoming attacks: traveling (longest ETA first) → siege (longest remaining first) → battle (longest elapsed first)
-function _sortIncoming(attacks) {
-  const order = { traveling: 0, in_siege: 1, in_battle: 2 };
-  return [...attacks].sort((a, b) => {
-    const pa = order[a.phase] ?? 3;
-    const pb = order[b.phase] ?? 3;
-    if (pa !== pb) return pa - pb;
-    if (a.phase === 'traveling')  return (b.eta_seconds ?? 0) - (a.eta_seconds ?? 0);
-    if (a.phase === 'in_siege')    return (b.siege_remaining_seconds ?? 0) - (a.siege_remaining_seconds ?? 0);
-    if (a.phase === 'in_battle')   return (b.battle_elapsed_seconds ?? 0) - (a.battle_elapsed_seconds ?? 0);
-    return 0;
-  });
-}
-
 function _attackEntry(a, direction) {
   const pInfo = PHASE_LABEL[a.phase] || { text: a.phase, cls: '' };
   const otherUid = direction === 'in' ? a.attacker_uid : a.defender_uid;
@@ -1620,10 +1607,10 @@ function renderAttacksBar(data) {
   const outgoing = data.attacks_outgoing || [];
 
   const inRows = incoming.length
-    ? _sortIncoming(incoming).map((a) => _attackEntry(a, 'in')).join('')
+    ? sortIncoming(incoming).map((a) => _attackEntry(a, 'in')).join('')
     : '<div class="atk-empty">No active attacks</div>';
   const outRows = outgoing.length
-    ? _sortIncoming(outgoing).map((a) => _attackEntry(a, 'out')).join('')
+    ? sortIncoming(outgoing).map((a) => _attackEntry(a, 'out')).join('')
     : '<div class="atk-empty">No active attacks</div>';
 
   const inHeader = `Incoming${incoming.length ? ` <span class="atk-badge atk-badge-in">${incoming.length}</span>` : ''}`;

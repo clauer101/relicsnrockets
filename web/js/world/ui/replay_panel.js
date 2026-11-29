@@ -1,7 +1,7 @@
 /**
  * Replay panel (F25): opponents, status, time, next wave, download progress
- * and the playback controls (play/pause/restart, 0.5–4×) — floating top-left
- * like the battle status widget, whose styles it shares.
+ * and the playback controls (play/pause/restart, 0.5–4×) — a card in the HUD
+ * overview column like the battle status widget, whose styles it shares.
  */
 
 import { escHtml } from '../../lib/html.js';
@@ -17,9 +17,9 @@ export class ReplayPanel {
    */
   constructor(root, { onToggle, onSpeed, closeUrl }) {
     this.el = document.createElement('section');
-    this.el.className = 'battle-status replay-panel';
+    this.el.className = 'hud-card battle-status replay-panel';
     this.el.innerHTML = `
-      <div class="battle-status__phase">📽 Replay</div>
+      <h2 class="hud-card__title battle-status__phase">Replay</h2>
       <div class="battle-status__row"><span class="muted">Defender</span> <span data-f="defender">–</span></div>
       <div class="battle-status__row"><span class="muted">Attacker</span> <span data-f="attacker">–</span></div>
       <div class="battle-status__row"><span class="muted">Status</span> <span data-f="status">Loading…</span></div>

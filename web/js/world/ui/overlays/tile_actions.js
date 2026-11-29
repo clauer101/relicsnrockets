@@ -5,16 +5,12 @@
 
 import { fmtRes } from '../../../lib/format.js';
 import { escHtml } from '../../../lib/html.js';
-import { rest } from '../../../rest.js';
 import { state as store } from '../../../state.js';
+import { loadEmpireNames } from '../../state/empire_names.js';
 
-/** Empire names by uid, loaded once on the first enemy-tile click. */
-let _empireNames = null;
+/** Name of an empire for the enemy-territory overlay. */
 function empireName(uid) {
-  _empireNames ??= rest.getEmpires()
-    .then((resp) => new Map((resp?.empires || []).map((e) => [e.uid, e.name])))
-    .catch(() => new Map());
-  return _empireNames.then((names) => names.get(uid) || `Empire #${uid}`);
+  return loadEmpireNames([uid]).then((names) => names.get(uid) || `Empire #${uid}`);
 }
 
 const BASE_INFO = {

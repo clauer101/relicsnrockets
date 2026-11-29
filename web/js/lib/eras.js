@@ -39,6 +39,12 @@ export const ERA_KEYS = [
   'future',
 ];
 
+/** Roman numeral and English label of an era index (0 = stone). */
+export function eraOf(index = 0) {
+  const key = ERA_KEYS[index] || ERA_KEYS[0];
+  return { key, roman: ERA_ROMAN[key] || 'I', label: ERA_LABEL_EN[key] || key };
+}
+
 /** Identity map — era keys are already canonical. */
 export const ERA_YAML_TO_KEY = {
   stone: 'stone',

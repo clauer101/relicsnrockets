@@ -215,6 +215,27 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
     # Ongoing attacks
     from gameserver.network.handlers._core import _active_battles
 
+    _battle_svc: list[Any] = []
+
+    def _attack_waves(a: Any, att_emp: Any) -> tuple[int, dict[str, Any] | None]:
+        """Wave count and first wave (critter name + count) of an attack's army."""
+        army = next((x for x in att_emp.armies if x.aid == a.army_aid), None) if att_emp else None
+        if army is not None and army.waves:
+            if not _battle_svc:
+                from gameserver.engine.battle_service import BattleService
+                assert svc.empire_service is not None
+                _battle_svc.append(BattleService(
+                    items=svc.upgrade_provider.items if svc.upgrade_provider else {},
+                    gc=svc.empire_service._gc,
+                    rulers=svc.empire_service._rulers,
+                ))
+            name, count = _battle_svc[0].describe_wave(army.waves[0])
+            return len(army.waves), {"iid": army.waves[0].iid, "critter_name": name, "critter_count": count}
+        fake = getattr(a, "fake_wave_info", None)  # spy: the disguised army's first wave
+        if fake:
+            return fake["total_waves"], {k: fake[k] for k in ("iid", "critter_name", "critter_count")}
+        return 0, None
+
     def _attack_dto(a: Any) -> dict[str, Any]:
         assert svc.empire_service is not None
         _att_emp = svc.empire_service.get(a.attacker_uid)
@@ -233,6 +254,7 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
                         break
         _battle = _active_battles.get(a.defender_uid)
         _elapsed = round(_battle.elapsed_ms / 1000, 1) if _battle else 0.0
+        _wave_count, _first_wave = _attack_waves(a, _att_emp)
         return {
             "attack_id": a.attack_id,
             "attacker_uid": a.attacker_uid,
@@ -248,6 +270,8 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
             "is_spy": a.is_spy,
             "battle_elapsed_seconds": _elapsed,
             "with_ruler": _with_ruler,
+            "wave_count": _wave_count,
+            "first_wave": _first_wave,
         }
 
     attacks_incoming = [_attack_dto(a) for a in svc.attack_service.get_incoming(uid)]

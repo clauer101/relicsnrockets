@@ -20,6 +20,19 @@ export const QUALITY_PROFILES = {
   lo: { level: 'lo', shadows: false, ambient: false, maxPixelRatio: 1.5 },
 };
 
+/**
+ * Remember a quality level for the next start (Settings panel; the model
+ * variants are chosen at boot, so the caller reloads the page).
+ * @param {'hi'|'lo'} level
+ */
+export function storeQualityLevel(level) {
+  try {
+    localStorage.setItem(STORAGE_KEY, level);
+  } catch {
+    /* storage blocked: the level only lasts via ?quality= */
+  }
+}
+
 /** @returns {QualityProfile} */
 export function detectQuality() {
   return QUALITY_PROFILES[detectLevel()];

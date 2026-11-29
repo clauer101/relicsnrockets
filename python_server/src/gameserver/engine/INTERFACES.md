@@ -17,7 +17,9 @@ engine/
 ├── statistics.py       → (keine Service-Abhängigkeiten)
 ├── upgrade_provider.py → (keine Service-Abhängigkeiten)
 ├── hex_pathfinding.py  → (nur models/hex)
-└── structure_stats.py  → (pure functions: tower upgrade multipliers, effective stats, sell refund rate)
+├── structure_stats.py  → (pure functions: tower upgrade multipliers, effective stats, sell refund rate)
+├── critter_stats.py    → (pure function: critter stats after workshop upgrades)
+└── workshop.py         → (pure functions: upgradeable stats per item, workshop rows with values/prices)
 ```
 
 ## Wird verwendet von
