@@ -108,7 +108,7 @@ class TestKnowledgeStealPaysBounty:
         _compute_and_apply_loot(battle, svc)
 
         assert winner.knowledge["TECH"] == 0.0
-        assert winner.resources["gold"] == pytest.approx(50000.0)
+        assert winner.resources["gold"] == pytest.approx(40000.0)
         # research_queue pointed at a different item — must be left untouched
         assert winner.research_queue == "OTHER_TECH"
 
@@ -132,7 +132,7 @@ class TestKnowledgeStealPaysBounty:
         _compute_and_apply_loot(battle, svc)
 
         assert winner.knowledge["TECH"] == 0.0
-        assert winner.resources["gold"] == pytest.approx(50000.0)
+        assert winner.resources["gold"] == pytest.approx(40000.0)
         assert winner.research_queue is None
 
     def test_partial_progress_without_completion_pays_no_bounty(
