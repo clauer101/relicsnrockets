@@ -370,7 +370,7 @@ BOMBARD_TOWER:
   upgrade_costs: {}
   max_level: 1
   select: first
-  costs: {gold: 135000}
+  costs: {gold: 105000}
   effects: {splash_radius: 0.4} 
   requirements: [MECHANICAL_ENGINEERING]
 
