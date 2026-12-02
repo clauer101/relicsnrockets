@@ -386,8 +386,8 @@ STEAM_CANNON:
   name: "Steam Cannon"
   sprite: "assets/sprites/structures/steam_cannon/steam_cannon.webp"
   damage: 36
-  range: 2
-  reload_time: 3000
+  range: 1.5
+  reload_time: 4500
   shot_speed: 3
   shot_sprite: "assets/sprites/hud/steam.webp"
   projectile_y_offset: 0.3
