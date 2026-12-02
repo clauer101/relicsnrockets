@@ -426,8 +426,8 @@ STEAM_CANNON:
   model: "assets/3d/structures/steam_cannon.glb"
   scale_factor: 0.875  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 36
-  range: 2
-  reload_time: 3000
+  range: 1.5
+  reload_time: 4500
   shot_speed: 3
   shot_sprite: "assets/sprites/hud/steam.webp"
   projectile_y_offset: 0.3
