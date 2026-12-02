@@ -619,7 +619,7 @@ SMALL_TANK:
   name: "Small Tank"
   description: "Compact armored vehicle with exceptional armor that shrugs off light fire. Slow but nearly immune to most damage."
   speed: 0.4
-  health: 450
+  health: 500
   value: 1800
   damage: 3
   armour: 16
