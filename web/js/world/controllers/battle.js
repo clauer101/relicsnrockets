@@ -185,7 +185,7 @@ export class BattleController {
     }
     if ('wave_info' in msg) this.battle.setWaveInfo(msg.wave_info);
     if (this._foreign && msg.defender_era && _ERA_COLORS[msg.defender_era]) {
-      this.structures.setEraColor(_ERA_COLORS[msg.defender_era]);
+      this.structures.setEra(msg.defender_era, _ERA_COLORS[msg.defender_era]);
     }
     this._setPhase(msg.phase || 'waiting');
   }

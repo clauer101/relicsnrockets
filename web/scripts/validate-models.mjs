@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Validate the delivered 3D models against the game config and write
- * web/assets/3d/COVERAGE.md.
+ * web/assets/3d_meta/COVERAGE.md.
  *
  * Checks (warnings only, exit code 0 unless --strict):
  *   - every `model:` path in structures.yaml / critters.yaml exists
- *   - no orphan GLB files in assets/3d/structures and assets/3d/critters
+ *   - no orphan GLB files in assets/3d_high|3d_low towers and critters
  *   - towers have a `*_turret_rotate` clip, critters have at least one clip
  * Reads GLB JSON headers only — no dependencies, no full parse.
  *
@@ -18,7 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG = join(WEB, '..', 'python_server', 'config');
-const MODELS = join(WEB, 'assets', '3d');
+const META = join(WEB, 'assets', '3d_meta');
+const ROOTS = { hi: '3d_high', lo: '3d_low' };
 const STRICT = process.argv.includes('--strict');
 
 const warnings = [];
@@ -74,7 +75,7 @@ function glbStats(path) {
   };
 }
 
-const overrides = JSON.parse(readFileSync(join(MODELS, 'models.json'), 'utf8')).models || {};
+const overrides = JSON.parse(readFileSync(join(META, 'models.json'), 'utf8')).models || {};
 const structures = parseItemYaml(join(CONFIG, 'structures.yaml'), ['era', 'model', 'shot_sprite']);
 const critters = parseItemYaml(join(CONFIG, 'critters.yaml'), ['era', 'model']);
 const rulers = parseItemYaml(join(CONFIG, 'rulers.yaml'), []);
@@ -86,7 +87,8 @@ const shotSprites = [...new Set(structures.map((s) => s.shot_sprite).filter(Bool
 // The YAML `model` is a logical id; files live in per-quality folders
 // (same rule as modelUrl() in js/world/scene/model_rules.js).
 const QUALITIES = ['hi', 'lo'];
-const variantPath = (model, q) => model.replace(/\/([^/]+)$/, `/${q}/$1`);
+const variantPath = (model, q) =>
+  `assets/${ROOTS[q]}/${model.replace(/^assets\/3d\//, '').replace(/^structures\//, 'towers/')}`;
 
 function modelRow(item, kind) {
   if (!item.model) return { status: 'placeholder', stats: null };
@@ -110,15 +112,12 @@ function modelRow(item, kind) {
 // Orphans: files no config entry points to.
 const referenced = new Set([...structures, ...critters].filter((i) => i.model)
   .flatMap((i) => QUALITIES.map((q) => variantPath(i.model, q))));
-for (const folder of ['structures', 'critters']) {
-  for (const entry of readdirSync(join(MODELS, folder), { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith('.glb')) warn(`model file outside hi/lo: assets/3d/${folder}/${entry.name}`);
-  }
+for (const folder of ['towers', 'critters']) {
   for (const q of QUALITIES) {
-    const dir = join(MODELS, folder, q);
+    const dir = join(WEB, 'assets', ROOTS[q], folder);
     if (!existsSync(dir)) continue;
     for (const f of readdirSync(dir)) {
-      const rel = `assets/3d/${folder}/${q}/${f}`;
+      const rel = `assets/${ROOTS[q]}/${folder}/${f}`;
       if (f.endsWith('.glb') && !referenced.has(rel)) warn(`orphan model file: ${rel}`);
     }
   }
@@ -185,7 +184,7 @@ ${listTable('Shot sprite', shotSprites)}
 ${warnings.length ? warnings.map((w) => `- ${w}`).join('\n') : 'None.'}
 `;
 
-writeFileSync(join(MODELS, 'COVERAGE.md'), md);
-console.log(`models: ${withModel}/${structures.length + critters.length} with model, ${warnings.length} warning(s) → assets/3d/COVERAGE.md`);
+writeFileSync(join(META, 'COVERAGE.md'), md);
+console.log(`models: ${withModel}/${structures.length + critters.length} with model, ${warnings.length} warning(s) → assets/3d_meta/COVERAGE.md`);
 for (const w of warnings) console.warn(`  ⚠ ${w}`);
 if (STRICT && warnings.length) process.exit(1);

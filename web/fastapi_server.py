@@ -2118,11 +2118,12 @@ if _BUILD_MODE == "production":
         NoCacheStaticFiles(directory=str(WEB_DIR / "assets" / "sprites")),
         name="sprites"
     )
-    app.mount(
-        "/assets/3d",
-        NoCacheStaticFiles(directory=str(WEB_DIR / "assets" / "3d")),
-        name="models3d"
-    )
+    for _name in ("3d_high", "3d_low", "3d_meta"):
+        app.mount(
+            f"/assets/{_name}",
+            NoCacheStaticFiles(directory=str(WEB_DIR / "assets" / _name)),
+            name=f"models_{_name}"
+        )
     app.mount(
         "/assets/media",
         NoCacheStaticFiles(directory=str(WEB_DIR / "assets" / "media")),

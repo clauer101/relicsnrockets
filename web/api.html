@@ -46,7 +46,7 @@
   "url": "https://relicsnrockets.io/api.html",
   "image": "https://relicsnrockets.io/assets/sprites/banner.webp",
   "inLanguage": "en",
-  "dateModified": "2026-11-29",
+  "dateModified": "2026-12-02",
   "audience": {
     "@type": "Audience",
     "audienceType": "Developer"
@@ -687,6 +687,17 @@ accounts without an email.</p>
     &quot;next_level_xp&quot;: 500.0,      // XP needed from level_xp_start to level up
     &quot;level_xp_start&quot;: 2000.0,    // XP accumulated at current level start
     &quot;q&quot;: 3, &quot;w&quot;: 2, &quot;e&quot;: 1, &quot;r&quot;: 0,   // skill levels
+    &quot;xp_target&quot;: 2500.0,         // level_xp_start + next_level_xp
+    &quot;level_progress&quot;: 0.68,      // 0..1 fill of the XP bar
+    &quot;max_level&quot;: 18,
+    &quot;at_max_level&quot;: false,
+    &quot;free_points&quot;: 1,            // unspent skill points (level − learned levels)
+    &quot;skill_up&quot;: {                // per skill: can the next level be bought now?
+      &quot;q&quot;: { &quot;can&quot;: true,  &quot;muted&quot;: false, &quot;hint&quot;: &quot;&quot;, &quot;max_level&quot;: 5 },
+      &quot;r&quot;: { &quot;can&quot;: false, &quot;muted&quot;: true,  &quot;hint&quot;: &quot;Requires ruler level 6&quot;, &quot;max_level&quot;: 3 }
+      // muted = a point is free but the ruler level is too low (show a locked button)
+    },
+    &quot;can_change&quot;: true,          // false once the R skill was learned (ruler is then fixed)
     &quot;combat_stats&quot;: {            // derived from level, null if no ruler
       &quot;health&quot;: 280.5,
       &quot;armour&quot;: 4.2,

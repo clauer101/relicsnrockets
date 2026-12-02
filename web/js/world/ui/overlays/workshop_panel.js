@@ -1,8 +1,10 @@
 /**
  * Workshop panel (dock) — per-stat upgrades of unlocked towers and critters in
- * the Burgfried design (PanelA "workshop" rows): Towers / Critters tabs, a grid
- * of item cards, and the selected item's stat rows with current → next value
- * and an Upgrade button with the price.
+ * the Burgfried design. Two views inside the panel:
+ *   overview  two columns (Towers | Critters) of item tiles, one separator per
+ *             era shared by both columns, newest era first
+ *   detail    one item: its stat rows with current → next value and an Upgrade
+ *             button with the price; the back arrow returns to the overview
  *
  * Everything comes from GET /api/empire/workshop (server computed); the
  * classic workshop view (views/workshop.js) shows the same data.
@@ -12,18 +14,11 @@ import { state } from '../../../state.js';
 import { rest } from '../../../rest.js';
 import { escHtml, escAttr } from '../../../lib/html.js';
 import { eraOf } from '../../../lib/eras.js';
+import { groupByEra } from '../../../lib/workshop_model.js';
 import { fmtRes, fmtWorkshopValue } from '../../../lib/format.js';
 import { drawSpriteThumbs } from '../../../lib/sprite_thumbs.js';
 import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML, lockedHtml, msgHtml } from './dock_panel.js';
-
-const TABS = [
-  { id: 'structures', label: 'Towers' },
-  { id: 'critters', label: 'Critters' },
-];
-
-/** Tab and selection — kept across panel opens. */
-const ui = { tab: 'structures', selected: { structures: null, critters: null } };
 
 /** @param {import('../overlay_manager.js').OverlayManager} overlays */
 export function registerWorkshopPanel(overlays) {
@@ -38,21 +33,52 @@ function thumbHtml(item) {
     data-sprite="${item.sprite ? `/${escAttr(item.sprite)}` : ''}" data-animation="${escAttr(item.animation || '')}"></canvas></span>`;
 }
 
+function tileHtml(i) {
+  return `
+    <button type="button" class="ws-card" data-iid="${escAttr(i.iid)}"
+        aria-label="${escAttr(i.name || i.iid)}${i.upgrade_level ? `, ${i.upgrade_level} upgrades` : ''}">
+      ${thumbHtml(i)}
+      <span class="ws-card__name">${escHtml(i.name || i.iid)}</span>
+      ${i.upgrade_level ? `<span class="ws-card__lvl">⬆${i.upgrade_level}</span>` : ''}
+    </button>`;
+}
+
+/** Overview: Towers | Critters columns, one era separator per row across both. */
+function overviewHtml(data) {
+  const rows = groupByEra(data);
+  if (!rows.length) return '<p class="muted">Nothing unlocked yet.</p>';
+  const cell = (items) => `<div class="ws-cell">${items.map(tileHtml).join('')}</div>`;
+  return `
+    <div class="ws-cols">
+      <h3 class="ws-colhead">Towers <span class="muted">${data.structures.length}</span></h3>
+      <h3 class="ws-colhead">Critters <span class="muted">${data.critters.length}</span></h3>
+      ${rows.map((r) => {
+        const era = eraOf(r.eraIndex);
+        return `
+      <div class="ws-era" role="separator" aria-label="${escAttr(era.label)}"><span class="era-badge">${era.roman}</span> ${escHtml(era.label)}</div>
+      ${cell(r.structures)}${cell(r.critters)}`;
+      }).join('')}
+    </div>`;
+}
+
 function mountWorkshopPanel(body) {
-  let data = null;
   let busy = false;
   let error = '';
+  let selectedIid = null; // null = overview
+  let overviewScroll = 0;
+  let rendered = null; // 'overview' | 'detail': what the body shows right now
 
-  const load = async () => {
-    try {
-      data = await rest.getWorkshop();
-    } catch (err) {
-      error = err.message;
-    }
+  // The rows live in state.workshop (prefetched at boot, refreshed in the
+  // background): the panel draws at once from them instead of a loading state.
+  const load = () => rest.getWorkshop().catch((err) => {
+    error = err.message;
     render();
-  };
+  });
+
+  const find = (iid) => [...(state.workshop?.structures ?? []), ...(state.workshop?.critters ?? [])].find((i) => i.iid === iid);
 
   const render = () => {
+    const data = state.workshop;
     if (!data) {
       body.innerHTML = error ? msgHtml(error) : LOADING_HTML;
       return;
@@ -61,40 +87,41 @@ function mountWorkshopPanel(body) {
       body.innerHTML = lockedHtml('The Workshop unlocks as your empire progresses. Advance through eras and complete research to unlock upgrades.');
       return;
     }
-    const items = data[ui.tab];
-    if (!items.some((i) => i.iid === ui.selected[ui.tab])) ui.selected[ui.tab] = items[0]?.iid ?? null;
-    const item = items.find((i) => i.iid === ui.selected[ui.tab]);
+    const item = selectedIid ? find(selectedIid) : null;
+    if (selectedIid && !item) selectedIid = null; // vanished (e.g. season reset)
+
+    if (!item) {
+      // A background refresh redraws the overview in place: keep where the user scrolled to
+      const top = rendered === 'overview' ? body.scrollTop : overviewScroll;
+      body.innerHTML = `${overviewHtml(data)}${msgHtml(error)}`;
+      drawSpriteThumbs(body);
+      body.querySelectorAll('.ws-card').forEach((btn) => btn.addEventListener('click', () => {
+        overviewScroll = body.scrollTop;
+        selectedIid = btn.dataset.iid;
+        error = '';
+        render();
+        body.scrollTop = 0;
+        body.querySelector('[data-action="back"]')?.focus();
+      }));
+      body.scrollTop = top;
+      rendered = 'overview';
+      return;
+    }
 
     body.innerHTML = `
-      <div class="segmented" role="tablist" aria-label="Item type">
-        ${TABS.map((t) => `<button type="button" role="tab" class="segmented__btn${t.id === ui.tab ? ' is-active' : ''}"
-          aria-selected="${t.id === ui.tab}" data-tab="${t.id}">${t.label} (${data[t.id].length})</button>`).join('')}
-      </div>
-      ${items.length ? `
-      <div class="ws-grid">
-        ${items.map((i) => `
-          <button type="button" class="ws-card${i.iid === item?.iid ? ' is-selected' : ''}" data-iid="${escAttr(i.iid)}"
-              aria-pressed="${i.iid === item?.iid}">
-            ${thumbHtml(i)}
-            <span class="ws-card__name">${escHtml(i.name || i.iid)}</span>
-            ${i.upgrade_level ? `<span class="ws-card__lvl">⬆${i.upgrade_level}</span>` : ''}
-          </button>`).join('')}
-      </div>
-      ${item ? detailHtml(item, busy) : ''}
-      ${msgHtml(error)}`
-      : '<p class="muted">Nothing unlocked yet.</p>'}`;
-
+      <button type="button" class="ws-back" data-action="back" aria-label="Back to the workshop overview">
+        ${icon('back', { size: 18 })}<span>Workshop</span>
+      </button>
+      ${detailHtml(item, busy)}
+      ${msgHtml(error)}`;
+    rendered = 'detail';
     drawSpriteThumbs(body);
-    body.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => {
-      ui.tab = btn.dataset.tab;
+    body.querySelector('[data-action="back"]').addEventListener('click', () => {
+      selectedIid = null;
       error = '';
       render();
-    }));
-    body.querySelectorAll('.ws-card').forEach((btn) => btn.addEventListener('click', () => {
-      ui.selected[ui.tab] = btn.dataset.iid;
-      error = '';
-      render();
-    }));
+      [...body.querySelectorAll('.ws-card')].find((b) => b.dataset.iid === item.iid)?.focus({ preventScroll: true });
+    });
     body.querySelectorAll('[data-upgrade]').forEach((btn) => btn.addEventListener('click', async () => {
       busy = true;
       error = '';
@@ -102,7 +129,7 @@ function mountWorkshopPanel(body) {
       try {
         await apiCall(rest.buyItemUpgrade(item.iid, btn.dataset.upgrade));
         rest.getSummary().catch(() => {}); // HUD gold
-        data = await rest.getWorkshop();
+        await rest.getWorkshop();
       } catch (err) {
         error = err.message;
       }
@@ -113,15 +140,19 @@ function mountWorkshopPanel(body) {
 
   // Gold decides which buttons are affordable: refresh the rows when it changes
   let lastGold = state.summary?.resources?.gold;
-  const off = onStateEvents(['state:summary'], (s) => {
+  const offSummary = onStateEvents(['state:summary'], (s) => {
     const gold = s?.resources?.gold;
     if (gold === lastGold || busy) return;
     lastGold = gold;
     load();
   });
+  const offWorkshop = onStateEvents(['state:workshop'], render);
   render();
-  load();
-  return off;
+  load(); // background refresh; redraws only if something changed
+  return () => {
+    offSummary();
+    offWorkshop();
+  };
 }
 
 function detailHtml(item, busy) {

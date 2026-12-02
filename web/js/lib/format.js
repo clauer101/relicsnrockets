@@ -196,6 +196,11 @@ export const CONDITION_META = {
   all_trophies:   ['🏆', () => 'Earn every other trophy'],
 };
 
+/** Trophy progress as a percentage (0–100) for progress bars; 0 without a target. */
+export function trophyProgressPct(t) {
+  return t.progress_target ? Math.min(100, (100 * (t.progress_current ?? 0)) / t.progress_target) : 0;
+}
+
 /** Format a trophy's current/target progress as a compact fraction, e.g. "37 / 50". */
 export function fmtTrophyProgress(current, target) {
   if (target == null) return '';

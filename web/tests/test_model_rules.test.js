@@ -4,7 +4,7 @@
  */
 
 import {
-  normalizeTransform, classifyClips, modelUrl, TOWER_FOOTPRINT, CRITTER_HEIGHT, VEHICLE_LENGTH,
+  normalizeTransform, classifyClips, modelUrl, baseModel, TILE_RADIUS, TOWER_FOOTPRINT, CRITTER_HEIGHT, VEHICLE_LENGTH,
 } from '../js/world/scene/model_rules.js';
 
 let passed = 0, failed = 0;
@@ -83,8 +83,14 @@ test('clips: override wins', () => {
 // ── Variants ─────────────────────────────────────────────────────────────────
 
 test('modelUrl: logical model id → per-quality file URL', () => {
-  eq(modelUrl('assets/3d/structures/basic_tower.glb', 'hi'), '/assets/3d/structures/hi/basic_tower.glb');
-  eq(modelUrl('assets/3d/critters/mech_warrior.glb', 'lo'), '/assets/3d/critters/lo/mech_warrior.glb');
+  eq(modelUrl('assets/3d/structures/basic_tower.glb', 'hi'), '/assets/3d_high/towers/basic_tower.glb');
+  eq(modelUrl('assets/3d/critters/mech_warrior.glb', 'lo'), '/assets/3d_low/critters/mech_warrior.glb');
+});
+
+test('castle bases: footprint fits one tile, every clip ambient', () => {
+  eq(modelUrl(baseModel('medieval'), 'hi'), '/assets/3d_high/bases/medieval.glb');
+  eq(normalizeTransform('base', { min: [-3, -1, -2.6], max: [3, 5, 2.6] }).scale, TILE_RADIUS / 3);
+  eq(classifyClips('base', ['a_spin', 'b_flicker']), { walk: null, aim: null, fire: [], ambient: ['a_spin', 'b_flicker'] });
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

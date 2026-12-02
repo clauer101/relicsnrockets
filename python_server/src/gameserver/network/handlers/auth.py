@@ -76,6 +76,33 @@ def _ruler_aura_effects(svc: Any) -> "dict[str, float]":
     return dict(svc.empire_service._gc.ruler_aura_effects)
 
 
+def _ruler_skill_info(empire: Any, svc: Any) -> dict[str, Any]:
+    """XP thresholds and progress, skill-up state per skill, free points and whether
+    the ruler may be replaced — server-computed so clients never re-derive them."""
+    from gameserver.engine.ruler_skills import MAX_RULER_LEVEL, free_points, skill_max_level, skill_up_state
+    r = empire.ruler
+    level = svc.empire_service.ruler_level_from_xp(r.xp)
+    levels = {"q": r.q, "w": r.w, "e": r.e, "r": r.r}
+    skill_up = {}
+    for skill in levels:
+        st = skill_up_state(level, levels, skill)
+        skill_up[skill] = {"can": st.can, "muted": st.muted, "hint": st.hint, "max_level": skill_max_level(skill)}
+    es = svc.empire_service
+    xp_start = sum(es.ruler_xp_for_level(lvl) for lvl in range(2, level + 1))
+    xp_step = es.ruler_xp_for_level(level + 1)
+    return {
+        "next_level_xp": xp_step,
+        "level_xp_start": xp_start,
+        "xp_target": xp_start + xp_step,
+        "level_progress": min(1.0, max(0.0, (r.xp - xp_start) / xp_step)) if xp_step > 0 else 1.0,
+        "max_level": MAX_RULER_LEVEL,
+        "at_max_level": level >= MAX_RULER_LEVEL,
+        "free_points": free_points(level, levels),
+        "skill_up": skill_up,
+        "can_change": r.r == 0,  # locked once the R skill was learned (see ruler/change)
+    }
+
+
 def _ruler_combat_stats(empire: Any, svc: Any) -> "dict[str, Any] | None":
     from gameserver.engine.empire_service import ruler_critter_stats
     ruler_type = empire.ruler.type if empire.ruler else None
@@ -363,8 +390,6 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
             "type": empire.ruler.type,
             "xp": empire.ruler.xp,
             "level": svc.empire_service.ruler_level_from_xp(empire.ruler.xp),
-            "next_level_xp": svc.empire_service.ruler_xp_for_level(svc.empire_service.ruler_level_from_xp(empire.ruler.xp) + 1),
-            "level_xp_start": sum(svc.empire_service.ruler_xp_for_level(lvl) for lvl in range(2, svc.empire_service.ruler_level_from_xp(empire.ruler.xp) + 1)),
             "q": empire.ruler.q,
             "w": empire.ruler.w,
             "e": empire.ruler.e,
@@ -372,6 +397,7 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
             "aura_choice": empire.ruler.aura_choice,
             "aura_effects": _ruler_aura_effects(svc),
             "combat_stats": _ruler_combat_stats(empire, svc),
+            **_ruler_skill_info(empire, svc),
         },
         "ruler_effects": svc.empire_service.get_ruler_effects(empire),
         "season_number": _gs.get_season_number(),

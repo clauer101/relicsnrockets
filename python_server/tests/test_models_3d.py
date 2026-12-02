@@ -9,7 +9,7 @@ from gameserver.models.items import ItemType
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
-MODELS_DIR = WEB_DIR / "assets" / "3d"
+ROOTS = {"hi": "3d_high", "lo": "3d_low"}
 
 # Critters that have no delivered model yet; the 3D client renders a placeholder.
 CRITTERS_WITHOUT_MODEL = {"CARGO"}
@@ -44,12 +44,12 @@ def test_model_paths_follow_convention(items):
 
 
 def _variant(model: str, quality: str) -> Path:
-    """File of a model variant: the YAML path is a logical id, files live in hi/ and lo/."""
-    path = WEB_DIR / model
-    return path.parent / quality / path.name
+    """File of a model variant: the YAML path is a logical id, files live in 3d_high/ and 3d_low/."""
+    rel = model.removeprefix("assets/3d/").replace("structures/", "towers/", 1)
+    return WEB_DIR / "assets" / ROOTS[quality] / rel
 
 
-@pytest.mark.skipif(not (MODELS_DIR / "structures" / "hi").is_dir(),
+@pytest.mark.skipif(not (WEB_DIR / "assets" / ROOTS["hi"] / "towers").is_dir(),
                     reason="GLB files are not part of this checkout")
 @pytest.mark.parametrize("quality", ["hi", "lo"])
 def test_model_files_exist(items, quality):

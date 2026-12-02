@@ -16,27 +16,33 @@ import { hexToWorld } from './terrain.js';
 import { createCastle, createSpawnpoint, createTowerPlaceholder, disposePlaceholder } from './placeholders.js';
 import { ModelBatches } from './model_batches.js';
 import { aimAt, animatedNodes, clipTargetNode } from './model_loader.js';
-import { TILE_TOP } from './model_rules.js';
+import { TILE_TOP, baseModel } from './model_rules.js';
 
 const PLACEHOLDER_TOWER_HEIGHT = 0.9;
+
+/** Playback speed of the 12 fps flipbook clips (docs/web_integration_fire.md §4). */
+const FIRE_TIME_SCALE = 0.5;
+const SMOKE_TIME_SCALE = 0.35;
 
 export class StructuresLayer {
   /**
    * @param {import('./world_scene.js').WorldScene} world
    * @param {import('../state/map_state.js').MapState} state
    * @param {import('./models.js').ModelCache} models
-   * @param {{catalog:Object<string, object>, eraColor:string, source?:() => Iterable<[string, string]>,
+   * @param {{catalog:Object<string, object>, eraColor:string, era?:string|null, source?:() => Iterable<[string, string]>,
    *          events?:string[], opacity?:number, ambient?:boolean}} opts
+   *   era: era key of the castle base model (none = placeholder castle);
    *   source: [hex key, structure type] pairs to show (default: the own tiles);
    *   events: MapState events that trigger a sync; opacity < 1 draws see-through
    *   copies (enemy towers, F24); ambient: loop the ambient clips (quality setting).
    */
-  constructor(world, state, models, { catalog, eraColor, source = null, events = ['tiles'], opacity = 1, ambient = true }) {
+  constructor(world, state, models, { catalog, eraColor, era = null, source = null, events = ['tiles'], opacity = 1, ambient = true }) {
     this.world = world;
     this.state = state;
     this.models = models;
     this.catalog = catalog;
     this.eraColor = eraColor;
+    this.era = era;
     this._source = source || (() => ownStructures(state.tiles));
     this.opacity = opacity;
     /** @type {Map<THREE.Material, THREE.Material>} shared see-through material copies */
@@ -67,8 +73,9 @@ export class StructuresLayer {
     this.world.requestRender();
   }
 
-  /** Castle banner color follows the era (spectating, era change). */
-  setEraColor(color) {
+  /** Castle base follows the era (spectating, era change). */
+  setEra(era, color) {
+    this.era = era;
     this.eraColor = color;
     for (const [key, item] of this._items) {
       if (item.type === 'castle') {
@@ -90,14 +97,18 @@ export class StructuresLayer {
     this.world.scene.add(item.object);
     this._items.set(key, item);
 
+    if (type === 'castle') {
+      if (this.era) this._loadModel(key, item, baseModel(this.era), 'base');
+      return;
+    }
     const model = !NON_TOWER_TYPES.has(type) && this.catalog[type]?.model;
-    if (model) this._loadTower(key, item, model);
+    if (model) this._loadModel(key, item, model, 'structure');
   }
 
-  async _loadTower(key, item, model) {
+  async _loadModel(key, item, model, kind) {
     let entry;
     try {
-      entry = await this.models.get(model, 'structure');
+      entry = await this.models.get(model, kind);
     } catch (err) {
       console.warn(`[structures] ${model} failed to load, keeping placeholder:`, err.message);
       return;
@@ -125,8 +136,12 @@ export class StructuresLayer {
     });
     if (instance.mixer) {
       for (const name of entry.clips.ambient) {
-        instance.actions[name].play();
-        instance.actions[name].paused = !this.ambientEnabled;
+        const action = instance.actions[name];
+        const flipbook = kind !== 'base' || /flicker/.test(name);
+        action.setEffectiveTimeScale(!flipbook ? 1 : /smoke/i.test(name) ? SMOKE_TIME_SCALE : FIRE_TIME_SCALE);
+        action.time = Math.random() * action.getClip().duration; // flames out of step
+        action.play();
+        action.paused = !this.ambientEnabled;
       }
       for (const name of entry.clips.fire) {
         instance.actions[name].setLoop(THREE.LoopOnce, 1);

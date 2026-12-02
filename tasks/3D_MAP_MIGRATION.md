@@ -1,4 +1,4 @@
-> **Status: active** — migration of the hex battle map to a new 3D app (dev only). P0–P6 done 2026-11-28; P7 code done, budgets need model changes (see P7 notes); HUD v2 (Burgfried) in, all four dock panels native (army + workshop 2026-11-29).
+> **Status: active** — migration of the hex battle map to a new 3D app (dev only). P0–P6 done 2026-11-28; P7 code done, budgets need model changes (see P7 notes); HUD v2 (Burgfried) in, all four dock panels native (army + workshop 2026-11-29), empire panel (era / ruler / citizens / trophies) 2026-12-01.
 
 # 3D World Migration Concept
 
@@ -101,7 +101,7 @@ The API stays unchanged except for the additive `model` field (section 3.5).
 | Hex tile | 1 | `assets/3d/tiles/hex_tile.glb` | – |
 | Castles (9 eras + fallback), spawnpoint, 7 rulers, 10 projectiles | 27 | – | all → placeholders |
 
-Current status per model: `web/assets/3d/COVERAGE.md` (generated).
+Current status per model: `web/assets/3d_meta/COVERAGE.md` (generated).
 
 ## 2. Model sorting (done in P0)
 
@@ -189,7 +189,7 @@ dev/debug_overlay.js    FPS, draw calls, renderer.info, texture memory (summary.
     tile surface.
   - Critters: centered in XZ; infantry scaled to height 0.9, vehicles (depth > 1.3 ×
     height) to length 1.6; multiplied by the server `scale` at runtime.
-  - Fine tuning per model in `web/assets/3d/models.json`.
+  - Fine tuning per model in `web/assets/3d_meta/models.json`.
 - **HD tower rendering:** group meshes by their nearest animated ancestor, merge by
   material within each group; static groups shared via `InstancedMesh` per tower type,
   animated groups cloned per tower. Expected: 130–770 → ~15–60 draw calls per type.
@@ -255,7 +255,7 @@ never against prod.
 
 - Every YAML `model` exists; no orphan files; towers have `*_turret_rotate`, critters at
   least one clip.
-- Size/tris/materials/textures/clips report → `web/assets/3d/COVERAGE.md`, incl. all
+- Size/tris/materials/textures/clips report → `web/assets/3d_meta/COVERAGE.md`, incl. all
   placeholders and the "approved" column (from `models.json`).
 - Build only warns; `test_models_3d.py` fails on missing files.
 
@@ -532,11 +532,31 @@ in the classic app. On dev: `/` new app, `/classic` classic. **No `./deploy.sh p
     the server (`available_critters[].effective` / `upgrade_level`). Missing: the live
     spy report popup (needs the WebSocket, which the 3D app does not open).
     E2E: `world.spec.js` "world army" (mocked military data).
-  - *Workshop* (2026-11-29, `ui/overlays/workshop_panel.js`): Towers / Critters tabs,
-    item cards, stat rows with current → next value and the price. All values from the
+  - *Workshop* (2026-11-29, reworked 2026-12-01, `ui/overlays/workshop_panel.js`): no tabs —
+    two columns (Towers | Critters) with one era separator per row across both
+    (`lib/workshop_model.js` `groupByEra`); a tile opens the detail view (stat rows with
+    current → next value and the price) with a back arrow to the tile selection. All values from the
     new `GET /api/empire/workshop` (`engine/workshop.py`, same formulas as the battle);
     the classic `views/workshop.js` uses the same endpoint (its client-side
     `_calcPrice` / `_currentValue` are gone). `classic_panels.js` removed.
+  - *Empire panel* (2026-12-01, `ui/overlays/empire_panel.js`): opens from the era crest
+    or the empire name in the ribbon (both are buttons; `aria-pressed` follows). Tabs
+    **Era** (base image, season, era effects from `/api/era-map`, active end rally),
+    **Ruler** (`ruler_panel.js`: XP, combat stats, skills with +/lock, aura choice,
+    change ruler, ruler codex; dialogs `ruler-picker`, `aura-choice`, `ruler-codex`),
+    **Citizens** (assignment slider, grow button) and **Trophies** (`trophies_tab.js`:
+    grid + detail view). Feature parity with the classic status / ruler / trophies
+    views. Shared with the classic app: `lib/citizen_slider.js`, `lib/ruler_model.js`,
+    `format.trophyProgressPct`. The ruler rules moved to the server
+    (`engine/ruler_skills.py`; `summary.ruler.skill_up`, `free_points`, `xp_target`,
+    `level_progress`, `can_change`); the classic ruler view lost its own copy and the
+    dead `renderRulerPanel` / `rulerSkillUpState` were removed from `status.js`.
+    E2E: `world.spec.js` "world empire" (mocked summary / items / trophies).
+  - *Dock panel size:* every dock panel has the same fixed size (`.overlay--dock`: 680 px wide,
+    the full slot between ribbon and dock high; phone: the sheet height), so opening one never
+    resizes the container. Workshop rows live in `state.workshop` (prefetched at boot,
+    `setWorkshop` emits only on change): the panel draws at once, the open-time refresh redraws
+    only when something changed — no loading state, no flicker.
   - *Shared base* of the four dock panels: `ui/overlays/dock_panel.js`
     (`registerDockPanel` → one width `.overlay--dock`, 680 px on desktop; `apiCall`,
     `onStateEvents`, `lockedHtml`, `msgHtml`, `LOADING_HTML`).

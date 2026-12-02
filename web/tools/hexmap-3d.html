@@ -133,7 +133,7 @@ function resize() {
 new ResizeObserver(resize).observe(stage);
 
 // Hex tiles (radius 1 disk around the center)
-new GLTFLoader().load('/assets/3d/tiles/hex_tile.glb', (gltf) => {
+new GLTFLoader().load('/assets/3d_high/tiles/hex_tile.glb', (gltf) => {
   gltf.scene.updateMatrixWorld(true);
   const hexes = hexDisk(0, 0, 1);
   gltf.scene.traverse((o) => {

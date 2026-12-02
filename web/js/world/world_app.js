@@ -67,6 +67,7 @@ export async function startWorld({
   const structures = new StructuresLayer(world, state, models, {
     catalog,
     eraColor: _ERA_COLORS[summary.current_era] || _ERA_COLORS.stone,
+    era: _ERA_COLORS[summary.current_era] ? summary.current_era : 'stone',
     ambient: quality.ambient,
   });
 

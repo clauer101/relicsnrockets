@@ -4,8 +4,8 @@
 
 import { rest } from '../rest.js';
 import { pageTitle } from '../lib/page_title.js';
-import { formatEffect } from '../i18n.js';
-import { fmtEffectValue } from '../lib/format.js';
+import { escHtml } from '../lib/html.js';
+import { rulerName, xpProgress, skillView, auraView, codexEntry } from '../lib/ruler_model.js';
 import { showChooseRulerOverlay } from './status.js';
 
 /** @type {HTMLElement} */
@@ -55,23 +55,6 @@ async function _load() {
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
-function _skillUpState(ruler, skill) {
-  const level = ruler.level || 1;
-  const totalPoints = (ruler.q || 0) + (ruler.w || 0) + (ruler.e || 0) + (ruler.r || 0);
-  const hasPoint = totalPoints < level;
-  const current = ruler[skill] || 0;
-  if (skill === 'q' || skill === 'w' || skill === 'e') {
-    if (current >= 5) return { can: false, muted: false, hint: null };
-    if (current + 1 === 5 && hasPoint && level < 9) return { can: false, muted: true, hint: 'Requires ruler level 9' };
-    return { can: hasPoint, muted: false, hint: null };
-  }
-  const unlockLevels = [6, 11, 16];
-  if (current >= unlockLevels.length) return { can: false, muted: false, hint: null };
-  if (!hasPoint) return { can: false, muted: false, hint: null };
-  if (level < unlockLevels[current]) return { can: false, muted: true, hint: `Requires ruler level ${unlockLevels[current]}` };
-  return { can: true, muted: false, hint: null };
-}
-
 // ── Render ────────────────────────────────────────────────────────────
 
 function _renderLoading() {
@@ -79,7 +62,7 @@ function _renderLoading() {
 }
 
 
-function _panelOverlayHtml(rulerDisplayName, ruler, pct, atMax, xpTarget, skillCards, withBgImg, splash, combatStats, canChange, auraHtml) {
+function _panelOverlayHtml(displayName, ruler, xp, skillCards, withBgImg, splash, combatStats, canChange, auraHtml) {
   return `
     <div style="position:relative;overflow:hidden;padding:0;${withBgImg ? 'background:var(--surface);border:1px solid var(--border-color,#333);border-radius:var(--radius,6px);' : ''}" id="ruler-panel-wrap${withBgImg ? '' : '-mobile'}">
       ${withBgImg && splash ? `<img src="${splash}" style="width:100%;display:block;opacity:0.5;object-fit:cover;object-position:top;" alt="">` : ''}
@@ -87,11 +70,11 @@ function _panelOverlayHtml(rulerDisplayName, ruler, pct, atMax, xpTarget, skillC
       <!-- XP + progress bar pinned to top -->
       <div style="position:absolute;top:0;left:0;right:0;z-index:2;padding:10px 14px;background:linear-gradient(to bottom,rgba(14,14,22,0.75) 0%,rgba(14,14,22,0) 100%);">
         <div style="display:flex;justify-content:space-between;font-size:0.82em;color:#ccc;padding-bottom:4px">
-          <span style="font-weight:700;font-size:1.1em">${rulerDisplayName} <span style="font-weight:400;color:#aaa;font-size:0.85em">Lv ${ruler.level}</span></span>
-          <span style="color:#aaa">${atMax ? 'max level' : `${Math.floor(ruler.xp)} / ${Math.ceil(xpTarget)} XP`}</span>
+          <span style="font-weight:700;font-size:1.1em">${escHtml(displayName)} <span style="font-weight:400;color:#aaa;font-size:0.85em">Lv ${ruler.level}</span></span>
+          <span style="color:#aaa">${xp.atMax ? 'max level' : `${xp.xp} / ${xp.target} XP`}</span>
         </div>
         <div class="atk-progress-wrap">
-          <div class="atk-progress-bar" style="width:${pct}%;background:#66bb6a"></div>
+          <div class="atk-progress-bar" style="width:${xp.pct.toFixed(1)}%;background:#66bb6a"></div>
         </div>
         ${combatStats ? `<div style="display:flex;gap:10px;margin-top:6px;font-size:0.78em;color:#ccc;flex-wrap:wrap;">
           <span>❤ ${Math.round(combatStats.health)}</span>
@@ -143,95 +126,54 @@ function _render(summary, rulersCatalog) {
   }
 
   const def = rulersCatalog?.[ruler.type];
-  const rulerDisplayName = def?.name || ruler.name || ruler.type;
   const splash = def?.splash || '';
+  const xp = xpProgress(ruler);
 
-  const xpStart = ruler.level_xp_start || 0;
-  const stepCost = ruler.next_level_xp || 1;
-  const xpTarget = xpStart + stepCost;
-  const xpInLevel = ruler.xp - xpStart;
-  const pct = Math.min(100, (xpInLevel / stepCost) * 100).toFixed(1);
-  const atMax = ruler.level >= 18;
-
-  const SKILLS = [
-    { key: 'q', label: 'Q' },
-    { key: 'w', label: 'W' },
-    { key: 'e', label: 'E' },
-    { key: 'r', label: 'R' },
-  ];
-  const _LUMP_SUM_KEYS = new Set(['gold_lump_sum_on_skill_up', 'culture_lump_sum_on_skill_up']);
-
-  const skillCards = SKILLS.map(({ key, label }) => {
-    const level = ruler[key] || 0;
-    const skillDef = def?.skills?.[key];
-    const name = skillDef?.name || label;
-    const upState = _skillUpState(ruler, key);
-    const upBtn = (upState.can || upState.muted)
-      ? `<button class="ruler-skill-up-btn" data-skill="${key}" style="padding:1px 8px;font-size:0.78em;border-radius:3px;font-weight:700;border:none;line-height:1.4;${upState.can ? 'cursor:pointer;background:#ffa726;color:#111' : 'cursor:default;background:#444;color:#666'}" ${upState.can ? '' : 'disabled'} title="${upState.hint || 'Spend skill point'}">${upState.muted ? '🔒' : '+'}</button>`
+  const skillCards = ['q', 'w', 'e', 'r'].map((key) => {
+    const sk = skillView(ruler, def, key);
+    const upBtn = (sk.can || sk.muted)
+      ? `<button class="ruler-skill-up-btn" data-skill="${key}" style="padding:1px 8px;font-size:0.78em;border-radius:3px;font-weight:700;border:none;line-height:1.4;${sk.can ? 'cursor:pointer;background:#ffa726;color:#111' : 'cursor:default;background:#444;color:#666'}" ${sk.can ? '' : 'disabled'} title="${escHtml(sk.hint || 'Spend skill point')}">${sk.muted ? '🔒' : '+'}</button>`
       : '';
-    const currentEffects = level > 0 ? (skillDef?.levels?.[level - 1] || {}) : {};
-    const nextLevelEffects = skillDef?.levels?.[level] || null;
-    const effectLines = Object.entries(skillDef?.levels?.[0] || {}).map(([k]) => {
-      try {
-        const isLumpSum = _LUMP_SUM_KEYS.has(k);
-        const curVal = level > 0 ? currentEffects[k] : null;
-        const nxtVal = nextLevelEffects?.[k];
-        const desc = formatEffect(k, curVal ?? (nxtVal ?? 0)).replace(/ \(.*\)$/, '');
-        const curStr = isLumpSum && level > 0
-          ? `<span style="color:#81c784">${fmtEffectValue(k, curVal)} ✓</span>`
-          : curVal != null
-            ? `<span style="color:#81c784">${fmtEffectValue(k, curVal)}</span>`
-            : `<span style="color:#555">not learned</span>`;
-        const nxtStr = nxtVal != null && nextLevelEffects
-          ? `<span style="color:#555;font-size:0.82em"> (next: ${fmtEffectValue(k, nxtVal)})</span>`
-          : '';
-        return `<div style="font-size:0.82em;color:#ccc;margin-top:2px">${desc}: ${curStr}${nxtStr}</div>`;
-      } catch (_) { return ''; }
+    const effectLines = sk.lines.map((l) => {
+      const cur = l.current == null
+        ? '<span style="color:#555">not learned</span>'
+        : `<span style="color:#81c784">${l.current}${l.lump ? ' ✓' : ''}</span>`;
+      const nxt = l.next != null ? `<span style="color:#555;font-size:0.82em"> (next: ${l.next})</span>` : '';
+      return `<div style="font-size:0.82em;color:#ccc;margin-top:2px">${escHtml(l.label)}: ${cur}${nxt}</div>`;
     }).join('');
-    const maxLvl = key === 'r' ? 3 : 5;
-    const dots = Array.from({length: maxLvl}, (_, i) =>
-      `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid #66bb6a;background:${i < level ? '#66bb6a' : 'transparent'}"></span>`
+    const dots = Array.from({ length: sk.maxLevel }, (_, i) =>
+      `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid #66bb6a;background:${i < sk.level ? '#66bb6a' : 'transparent'}"></span>`
     ).join('');
     return `<div style="padding:2px 14px;background:rgba(0,0,0,0.35);">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
         <div style="min-width:0;">
-          <div style="font-weight:600;font-size:0.82em;color:#ddd;line-height:1.2;">${name}</div>
+          <div style="font-weight:600;font-size:0.82em;color:#ddd;line-height:1.2;">${escHtml(sk.name)}</div>
           ${effectLines}
           <div style="display:flex;gap:3px;margin-top:2px;">${dots}</div>
         </div>
         <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-          ${upState.muted && upState.hint ? `<span style="font-size:0.7em;color:#555">${upState.hint}</span>` : ''}
+          ${sk.muted && sk.hint ? `<span style="font-size:0.7em;color:#555">${escHtml(sk.hint)}</span>` : ''}
           ${upBtn}
         </div>
       </div>
     </div>`;
   }).join('');
 
-  const combatStats = ruler.combat_stats || null;
-  const canChange = (ruler.r || 0) === 0;
-
-  // Build aura selection section
-  const auraEffects = ruler.aura_effects || {};
-  const auraKeys = Object.keys(auraEffects);
-  const currentAura = ruler.aura_choice || '';
-  const auraHtml = auraKeys.length > 1 ? (() => {
-    const activeLabel = currentAura
-      ? formatEffect(currentAura, auraEffects[currentAura]).replace(/ \(.*\)$/, '')
-      : null;
-    return `<div style="padding:2px 14px 4px;">
+  const aura = auraView(ruler);
+  const auraHtml = aura ? `<div style="padding:2px 14px 4px;">
       <button id="select-aura-link" style="
-        width:100%;padding:6px 12px;border-radius:4px;border:1px solid ${currentAura ? '#66bb6a' : '#555'};
-        background:${currentAura ? 'rgba(102,187,106,0.1)' : 'rgba(255,255,255,0.05)'};
-        color:${currentAura ? '#81c784' : '#aaa'};cursor:pointer;text-align:left;
+        width:100%;padding:6px 12px;border-radius:4px;border:1px solid ${aura.active ? '#66bb6a' : '#555'};
+        background:${aura.active ? 'rgba(102,187,106,0.1)' : 'rgba(255,255,255,0.05)'};
+        color:${aura.active ? '#81c784' : '#aaa'};cursor:pointer;text-align:left;
         display:flex;justify-content:space-between;align-items:center;font-size:0.82em;
       ">
-        <span>✨ Aura${activeLabel ? `: ${activeLabel}` : ''}</span>
+        <span>✨ Aura${aura.active ? `: ${escHtml(aura.active.label)}` : ''}</span>
         <span style="font-size:0.8em;color:#666;">select ›</span>
       </button>
-    </div>`;
-  })() : '';
+    </div>` : '';
 
-  const sharedOverlay = (withBg) => _panelOverlayHtml(rulerDisplayName, ruler, pct, atMax, xpTarget, skillCards, withBg, splash, combatStats, canChange, auraHtml);
+  const displayName = rulerName(ruler, rulersCatalog);
+  const sharedOverlay = (withBg) => _panelOverlayHtml(displayName, ruler, xp, skillCards, withBg, splash, ruler.combat_stats || null, ruler.can_change, auraHtml);
 
   container.innerHTML = `
     <!-- Desktop: image inside panel, max 500px -->
@@ -292,34 +234,17 @@ function _showRulerCodexOverlay(rulersCatalog) {
   const rulers = Object.entries(rulersCatalog || {});
   if (!rulers.length) return;
 
-  const SKILL_KEYS = ['q', 'w', 'e', 'r'];
-
   /** One skill → a table of effect rows × level columns. */
-  function _skillTableHtml(skill) {
-    const levels = Array.isArray(skill?.levels) ? skill.levels : [];
-    if (!levels.length) return '';
-    // Union of effect keys across all levels, in first-seen order — a level may
-    // introduce a key the earlier ones don't have (e.g. Alric's ultimate).
-    const keys = [];
-    levels.forEach((lvl) => Object.keys(lvl || {}).forEach((k) => {
-      if (!keys.includes(k)) keys.push(k);
-    }));
-    if (!keys.length) return '';
-
-    const head = levels.map((_, i) =>
+  function _skillTableHtml(table) {
+    const head = Array.from({ length: table.levelCount }, (_, i) =>
       `<th style="padding:3px 6px;text-align:right;color:#888;font-weight:600;font-size:0.9em;white-space:nowrap">Lv ${i + 1}</th>`
     ).join('');
-    const rows = keys.map((k) => {
-      const label = formatEffect(k, levels.find((l) => l && l[k] !== undefined)?.[k]).replace(/ \(.*\)$/, '');
-      const cells = levels.map((lvl) => {
-        const v = lvl?.[k];
-        return v === undefined
-          ? '<td style="padding:3px 6px;text-align:right;color:#555">–</td>'
-          : `<td style="padding:3px 6px;text-align:right;color:#a5d6a7;white-space:nowrap">${fmtEffectValue(k, v)}</td>`;
-      }).join('');
-      return `<tr><td style="padding:3px 8px 3px 0;color:#ccc">${label}</td>${cells}</tr>`;
+    const rows = table.rows.map((row) => {
+      const cells = row.cells.map((c) => (c === null
+        ? '<td style="padding:3px 6px;text-align:right;color:#555">–</td>'
+        : `<td style="padding:3px 6px;text-align:right;color:#a5d6a7;white-space:nowrap">${c}</td>`)).join('');
+      return `<tr><td style="padding:3px 8px 3px 0;color:#ccc">${escHtml(row.label)}</td>${cells}</tr>`;
     }).join('');
-
     return `<div style="overflow-x:auto;margin-top:4px">
       <table style="border-collapse:collapse;font-size:0.8em;width:100%">
         <thead><tr><th style="padding:3px 8px 3px 0;text-align:left;color:#888;font-weight:600;font-size:0.9em">Effect</th>${head}</tr></thead>
@@ -328,39 +253,33 @@ function _showRulerCodexOverlay(rulersCatalog) {
     </div>`;
   }
 
-  function _rulerSectionHtml(iid, def) {
-    const skills = SKILL_KEYS.map((sk) => {
-      const s = def.skills?.[sk];
-      if (!s) return '';
-      const table = _skillTableHtml(s);
-      if (!table) return '';
-      return `<div style="margin-top:12px">
+  function _rulerSectionHtml(entry) {
+    const skills = entry.skills.map((sk) => `<div style="margin-top:12px">
         <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap">
-          <span style="font-size:0.7em;color:#666;text-transform:uppercase;letter-spacing:1px;border:1px solid #444;border-radius:3px;padding:1px 5px">${sk}</span>
-          <span style="color:#ffa726;font-weight:700;font-size:0.9em">${s.name || sk.toUpperCase()}</span>
+          <span style="font-size:0.7em;color:#666;text-transform:uppercase;letter-spacing:1px;border:1px solid #444;border-radius:3px;padding:1px 5px">${sk.key}</span>
+          <span style="color:#ffa726;font-weight:700;font-size:0.9em">${escHtml(sk.name)}</span>
         </div>
-        ${s.description ? `<div style="color:#888;font-size:0.8em;line-height:1.4;margin-top:3px">${s.description}</div>` : ''}
-        ${table}
-      </div>`;
-    }).join('');
+        ${sk.description ? `<div style="color:#888;font-size:0.8em;line-height:1.4;margin-top:3px">${escHtml(sk.description)}</div>` : ''}
+        ${_skillTableHtml(sk.table)}
+      </div>`).join('');
 
-    const c = def.critter;
+    const c = entry.combat;
     const combat = c ? `<div style="margin-top:12px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08)">
         <div style="font-size:0.7em;color:#666;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Battle stats — level 1 → max</div>
         <div style="display:grid;grid-template-columns:auto auto;gap:2px 14px;font-size:0.8em;width:fit-content">
-          <span style="color:#aaa">❤ HP</span><span style="color:#ddd">${c.health_min} → ${c.health_max}</span>
-          <span style="color:#aaa">🛡 Armour</span><span style="color:#ddd">${c.armour_min} → ${c.armour_max}</span>
-          <span style="color:#aaa">⚡ Speed</span><span style="color:#ddd">${c.speed_min} → ${c.speed_max}</span>
-          <span style="color:#aaa">⚔ Damage</span><span style="color:#ddd">${c.damage_min} → ${c.damage_max}</span>
+          <span style="color:#aaa">❤ HP</span><span style="color:#ddd">${c.health[0]} → ${c.health[1]}</span>
+          <span style="color:#aaa">🛡 Armour</span><span style="color:#ddd">${c.armour[0]} → ${c.armour[1]}</span>
+          <span style="color:#aaa">⚡ Speed</span><span style="color:#ddd">${c.speed[0]} → ${c.speed[1]}</span>
+          <span style="color:#aaa">⚔ Damage</span><span style="color:#ddd">${c.damage[0]} → ${c.damage[1]}</span>
         </div>
       </div>` : '';
 
     return `<div class="panel" style="padding:14px;margin-bottom:12px">
       <div style="display:flex;gap:12px;align-items:flex-start">
-        ${def.splash ? `<img src="${def.splash}" alt="" style="width:64px;height:64px;object-fit:cover;object-position:top;border-radius:6px;flex:0 0 auto">` : ''}
+        ${entry.splash ? `<img src="${escHtml(entry.splash)}" alt="" style="width:64px;height:64px;object-fit:cover;object-position:top;border-radius:6px;flex:0 0 auto">` : ''}
         <div style="min-width:0">
-          <div style="font-weight:700;font-size:1.05em;color:#fff">${def.name || iid}</div>
-          ${def.description ? `<div style="color:#aaa;font-size:0.82em;line-height:1.45;margin-top:3px">${def.description}</div>` : ''}
+          <div style="font-weight:700;font-size:1.05em;color:#fff">${escHtml(entry.name)}</div>
+          ${entry.description ? `<div style="color:#aaa;font-size:0.82em;line-height:1.45;margin-top:3px">${escHtml(entry.description)}</div>` : ''}
         </div>
       </div>
       ${skills}
@@ -375,7 +294,7 @@ function _showRulerCodexOverlay(rulersCatalog) {
       <button class="prod-overlay-close" title="Close">✕</button>
       <div style="font-weight:bold;font-size:1.05em;margin-bottom:4px">🔍 Ruler Codex</div>
       <div style="color:#888;font-size:0.82em;margin-bottom:14px">Every ruler's skills and what each level grants. Viewing only — nothing here changes your empire.</div>
-      ${rulers.map(([iid, def]) => _rulerSectionHtml(iid, def)).join('')}
+      ${rulers.map(([iid, def]) => _rulerSectionHtml(codexEntry(iid, def))).join('')}
     </div>`;
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay || e.target.classList.contains('prod-overlay-close')) overlay.remove();
@@ -385,25 +304,19 @@ function _showRulerCodexOverlay(rulersCatalog) {
 
 function _showAuraChoiceOverlay(ruler) {
   document.querySelector('.aura-choice-overlay')?.remove();
-  const auraEffects = ruler?.aura_effects || {};
   const currentAura = ruler?.aura_choice || '';
   const overlay = document.createElement('div');
   overlay.className = 'aura-choice-overlay tt-overlay visible';
 
-  const rows = Object.entries(auraEffects).map(([k, v]) => {
-    const label = formatEffect(k, v).replace(/ \(.*\)$/, '');
-    const val = fmtEffectValue(k, v);
-    const active = k === currentAura;
-    return `<button class="aura-choice-opt" data-aura="${k}" style="
-      width:100%;padding:10px 14px;border-radius:4px;border:1px solid ${active ? '#66bb6a' : '#444'};
-      background:${active ? 'rgba(102,187,106,0.12)' : 'rgba(255,255,255,0.03)'};
-      color:${active ? '#81c784' : '#ccc'};cursor:pointer;text-align:left;display:flex;
+  const rows = (auraView(ruler)?.options ?? []).map((o) => `<button class="aura-choice-opt" data-aura="${o.key}" style="
+      width:100%;padding:10px 14px;border-radius:4px;border:1px solid ${o.active ? '#66bb6a' : '#444'};
+      background:${o.active ? 'rgba(102,187,106,0.12)' : 'rgba(255,255,255,0.03)'};
+      color:${o.active ? '#81c784' : '#ccc'};cursor:pointer;text-align:left;display:flex;
       justify-content:space-between;align-items:center;gap:12px;
     ">
-      <span style="font-size:0.9em;font-weight:${active ? '700' : '400'}">${label}</span>
-      <span style="font-size:0.85em;color:${active ? '#a5d6a7' : '#888'};flex-shrink:0">${active ? '✓ ' : ''}${val}</span>
-    </button>`;
-  }).join('');
+      <span style="font-size:0.9em;font-weight:${o.active ? '700' : '400'}">${escHtml(o.label)}</span>
+      <span style="font-size:0.85em;color:${o.active ? '#a5d6a7' : '#888'};flex-shrink:0">${o.active ? '✓ ' : ''}${o.value}</span>
+    </button>`).join('');
 
   overlay.innerHTML = `
     <div class="tt-panel" style="max-width:360px">

@@ -8,7 +8,9 @@
 import { eventBus } from '../events.js';
 import { pageTitle } from '../lib/page_title.js';
 import { formatEffect, fmtNumber } from '../i18n.js';
-import { fmtEffectRow, fmtEffectValue, fmtEffectLabel, fmtEffectsInline, fmtTrophyCondition, fmtTrophyProgress, showIconLegend, EMPIRE_ROW_ACTION_BTN_STYLE } from '../lib/format.js';
+import { fmtEffectRow, fmtEffectValue, fmtEffectLabel, fmtEffectsInline, fmtTrophyCondition, fmtTrophyProgress, trophyProgressPct, showIconLegend, EMPIRE_ROW_ACTION_BTN_STYLE } from '../lib/format.js';
+import { citizenSliderHtml, initCitizenSlider } from '../lib/citizen_slider.js';
+import { rulerName, xpProgress, skillView } from '../lib/ruler_model.js';
 import { escHtml } from '../lib/html.js';
 import { rest } from '../rest.js';
 import { calcBuildSpeed, calcResearchSpeed } from '../lib/speed.js';
@@ -196,7 +198,7 @@ function render(data) {
         <div class="panel-row"><span class="label">❤️ Life</span><span class="value">${Math.floor(r.life ?? data.life ?? 0)} / ${Math.floor(data.max_life ?? 0)} <span style="color:#888;font-size:0.85em">(+${fmtPerH(calcIncome('life', data.effects, data.citizens, data.citizen_effect, 0))})</span></span></div>
         <div style="border-top:1px solid var(--border-color);margin:8px 0 4px"></div>
         <div class="panel-header" style="margin-bottom:4px">Citizens</div>
-        ${renderCitizens(data.citizens)}
+        ${citizenSliderHtml(data.citizens)}
         <div class="panel-row" style="border-top: 1px solid var(--border-color); margin-top: 4px; padding-top: 4px;">
           <span class="label">Next citizen</span>
           <span class="value">${fmt(price)} Culture</span>
@@ -316,10 +318,17 @@ function render(data) {
   // Bind siege build-time warning click
   el.querySelector('[data-siege-build-warning]')?.addEventListener('click', () => _showSiegeBuildOverlay(data));
 
-  // Replace old citizen-btn handler with slider init
-  _initCitizenSlider(el, data);
-
-  // citizenPrice entfernt, Preis kommt vom Backend
+  initCitizenSlider(el, {
+    onChange: async (dist) => {
+      try {
+        const resp = await rest.changeCitizen(dist);
+        if (resp.success) refresh();
+        else if (resp.error) console.error('[citizen-slider]', resp.error);
+      } catch (e) {
+        console.error('[citizen-slider]', e);
+      }
+    },
+  });
 
   // Ruler tile (has ruler) — click to open detail view
   el.querySelector('.ruler-panel-clickable')?.addEventListener('click', (e) => {
@@ -850,31 +859,6 @@ function _showSiegeBuildOverlay(data) {
 
 // Returns { can: bool, muted: bool, hint: string|null }
 // can=true: button active; muted=true: point available but level requirement not met
-export function rulerSkillUpState(ruler, skill) {
-  const level = ruler.level || 1;
-  const totalPoints = (ruler.q || 0) + (ruler.w || 0) + (ruler.e || 0) + (ruler.r || 0);
-  const hasPoint = totalPoints < level;
-  const current = ruler[skill] || 0;
-  if (skill === 'q' || skill === 'w' || skill === 'e') {
-    if (current >= 5) return { can: false, muted: false, hint: null };
-    if (current + 1 === 5) {
-      if (!hasPoint) return { can: false, muted: false, hint: null };
-      if (level < 9) return { can: false, muted: true, hint: 'Requires ruler level 9' };
-    }
-    return { can: hasPoint, muted: false, hint: null };
-  }
-  // r: unlock thresholds at ruler levels 6, 11, 16
-  const unlockLevels = [6, 11, 16];
-  if (current >= unlockLevels.length) return { can: false, muted: false, hint: null };
-  if (!hasPoint) return { can: false, muted: false, hint: null };
-  if (level < unlockLevels[current]) return { can: false, muted: true, hint: `Requires ruler level ${unlockLevels[current]}` };
-  return { can: true, muted: false, hint: null };
-}
-
-function _rulerCanSkillUp(ruler, skill) {
-  return rulerSkillUpState(ruler, skill).can;
-}
-
 function renderRulerTile(ruler, rulersCatalog, empireEffects) {
   const rulerUnlocked = (empireEffects?.ruler_unlock ?? 0) > 0;
   if (!rulerUnlocked && (!ruler || !ruler.type)) return '';
@@ -891,36 +875,17 @@ function renderRulerTile(ruler, rulersCatalog, empireEffects) {
   }
   try {
     const def = rulersCatalog?.[ruler.type];
-    const rulerDisplayName = def?.name || ruler.name || ruler.type;
-    const totalPoints = (ruler.q || 0) + (ruler.w || 0) + (ruler.e || 0) + (ruler.r || 0);
-    const hasUnspentPoints = totalPoints < (ruler.level || 1);
-    const levelUpBadge = hasUnspentPoints
+    const levelUpBadge = ruler.free_points > 0
       ? `<span class="badge" style="background:rgba(255,167,38,0.18);color:#ffa726;border:1px solid rgba(255,167,38,0.45);border-radius:10px;font-size:0.72em;padding:1px 7px;margin-left:6px;font-weight:700;">level up</span>`
       : '';
-
-    const xpStart = ruler.level_xp_start || 0;
-    const stepCost = ruler.next_level_xp || 1;
-    const xpTarget = xpStart + stepCost;
-    const xpInLevel = ruler.xp - xpStart;
-    const pct = Math.min(100, (xpInLevel / stepCost) * 100).toFixed(1);
-    const atMax = ruler.level >= 18;
-
-    const skills = [
-      { key: 'q', label: 'Q' },
-      { key: 'w', label: 'W' },
-      { key: 'e', label: 'E' },
-      { key: 'r', label: 'R' },
-    ];
-    const skillRows = skills.map(({ key, label }) => {
-      const level = ruler[key] || 0;
-      const skillDef = def?.skills?.[key];
-      const name = skillDef?.name || label;
-      const maxLvl = key === 'r' ? 3 : 5;
-      const dots = Array.from({length: maxLvl}, (_, i) =>
-        `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid #66bb6a;background:${i < level ? '#66bb6a' : 'transparent'}"></span>`
+    const xp = xpProgress(ruler);
+    const skillRows = ['q', 'w', 'e', 'r'].map((key) => {
+      const sk = skillView(ruler, def, key);
+      const dots = Array.from({ length: sk.maxLevel }, (_, i) =>
+        `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid #66bb6a;background:${i < sk.level ? '#66bb6a' : 'transparent'}"></span>`
       ).join('');
       return `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;">
-        <span style="font-size:0.85em;color:#ccc;">${name}</span>
+        <span style="font-size:0.85em;color:#ccc;">${escHtml(sk.name)}</span>
         <div style="display:flex;gap:3px;">${dots}</div>
       </div>`;
     }).join('');
@@ -929,281 +894,21 @@ function renderRulerTile(ruler, rulersCatalog, empireEffects) {
       <div class="panel ruler-panel-clickable" style="cursor:pointer;">
         <div class="panel-header">👑 Ruler</div>
         <div class="panel-row">
-          <span class="label" style="font-weight:700;font-size:1.05em">${rulerDisplayName}${levelUpBadge}</span>
+          <span class="label" style="font-weight:700;font-size:1.05em">${escHtml(rulerName(ruler, rulersCatalog))}${levelUpBadge}</span>
           <span class="value" style="color:#aaa">Lv ${ruler.level}</span>
         </div>
         <div style="display:flex;justify-content:space-between;font-size:0.82em;color:#888;padding:2px 0 3px">
-          <span>${Math.floor(ruler.xp)} XP</span>
-          <span>${atMax ? 'max level' : `${Math.ceil(xpTarget)} XP`}</span>
+          <span>${xp.xp} XP</span>
+          <span>${xp.atMax ? 'max level' : `${xp.target} XP`}</span>
         </div>
         <div class="atk-progress-wrap">
-          <div class="atk-progress-bar" style="width:${pct}%;background:#66bb6a"></div>
+          <div class="atk-progress-bar" style="width:${xp.pct.toFixed(1)}%;background:#66bb6a"></div>
         </div>
         <div style="margin-top:6px;">${skillRows}</div>
       </div>`;
   } catch (err) {
-    return `<div class="panel"><div class="panel-header">👑 Ruler</div><div style="color:#e57373;font-size:0.85em">Render error: ${err.message}</div></div>`;
+    return `<div class="panel"><div class="panel-header">👑 Ruler</div><div style="color:#e57373;font-size:0.85em">Render error: ${escHtml(err.message)}</div></div>`;
   }
-}
-
-export function renderRulerPanel(ruler, rulersCatalog, rulerEffects, empireEffects) {
-  const rulerUnlocked = (empireEffects?.ruler_unlock ?? 0) > 0;
-  if (!rulerUnlocked && (!ruler || !ruler.type)) return '';
-  if (!ruler || !ruler.type) {
-    return `
-    <div class="panel">
-      <div class="panel-header">👑 Ruler</div>
-      <div style="color:#aaa;font-size:0.9em;line-height:1.6;padding:6px 0">
-        <p style="margin:0 0 8px">Your empire has unlocked the ruler system.</p>
-        <p style="margin:0 0 8px">Rulers are powerful heroes that can lead your armies into battle, granting unique combat bonuses scaled with their level.</p>
-        <p style="margin:0 0 12px;color:#666;font-size:0.88em">Select a ruler to get started.</p>
-        <button id="choose-ruler-btn" style="background:#ffa726;color:#111;border:none;border-radius:4px;padding:6px 18px;font-weight:700;cursor:pointer;font-size:0.95em">Choose Ruler</button>
-      </div>
-    </div>`;
-  }
-  try {
-  const def = rulersCatalog?.[ruler.type];
-  const rulerDisplayName = def?.name || ruler.name || ruler.type;
-  const skills = [
-    { key: 'q', label: 'Q' },
-    { key: 'w', label: 'W' },
-    { key: 'e', label: 'E' },
-    { key: 'r', label: 'R' },
-  ];
-  const skillCards = skills
-    .map(({ key, label }) => {
-      const level = ruler[key] || 0;
-      const skillDef = def?.skills?.[key];
-      const name = skillDef?.name || label;
-      const upState = rulerSkillUpState(ruler, key);
-      const upBtn = (upState.can || upState.muted)
-        ? `<button class="ruler-skill-up-btn" data-skill="${key}" style="padding:2px 10px;font-size:0.82em;border-radius:3px;font-weight:700;border:none;${upState.can ? 'cursor:pointer;background:#ffa726;color:#111' : 'cursor:default;background:#444;color:#666'}" ${upState.can ? '' : 'disabled'} title="${upState.hint || 'Spend skill point'}">${upState.muted ? '🔒' : '+'}</button>`
-        : '';
-      const currentEffects = level > 0 ? (skillDef?.levels?.[level - 1] || {}) : {};
-      const nextLevelEffects = skillDef?.levels?.[level] || null;
-
-      const _LUMP_SUM_KEYS = new Set(['gold_lump_sum_on_skill_up', 'culture_lump_sum_on_skill_up']);
-      const effectLines = Object.entries(skillDef?.levels?.[0] || {}).map(([k]) => {
-        try {
-          const isLumpSum = _LUMP_SUM_KEYS.has(k);
-          // Lump-sums: read current value from YAML level def (not empire.effects — they're one-shot)
-          const curVal = level > 0
-            ? (isLumpSum ? currentEffects[k] : currentEffects[k])
-            : null;
-          const nxtVal = nextLevelEffects?.[k];
-          const desc = formatEffect(k, curVal ?? (nxtVal ?? 0)).replace(/ \(.*\)$/, '');
-          const curStr = isLumpSum && level > 0
-            ? `<span style="color:#81c784">${fmtEffectValue(k, curVal)} ✓</span>`
-            : curVal != null
-              ? `<span style="color:#81c784">${fmtEffectValue(k, curVal)}</span>`
-              : `<span style="color:#555">not learned</span>`;
-          const nxtStr = nxtVal != null && nextLevelEffects
-            ? `<span style="color:#555;font-size:0.82em"> (next: ${fmtEffectValue(k, nxtVal)})</span>`
-            : '';
-          return `<div style="font-size:0.82em;color:#ccc;margin-top:2px">${desc}: ${curStr}${nxtStr}</div>`;
-        } catch (_) { return ''; }
-      }).join('');
-
-      const maxLvl = key === 'r' ? 3 : 5;
-      const dots = Array.from({length: maxLvl}, (_, i) =>
-        `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid #66bb6a;background:${i < level ? '#66bb6a' : 'transparent'}"></span>`
-      ).join('');
-
-      return `<div style="background:var(--panel-bg,#1e1e1e);border:1px solid var(--border-color,#333);border-radius:6px;padding:8px 10px;margin-top:6px">
-        <div style="font-weight:600;font-size:0.9em;color:#ddd;margin-bottom:2px">${name}</div>
-        ${effectLines}
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-          <div style="display:flex;gap:4px">${dots}</div>
-          <div style="display:flex;align-items:center;gap:6px">
-            ${upState.muted && upState.hint ? `<span style="font-size:0.75em;color:#555">${upState.hint}</span>` : ''}
-            ${upBtn}
-          </div>
-        </div>
-      </div>`;
-    })
-    .join('');
-
-  return `
-    <div class="panel">
-      <div class="panel-header">👑 Ruler</div>
-      ${(() => {
-        const xpStart = ruler.level_xp_start || 0;
-        const stepCost = ruler.next_level_xp || 1;
-        const xpTarget = xpStart + stepCost;
-        const xpInLevel = ruler.xp - xpStart;
-        const pct = Math.min(100, (xpInLevel / stepCost) * 100).toFixed(1);
-        const atMax = ruler.level >= 18;
-        return `<div class="panel-row">
-          <span class="label" style="font-weight:700;font-size:1.05em">${rulerDisplayName}</span>
-          <span class="value" style="color:#aaa">Lv ${ruler.level}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;font-size:0.82em;color:#888;padding:2px 0 3px">
-          <span>${Math.floor(ruler.xp)} XP</span>
-          <span>${atMax ? 'max level' : `${Math.ceil(xpTarget)} XP`}</span>
-        </div>
-        <div class="atk-progress-wrap">
-          <div class="atk-progress-bar" style="width:${pct}%;background:#66bb6a"></div>
-        </div>`;
-      })()}
-      ${skillCards || '<div style="color:#666;font-size:0.85em;padding:2px 0">No skills assigned</div>'}
-    </div>`;
-  } catch (err) {
-    console.error('renderRulerPanel error:', err);
-    return `<div class="panel"><div class="panel-header">Ruler</div><div style="color:#e57373;font-size:0.85em">Render error: ${err.message}</div></div>`;
-  }
-}
-
-function renderCitizens(citizens) {
-  if (!citizens) return '<div class="panel-row"><span class="value">—</span></div>';
-  const m = citizens.merchant || 0;
-  const s = citizens.scientist || 0;
-  const a = citizens.artist || 0;
-  const total = m + s + a;
-  if (total === 0)
-    return '<div class="panel-row"><span class="value" style="color:#666;">No citizens yet</span></div>';
-  const p1 = total > 0 ? ((m / total) * 100).toFixed(2) : 33.33;
-  const p2 = total > 0 ? (((m + s) / total) * 100).toFixed(2) : 66.66;
-  const hint =
-    total >= 1 && total <= 5
-      ? `<div class="csl-hint">Drag the handles to assign citizens to tasks</div>`
-      : '';
-  return `${hint}
-    <div class="csl-wrap" data-merchant="${m}" data-scientist="${s}" data-artist="${a}" data-total="${total}">
-      <div class="csl-track">
-        <div class="csl-seg csl-merchant" style="left:0;width:${p1}%"></div>
-        <div class="csl-seg csl-scientist" style="left:${p1}%;width:${(p2 - p1).toFixed(2)}%"></div>
-        <div class="csl-seg csl-artist" style="left:${p2}%;width:${(100 - p2).toFixed(2)}%"></div>
-        <div class="csl-handle" id="csl-h1" style="left:${p1}%;background:#ffa726">🔭</div>
-        <div class="csl-handle" id="csl-h2" style="left:${p2}%;background:#81c784">🎨</div>
-      </div>
-      <div class="csl-labels">
-        <div class="csl-lbl"><span>🫂 Merchant</span><strong id="csl-lbl-m">${m}</strong></div>
-        <div class="csl-lbl"><span>🔭 Scientist</span><strong id="csl-lbl-s">${s}</strong></div>
-        <div class="csl-lbl"><span>🎨 Artist</span><strong id="csl-lbl-a">${a}</strong></div>
-      </div>
-    </div>
-  `;
-}
-
-function _initCitizenSlider(el, data) {
-  const wrap = el.querySelector('.csl-wrap');
-  if (!wrap) return;
-
-  const total = parseInt(wrap.dataset.total, 10);
-  if (total < 1) return;
-
-  const track = wrap.querySelector('.csl-track');
-  const h1 = wrap.querySelector('#csl-h1');
-  const h2 = wrap.querySelector('#csl-h2');
-  const segM = wrap.querySelector('.csl-merchant');
-  const segS = wrap.querySelector('.csl-scientist');
-  const segA = wrap.querySelector('.csl-artist');
-  const lblM = wrap.querySelector('#csl-lbl-m');
-  const lblS = wrap.querySelector('#csl-lbl-s');
-  const lblA = wrap.querySelector('#csl-lbl-a');
-
-  // Current state (integer steps out of total)
-  let steps1 = parseInt(wrap.dataset.merchant, 10); // left handle = merchant count
-  let steps2 = steps1 + parseInt(wrap.dataset.scientist, 10); // right handle = merchant+scientist
-
-  function pct(steps) {
-    return ((steps / total) * 100).toFixed(2) + '%';
-  }
-
-  function updateDOM() {
-    const p1 = (steps1 / total) * 100;
-    const p2 = (steps2 / total) * 100;
-    h1.style.left = p1.toFixed(2) + '%';
-    h2.style.left = p2.toFixed(2) + '%';
-    segM.style.width = p1.toFixed(2) + '%';
-    segS.style.left = p1.toFixed(2) + '%';
-    segS.style.width = (p2 - p1).toFixed(2) + '%';
-    segA.style.left = p2.toFixed(2) + '%';
-    segA.style.width = (100 - p2).toFixed(2) + '%';
-    lblM.textContent = steps1;
-    lblS.textContent = steps2 - steps1;
-    lblA.textContent = total - steps2;
-    // When handles overlap, raise the contextually correct one:
-    // at far left (all artists) h2 should be on top so user can drag right
-    // at far right (all merchants) h1 should be on top so user can drag left
-    // in the middle with overlap, h1 on top (left drag is more natural)
-    if (steps1 === steps2) {
-      h1.style.zIndex = steps1 >= total ? '3' : '3';
-      h2.style.zIndex = steps2 <= 0 ? '4' : '2';
-    } else {
-      h1.style.zIndex = '2';
-      h2.style.zIndex = '2';
-    }
-  }
-
-  let _sendTimer = null;
-  function scheduleApiCall() {
-    clearTimeout(_sendTimer);
-    _sendTimer = setTimeout(async () => {
-      const dist = { merchant: steps1, scientist: steps2 - steps1, artist: total - steps2 };
-      try {
-        const resp = await rest.changeCitizen(dist);
-        if (resp.success) refresh();
-        else if (resp.error) console.error('[citizen-slider]', resp.error);
-      } catch (e) {
-        console.error('[citizen-slider]', e);
-      }
-    }, 300);
-  }
-
-  function dragHandle(handle, isH1, e) {
-    e.preventDefault();
-    const rect = track.getBoundingClientRect();
-    const startX = e.touches ? e.touches[0].clientX : e.clientX;
-
-    // When both handles are at the same position we can't know ahead of time
-    // which one to move. Defer the decision to the first pixel of movement:
-    //   drag left  → move h1 (shrink merchants / grow artists)
-    //   drag right → move h2 (shrink artists  / grow merchants)
-    const overlapping = steps1 === steps2;
-    let resolved = overlapping ? null : isH1; // null = not yet decided
-
-    function onMove(ev) {
-      const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
-
-      // Resolve direction on first move while handles overlap
-      if (resolved === null) {
-        const dx = clientX - startX;
-        if (dx === 0) return; // no movement yet
-        resolved = dx < 0; // true = isH1, false = isH2
-      }
-
-      const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const raw = Math.round(frac * total);
-      if (resolved) {
-        steps1 = Math.max(0, Math.min(steps2, raw));
-      } else {
-        steps2 = Math.max(steps1, Math.min(total, raw));
-      }
-      updateDOM();
-      scheduleApiCall();
-    }
-
-    function onUp() {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-      document.removeEventListener('touchmove', onMove);
-      document.removeEventListener('touchend', onUp);
-    }
-
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
-    document.addEventListener('touchmove', onMove, { passive: false });
-    document.addEventListener('touchend', onUp);
-  }
-
-  h1.addEventListener('mousedown', (e) => dragHandle(h1, true, e));
-  h1.addEventListener('touchstart', (e) => dragHandle(h1, true, e), { passive: false });
-  h2.addEventListener('mousedown', (e) => dragHandle(h2, false, e));
-  h2.addEventListener('touchstart', (e) => dragHandle(h2, false, e), { passive: false });
-
-  // Set initial z-indices in case handles already overlap on first render
-  updateDOM();
 }
 
 function renderProduction(label, items) {
@@ -1774,7 +1479,7 @@ function _showTrophyOverlay(iid) {
       ? '✅'
       : fmtTrophyProgress(trophy.progress_current, trophy.progress_target);
     const progressBar = (!trophy.earned && trophy.progress_target)
-      ? `<div class="trophy-progress-bar"><div class="trophy-progress-bar-fill" style="width:${Math.min(100, 100 * (trophy.progress_current ?? 0) / trophy.progress_target)}%"></div></div>`
+      ? `<div class="trophy-progress-bar"><div class="trophy-progress-bar-fill" style="width:${trophyProgressPct(trophy)}%"></div></div>`
       : '';
     const counter = `<div style="font-size:0.75em;color:#555;text-align:center;margin-bottom:6px">${idx + 1} / ${trophies.length}</div>`;
     overlay.innerHTML = `

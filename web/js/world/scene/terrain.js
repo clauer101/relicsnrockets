@@ -15,7 +15,7 @@ import { hexToPixel, hexCorners, parseKey } from '../../lib/hex.js';
 import { capTextureSize, DEFAULT_MAX_TEXTURE_SIZE } from './model_loader.js';
 import { TILE_TOP } from './model_rules.js';
 
-const TILE_URL = '/assets/3d/tiles/hex_tile.glb';
+const TILE_URL = '/assets/3d_high/tiles/hex_tile.glb';
 const VEIL_COLOR = 0xe4e7eb;
 const VEIL_OPACITY = 0.3;
 const VEIL_LIFT = 0.006;
