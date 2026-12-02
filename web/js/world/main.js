@@ -21,6 +21,7 @@ import { registerTechtreePanel } from './ui/overlays/techtree.js';
 import { registerSettingsPanel } from './ui/overlays/settings.js';
 import { registerWorkshopPanel } from './ui/overlays/workshop_panel.js';
 import { registerArmyPanel } from './ui/overlays/army_panel.js';
+import { registerEmpirePanel } from './ui/overlays/empire_panel.js';
 
 const SUMMARY_REFRESH_MS = 10000; // also how fast a starting attack is noticed
 
@@ -81,7 +82,9 @@ async function boot() {
   registerQueuePanels(overlays);
   registerTechtreePanel(overlays, { classicUrl });
   registerWorkshopPanel(overlays);
+  rest.getWorkshop().catch(() => {}); // prefetch: the panel opens with its data already in place
   registerArmyPanel(overlays);
+  registerEmpirePanel(overlays);
   registerSettingsPanel(overlays, {
     classicUrl: classicUrl(),
     onLogout: () => {

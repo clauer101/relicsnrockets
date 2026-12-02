@@ -3,7 +3,7 @@
  *
  * Models are used exactly as delivered (no file pipeline), so every model is
  * normalized at load time from its bounding box. Per-model fine tuning lives in
- * web/assets/3d/models.json (keyed by model path).
+ * web/assets/3d_meta/models.json (keyed by model path).
  *
  * No three.js import: shared by the 3D world, the model gallery tool and the
  * Node unit tests.
@@ -11,6 +11,9 @@
 
 /** Top surface of tiles/hex_tile.glb in world units (tile radius = 1). */
 export const TILE_TOP = 0.3;
+
+/** Circumradius of tiles/hex_tile.glb (x extent, flat-top hex). */
+export const TILE_RADIUS = 0.987;
 
 /** Towers are scaled so their footprint fits inside the hex inner radius. */
 export const TOWER_FOOTPRINT = 0.85;
@@ -25,12 +28,14 @@ export const VEHICLE_LENGTH = 1.6;
 const VEHICLE_RATIO = 1.3;
 
 const FIRE_CLIP = /(shoot|throw|recoil|pour|rise|elevate|spin\d*|rack\d*|bolt_fly|string_release|windlass)(\.\d+)?$/;
+/** Pose clips for the rig (e.g. the catapult's counterweight hanging): never played, the model stays at rest. */
+const REST_CLIP = /_weight_hang$/;
 const AIM_CLIP = /_turret_rotate$/;
 
 /**
  * Compute the placement transform for a model.
  *
- * @param {'structure'|'critter'} kind
+ * @param {'structure'|'critter'|'base'} kind
  * @param {{min:number[], max:number[]}} box  Model-space bounding box [x, y, z].
  * @param {object} [override]  Entry from models.json.
  * @returns {{scale:number, offset:number[], yaw:number, hover:number}}
@@ -43,6 +48,13 @@ export function normalizeTransform(kind, box, override = {}) {
   let scale;
   let cx = 0;
   let cz = 0;
+
+  if (kind === 'base') {
+    // Castle bases are authored as a large hex (≈3 tile radii); scaled so the
+    // footprint fills exactly one tile, y = 0 on the tile surface.
+    const s = (TILE_RADIUS / Math.max(Math.abs(minX), Math.abs(maxX), 1e-6)) * (override.scale ?? 1);
+    return { scale: s, offset: [0, override.y_offset ?? 0, 0], yaw: ((override.yaw_offset ?? 0) * Math.PI) / 180, hover: 0 };
+  }
 
   if (kind === 'structure') {
     // Towers are modeled around their origin; a protruding barrel must not
@@ -80,26 +92,41 @@ export function normalizeTransform(kind, box, override = {}) {
  * @returns {{walk:string|null, aim:string|null, fire:string[], ambient:string[]}}
  */
 export function classifyClips(kind, names, override = {}) {
+  if (kind === 'base') return { walk: null, aim: null, fire: [], ambient: override.ambient ?? names };
   if (kind === 'critter') {
     return { walk: override.walk ?? names[0] ?? null, aim: null, fire: [], ambient: [] };
   }
   const aim = override.aim ?? names.find((n) => AIM_CLIP.test(n)) ?? null;
   const fire = override.fire ?? names.filter((n) => n !== aim && FIRE_CLIP.test(n));
-  const ambient = override.ambient ?? names.filter((n) => n !== aim && !fire.includes(n));
+  const ambient = override.ambient ?? names.filter((n) => n !== aim && !fire.includes(n) && !REST_CLIP.test(n));
   return { walk: null, aim, fire, ambient };
 }
 
 /** Model detail variants: `hi` for desktop, `lo` for mobile. */
 export const MODEL_QUALITIES = ['hi', 'lo'];
 
+/** Logical model id of the castle base of an era ("stone", "medieval", …). */
+export function baseModel(era) {
+  return `assets/3d/bases/${era}.glb`;
+}
+
+/** Asset root per quality: `hi` -> assets/3d_high, `lo` -> assets/3d_low. */
+export const MODEL_ROOTS = { hi: 'assets/3d_high', lo: 'assets/3d_low' };
+
 /**
- * File URL of a model variant. The YAML `model` field is the logical model id
- * ("assets/3d/structures/basic_tower.glb"); the files live in per-quality
- * folders next to it ("assets/3d/structures/hi/basic_tower.glb").
+ * Relative file path of a model variant. The YAML `model` field is the logical
+ * model id ("assets/3d/structures/basic_tower.glb"); the files live in the
+ * per-quality roots ("assets/3d_high/towers/basic_tower.glb"). Logical folder
+ * `structures` is called `towers` on disk.
  * @param {string} model  logical path from the item catalog
  * @param {'hi'|'lo'} quality
  */
+export function modelPath(model, quality) {
+  const rel = model.replace(/^assets\/3d\//, '').replace(/^structures\//, 'towers/');
+  return `${MODEL_ROOTS[quality]}/${rel}`;
+}
+
+/** File URL of a model variant (see modelPath). */
 export function modelUrl(model, quality) {
-  const i = model.lastIndexOf('/');
-  return `/${model.slice(0, i)}/${quality}/${model.slice(i + 1)}`;
+  return `/${modelPath(model, quality)}`;
 }

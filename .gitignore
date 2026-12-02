@@ -40,7 +40,6 @@ ai_players/logs/*
 _tmp
 
 # 3D model files (GLB, ~110 MB) are kept out of Git until Git LFS is set up;
-# web/assets/3d/models.json and COVERAGE.md are tracked. See tasks/3D_MAP_MIGRATION.md.
-web/assets/3d/structures/
-web/assets/3d/critters/
-web/assets/3d/tiles/
+# web/assets/3d_meta/ (models.json, COVERAGE.md) is tracked. See tasks/3D_MAP_MIGRATION.md.
+web/assets/3d_high/
+web/assets/3d_low/

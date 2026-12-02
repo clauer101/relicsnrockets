@@ -19,7 +19,8 @@ engine/
 ├── hex_pathfinding.py  → (nur models/hex)
 ├── structure_stats.py  → (pure functions: tower upgrade multipliers, effective stats, sell refund rate)
 ├── critter_stats.py    → (pure function: critter stats after workshop upgrades)
-└── workshop.py         → (pure functions: upgradeable stats per item, workshop rows with values/prices)
+├── workshop.py         → (pure functions: upgradeable stats per item, workshop rows with values/prices)
+└── ruler_skills.py     → (pure functions: ruler skill-up rules — points, level gates, state per skill)
 ```
 
 ## Wird verwendet von

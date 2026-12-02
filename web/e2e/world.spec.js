@@ -384,52 +384,73 @@ test('world army — cards, wave tiles and the critter picker from server data',
 
 // ── Dock panels share one width; workshop panel ───────────────────────────
 
-test('world HUD — all four dock panels have the same width (2× the slot on desktop)', async ({ page, request }) => {
+test('world HUD — all dock panels have the same size (680 px wide, the full slot high)', async ({ page, request }) => {
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
-  const widths = [];
-  for (const id of ['buildings', 'research', 'army', 'workshop']) {
-    await page.locator(`#hud-dock [data-dock="${id}"]`).click();
+  const sizes = [];
+  for (const id of ['buildings', 'research', 'army', 'workshop', 'empire']) {
+    if (id === 'empire') await page.locator('#hud-bar .hud-bar__crest').click();
+    else await page.locator(`#hud-dock [data-dock="${id}"]`).click();
     const panel = page.locator(`[data-overlay="${id}"]`);
     await expect(panel).toHaveClass(/overlay--dock/);
-    widths.push(Math.round((await panel.boundingBox()).width));
+    const box = await panel.boundingBox();
+    sizes.push(`${Math.round(box.width)}x${Math.round(box.height)}`);
   }
-  expect(new Set(widths).size).toBe(1);
-  expect(widths[0]).toBe(680);
+  expect(new Set(sizes).size).toBe(1);
+  expect(sizes[0].startsWith('680x')).toBe(true);
 });
 
-test('world workshop — tabs, item cards and server-computed upgrade rows', async ({ page, request }) => {
+test('world workshop — two columns with era separators, detail view with back arrow, upgrade', async ({ page, request }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const stat = (s, label, level, value, next, unit = '') =>
     ({ stat: s, label, unit, level, maxed: false, value, next_value: next });
+  const item = (iid, name, kind, era, level, price, can, stats) => ({
+    iid, name, kind, era_index: era, sprite: '', animation: '', upgrade_level: level, price, can_afford: can, stats,
+  });
+  let slingLevel = 0;
   await page.route('**/api/empire/workshop', (route) => route.fulfill({
     json: {
       unlocked: true, max_level: 20, gold: 300,
       structures: [
-        { iid: 'ICE_TOWER', name: 'Ice Tower', kind: 'structure', era_index: 2, sprite: '', animation: '',
-          upgrade_level: 3, price: 360, can_afford: false,
-          stats: [stat('damage', 'Damage', 2, 12, 13), stat('effect_value', 'Slow Effect', 1, 0.45, 0.4)] },
-        { iid: 'SLING_TOWER', name: 'Sling Tower', kind: 'structure', era_index: 0, sprite: '', animation: '',
-          upgrade_level: 0, price: 50, can_afford: true,
-          stats: [stat('damage', 'Damage', 0, 2, 2.1), stat('range', 'Range', 0, 2, 2.1, 'hex')] },
+        item('ICE_TOWER', 'Ice Tower', 'structure', 2, 3, 360, false,
+          [stat('damage', 'Damage', 2, 12, 13), stat('effect_value', 'Slow Effect', 1, 0.45, 0.4)]),
+        item('SLING_TOWER', 'Sling Tower', 'structure', 0, slingLevel, 50, true,
+          [stat('damage', 'Damage', slingLevel, 2, 2.1), stat('range', 'Range', 0, 2, 2.1, 'hex')]),
       ],
       critters: [
-        { iid: 'GOBLIN', name: 'Goblin', kind: 'critter', era_index: 0, sprite: '', animation: '',
-          upgrade_level: 0, price: 40, can_afford: true,
-          stats: [stat('health', 'Health', 0, 10, 10.5), { ...stat('armour', 'Armour', 0, null, null) }] },
+        item('OGRE', 'Ogre', 'critter', 2, 0, 90, true, [stat('health', 'Health', 0, 50, 52.5)]),
+        item('GOBLIN', 'Goblin', 'critter', 0, 0, 40, true,
+          [stat('health', 'Health', 0, 10, 10.5), stat('armour', 'Armour', 0, null, null)]),
       ],
     },
   }));
+  await page.route('**/api/item/buy-upgrade', async (route) => {
+    slingLevel += 1;
+    await route.fulfill({ json: { success: true, gold: 250, item_upgrades: {} } });
+  });
 
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
   await page.locator('#hud-dock [data-dock="workshop"]').click();
   const panel = page.locator('[data-overlay="workshop"]');
-  await expect(panel.locator('.ws-card')).toHaveCount(2);
-  await expect(panel.locator('[data-tab="structures"]')).toHaveText('Towers (2)');
 
-  // First item is selected: values and next values exactly as the server sent them
+  // Overview: no tabs, two columns, one separator per era (newest first), aligned across columns
+  await expect(panel.locator('[role="tab"]')).toHaveCount(0);
+  await expect(panel.locator('.ws-colhead')).toHaveText([/Towers\s*2/, /Critters\s*2/]);
+  await expect(panel.locator('.ws-era')).toHaveCount(2);
+  await expect(panel.locator('.ws-era').first()).toContainText('Bronze Age');
+  await expect(panel.locator('.ws-era').nth(1)).toContainText('Stone Age');
+  await expect(panel.locator('.ws-card')).toHaveCount(4);
+  const ice = await panel.locator('.ws-card[data-iid="ICE_TOWER"]').boundingBox();
+  const ogre = await panel.locator('.ws-card[data-iid="OGRE"]').boundingBox();
+  expect(Math.abs(ice.y - ogre.y)).toBeLessThan(2); // same era = same row
+  expect(ogre.x).toBeGreaterThan(ice.x + ice.width); // critters sit in the right column
+
+  // A tile opens the detail view: values exactly as the server sent them
+  await panel.locator('.ws-card[data-iid="ICE_TOWER"]').click();
+  await expect(panel.locator('.ws-card')).toHaveCount(0);
+  await expect(panel.locator('.ws-detail__name')).toHaveText('Ice Tower');
   const rows = panel.locator('.ws-stat');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(1)).toContainText('Slow Effect');
@@ -437,12 +458,297 @@ test('world workshop — tabs, item cards and server-computed upgrade rows', asy
   await expect(rows.nth(1)).toContainText('→ 0.40');
   await expect(rows.first().locator('[data-upgrade]')).toBeDisabled(); // 360 > 300 gold
 
+  // The back arrow returns to the tile selection
+  await panel.locator('[data-action="back"]').click();
+  await expect(panel.locator('.ws-card')).toHaveCount(4);
+
+  // Upgrade a stat from the detail view; the view stays and shows the new level
   await panel.locator('.ws-card[data-iid="SLING_TOWER"]').click();
   await expect(panel.locator('[data-upgrade="range"]')).toBeEnabled();
   await expect(panel.locator('[data-upgrade="range"]')).toContainText('50');
+  await panel.locator('[data-upgrade="damage"]').click();
+  await expect(panel.locator('.ws-detail')).toContainText('1 upgrade');
+  await expect(panel.locator('.ws-detail__name')).toHaveText('Sling Tower');
 
-  await panel.locator('[data-tab="critters"]').click();
-  await expect(panel.locator('.ws-card')).toHaveCount(1);
+  await panel.locator('[data-action="back"]').click();
+  await expect(panel.locator('.ws-card[data-iid="SLING_TOWER"] .ws-card__lvl')).toHaveText('⬆1');
+  await panel.locator('.ws-card[data-iid="GOBLIN"]').click();
   await expect(panel.locator('.ws-stat').nth(1)).toContainText('—'); // no base armour
+  expect(errors).toEqual([]);
+});
+
+test('world workshop — opens without a loading state or a size change', async ({ page, request }) => {
+  const row = (iid, kind, era) => ({
+    iid, name: iid, kind, era_index: era, sprite: '', animation: '', upgrade_level: 0, price: 10, can_afford: true,
+    stats: [{ stat: 'damage', label: 'Damage', unit: '', level: 0, maxed: false, value: 2, next_value: 2.1 }],
+  });
+  let requests = 0;
+  await page.route('**/api/empire/workshop', async (route) => {
+    requests += 1;
+    await new Promise((r) => setTimeout(r, 150)); // a slow server must not show up as a flicker
+    await route.fulfill({ json: { unlocked: true, max_level: 20, gold: 300,
+      structures: [row('A', 'structure', 2), row('B', 'structure', 0)], critters: [row('C', 'critter', 1)] } });
+  });
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+  await expect.poll(() => requests).toBeGreaterThan(0); // prefetched at boot
+  await page.waitForTimeout(400); // … and answered
+
+  // Record every state the panel passes through while it opens
+  const trace = await page.evaluate(async () => {
+    const seen = [];
+    const root = document.getElementById('overlay-root');
+    const snap = () => {
+      const el = root.querySelector('[data-overlay="workshop"]');
+      if (el) seen.push({ h: Math.round(el.getBoundingClientRect().height), loading: /Loading/.test(el.textContent) });
+    };
+    const mo = new MutationObserver(snap);
+    mo.observe(root, { childList: true, subtree: true, characterData: true });
+    document.querySelector('#hud-dock [data-dock="workshop"]').click();
+    snap();
+    await new Promise((r) => setTimeout(r, 600)); // the background refresh answers meanwhile
+    mo.disconnect();
+    return seen;
+  });
+  expect(trace.length).toBeGreaterThan(0);
+  expect(trace.some((s) => s.loading)).toBe(false);
+  expect(new Set(trace.map((s) => s.h)).size).toBe(1);
+  await expect(page.locator('[data-overlay="workshop"] .ws-card')).toHaveCount(3);
+  expect(requests).toBeGreaterThan(1); // opening still refreshes in the background
+});
+
+// ── Empire panel (era · ruler · citizens · trophies) ──────────────────────
+
+/** Patch fields of the empire summary (the fresh test empire has no ruler, citizens, rally …). */
+async function mockSummary(page, patch) {
+  await page.route('**/api/empire/summary', async (route) => {
+    const resp = await route.fetch();
+    const body = await resp.json();
+    await route.fulfill({ response: resp, json: { ...body, ...patch(body) } });
+  });
+}
+
+test('world HUD — the era crest and the empire name open the empire panel and toggle it closed', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+
+  const crest = page.locator('#hud-bar .hud-bar__crest');
+  const name = page.locator('#hud-bar .hud-bar__empire');
+  const panel = page.locator('[data-overlay="empire"]');
+  await crest.click();
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveClass(/overlay--dock/);
+  await expect(panel.locator('.overlay__title')).toHaveText(TEST_EMPIRE);
+  await expect(crest).toHaveAttribute('aria-pressed', 'true');
+  await expect(name).toHaveAttribute('aria-pressed', 'true');
+  expect(Math.round((await panel.boundingBox()).width)).toBe(680);
+
+  await name.click();
+  await expect(panel).toHaveCount(0);
+  await name.click();
+  await expect(panel).toBeVisible();
+  // One panel slot: opening another panel replaces it
+  await page.locator('#hud-dock [data-dock="army"]').click();
+  await expect(panel).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('world empire — tab order is Citizens, Ruler, Trophies, Era; without a ruler the Tribal Council is named', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // Rulers are locked and none is chosen; the catalog names the unlocking building
+  await mockSummary(page, (body) => ({
+    effects: { ...(body.effects || {}), ruler_unlock: 0 },
+    ruler: { name: '', type: '', xp: 0, level: 1 },
+  }));
+  await page.route('**/api/empire/items', async (route) => {
+    const resp = await route.fetch();
+    const body = await resp.json();
+    await route.fulfill({
+      response: resp,
+      json: { ...body, buildings: { ...body.buildings, TRIBAL_COUNCIL: { name: 'Tribal Council', effects: { ruler_unlock: 1 } } } },
+    });
+  });
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+  await page.locator('#hud-bar .hud-bar__crest').click();
+  const panel = page.locator('[data-overlay="empire"]');
+
+  await expect(panel.locator('[role="tab"]')).toHaveText(['Citizens', 'Ruler', 'Trophies', 'Era']);
+  await expect(panel.locator('[role="tab"][aria-selected="true"]')).toHaveText('Citizens'); // first tab is the default
+
+  await panel.locator('[data-tab="ruler"]').click();
+  await expect(panel.locator('.panel-locked')).toContainText('Build the Tribal Council first');
+  await expect(panel.locator('[data-action="pick"]')).toHaveCount(0);
+  // The hint leads to the Buildings panel (one slot: it replaces the empire panel)
+  await panel.locator('[data-action="open-source"]').click();
+  await expect(page.locator('[data-overlay="buildings"]')).toBeVisible();
+  await expect(panel).toHaveCount(0);
+
+  // Reopened, the empire panel remembers the Ruler tab
+  await page.locator('#hud-bar .hud-bar__empire').click();
+  await expect(page.locator('[data-overlay="empire"] [role="tab"][aria-selected="true"]')).toHaveText('Ruler');
+  expect(errors).toEqual([]);
+});
+
+test('world empire — era tab shows the effects of the era and an active end rally', async ({ page, request }) => {
+  await mockSummary(page, () => ({
+    end_rally: { active: true, effects: { gold_modifier: 0.5 }, seconds_remaining: 5400 },
+  }));
+  await page.route('**/api/era-map', async (route) => {
+    const resp = await route.fetch();
+    const body = await resp.json();
+    await route.fulfill({ response: resp, json: { ...body, season_number: 7, season_title: 'Test Season', era_effects: { ...body.era_effects, stone: { gold_modifier: 0.1 } } } });
+  });
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+  await page.locator('#hud-bar .hud-bar__crest').click();
+  const panel = page.locator('[data-overlay="empire"]');
+  await panel.locator('[data-tab="era"]').click();
+  await expect(panel.locator('.era-hero__name')).toContainText('Stone Age');
+  await expect(panel.locator('.era-hero')).toContainText('Season 7 · Test Season');
+  await expect(panel.locator('.emp-effects').first().locator('li')).toHaveCount(1);
+  await expect(panel.locator('.era-rally')).toContainText('End Rally active');
+  await expect(panel.locator('.era-rally')).toContainText('1h 30m');
+});
+
+test('world empire — ruler tab: server skill-up state, spending a point, locked change', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  let learned = 0;
+  const ruler = () => ({
+    name: 'Maja', type: 'MAJA', xp: 2340, level: 5, next_level_xp: 500, level_xp_start: 2000, xp_target: 2500, level_progress: 0.68,
+    q: learned, w: 0, e: 0, r: 0, max_level: 18, at_max_level: false, free_points: 5 - learned, can_change: true,
+    aura_choice: '', aura_effects: { gold_modifier: 0.1, culture_modifier: 0.2 },
+    combat_stats: { health: 280.5, armour: 4.2, speed: 1.05, damage: 18.7 },
+    skill_up: {
+      q: { can: learned < 5, muted: false, hint: '', max_level: 5 }, w: { can: true, muted: false, hint: '', max_level: 5 },
+      e: { can: true, muted: false, hint: '', max_level: 5 }, r: { can: false, muted: true, hint: 'Requires ruler level 6', max_level: 3 },
+    },
+  });
+  await mockSummary(page, (body) => ({ effects: { ...(body.effects || {}), ruler_unlock: 1 }, ruler: ruler() }));
+  await page.route('**/api/empire/items', async (route) => {
+    const resp = await route.fetch();
+    const body = await resp.json();
+    await route.fulfill({
+      response: resp,
+      json: { ...body, rulers: { MAJA: {
+        name: 'Maja', splash: '', description: 'A queen.',
+        critter: { health_min: 100, health_max: 900, armour_min: 1, armour_max: 5, speed_min: 1, speed_max: 2, damage_min: 3, damage_max: 30 },
+        skills: { q: { name: 'Greed', description: 'More gold.', levels: [{ gold_modifier: 0.05 }, { gold_modifier: 0.1 }] },
+          r: { name: 'Rush', levels: [{ gold_modifier: 0.2 }] } },
+      } } },
+    });
+  });
+  let skillUps = 0;
+  await page.route('**/api/empire/ruler/skill-up', async (route) => {
+    skillUps += 1;
+    learned += 1;
+    await route.fulfill({ json: { success: true } });
+  });
+
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+  await page.locator('#hud-bar .hud-bar__empire').click();
+  const panel = page.locator('[data-overlay="empire"]');
+  await panel.locator('[data-tab="ruler"]').click();
+  await expect(panel.locator('.ruler-hero__title')).toContainText('Maja');
+  await expect(panel.locator('.ruler-hero__xp')).toContainText('2340 XP');
+  await expect(panel.locator('.emp-points')).toHaveText('5 skill points to spend');
+  await expect(panel.locator('.ruler-aura')).toContainText('Aura');
+
+  // Server decides: q can be raised, r is locked with its hint
+  const skills = panel.locator('.ruler-skill');
+  await expect(skills.first().locator('[data-skill="q"]')).toBeEnabled();
+  await expect(skills.first()).toContainText('not learned');
+  await expect(skills.nth(3).locator('[data-skill="r"]')).toBeDisabled();
+  await expect(skills.nth(3)).toContainText('Requires ruler level 6');
+
+  await skills.first().locator('[data-skill="q"]').click();
+  await expect(skills.first()).not.toContainText('not learned');
+  expect(skillUps).toBe(1);
+  await expect(panel.locator('.emp-points')).toHaveText('4 skill points to spend');
+
+  // Change ruler: the picker warns, and Cancel changes nothing
+  await panel.locator('[data-action="change"]').click();
+  const picker = page.locator('[data-overlay="ruler-picker"]');
+  await expect(picker.locator('.ruler-warning')).toContainText('permanently resets');
+  await expect(picker.locator('.ruler-card')).toHaveCount(1);
+  await picker.locator('[data-action="cancel"]').click();
+  await expect(picker).toHaveCount(0);
+  await panel.locator('[data-action="codex"]').click();
+  await expect(page.locator('[data-overlay="ruler-codex"] .codex-table').first()).toContainText('Lv 2');
+  expect(errors).toEqual([]);
+});
+
+test('world empire — citizens tab: slider by keyboard sends the distribution, grow button', async ({ page, request }) => {
+  await mockSummary(page, (body) => ({
+    citizens: { merchant: 2, scientist: 1, artist: 0 }, citizen_price: 100,
+    resources: { ...body.resources, culture: 300 },
+  }));
+  const sent = [];
+  await page.route('**/api/empire/citizen', async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ json: { success: true } });
+  });
+  let grown = 0;
+  await page.route('**/api/empire/citizen/upgrade', async (route) => {
+    grown += 1;
+    await route.fulfill({ json: { success: true } });
+  });
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+  await page.locator('#hud-bar .hud-bar__crest').click();
+  const panel = page.locator('[data-overlay="empire"]');
+  await panel.locator('[data-tab="citizens"]').click();
+
+  await expect(panel.locator('[data-count="merchant"]')).toHaveText('2');
+  await expect(panel.locator('[data-count="scientist"]')).toHaveText('1');
+  const handle = panel.locator('.csl-h1');
+  await handle.focus();
+  await page.keyboard.press('ArrowRight'); // merchant/scientist boundary 2 → 3
+  await expect(panel.locator('[data-count="merchant"]')).toHaveText('3');
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toEqual({ merchant: 3, scientist: 0, artist: 0 });
+
+  await expect(panel.locator('.citizen-next')).toContainText('100');
+  await panel.locator('[data-action="grow"]').click();
+  await expect(panel.locator('.overlay-msg')).toHaveText('✓ Citizen acquired!');
+  expect(grown).toBe(1);
+});
+
+test('world empire — trophies tab: grid, detail view and navigation', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/api/empire/trophies', (route) => route.fulfill({
+    json: { trophies: [
+      { iid: 'T1', name: 'Defender', description: 'Hold the line.', image: '', earned: true, earned_at: 1700000000,
+        effects: { gold_modifier: 0.05 }, condition: { type: 'defense_won', threshold: 3 }, progress_current: 3, progress_target: 3 },
+      { iid: 'T2', name: 'Raider', description: 'Win attacks.', image: '', earned: false, effects: {},
+        condition: { type: 'attacks_won', threshold: 10 }, progress_current: 4, progress_target: 10 },
+    ] },
+  }));
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+  await page.locator('#hud-bar .hud-bar__crest').click();
+  const panel = page.locator('[data-overlay="empire"]');
+  await panel.locator('[data-tab="trophies"]').click();
+  await expect(panel.locator('.trophy-tile')).toHaveCount(2);
+  await expect(panel.locator('.emp-sub')).toContainText('1 / 2 earned');
+  await expect(panel.locator('.trophy-tile.is-locked')).toHaveCount(1);
+
+  await panel.locator('.trophy-tile').first().click();
+  await expect(panel.locator('.trophy-detail__name')).toHaveText('Defender');
+  await expect(panel.locator('.trophy-earned')).toContainText('Earned');
+  await expect(panel.locator('.trophy-bonus')).toHaveCount(1);
+  await panel.locator('[data-action="next"]').click();
+  await expect(panel.locator('.trophy-detail__name')).toHaveText('Raider');
+  await expect(panel.locator('.trophy-detail .bar')).toHaveAttribute('aria-valuenow', '40'); // 4 / 10
+  await page.keyboard.press('ArrowRight'); // wraps around
+  await expect(panel.locator('.trophy-detail__name')).toHaveText('Defender');
+  await panel.locator('[data-action="back"]').click();
+  await expect(panel.locator('.trophy-tile')).toHaveCount(2);
   expect(errors).toEqual([]);
 });

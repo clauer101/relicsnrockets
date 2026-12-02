@@ -4,7 +4,8 @@
  *
  * Era crest, empire name and era, gold / culture / life from the server
  * summary (display only — values come straight from the backend), plus the
- * round Tech tree and Settings buttons that toggle their panels.
+ * round Tech tree and Settings buttons that toggle their panels. The crest and
+ * the empire name open the empire panel (era, ruler, citizens, trophies).
  */
 
 import { ERA_LABEL_EN, ERA_ROMAN } from '../../lib/eras.js';
@@ -26,9 +27,10 @@ export class HudBar {
     this.el = el;
     el.innerHTML = `
       <div class="hud-bar__brand">
-        <div class="hud-bar__crest" data-f="crest" title="Era">–</div>
+        <button type="button" class="hud-bar__crest" data-f="crest" data-open="empire" aria-pressed="false"
+          aria-label="Empire: era effects, ruler, citizens and trophies" title="Empire">–</button>
         <div class="hud-bar__titles">
-          <div class="hud-bar__empire"></div>
+          <button type="button" class="hud-bar__empire" data-open="empire" aria-pressed="false" title="Empire"></button>
           <div class="hud-bar__era hud-stat" data-stat="era"><b>–</b></div>
         </div>
       </div>
@@ -44,10 +46,13 @@ export class HudBar {
     for (const { action } of NAV) {
       el.querySelector(`[data-action="${action}"]`).addEventListener('click', () => overlays.toggle(action));
     }
+    el.querySelectorAll('[data-open]').forEach((btn) =>
+      btn.addEventListener('click', () => overlays.toggle(btn.dataset.open)));
     overlays.onChange((panel) => {
       for (const { action } of NAV) {
         el.querySelector(`[data-action="${action}"]`).setAttribute('aria-pressed', String(panel === action));
       }
+      el.querySelectorAll('[data-open]').forEach((btn) => btn.setAttribute('aria-pressed', String(panel === btn.dataset.open)));
     });
     el.hidden = false;
   }

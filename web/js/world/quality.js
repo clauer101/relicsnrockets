@@ -3,7 +3,7 @@
  * small screens), `hi` on desktop. Overridable for testing with
  * `?quality=hi|lo` (remembered in localStorage).
  *
- * The level picks the model variant (assets/3d/…/hi|lo/) and the render
+ * The level picks the model variant (assets/3d_high | assets/3d_low) and the render
  * settings: `lo` turns off shadows (they double the draw calls) and the
  * looping ambient clips (flags, fire — they keep the GPU busy while idle) and
  * caps the pixel ratio.

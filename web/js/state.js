@@ -8,6 +8,7 @@
  *   'state:summary'   – after summary data refreshed
  *   'state:items'     – after item catalog refreshed
  *   'state:military'  – after military data refreshed
+ *   'state:workshop'  – after workshop data changed (not on an identical refresh)
  *   'state:connected' – WebSocket connected
  *   'state:disconnected' – WebSocket disconnected
  *   'state:auth'      – auth state changed
@@ -33,6 +34,10 @@ class StateStore {
 
     /** @type {object|null} Last military_response */
     this.military = null;
+
+    /** @type {object|null} Last workshop response (rows with values and prices) */
+    this.workshop = null;
+    this._workshopJson = '';
 
     /** @type {{ uid: number, name: string }|null} pending attack target set by dashboard */
     this.pendingAttackTarget = null;
@@ -70,6 +75,21 @@ class StateStore {
   setMilitary(data) {
     this.military = data;
     eventBus.emit('state:military', data);
+  }
+
+  /**
+   * Store the workshop rows. An identical refresh emits nothing, so a panel that
+   * renders from this state is not redrawn (and its sprites do not reload) for
+   * a background refresh that changed nothing.
+   * @returns {boolean} whether the data changed
+   */
+  setWorkshop(data) {
+    const json = JSON.stringify(data);
+    if (json === this._workshopJson) return false;
+    this._workshopJson = json;
+    this.workshop = data;
+    eventBus.emit('state:workshop', data);
+    return true;
   }
 
   setConnected(value) {

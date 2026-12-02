@@ -680,7 +680,9 @@ class RestClient {
    * @returns {Promise<object>}
    */
   async getWorkshop() {
-    return this._get('/api/empire/workshop');
+    const resp = await this._get('/api/empire/workshop');
+    state.setWorkshop(resp);
+    return resp;
   }
 
   async buyItemUpgrade(iid, stat) {

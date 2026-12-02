@@ -20,7 +20,7 @@ const TEXTURE_SLOTS = [
 
 /** Fetch models.json once; failures fall back to "no overrides". */
 let _overridesPromise = null;
-export function loadModelOverrides(url = '/assets/3d/models.json') {
+export function loadModelOverrides(url = '/assets/3d_meta/models.json') {
   if (!_overridesPromise) {
     _overridesPromise = fetch(url)
       .then((r) => (r.ok ? r.json() : { models: {} }))
@@ -148,6 +148,40 @@ export function disposeModel(root) {
  * @returns {Promise<{scene:THREE.Group, animations:THREE.AnimationClip[],
  *   clips:object, transform:object, rawBox:{min:number[], max:number[]}, bytes:number}>}
  */
+const FIRE_FX = /flame_fx|arc_fx|_spark$/;
+
+/** Fire/spark meshes glow additively, smoke is plain alpha; none cast shadows (docs/web_integration_fire.md §3). */
+function prepareFx(mesh) {
+  const mats = [mesh.material].flat();
+  if (mats.some((m) => FIRE_FX.test(m.name))) {
+    mesh.castShadow = mesh.receiveShadow = false;
+    for (const m of mats) {
+      m.depthWrite = false;
+      m.blending = THREE.AdditiveBlending;
+      m.toneMapped = false;
+      m.emissiveIntensity = Math.min(m.emissiveIntensity, 1.4);
+      m.color.multiplyScalar(0.5);
+    }
+  } else if (mats.some((m) => /smoke_fx/.test(m.name))) {
+    mesh.castShadow = mesh.receiveShadow = false;
+    for (const m of mats) m.depthWrite = false;
+  } else {
+    return;
+  }
+  mesh.frustumCulled = false; // morph meshes are culled wrongly otherwise
+}
+
+/** Flipbook weights (always exactly one frame on) switch hard instead of cross-fading. */
+function hardSwitchFlipbooks(animations) {
+  for (const clip of animations) {
+    for (const track of clip.tracks) {
+      if (track.name.endsWith('.morphTargetInfluences') && track.values.every((v) => v === 0 || v === 1)) {
+        track.setInterpolation(THREE.InterpolateDiscrete);
+      }
+    }
+  }
+}
+
 export async function loadModel(url, kind, opts = {}) {
   const { override = {}, maxTextureSize = DEFAULT_MAX_TEXTURE_SIZE, onProgress } = opts;
   let bytes = 0;
@@ -162,8 +196,10 @@ export async function loadModel(url, kind, opts = {}) {
       obj.castShadow = true;
       obj.receiveShadow = true;
       if (obj.isSkinnedMesh) obj.frustumCulled = false;
+      prepareFx(obj);
     }
   });
+  hardSwitchFlipbooks(gltf.animations);
   scene.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(scene, true);
   const rawBox = { min: box.min.toArray(), max: box.max.toArray() };

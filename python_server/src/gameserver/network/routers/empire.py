@@ -527,28 +527,16 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
     @router.post("/api/empire/ruler/skill-up")
     async def ruler_skill_up(body: RulerSkillUpRequest, uid: int = Depends(get_current_uid)) -> dict[str, Any]:
         skill = body.skill
-        if skill not in ("q", "w", "e", "r"):
-            return {"success": False, "error": "Invalid skill"}
         empire = empire_service.get(uid)
         if empire is None:
             return {"success": False, "error": "Empire not found"}
         ruler = empire.ruler
         level = empire_service.ruler_level_from_xp(ruler.xp)
-        total_points = ruler.q + ruler.w + ruler.e + ruler.r
-        if total_points >= level:
-            return {"success": False, "error": "No skill points available"}
+        from gameserver.engine.ruler_skills import skill_up_state
+        state = skill_up_state(level, {"q": ruler.q, "w": ruler.w, "e": ruler.e, "r": ruler.r}, skill)
+        if not state.can:
+            return {"success": False, "error": state.error}
         current = getattr(ruler, skill)
-        if skill in ("q", "w", "e"):
-            if current >= 5:
-                return {"success": False, "error": "Skill already at maximum level"}
-            if current + 1 == 5 and level < 9:
-                return {"success": False, "error": "Ruler level 9 required for skill level 5"}
-        else:  # r
-            unlock_levels = [6, 11, 16]
-            if current >= len(unlock_levels):
-                return {"success": False, "error": "Skill already at maximum level"}
-            if level < unlock_levels[current]:
-                return {"success": False, "error": f"Ruler level {unlock_levels[current]} required"}
         setattr(ruler, skill, current + 1)
         # Pay out one-shot lump sums from the newly reached skill level
         ruler_def = empire_service._rulers.get(ruler.type, {})

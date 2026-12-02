@@ -304,6 +304,17 @@ The **primary polling endpoint**. Returns the full state of the authenticated em
     "next_level_xp": 500.0,      // XP needed from level_xp_start to level up
     "level_xp_start": 2000.0,    // XP accumulated at current level start
     "q": 3, "w": 2, "e": 1, "r": 0,   // skill levels
+    "xp_target": 2500.0,         // level_xp_start + next_level_xp
+    "level_progress": 0.68,      // 0..1 fill of the XP bar
+    "max_level": 18,
+    "at_max_level": false,
+    "free_points": 1,            // unspent skill points (level − learned levels)
+    "skill_up": {                // per skill: can the next level be bought now?
+      "q": { "can": true,  "muted": false, "hint": "", "max_level": 5 },
+      "r": { "can": false, "muted": true,  "hint": "Requires ruler level 6", "max_level": 3 }
+      // muted = a point is free but the ruler level is too low (show a locked button)
+    },
+    "can_change": true,          // false once the R skill was learned (ruler is then fixed)
     "combat_stats": {            // derived from level, null if no ruler
       "health": 280.5,
       "armour": 4.2,
