@@ -17,6 +17,7 @@ BASIC_TOWER:
   name: "Basic Tower"
   sprite: "assets/sprites/structures/basic_tower/basic_tower.webp"
   model: "assets/3d/structures/basic_tower.glb"
+  scale_factor: 0.5  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 2
   range: 1.5
   reload_time: 2400
@@ -36,6 +37,7 @@ SLING_TOWER:
   name: "Sling Tower"
   sprite: "assets/sprites/structures/sling_tower/sling_tower.webp"
   model: "assets/3d/structures/sling_tower.glb"
+  scale_factor: 0.5  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 1
   range: 1.5
   reload_time: 1100
@@ -59,6 +61,7 @@ DOUBLE_SLING_TOWER:
   name: "Double Sling Tower"
   sprite: "assets/sprites/structures/double_sling_tower/double_sling_tower.webp"
   model: "assets/3d/structures/double_sling_tower.glb"
+  scale_factor: 0.5625  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 2
   range: 2
   reload_time: 1000
@@ -78,6 +81,7 @@ SPIKE_TRAP:
   name: "Spike Trap"
   sprite: "assets/sprites/structures/spike_trap/spike_trap.webp"
   model: "assets/3d/structures/spike_trap.glb"
+  scale_factor: 0.5625  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 3
   range: 1.5
   reload_time: 3000
@@ -101,6 +105,7 @@ ARROW_TOWER:
   name: "Arrow Tower"
   sprite: "assets/sprites/structures/arrow_tower/arrow_tower.webp"
   model: "assets/3d/structures/arrow_tower.glb"
+  scale_factor: 0.625  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 3
   range: 1.5
   reload_time: 900
@@ -120,6 +125,7 @@ BALLISTA_TOWER:
   name: "Ballista Tower"
   sprite: "assets/sprites/structures/ballista_tower/ballista_tower.webp"
   model: "assets/3d/structures/ballista_tower.glb"
+  scale_factor: 0.625  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 13
   range: 1.5
   reload_time: 5000
@@ -140,6 +146,7 @@ FIRE_TOWER:
   name: "Fire Tower"
   sprite: "assets/sprites/structures/fire_tower/fire_tower.webp"
   model: "assets/3d/structures/fire_tower.glb"
+  scale_factor: 0.625  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 1
   range: 1.5
   reload_time: 3000
@@ -163,6 +170,7 @@ COLD_TOWER:
   name: "Cold Tower"
   sprite: "assets/sprites/structures/cold_tower/cold_tower.webp"
   model: "assets/3d/structures/cold_tower.glb"
+  scale_factor: 0.6875  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 5
   range: 1.5
   reload_time: 2700
@@ -182,6 +190,7 @@ CATAPULTS:
   name: "Catapult"
   sprite: "assets/sprites/structures/catapults/catapults.webp"
   model: "assets/3d/structures/catapults.glb"
+  scale_factor: 0.6875  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 13
   range: 2
   reload_time: 4900
@@ -201,6 +210,7 @@ ARBELESTE_TOWER:
   name: "Arbalest Tower"
   sprite: "assets/sprites/structures/arbeleste_tower/arbeleste_tower.webp"
   model: "assets/3d/structures/arbeleste_tower.glb"
+  scale_factor: 0.6875  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 24
   range: 1.5
   reload_time: 4800
@@ -221,6 +231,7 @@ CROSSBOW_TOWER:
   name: "Crossbow Tower"
   sprite: "assets/sprites/structures/crossbow_tower/crossbow_tower.webp"
   model: "assets/3d/structures/crossbow_tower.glb"
+  scale_factor: 0.6875  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 6
   range: 1.5
   reload_time: 750
@@ -245,6 +256,7 @@ TAR_TOWER:
   name: "Tar Tower"
   sprite: "assets/sprites/structures/tar_tower/tar_tower.webp"
   model: "assets/3d/structures/tar_tower.glb"
+  scale_factor: 0.75  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 8
   range: 1.5
   reload_time: 2400
@@ -264,6 +276,7 @@ HEAVY_TOWER:
   name: "Heavy Tower"
   sprite: "assets/sprites/structures/heavy_tower/heavy_tower.webp"
   model: "assets/3d/structures/heavy_tower.glb"
+  scale_factor: 0.75  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 36
   range: 1.5
   reload_time: 4700
@@ -283,6 +296,7 @@ BOILING_OIL:
   name: "Boiling Oil"
   sprite: "assets/sprites/structures/boiling_oil/boiling_oil.webp"
   model: "assets/3d/structures/boiling_oil.glb"
+  scale_factor: 0.75  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 5
   range: 1.5
   reload_time: 3000
@@ -302,6 +316,7 @@ CANNON_TOWER:
   name: "Cannon Tower"
   sprite: "assets/sprites/structures/cannon_tower/cannon_tower.webp"
   model: "assets/3d/structures/cannon_tower.glb"
+  scale_factor: 0.75  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 19
   range: 2
   reload_time: 5000
@@ -325,6 +340,7 @@ RIFLE_TOWER:
   name: "Rifle Tower"
   sprite: "assets/sprites/structures/rifle_tower/rifle_tower.webp"
   model: "assets/3d/structures/rifle_tower.glb"
+  scale_factor: 0.8125  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 15
   range: 1.5
   reload_time: 600
@@ -344,6 +360,7 @@ BOMBARD_TOWER:
   name: "Bombard Tower"
   sprite: "assets/sprites/structures/bombard_tower/bombard_tower.webp"
   model: "assets/3d/structures/bombard_tower.glb"
+  scale_factor: 0.8125  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 28
   range: 2
   reload_time: 5000
@@ -363,6 +380,7 @@ ICE_TOWER:
   name: "Ice Tower"
   sprite: "assets/sprites/structures/ice_tower/ice_tower.webp"
   model: "assets/3d/structures/ice_tower.glb"
+  scale_factor: 0.8125  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 11
   range: 1.5
   reload_time: 2200
@@ -386,6 +404,7 @@ FLAME_THROWER:
   name: "Flame Thrower"
   sprite: "assets/sprites/structures/flame_thrower/flame_thrower.webp"
   model: "assets/3d/structures/flame_thrower.glb"
+  scale_factor: 0.875  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 5
   range: 2
   reload_time: 3000
@@ -405,6 +424,7 @@ STEAM_CANNON:
   name: "Steam Cannon"
   sprite: "assets/sprites/structures/steam_cannon/steam_cannon.webp"
   model: "assets/3d/structures/steam_cannon.glb"
+  scale_factor: 0.875  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 36
   range: 2
   reload_time: 3000
@@ -424,6 +444,7 @@ SHOCK_TOWER:
   name: "Shock Tower"
   sprite: "assets/sprites/structures/shock_tower/shock_tower.webp"
   model: "assets/3d/structures/shock_tower.glb"
+  scale_factor: 0.875  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 18
   range: 1.5
   reload_time: 1900
@@ -444,6 +465,7 @@ GATLING_TOWER:
   name: "Gatling Tower"
   sprite: "assets/sprites/structures/gatling_tower/gatling_tower.webp"
   model: "assets/3d/structures/gatling_tower.glb"
+  scale_factor: 0.875  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 17
   range: 1.5
   reload_time: 450
@@ -467,6 +489,7 @@ PARALYZNG_TOWER:
   name: "Paralyzing Tower"
   sprite: "assets/sprites/structures/paralyzing_tower/paralyzing_tower.webp"
   model: "assets/3d/structures/paralyzing_tower.glb"
+  scale_factor: 0.9375  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 12
   range: 1.5
   reload_time: 1400
@@ -487,6 +510,7 @@ NAPALM_THROWER:
   name: "Napalm Thrower"
   sprite: "assets/sprites/structures/napalm_tower/napalm_tower.webp"
   model: "assets/3d/structures/napalm_tower.glb"
+  scale_factor: 0.9375  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 1
   range: 1.5
   reload_time: 3000
@@ -506,6 +530,7 @@ MG_TOWER:
   name: "MG Bunker"
   sprite: "assets/sprites/structures/mg_bunker/mg_bunker.webp"
   model: "assets/3d/structures/mg_bunker.glb"
+  scale_factor: 0.9375  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 19
   range: 1.5
   reload_time: 350
@@ -543,6 +568,7 @@ RADAR_TOWER:
   name: "Radar Tower"
   sprite: "assets/sprites/structures/radar_tower/radar_tower.webp"
   model: "assets/3d/structures/radar_tower.glb"
+  scale_factor: 0.9375  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 45
   range: 2
   reload_time: 5000
@@ -562,6 +588,7 @@ ANTI_AIR_TOWER:
   name: "Anti-Air Tower"
   sprite: "assets/sprites/structures/anti_air_tower/anti_air_tower.webp"
   model: "assets/3d/structures/anti_air_tower.glb"
+  scale_factor: 0.9375  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 80
   range: 1.5
   reload_time: 3600
@@ -586,6 +613,7 @@ SNIPER_TOWER:
   name: "Sniper Tower"
   sprite: "assets/sprites/structures/sniper_tower/sniper_tower.webp"
   model: "assets/3d/structures/sniper_tower.glb"
+  scale_factor: 1  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 65
   range: 2
   reload_time: 3800
@@ -605,6 +633,7 @@ LASER_TOWER:
   name: "Laser Tower"
   sprite: "assets/sprites/structures/laser_tower/laser_tower.webp"
   model: "assets/3d/structures/laser_tower.glb"
+  scale_factor: 1  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 210
   range: 2.5
   reload_time: 5000
@@ -625,6 +654,7 @@ ROCKET_TOWER:
   name: "Rocket Tower"
   sprite: "assets/sprites/structures/rocket_tower/rocket_tower.webp"
   model: "assets/3d/structures/rocket_tower.glb"
+  scale_factor: 1  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
   damage: 72
   range: 2
   reload_time: 5000

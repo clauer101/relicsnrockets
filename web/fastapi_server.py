@@ -692,7 +692,7 @@ def _parse_critters(path: Path) -> list[dict]:
             "armour": item.get("armour", 0), "slots": item.get("slots", 1),
             "time_between": item.get("time_between", 2000),
             "is_boss": item.get("is_boss", False),
-            "scale": item.get("scale", 1),
+            "scale": item.get("scale_factor", 1),
             "requirements": item.get("requirements", []),
             "animation": animation,
             "sprite": _resolve_sprite(animation),

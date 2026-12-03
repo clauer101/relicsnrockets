@@ -631,7 +631,7 @@ class BattleService:
             max_health=health,
             speed=speed,
             armour=armour,
-            scale=getattr(item, 'scale', 1.0) if item else 1.0,
+            scale=getattr(item, 'scale_factor', 1.0) if item else 1.0,
             sprite_y_offset=getattr(item, 'sprite_y_offset', 0.0) if item else 0.0,
             sprite_key=sprite_key(getattr(item, 'animation', '') or '') if item else '',
             value=getattr(item, 'value', getattr(item, 'health', 1.0) if item else 1.0) if item else 1.0,

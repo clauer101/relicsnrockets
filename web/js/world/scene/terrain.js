@@ -6,26 +6,23 @@
  * an InstancedMesh, so the whole map costs two draw calls. Tile categories are
  * shown through instance colors (same tints as the classic map: own green,
  * enemy red, the outer vision ring darkened by fog). Void tiles (buyable ring
- * around the own tiles) keep the normal grass under a light gray veil.
+ * around the own tiles) keep the plain grass; only bought tiles get the own tint.
  */
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGltf } from './gltf_loader.js';
 import { hexToPixel, hexCorners, parseKey } from '../../lib/hex.js';
 import { capTextureSize, DEFAULT_MAX_TEXTURE_SIZE } from './model_loader.js';
 import { TILE_TOP } from './model_rules.js';
 
 const TILE_URL = '/assets/3d_high/tiles/hex_tile.glb';
-const VEIL_COLOR = 0xe4e7eb;
-const VEIL_OPACITY = 0.3;
-const VEIL_LIFT = 0.006;
 
 const WHITE = new THREE.Color(0xffffff);
 const COLORS = {
   neutral: WHITE,
-  own: WHITE.clone().lerp(new THREE.Color(60 / 255, 180 / 255, 80 / 255), 0.15),
-  // Instance colors multiply the grass texture, so the classic 15 % overlay needs more weight here.
-  enemy: WHITE.clone().lerp(new THREE.Color(200 / 255, 60 / 255, 60 / 255), 0.4),
+  own: WHITE.clone().lerp(new THREE.Color(40 / 255, 200 / 255, 70 / 255), 0.5),
+  // Instance colors multiply the grass texture, so the overlays need more weight than on the classic map.
+  enemy: WHITE.clone().lerp(new THREE.Color(230 / 255, 50 / 255, 50 / 255), 0.5),
   path: new THREE.Color(0xc89a62),
 };
 const FOG_COLOR = new THREE.Color(15 / 255, 15 / 255, 25 / 255);
@@ -53,17 +50,10 @@ export class TerrainLayer {
     world.scene.add(this._hover);
     this._selection = this._createSelection();
     world.scene.add(this._selection);
-    /** Flat hex for the void veil (CircleGeometry with 6 segments = flat-top hex). */
-    this._veilGeometry = new THREE.CircleGeometry(1, 6).rotateX(-Math.PI / 2);
-    this._veilMaterial = new THREE.MeshBasicMaterial({
-      color: VEIL_COLOR, transparent: true, opacity: VEIL_OPACITY, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -1,
-    });
-    this._veil = null;
   }
 
   async init() {
-    const gltf = await new GLTFLoader().loadAsync(TILE_URL);
+    const gltf = await loadGltf(TILE_URL);
     capTextureSize(gltf.scene, DEFAULT_MAX_TEXTURE_SIZE);
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
@@ -81,11 +71,6 @@ export class TerrainLayer {
       m.dispose();
     }
     this._meshes = [];
-    if (this._veil) {
-      this.world.scene.remove(this._veil);
-      this._veil.dispose();
-      this._veil = null;
-    }
     const hexes = this._hexes();
     if (!hexes.length || !this._parts.length) return;
 
@@ -104,17 +89,6 @@ export class TerrainLayer {
       return im;
     });
 
-    const veiled = hexes.filter((h) => h.veil);
-    if (veiled.length) {
-      this._veil = new THREE.InstancedMesh(this._veilGeometry, this._veilMaterial, veiled.length);
-      veiled.forEach(({ key }, i) => {
-        const { q, r } = parseKey(key);
-        this._veil.setMatrixAt(i, matrix.makeTranslation(hexToWorld(q, r, TILE_TOP + VEIL_LIFT)));
-      });
-      this._veil.computeBoundingSphere();
-      this._veil.renderOrder = 1;
-      this.world.scene.add(this._veil);
-    }
     this.world.requestRender();
   }
 
@@ -134,7 +108,7 @@ export class TerrainLayer {
       else if (tile.type === 'path' || pathKeys.has(key)) color = COLORS.path;
       else color = COLORS.own;
       if (fog.ring.has(key)) color = color.clone().lerp(FOG_COLOR, FOG_ALPHA);
-      return { key, color, veil: !enemy && tile?.type === 'void' };
+      return { key, color };
     });
   }
 

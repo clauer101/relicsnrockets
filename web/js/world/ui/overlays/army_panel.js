@@ -35,6 +35,11 @@ const ERROR_MS = 3000;
 /** Target empire — kept across panel opens. */
 let target = '';
 
+/** Pre-fill the target empire (rankings ⚔ shortcut); the panel shows it on its next open. */
+export function setArmyTarget(name) {
+  target = name;
+}
+
 /** @param {import('../overlay_manager.js').OverlayManager} overlays */
 export function registerArmyPanel(overlays) {
   registerDockPanel(overlays, 'army', { title: 'Army', mount: (body) => mountArmyPanel(body, overlays) });

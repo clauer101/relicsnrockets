@@ -83,7 +83,7 @@ class Critter:
     # Which attacker spawned this critter (for multi-attacker loot attribution)
     owner_uid: int = 0
 
-    # Visual scale (from ItemDetails.scale)
+    # Visual scale (from ItemDetails.scale_factor)
     scale: float = 1.0
     # Vertical sprite shift, fraction of rendered sprite height (+ = up)
     sprite_y_offset: float = 0.0

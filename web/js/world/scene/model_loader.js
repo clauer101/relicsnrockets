@@ -7,7 +7,7 @@
  */
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { isSharedTexture, loadGltf } from './gltf_loader.js';
 import { classifyClips, normalizeTransform } from './model_rules.js';
 
 /** Default cap for texture edge length; HD towers ship many 2k textures. */
@@ -53,7 +53,7 @@ export function capTextureSize(root, maxSize) {
         canvas.width = Math.max(1, Math.round(w * k));
         canvas.height = Math.max(1, Math.round(h * k));
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        img.close?.();
+        // No img.close(): with THREE.Cache the bitmap is also the cached copy for this URL.
         tex.image = canvas;
         tex.needsUpdate = true;
       }
@@ -123,14 +123,16 @@ export function aimAt(node, restQuat, target, offset = 0) {
   node.quaternion.copy(_qYaw).multiply(restQuat);
 }
 
-/** Free GPU resources of a model scene (geometries, materials, textures). */
+/** Free GPU resources of a model scene (geometries, materials, private textures; shared ones live on). */
 export function disposeModel(root) {
   root.traverse((obj) => {
     if (!obj.isMesh) return;
     obj.geometry?.dispose();
     const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const mat of materials) {
-      for (const slot of TEXTURE_SLOTS) mat[slot]?.dispose();
+      for (const slot of TEXTURE_SLOTS) {
+        if (mat[slot] && !isSharedTexture(mat[slot])) mat[slot].dispose();
+      }
       mat.dispose();
     }
   });
@@ -185,7 +187,7 @@ function hardSwitchFlipbooks(animations) {
 export async function loadModel(url, kind, opts = {}) {
   const { override = {}, maxTextureSize = DEFAULT_MAX_TEXTURE_SIZE, onProgress } = opts;
   let bytes = 0;
-  const gltf = await new GLTFLoader().loadAsync(url, (e) => {
+  const gltf = await loadGltf(url, (e) => {
     bytes = e.total || e.loaded;
     onProgress?.(e.loaded, e.total || e.loaded);
   });

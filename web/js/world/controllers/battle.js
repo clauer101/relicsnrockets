@@ -69,7 +69,7 @@ export class BattleController {
 
   /** Called with every fresh summary (HUD refresh) — connects when an attack is active. */
   onSummary(summary) {
-    if (!this._foreign) this.status.setIncoming(summary.attacks_incoming || []);
+    if (!this._foreign) this.status.setAttacks(summary.attacks_incoming || [], summary.attacks_outgoing || []);
     this._follow(pickWatchedAttack(summary.attacks_incoming || []));
     this._connect();
   }

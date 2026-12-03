@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Critter Scale Helper</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+      background: #0d1117; color: #c9d1d9; font-size: 12px;
+    }
+    #layout { position: fixed; inset: 38px 0 0 0; display: grid; grid-template-columns: 1fr 340px; }
+    #stage { position: relative; min-width: 0; overflow: hidden; }
+    #stage canvas { display: block; }
+    #side { background: #161b22; border-left: 1px solid #30363d; overflow-y: auto; padding: 10px; }
+    #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .lbl { position: absolute; transform: translate(-50%, 0); white-space: nowrap; font-size: 11px; text-shadow: 0 0 3px #000; }
+    .lbl.h { transform: translate(0, -50%); color: #8b949e; }
+    .lbl.name { color: #c9d1d9; }
+    .lbl.name.dirty { color: #d29922; }
+    .lbl.name.sel { color: #58a6ff; font-weight: bold; }
+    h3 { color: #8b949e; font-size: 0.72rem; text-transform: uppercase; margin: 12px 0 5px; }
+    .row { display: grid; grid-template-columns: 110px 1fr 46px; gap: 6px; align-items: center; margin: 2px 0; }
+    .row.opt { grid-template-columns: 110px 1fr; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chip { padding: 1px 7px; border: 1px solid #30363d; border-radius: 10px; cursor: pointer; background: #21262d; }
+    .chip.on { border-color: #58a6ff; color: #58a6ff; }
+    .chip.dirty { color: #d29922; }
+    button, select, input[type=number] {
+      font: inherit; background: #21262d; color: #c9d1d9;
+      border: 1px solid #30363d; border-radius: 4px; padding: 2px 8px;
+    }
+    button { cursor: pointer; } button:hover { border-color: #58a6ff; }
+    input[type=number] { width: 70px; }
+    textarea { width: 100%; height: 130px; resize: vertical; font: inherit; font-size: 11px;
+      background: #0d1117; color: #c9d1d9; border: 1px solid #30363d; border-radius: 4px; margin: 4px 0; }
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 1px 4px; } td.n { text-align: right; color: #8b949e; }
+    #status { position: absolute; left: 10px; top: 10px; padding: 6px 10px; border-radius: 6px;
+      background: rgba(22,27,34,.88); border: 1px solid #30363d; pointer-events: none; }
+    #status.error { color: #f85149; }
+    .muted { color: #8b949e; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+<script src="nav.js"></script>
+
+<div id="layout">
+  <main id="stage">
+    <div id="status">Loading catalog…</div>
+    <div id="labels"></div>
+  </main>
+  <aside id="side">
+    <h3>View</h3>
+    <div class="row opt"><span>zoom</span><span>
+      <button id="fitall">Fit all</button> <button id="focussel">Focus selected</button></span></div>
+    <div class="muted">Mouse wheel = zoom, drag = pan (orthographic views).</div>
+    <label class="row opt"><span>camera</span>
+      <select id="cam"><option value="front">front (ortho)</option><option value="side">side (ortho)</option><option value="persp">perspective (orbit)</option></select></label>
+    <label class="row opt"><span>sort by</span>
+      <select id="sort"><option value="era">era</option><option value="height">height</option><option value="name">name</option></select></label>
+    <label class="row opt"><span>era filter</span><select id="era"></select></label>
+    <label class="row opt"><span>animate walk</span><input type="checkbox" id="walk" checked /></label>
+    <label class="row opt"><span>show tile hex</span><input type="checkbox" id="showhex" checked /></label>
+
+    <h3>Guide lines</h3>
+    <div class="row opt"><span>height lines</span>
+      <span><input type="number" id="gstep" value="0.25" min="0.05" max="1" step="0.05" /> step</span></div>
+    <div class="row opt"><span>reference</span>
+      <span><input type="number" id="gref" value="0.9" min="0" max="4" step="0.05" /> (0 = off)</span></div>
+    <div class="muted">Dashed yellow line = reference height (default: base critter height 0.9, i.e. a
+      scale_factor 1.0 infantry). Blue ring = tile inner footprint, hex = full tile.</div>
+
+    <h3>Critters <span class="muted">(click to select, shift = multi)</span></h3>
+    <div class="chips" id="chips"></div>
+
+    <h3>Selected: <span id="selname" class="muted">–</span></h3>
+    <div id="tune"></div>
+
+    <h3>Bulk</h3>
+    <div class="row opt"><span>match height to</span>
+      <span><input type="number" id="matchh" value="0.9" min="0.1" max="4" step="0.05" />
+      <button id="match">apply to selected</button></span></div>
+    <div><button id="reset">Reset selected</button> <button id="resetall">Reset all</button></div>
+
+    <h3>Sizes (world units)</h3>
+    <table id="sizes"></table>
+
+    <h3>Export → critters.yaml</h3>
+    <textarea id="out" readonly></textarea>
+    <button id="copy">Copy</button>
+  </aside>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { gltfLoader, initGltfLoader } from '/js/world/scene/gltf_loader.js';
+import { TILE_TOP, TILE_RADIUS, CRITTER_HEIGHT, normalizeTransform, modelUrl } from '/js/world/scene/model_rules.js';
+import { loadModel, loadModelOverrides, placeNormalized, disposeModel } from '/js/world/scene/model_loader.js';
+
+const SPACING = 2.3;
+const stage = document.getElementById('stage');
+const labelsEl = document.getElementById('labels');
+const statusEl = document.getElementById('status');
+
+// ── Scene ───────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+initGltfLoader(renderer, { transcoderPath: 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/' });
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b2430);
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x3a3020, 1.4));
+const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
+sun.position.set(3, 9, 6);
+scene.add(sun);
+
+const persp = new THREE.PerspectiveCamera(40, 1, 0.05, 200);
+const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50);
+let camera = ortho;
+const controls = new OrbitControls(persp, renderer.domElement);
+controls.enableDamping = true;
+let viewW = 10;       // visible world width in ortho mode
+let viewCx = 0;       // horizontal center in ortho mode (world x / z along the row)
+let viewCy = 1.2;
+
+// ── State ───────────────────────────────────────────────────
+let overrides = {};
+let items = [];                  // { iid, name, era, model, serverScale, scale, modelScale, ... }
+let shown = [];                  // currently displayed (filtered + sorted)
+const selected = new Set();
+let walkT = 0;
+let loadToken = 0;
+const guides = new THREE.Group();
+scene.add(guides);
+const ground = new THREE.Group();
+scene.add(ground);
+
+const ERA_ORDER = ['stone', 'bronze', 'iron', 'medieval', 'renaissance', 'industrial', 'modern', 'future', 'space'];
+const eraRank = (e) => { const i = ERA_ORDER.indexOf(e); return i < 0 ? 99 : i; };
+
+async function loadCatalog() {
+  const token = localStorage.getItem('e3_jwt_token');
+  const r = await fetch('/api/empire/items', { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!r.ok) throw new Error(`GET /api/empire/items → ${r.status}`);
+  const { catalog = {} } = await r.json();
+  return Object.entries(catalog)
+    .filter(([, v]) => v.item_type === 'critter' && v.model)
+    .map(([iid, v]) => ({
+      iid, name: v.name, era: v.era || '', model: v.model,
+      serverScale: Number(v.scale_factor ?? 1), scale: Number(v.scale_factor ?? 1),
+      modelScale: 1, holder: null, loaded: null, height: 0,
+    }));
+}
+
+const isDirty = (it) => Math.abs(it.scale - it.serverScale) > 1e-6;
+const fmt = (n) => Number(n.toFixed(3)).toString();
+
+// ── Model loading / placement ───────────────────────────────
+function transformFor(it) {
+  const ov = overrides[it.model] || {};
+  // Same composition as ModelCache._load: models.json scale × catalog scale_factor.
+  return normalizeTransform('critter', it.loaded.rawBox, { ...ov, scale: (ov.scale ?? 1) * it.scale });
+}
+
+function applyScale(it) {
+  const t = transformFor(it);
+  const facing = it.holder.children[0];
+  const inner = facing.children[0];
+  inner.scale.setScalar(t.scale);
+  inner.position.fromArray(t.offset);
+  facing.rotation.y = t.yaw;
+  // Rendered height: bounding box height × scale (model-space, includes hover).
+  it.height = (it.loaded.rawBox.max[1] - it.loaded.rawBox.min[1]) * t.scale + (t.hover ?? 0);
+}
+
+async function loadItems(list) {
+  const token = ++loadToken;
+  for (const it of shown) {
+    if (it.holder) { scene.remove(it.holder); it.holder = null; }
+  }
+  shown = list;
+  let done = 0;
+  await Promise.all(list.map(async (it) => {
+    try {
+      if (!it.loaded) {
+        it.loaded = await loadModel(modelUrl(it.model, 'lo'), 'critter', { override: overrides[it.model] || {} });
+        it.cloneSrc = it.loaded.scene;
+      }
+      if (token !== loadToken) return;
+      const instance = cloneSkinned(it.loaded.scene);
+      it.holder = placeNormalized(instance, transformFor(it));
+      it.mixer = new THREE.AnimationMixer(instance);
+      const walk = it.loaded.clips.walk;
+      const clip = it.loaded.animations.find((c) => c.name === walk);
+      if (clip) it.mixer.clipAction(clip).play();
+      scene.add(it.holder);
+      applyScale(it);
+    } catch (err) {
+      console.error(it.iid, err);
+    }
+    statusEl.textContent = `Loaded ${++done} / ${list.length}`;
+  }));
+  if (token !== loadToken) return;
+  statusEl.style.display = 'none';
+  layout();
+  frame(0, Math.min(shown.length, 6) - 1);
+}
+
+// ── Layout, guides ──────────────────────────────────────────
+function sortedFiltered() {
+  const era = document.getElementById('era').value;
+  const sort = document.getElementById('sort').value;
+  const list = items.filter((it) => !era || it.era === era);
+  if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
+  else if (sort === 'height') list.sort((a, b) => a.height - b.height);
+  else list.sort((a, b) => eraRank(a.era) - eraRank(b.era) || a.serverScale - b.serverScale);
+  return list;
+}
+
+function xOf(i) { return i * SPACING; }
+
+function layout() {
+  shown.forEach((it, i) => it.holder?.position.set(xOf(i), 0, 0));
+  rebuildGuides();
+  updateChips();
+  updateSizes();
+  updateOut();
+}
+
+function line(points, color, dashed = false, opacity = 1) {
+  const g = new THREE.BufferGeometry().setFromPoints(points);
+  const m = dashed
+    ? new THREE.LineDashedMaterial({ color, dashSize: 0.12, gapSize: 0.08, transparent: true, opacity })
+    : new THREE.LineBasicMaterial({ color, transparent: true, opacity });
+  const l = new THREE.Line(g, m);
+  if (dashed) l.computeLineDistances();
+  return l;
+}
+
+let hLabels = [];   // { y, text }
+function rebuildGuides() {
+  for (const c of [...guides.children]) { guides.remove(c); c.geometry?.dispose(); c.material?.dispose(); }
+  for (const c of [...ground.children]) { ground.remove(c); c.geometry?.dispose(); c.material?.dispose(); }
+  hLabels = [];
+  const n = Math.max(shown.length, 1);
+  const x0 = -SPACING / 2;
+  const x1 = xOf(n - 1) + SPACING / 2;
+  const z = 0;
+  const step = Math.max(0.05, Number(document.getElementById('gstep').value) || 0.25);
+  const maxH = Math.max(2.5, ...shown.map((it) => it.height + 0.3));
+  // Ground (tile top) reference slab
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(x1 - x0, 0.02, 1.8),
+    new THREE.MeshStandardMaterial({ color: 0x2b3a2b }),
+  );
+  slab.position.set((x0 + x1) / 2, -0.01, 0);
+  ground.add(slab);
+  // Height lines
+  for (let h = 0, k = 0; h <= maxH + 1e-6; h += step, k++) {
+    const major = k % 4 === 0;
+    guides.add(line([new THREE.Vector3(x0, h, z), new THREE.Vector3(x1, h, z)], major ? 0x6e7681 : 0x3d444d, !major, major ? 0.9 : 0.7));
+    hLabels.push({ y: h, text: fmt(h), major });
+  }
+  // Reference line
+  const ref = Number(document.getElementById('gref').value);
+  if (ref > 0) {
+    guides.add(line([new THREE.Vector3(x0, ref, z), new THREE.Vector3(x1, ref, z)], 0xffd33d, true));
+    hLabels.push({ y: ref, text: `ref ${fmt(ref)}`, ref: true });
+  }
+  // Per-critter tile hex + footprint ring + vertical centre line
+  const showHex = document.getElementById('showhex').checked;
+  shown.forEach((it, i) => {
+    const cx = xOf(i);
+    if (showHex) {
+      const pts = [];
+      for (let k = 0; k <= 6; k++) {
+        const a = (Math.PI / 3) * k;
+        pts.push(new THREE.Vector3(cx + Math.cos(a) * TILE_RADIUS, 0.003, Math.sin(a) * TILE_RADIUS));
+      }
+      guides.add(line(pts, 0x58a6ff, false, 0.9));
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.84, 0.866, 48).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x58a6ff, transparent: true, opacity: 0.5 }),
+      );
+      ring.position.set(cx, 0.004, 0);
+      guides.add(ring);
+    }
+    // Per-critter height marker: red tick at the actual top
+    if (it.holder) {
+      const sel = selected.has(it.iid);
+      guides.add(line([new THREE.Vector3(cx - 0.55, it.height, 0), new THREE.Vector3(cx + 0.55, it.height, 0)], sel ? 0x58a6ff : 0xf85149, false, 0.95));
+    }
+    guides.add(line([new THREE.Vector3(cx, 0, 0), new THREE.Vector3(cx, maxH, 0)], 0x30363d, true, 0.6));
+  });
+}
+
+/** Frame critters i0..i1 (inclusive) in the ortho view; the perspective camera follows. */
+function frame(i0, i1) {
+  const aspect = stage.clientWidth / stage.clientHeight || 1;
+  const hs = shown.slice(i0, i1 + 1).map((it) => it.height);
+  const maxH = Math.max(1.2, ...hs) + 0.4;
+  const span = (i1 - i0 + 1) * SPACING;
+  viewW = Math.max(span, (maxH + 0.4) * aspect);
+  viewCx = (i0 + i1) * SPACING / 2;
+  viewCy = viewW / aspect / 2 - 0.3;      // ground slightly above the bottom edge
+  persp.position.set(viewCx, 1.6, Math.max(4, span * 0.9));
+  controls.target.set(viewCx, 0.6, 0);
+  controls.update();
+  resize();
+}
+const fitAll = () => frame(0, Math.max(shown.length - 1, 0));
+function focusSelected() {
+  const idx = shown.map((it, i) => (selected.has(it.iid) ? i : -1)).filter((i) => i >= 0);
+  if (idx.length) frame(Math.min(...idx), Math.max(...idx));
+}
+
+// Ortho navigation: wheel = zoom around the cursor, drag = pan.
+renderer.domElement.addEventListener('wheel', (e) => {
+  if (camera !== ortho) return;
+  e.preventDefault();
+  const rect = renderer.domElement.getBoundingClientRect();
+  const aspect = rect.width / rect.height;
+  const fx = (e.clientX - rect.left) / rect.width - 0.5;
+  const fy = 0.5 - (e.clientY - rect.top) / rect.height;
+  const k = Math.exp(e.deltaY * 0.0015);
+  const newW = Math.min(Math.max(viewW * k, 0.8), 400);
+  // keep the world point under the cursor fixed
+  viewCx += fx * (viewW - newW);
+  viewCy += fy * (viewW - newW) / aspect;
+  viewW = newW;
+  resize();
+}, { passive: false });
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (camera !== ortho) return;
+  drag = { x: e.clientX, y: e.clientY };
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const wpp = viewW / rect.width;   // world units per pixel
+  viewCx -= (e.clientX - drag.x) * wpp;
+  viewCy += (e.clientY - drag.y) * wpp;
+  drag = { x: e.clientX, y: e.clientY };
+});
+renderer.domElement.addEventListener('pointerup', () => { drag = null; });
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h);
+  persp.aspect = w / h;
+  persp.updateProjectionMatrix();
+  const aspect = w / h;
+  const halfW = viewW / 2, halfH = halfW / aspect;
+  ortho.left = -halfW; ortho.right = halfW; ortho.top = halfH; ortho.bottom = -halfH;
+  ortho.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+
+function setCamera() {
+  const mode = document.getElementById('cam').value;
+  if (mode === 'persp') { camera = persp; controls.object = persp; controls.enabled = true; }
+  else { camera = ortho; controls.enabled = false; }
+  if (mode === 'side') {
+    // Look along the row (rotate world view): critters are placed along x, so show
+    // the side silhouette by turning each model 90° instead of moving the camera.
+    shown.forEach((it) => { if (it.holder) it.holder.rotation.y = Math.PI / 2; });
+  } else {
+    shown.forEach((it) => { if (it.holder) it.holder.rotation.y = 0; });
+  }
+}
+
+// ── Labels (DOM, projected) ─────────────────────────────────
+function updateLabels() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  const proj = (v) => { const p = v.clone().project(camera); return [(p.x * 0.5 + 0.5) * w, (-p.y * 0.5 + 0.5) * h]; };
+  let html = '';
+  if (camera === ortho || true) {
+    for (const l of hLabels) {
+      const [px, py] = proj(new THREE.Vector3(-SPACING / 2, l.y, 0));
+      if (!l.major && !l.ref && Math.abs(l.y - Math.round(l.y)) > 1e-6) continue; // fine lines unlabeled
+      html += `<div class="lbl h" style="left:${px + 4}px;top:${py}px;${l.ref ? 'color:#ffd33d' : ''}">${l.text}</div>`;
+    }
+  }
+  shown.forEach((it, i) => {
+    const [px, py] = proj(new THREE.Vector3(xOf(i), 0, 0));
+    const [, pt] = proj(new THREE.Vector3(xOf(i), it.height, 0));
+    const cls = `name${isDirty(it) ? ' dirty' : ''}${selected.has(it.iid) ? ' sel' : ''}`;
+    html += `<div class="lbl ${cls}" style="left:${px}px;top:${py + 6}px">${it.name}<br><span class="muted">×${fmt(it.scale)} · h ${fmt(it.height)}</span></div>`;
+    html += `<div class="lbl h" style="left:${px + 40}px;top:${pt}px;color:#f85149">${fmt(it.height)}</div>`;
+  });
+  labelsEl.innerHTML = html;
+}
+
+// ── Side panel ──────────────────────────────────────────────
+function updateChips() {
+  const el = document.getElementById('chips');
+  el.innerHTML = shown.map((it) =>
+    `<span class="chip${selected.has(it.iid) ? ' on' : ''}${isDirty(it) ? ' dirty' : ''}" data-iid="${it.iid}">${it.name}</span>`).join('');
+  el.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', (e) => {
+    const iid = c.dataset.iid;
+    if (!e.shiftKey) { const had = selected.has(iid) && selected.size === 1; selected.clear(); if (!had) selected.add(iid); }
+    else if (selected.has(iid)) selected.delete(iid); else selected.add(iid);
+    rebuildGuides(); updateChips(); renderTune();
+  }));
+  renderTune();
+}
+
+function renderTune() {
+  const sel = shown.filter((it) => selected.has(it.iid));
+  document.getElementById('selname').textContent = sel.length ? sel.map((s) => s.name).join(', ') : '–';
+  const el = document.getElementById('tune');
+  if (!sel.length) { el.innerHTML = '<span class="muted">Select one or more critters.</span>'; return; }
+  const v = sel[0].scale;
+  el.innerHTML = `
+    <label class="row"><span>scale_factor</span>
+      <input type="range" id="sf" min="0.2" max="4" step="0.05" value="${v}" /><span id="sfv">${fmt(v)}</span></label>
+    <label class="row opt"><span>exact</span><input type="number" id="sfn" min="0.1" max="10" step="0.05" value="${fmt(v)}" /></label>
+    <div class="muted">server value: ${sel.map((s) => fmt(s.serverScale)).join(', ')}</div>`;
+  const set = (val) => {
+    for (const it of sel) { it.scale = val; applyScale(it); }
+    document.getElementById('sfv').textContent = fmt(val);
+    document.getElementById('sfn').value = fmt(val);
+    document.getElementById('sf').value = val;
+    rebuildGuides(); updateChips(); updateSizes(); updateOut();
+  };
+  document.getElementById('sf').addEventListener('input', (e) => set(Number(e.target.value)));
+  document.getElementById('sfn').addEventListener('change', (e) => set(Math.max(0.1, Number(e.target.value) || 1)));
+}
+
+function updateSizes() {
+  const rows = [...shown].sort((a, b) => a.height - b.height).map((it) =>
+    `<tr><td>${it.name}</td><td class="n">h ${fmt(it.height)}</td><td class="n">×${fmt(it.scale)}</td></tr>`);
+  document.getElementById('sizes').innerHTML = rows.join('');
+}
+
+function updateOut() {
+  const changed = items.filter(isDirty);
+  document.getElementById('out').value = changed.length
+    ? changed.map((it) => `${it.iid}: scale_factor: ${fmt(it.scale)}   # was ${fmt(it.serverScale)}`).join('\n')
+    : '# no changes';
+}
+
+document.getElementById('copy').addEventListener('click', () => navigator.clipboard?.writeText(document.getElementById('out').value));
+document.getElementById('reset').addEventListener('click', () => {
+  for (const it of shown) if (selected.has(it.iid)) { it.scale = it.serverScale; applyScale(it); }
+  rebuildGuides(); updateChips(); updateSizes(); updateOut();
+});
+document.getElementById('resetall').addEventListener('click', () => {
+  for (const it of items) { it.scale = it.serverScale; if (it.holder) applyScale(it); }
+  rebuildGuides(); updateChips(); updateSizes(); updateOut();
+});
+document.getElementById('match').addEventListener('click', () => {
+  const target = Number(document.getElementById('matchh').value);
+  for (const it of shown) {
+    if (!selected.has(it.iid) || !it.loaded || it.height <= 0) continue;
+    it.scale = Math.round((it.scale * target / it.height) * 20) / 20;  // snap to 0.05
+    applyScale(it);
+  }
+  rebuildGuides(); updateChips(); updateSizes(); updateOut();
+});
+for (const id of ['gstep', 'gref', 'showhex']) document.getElementById(id).addEventListener('input', rebuildGuides);
+document.getElementById('cam').addEventListener('change', () => { setCamera(); });
+document.getElementById('fitall').addEventListener('click', fitAll);
+document.getElementById('focussel').addEventListener('click', focusSelected);
+document.getElementById('sort').addEventListener('change', () => loadItems(sortedFiltered()));
+document.getElementById('era').addEventListener('change', () => { statusEl.style.display = ''; loadItems(sortedFiltered()); });
+
+// ── Loop ────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (document.getElementById('walk').checked) for (const it of shown) it.mixer?.update(dt);
+  if (camera === persp) controls.update();
+  else { camera.position.set(viewCx, viewCy, 20); camera.lookAt(viewCx, viewCy, 0);
+         if (document.getElementById('cam').value === 'side') { /* models are turned instead */ } }
+  renderer.render(scene, camera);
+  updateLabels();
+});
+
+// ── Boot ────────────────────────────────────────────────────
+try {
+  [overrides, items] = await Promise.all([loadModelOverrides(), loadCatalog()]);
+  items.sort((a, b) => eraRank(a.era) - eraRank(b.era));
+  const eras = [...new Set(items.map((i) => i.era))].sort((a, b) => eraRank(a) - eraRank(b));
+  document.getElementById('era').innerHTML = '<option value="">all</option>' + eras.map((e) => `<option>${e}</option>`).join('');
+  setCamera();
+  await loadItems(sortedFiltered());
+  setCamera();
+} catch (err) {
+  console.error(err);
+  statusEl.className = 'error';
+  statusEl.textContent = err.message;
+}
+</script>
+</body>
+</html>

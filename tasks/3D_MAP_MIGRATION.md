@@ -515,6 +515,11 @@ in the classic app. On dev: `/` new app, `/classic` classic. **No `./deploy.sh p
   - *Overview column* `#hud-left` (`ui/overview.js`): PROGRESS card (active research /
     building; click opens the panel), below it the battle status (alert card) and the
     replay panel.
+  - *Own attacks in the army list* (2026-12-03, `ui/battle_status.js` `setAttacks`): the
+    phone card lists the empire's own outgoing attacks (summary `attacks_outgoing`, spies
+    excluded) with the incoming armies — "Army → Empire", blue bar, no "Fight now". They keep
+    the card visible when nobody attacks the empire (neutral instead of alert colors, title
+    "Your attacks"). Wider screens still show the plain card for a battle only.
   - *Dock* `#hud-dock` (`ui/dock.js`): Buildings, Research, Army, Workshop.
   - *One panel slot:* `OverlayManager` closes the open panel when another panel opens;
     `onChange()` drives the pressed state of dock and ribbon buttons. Phones (≤ 640 px):

@@ -4,7 +4,7 @@
  */
 
 import {
-  normalizeTransform, classifyClips, modelUrl, baseModel, TILE_RADIUS, TOWER_FOOTPRINT, CRITTER_HEIGHT, VEHICLE_LENGTH,
+  normalizeTransform, classifyClips, modelUrl, baseModel, TILE_RADIUS, PORTAL_HALF_WIDTH, TOWER_FOOTPRINT, CRITTER_HEIGHT, VEHICLE_LENGTH,
 } from '../js/world/scene/model_rules.js';
 
 let passed = 0, failed = 0;
@@ -91,6 +91,11 @@ test('castle bases: footprint fits one tile, every clip ambient', () => {
   eq(modelUrl(baseModel('medieval'), 'hi'), '/assets/3d_high/bases/medieval.glb');
   eq(normalizeTransform('base', { min: [-3, -1, -2.6], max: [3, 5, 2.6] }).scale, TILE_RADIUS / 3);
   eq(classifyClips('base', ['a_spin', 'b_flicker']), { walk: null, aim: null, fire: [], ambient: ['a_spin', 'b_flicker'] });
+});
+
+test('portal: width fits the tile, clips ambient', () => {
+  eq(normalizeTransform('portal', { min: [-1.25, 0, -0.65], max: [1.25, 2.4, 0.65] }).scale, PORTAL_HALF_WIDTH / 1.25);
+  eq(classifyClips('portal', ['spin']).ambient, ['spin']);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

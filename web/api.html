@@ -46,7 +46,7 @@
   "url": "https://relicsnrockets.io/api.html",
   "image": "https://relicsnrockets.io/assets/sprites/banner.webp",
   "inLanguage": "en",
-  "dateModified": "2026-12-02",
+  "dateModified": "2026-12-03",
   "audience": {
     "@type": "Audience",
     "audienceType": "Developer"
@@ -763,8 +763,10 @@ accounts without an email.</p>
 <p>Tower (<code>structures</code>) and critter (<code>critters</code>) entries, both in their own sections and in
 <code>catalog</code>, carry a <code>model</code> field: the logical GLB path relative to the web root
 (e.g. <code>&quot;assets/3d/structures/basic_tower.glb&quot;</code>), or <code>null</code> when no 3D model exists yet.
-The files exist in two detail variants next to it — <code>…/structures/hi/basic_tower.glb</code>
-(desktop) and <code>…/structures/lo/basic_tower.glb</code> (mobile); the client picks one.
+The files exist in two detail variants (<code>assets/3d_high/…</code> for desktop, <code>assets/3d_low/…</code> for
+mobile; folder <code>structures</code> is <code>towers</code> on disk); the client picks one.
+Towers also carry <code>scale_factor</code> (0.5 in the stone era up to 1.0 in the future era): the
+size multiplier of the 3D model on its tile.
 The 3D client resolves models by <code>iid</code> from this catalog.</p>
 <p>Entries in <code>structures</code> (towers available to the empire) also carry server-computed values,
 so clients never derive them:</p>

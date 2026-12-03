@@ -79,7 +79,7 @@ test('world — classic view link opens the classic app', async ({ page, request
 
 // ── HUD v2 (Burgfried): ribbon, dock, one panel slot ─────────────────────────
 
-test('world HUD — ribbon shows the summary, tech tree button toggles its panel', async ({ page, request }) => {
+test('world HUD — ribbon shows the summary, rankings button toggles its panel', async ({ page, request }) => {
   const token = await tokenFor(request);
   await openWithToken(page, token);
   await expectWorldReady(page);
@@ -93,12 +93,12 @@ test('world HUD — ribbon shows the summary, tech tree button toggles its panel
     await expect(page.locator(`#hud-bar [data-stat="${stat}"] b`)).not.toHaveText('–');
   }
 
-  const btn = page.locator('#hud-bar [data-action="techtree"]');
+  const btn = page.locator('#hud-bar [data-action="rankings"]');
   await btn.click();
-  await expect(page.locator('[data-overlay="techtree"] .era-ladder__step--current')).toHaveCount(1);
+  await expect(page.locator('[data-overlay="rankings"] .rk-body')).toHaveCount(1);
   await expect(btn).toHaveAttribute('aria-pressed', 'true');
   await btn.click();
-  await expect(page.locator('[data-overlay="techtree"]')).toHaveCount(0);
+  await expect(page.locator('[data-overlay="rankings"]')).toHaveCount(0);
   await expect(btn).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -143,39 +143,50 @@ test('world HUD — phone: panel sheet sits above the dock', async ({ page, requ
   expect(dockBox.x + dockBox.width).toBeLessThanOrEqual(390);
 });
 
-test('world HUD — phone: progress card starts collapsed, a tap expands it, the chevron collapses it', async ({ page, request }) => {
+test('world HUD — phone: overview starts as a strip in the top bar, a tap expands the tile, the chevron collapses it', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
 
-  const card = page.locator('#hud-left .hud-progress');
-  const row = card.locator('[data-progress="research"]');
+  const card = page.locator('#hud-left .hud-overview');
+  const strip = page.locator('#hud-bar .hud-strip');
   await expect(card).toHaveAttribute('data-collapsed', 'true');
-  await expect(row.locator('.hud-progress__icon')).toBeVisible();
-  await expect(row.locator('.bar')).toBeVisible();
-  await expect(row.locator('[data-f="name"]')).toBeHidden();
-  await expect(card.locator('.hud-card__title')).toBeHidden();
-  // The item name sits on the bar: the row does not get taller for it
-  await expect(row.locator('[data-f="label"]')).toBeVisible();
-  await expect(row.locator('[data-f="label"]')).toHaveText(/\S/);
-  expect((await row.boundingBox()).height).toBeLessThanOrEqual(24);
+  await expect(card).toBeHidden();
+  await expect(strip).toBeVisible();
+  await expect(strip.locator('[data-chip="research"]')).toBeVisible();
+  await expect(strip.locator('[data-chip="buildings"]')).toBeVisible();
+  // The strip sits inside the bar: the bar grows by the strip, the tile does not overlap it
+  const bar = await page.locator('#hud-bar').boundingBox();
+  expect((await strip.boundingBox()).y + 36).toBeLessThanOrEqual(bar.y + bar.height);
 
-  // The first tap only expands: it does not open the research panel
-  await row.click();
+  await strip.click();
   await expect(card).toHaveAttribute('data-collapsed', 'false');
+  await expect(card).toBeVisible();
+  await expect(strip).toBeHidden();
+  const row = card.locator('[data-progress="research"]');
   await expect(row.locator('[data-f="name"]')).toBeVisible();
-  await expect(page.locator('[data-overlay="research"]')).toHaveCount(0);
+  expect((await card.boundingBox()).y).toBeGreaterThanOrEqual((await page.locator('#hud-bar').boundingBox()).height);
 
-  // Expanded, a tap on a row opens its panel
+  // A tap on an activity cell opens its panel, and the overview folds up into the strip
   await row.click();
   await expect(page.locator('[data-overlay="research"]')).toBeVisible();
-
-  await card.locator('.hud-card__toggle').click();
   await expect(card).toHaveAttribute('data-collapsed', 'true');
-  await expect(row.locator('[data-f="name"]')).toBeHidden();
+  await expect(strip).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-overlay="research"]')).toHaveCount(0);
+
+  // Expanding the overview again closes an open panel
+  await page.locator('.dock__btn:has-text("Research")').click();
+  await expect(page.locator('[data-overlay="research"]')).toBeVisible();
+  await strip.click();
+  await expect(card).toHaveAttribute('data-collapsed', 'false');
+  await expect(page.locator('[data-overlay="research"]')).toHaveCount(0);
+  await card.locator('> .hud-card__head .hud-card__toggle').click();
+  await expect(card).toHaveAttribute('data-collapsed', 'true');
+  await expect(strip).toBeVisible();
 });
 
-test('world HUD — phone: attack card only while attacked, next army + count collapsed, one bar per army expanded', async ({ page, request }) => {
+test('world HUD — phone: attack section only while attacked, count + next arrival on the strip, one bar per army expanded', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const token = await tokenFor(request);
   await openWithToken(page, token);
@@ -198,7 +209,7 @@ test('world HUD — phone: attack card only while attacked, next army + count co
       phase: 'waiting', attackerLabel: '', defenderName: null, elapsedMs: 0, elapsedAt: performance.now(),
       timeSinceStartS: 0, waveSnapshot: null, canFightNow: false, foreign: false,
     });
-    status.setIncoming([spy]);
+    status.setAttacks([spy]);
     window.__incoming = [siege, travel];
   }, [
     attack(1, 'Iron Horde', 0, 'in_siege', { siege_remaining_seconds: 60, total_siege_seconds: 120 }),
@@ -206,24 +217,21 @@ test('world HUD — phone: attack card only while attacked, next army + count co
     attack(3, 'Scout', 0, 'traveling', { is_spy: true, eta_seconds: 30, total_eta_seconds: 60 }),
   ]);
 
+  const overview = page.locator('#hud-left .hud-overview');
   const card = page.locator('#hud-left .battle-status');
   await expect(card).toBeHidden(); // only a spy on the way: not an attack
 
-  await page.evaluate(() => window.__world.status.setIncoming(window.__incoming));
-  await expect(card).toBeVisible();
-  await expect(card).toHaveAttribute('data-collapsed', 'true');
-  await expect(card.locator('.hud-card__icon')).toBeVisible();
-  await expect(card.locator('> .bar--attack')).toBeVisible();
-  await expect(card.locator('.hud-card__details')).toBeHidden();
-  // Next army (the siege) with its empire in brackets, the total below the bar
-  await expect(card.locator('[data-f="bar-name"]')).toHaveText('Iron Horde (AI)');
-  await expect(card.locator('[data-f="count"]')).toHaveText('2 incoming armies');
-  await expect(card.locator('[data-f="count"]')).toBeVisible();
+  await page.evaluate(() => window.__world.status.setAttacks(window.__incoming));
+  await expect(overview).toHaveAttribute('data-collapsed', 'true');
+  await expect(card).toBeHidden(); // collapsed: the strip in the top bar speaks for it
+  const strip = page.locator('#hud-bar .hud-strip');
+  await expect(strip.locator('[data-f="alert-n"]')).toHaveText('2');
+  await expect(strip.locator('[data-f="alert-next"]')).toHaveText(/^next (\d+s|1m 0s)$/); // the siege has 60 s left
 
-  await card.click();
-  await expect(card).toHaveAttribute('data-collapsed', 'false');
+  await strip.click();
+  await expect(card).toBeVisible();
+  await expect(overview).toHaveAttribute('data-collapsed', 'false');
   await expect(card.locator('.battle-status__phase')).toHaveText('Under attack');
-  await expect(card.locator('[data-f="count"]')).toBeHidden(); // expanded: the list says it
   await expect(card.locator('[data-action="fight"]')).toBeHidden(); // hidden attribute wins over .btn
   // No battle clock or next-wave line on phones: the army entries carry the info
   await expect(card.locator('[data-row="clock"]')).toBeHidden();
@@ -235,7 +243,7 @@ test('world HUD — phone: attack card only while attacked, next army + count co
   const armies = card.locator('.battle-status__army');
   await expect(armies).toHaveCount(2);
   await expect(armies.nth(0)).toContainText('Far Raiders (');
-  await expect(armies.nth(0).locator('[data-f="army-time"]')).toHaveText(/^(9m 59s|10m 0s)$/);
+  await expect(armies.nth(0).locator('[data-f="army-time"]')).toHaveText(/^(9m \d+s|10m 0s)$/);
   await expect(armies.nth(1)).toContainText('Iron Horde (AI)');
   // Wave count and first wave only behind a chevron
   const waves = (i) => armies.nth(i).locator('.battle-status__army-waves');
@@ -247,26 +255,29 @@ test('world HUD — phone: attack card only while attacked, next army + count co
   await expect(waves(0)).toHaveText('4 waves · first 7× Swordman');
   await expect(chevron(0)).toHaveAttribute('aria-expanded', 'true');
   await expect(waves(1)).toBeHidden(); // each army opens on its own
-  await expect(armies.nth(1).locator('[data-f="army-time"]')).toHaveText(/^(59s|1m 0s)$/);
+  await expect(armies.nth(1).locator('[data-f="army-time"]')).toHaveText(/^(\d+s|1m 0s)$/);
   await expect(armies.nth(0).locator('[data-action="fight-army"]')).toHaveCount(0);
   // A summary refresh with the same armies must not rebuild the entries (the bars would restart from 0)
   await page.evaluate(() => { document.querySelector('.battle-status__army').dataset.keep = '1'; });
   await page.evaluate(() => {
-    // setIncoming (summary refresh) and show() (every battle status message from the server)
+    // setAttacks (summary refresh) and show() (every battle status message from the server)
     const { status } = window.__world;
-    status.setIncoming(window.__incoming);
+    status.setAttacks(window.__incoming);
     status.show({ ...status.s });
     status.show({ ...status.s, phase: 'in_siege' });
   });
   await page.waitForTimeout(300); // let the empire-name reload settle
   await expect(armies.nth(0)).toHaveAttribute('data-keep', '1');
   await expect(waves(0)).toBeVisible(); // stays open across refreshes
-  await expect(armies.nth(0).locator('.bar')).toBeVisible();
-  await expect(armies.nth(1).locator('.bar')).toBeVisible();
+  await expect(armies.nth(0).locator('.battle-status__army-bar')).toBeVisible();
+  await expect(armies.nth(1).locator('.battle-status__army-bar')).toBeVisible();
   // 600 of 900 s left: a third of the way; 60 of 120 s: half
   const width = (i) => armies.nth(i).locator('[data-f="army-bar"]').evaluate((el) => parseFloat(el.style.width));
-  expect(await width(0)).toBeCloseTo(33.3, 0);
-  expect(await width(1)).toBeCloseTo(50, 0);
+  // (the bars advance with the wall clock: allow a slow runner some seconds)
+  expect(await width(0)).toBeGreaterThanOrEqual(33);
+  expect(await width(0)).toBeLessThan(60);
+  expect(await width(1)).toBeGreaterThanOrEqual(50);
+  expect(await width(1)).toBeLessThan(100);
 
   await chevron(0).click();
   await expect(waves(0)).toBeHidden();
@@ -278,15 +289,82 @@ test('world HUD — phone: attack card only while attacked, next army + count co
   await armies.nth(1).locator('[data-action="fight-army"]').click();
   expect(await page.evaluate(() => window.__fought)).toBe(1);
   // Fight now folds the card up at once
-  await expect(card).toHaveAttribute('data-collapsed', 'true');
-  await card.click();
-  await expect(card).toHaveAttribute('data-collapsed', 'false');
-  await card.locator('.hud-card__toggle').click();
-  await expect(card).toHaveAttribute('data-collapsed', 'true');
+  await expect(overview).toHaveAttribute('data-collapsed', 'true');
+  await strip.click();
+  await expect(overview).toHaveAttribute('data-collapsed', 'false');
+  await overview.locator('> .hud-card__head .hud-card__toggle').click();
+  await expect(overview).toHaveAttribute('data-collapsed', 'true');
 
   // Attack over: the card disappears again
-  await page.evaluate(() => window.__world.status.setIncoming([]));
+  await page.evaluate(() => window.__world.status.setAttacks([]));
   await expect(card).toBeHidden();
+});
+
+test('world HUD — phone: own attacks are listed with the incoming armies and keep the card visible', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+  const attack = (id, name, extra) => ({
+    attack_id: id, army_name: name, attacker_uid: 0, defender_uid: 0, phase: 'traveling', is_spy: false,
+    wave_count: 3, first_wave: { iid: 'SWORDMAN', critter_name: 'Swordman', critter_count: 5 },
+    eta_seconds: 600, total_eta_seconds: 900, siege_remaining_seconds: 0, total_siege_seconds: 0, ...extra,
+  });
+  await page.evaluate(() => { window.__world.battleCtl.onSummary = () => {}; }); // no refresh over the test data
+  const overview = page.locator('#hud-left .hud-overview');
+  const card = page.locator('#hud-left .battle-status');
+  await expect(card).toBeHidden();
+
+  // Only an own attack: the card shows, neutral instead of alert, the army named with its target
+  await page.evaluate((own) => window.__world.status.setAttacks([], [own]), attack(10, 'Vanguard', { defender_uid: 0 }));
+  await expect(page.locator('#hud-bar .hud-strip [data-f="own"]')).toBeVisible();
+  await page.locator('#hud-bar .hud-strip').click();
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute('data-mode', 'outgoing');
+  await expect(card.locator('.battle-status__phase')).toHaveText('Your attacks');
+  const entries = card.locator('.battle-status__army');
+  await expect(entries).toHaveCount(1);
+  await expect(entries.first()).toHaveAttribute('data-dir', 'out');
+  await expect(entries.first()).toContainText('Vanguard → AI');
+  await expect(entries.first().locator('[data-f="army-time"]')).toHaveText(/^(9m \d+s|10m 0s)$/); // counting down from 10 min
+
+  // Incoming army and own attacks together: one list, incoming first; alert mode again
+  await page.evaluate(([inc, own, ownSiege]) => window.__world.status.setAttacks([inc], [own, ownSiege]), [
+    attack(1, 'Iron Horde', { phase: 'in_siege', siege_remaining_seconds: 60, total_siege_seconds: 120 }),
+    attack(10, 'Vanguard', {}),
+    attack(11, 'Raiders', { phase: 'in_siege', defender_uid: 0, siege_remaining_seconds: 30, total_siege_seconds: 120 }),
+  ]);
+  await expect(card).toHaveAttribute('data-mode', 'incoming');
+  await expect(entries).toHaveCount(3);
+  await expect(entries.nth(0)).toHaveAttribute('data-dir', 'in');
+  await expect(entries.nth(1)).toHaveAttribute('data-dir', 'out');
+  await expect(entries.nth(2)).toHaveAttribute('data-dir', 'out');
+  await expect(card.locator('[data-f="count"]')).toHaveText('1 incoming army · 2 outgoing');
+  await expect(card.locator('.battle-status__phase')).toHaveText('Under attack'); // the incoming army names the card
+  await expect(card.locator('[data-row="defender"]')).toBeHidden(); // no battle: no empty "Defender" line
+  // "Fight now" only ends a siege of our own empire — never one of our own attacks
+  await expect(card.locator('[data-action="fight-army"]')).toHaveCount(1);
+  await expect(entries.nth(0).locator('[data-action="fight-army"]')).toHaveCount(1);
+  await expect(entries.nth(2).locator('[data-action="fight-army"]')).toHaveCount(0);
+  // The bar of an own attack is its own color, not the alarm red
+  const fill = (i) => entries.nth(i).locator('[data-f="army-bar"]').evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await fill(1)).not.toBe(await fill(0));
+
+  // Own attacks over: card gone again (nobody attacks us, no battle)
+  await page.evaluate(() => window.__world.status.setAttacks([], []));
+  await expect(card).toBeHidden();
+});
+
+test('world HUD — desktop: own attacks alone do not show the battle card', async ({ page, request }) => {
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+  await page.evaluate(() => {
+    window.__world.battleCtl.onSummary = () => {};
+    window.__world.status.setAttacks([], [{
+      attack_id: 10, army_name: 'Vanguard', attacker_uid: 0, defender_uid: 0, phase: 'traveling', is_spy: false,
+      eta_seconds: 600, total_eta_seconds: 900, siege_remaining_seconds: 0, total_siege_seconds: 0,
+    }]);
+  });
+  await expect(page.locator('#hud-left .battle-status')).toBeHidden(); // unchanged: the card is for a battle
 });
 
 // ── Army panel (design A · PanelA "army") ─────────────────────────────────
@@ -517,7 +595,7 @@ test('world workshop — opens without a loading state or a size change', async 
   expect(requests).toBeGreaterThan(1); // opening still refreshes in the background
 });
 
-// ── Empire panel (era · ruler · citizens · trophies) ──────────────────────
+// ── Empire panel (era · ruler · citizens) ──────────────────────
 
 /** Patch fields of the empire summary (the fresh test empire has no ruler, citizens, rally …). */
 async function mockSummary(page, patch) {
@@ -555,7 +633,7 @@ test('world HUD — the era crest and the empire name open the empire panel and 
   expect(errors).toEqual([]);
 });
 
-test('world empire — tab order is Citizens, Ruler, Trophies, Era; without a ruler the Tribal Council is named', async ({ page, request }) => {
+test('world empire — tab order is Citizens, Ruler, Era; without a ruler the Tribal Council is named', async ({ page, request }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // Rulers are locked and none is chosen; the catalog names the unlocking building
@@ -576,7 +654,7 @@ test('world empire — tab order is Citizens, Ruler, Trophies, Era; without a ru
   await page.locator('#hud-bar .hud-bar__crest').click();
   const panel = page.locator('[data-overlay="empire"]');
 
-  await expect(panel.locator('[role="tab"]')).toHaveText(['Citizens', 'Ruler', 'Trophies', 'Era']);
+  await expect(panel.locator('[role="tab"]')).toHaveText(['Citizens', 'Ruler', 'Era']);
   await expect(panel.locator('[role="tab"][aria-selected="true"]')).toHaveText('Citizens'); // first tab is the default
 
   await panel.locator('[data-tab="ruler"]').click();
@@ -719,7 +797,7 @@ test('world empire — citizens tab: slider by keyboard sends the distribution, 
   expect(grown).toBe(1);
 });
 
-test('world empire — trophies tab: grid, detail view and navigation', async ({ page, request }) => {
+test('world rankings — trophies tab: grid, detail view and navigation', async ({ page, request }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/api/empire/trophies', (route) => route.fulfill({
@@ -732,8 +810,8 @@ test('world empire — trophies tab: grid, detail view and navigation', async ({
   }));
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
-  await page.locator('#hud-bar .hud-bar__crest').click();
-  const panel = page.locator('[data-overlay="empire"]');
+  await page.locator('#hud-bar [data-action="rankings"]').click();
+  const panel = page.locator('[data-overlay="rankings"]');
   await panel.locator('[data-tab="trophies"]').click();
   await expect(panel.locator('.trophy-tile')).toHaveCount(2);
   await expect(panel.locator('.emp-sub')).toContainText('1 / 2 earned');

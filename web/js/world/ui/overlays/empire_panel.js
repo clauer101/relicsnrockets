@@ -1,11 +1,11 @@
 /**
  * Empire panel — the common view of everything about the empire itself that
- * the HUD does not show: era (effects, season, end rally), ruler, citizens and
- * trophies. Opens from the era crest or the empire name in the ribbon; the tab
+ * the HUD does not show: era (effects, season, end rally), ruler and citizens.
+ * Opens from the era crest or the empire name in the ribbon; the tab
  * is remembered between opens (the first time: Citizens).
  *
- * The Citizens and Era tabs live here; Ruler (+ its dialogs) in ruler_panel.js
- * and Trophies in trophies_tab.js. Display only: effects, prices and rules are
+ * The Citizens and Era tabs live here; Ruler (+ its dialogs) in ruler_panel.js.
+ * Trophies moved to the Rankings panel. Display only: effects, prices and rules are
  * server values.
  */
 
@@ -18,12 +18,14 @@ import { citizenSliderHtml, initCitizenSlider } from '../../../lib/citizen_slide
 import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML, msgHtml } from './dock_panel.js';
 import { mountRulerTab, registerRulerOverlays } from './ruler_panel.js';
-import { mountTrophiesTab } from './trophies_tab.js';
+import { empireBadges, badgeDotHtml } from '../empire_badges.js';
+
+/** Tabs that can carry an unread dot (see empire_badges.js). */
+const BADGE_TABS = new Set(['citizens', 'ruler']);
 
 const TABS = [
   { id: 'citizens', label: 'Citizens', mount: mountCitizensTab },
   { id: 'ruler', label: 'Ruler', mount: mountRulerTab },
-  { id: 'trophies', label: 'Trophies', mount: mountTrophiesTab },
   { id: 'era', label: 'Era', mount: mountEraTab },
 ];
 
@@ -45,7 +47,7 @@ function mountEmpirePanel(body, params, ctl, overlays) {
 
   body.innerHTML = `
     <div class="segmented" role="tablist" aria-label="Empire">
-      ${TABS.map((t) => `<button type="button" role="tab" class="segmented__btn" data-tab="${t.id}">${t.label}</button>`).join('')}
+      ${TABS.map((t) => `<button type="button" role="tab" class="segmented__btn" data-tab="${t.id}">${t.label}${BADGE_TABS.has(t.id) ? badgeDotHtml(t.id) : ''}</button>`).join('')}
     </div>
     <div class="emp-body" role="tabpanel" data-tab-body></div>`;
   const tabBody = body.querySelector('[data-tab-body]');
@@ -53,6 +55,7 @@ function mountEmpirePanel(body, params, ctl, overlays) {
   const show = (id) => {
     cleanup?.();
     ui.tab = id;
+    empireBadges.setViewing(id); // visiting a tab marks it read
     body.querySelectorAll('[data-tab]').forEach((b) => {
       const on = b.dataset.tab === id;
       b.classList.toggle('is-active', on);
@@ -63,11 +66,16 @@ function mountEmpirePanel(body, params, ctl, overlays) {
   };
   body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
   const off = onStateEvents(['state:summary'], () => ctl.setTitle(state.summary?.name || 'Empire'));
+  const paintBadges = (p) => body.querySelectorAll('[data-badge]').forEach((dot) => { dot.hidden = !p[dot.dataset.badge]; });
+  const offBadges = empireBadges.onChange(paintBadges);
   ctl.setTitle(state.summary?.name || 'Empire');
   show(ui.tab);
+  paintBadges(empireBadges.pending);
   return () => {
+    empireBadges.setViewing(null);
     cleanup?.();
     off();
+    offBadges();
   };
 }
 

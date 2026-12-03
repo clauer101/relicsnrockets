@@ -95,7 +95,7 @@ class ItemDetails:
     capture: dict[str, float] = field(default_factory=dict)
     bonus: dict[str, float] = field(default_factory=dict)
     spawn_on_death: dict[str, int] = field(default_factory=dict)
-    scale: float = 1.0
+    scale_factor: float = 1.0  # Size multiplier of the visual (critter: 2D sprite and 3D model; tower: 3D model, era-based)
     sprite_y_offset: float = 0.0  # Vertical sprite shift, fraction of rendered sprite height (+ = up)
     animation: str = ""  # Sprite folder path, e.g. assets/sprites/critters/slave
     image: str = ""  # Image path prefix, e.g. assets/sprites/buildings/hangar

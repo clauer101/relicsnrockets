@@ -83,7 +83,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader, initGltfLoader } from '/js/world/scene/gltf_loader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { hexDisk, hexRing } from '/js/lib/hex.js';
 import { hexToWorld as hexWorld } from '/js/world/scene/terrain.js';
@@ -105,6 +105,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+initGltfLoader(renderer, { transcoderPath: 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/' });
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -133,7 +134,7 @@ function resize() {
 new ResizeObserver(resize).observe(stage);
 
 // Hex tiles (radius 1 disk around the center)
-new GLTFLoader().load('/assets/3d_high/tiles/hex_tile.glb', (gltf) => {
+gltfLoader.load('/assets/3d_high/tiles/hex_tile.glb', (gltf) => {
   gltf.scene.updateMatrixWorld(true);
   const hexes = hexDisk(0, 0, 1);
   gltf.scene.traverse((o) => {
