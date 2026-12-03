@@ -199,6 +199,7 @@ async def handle_item_request(
             "select": item.select,
             "sprite": item.sprite,
             "model": item.model,
+            "scale_factor": item.scale_factor,
             "requirements": list(item.requirements),
             "effects": dict(item.effects),
             "tower_type": item.tower_type,
@@ -245,11 +246,19 @@ async def handle_item_request(
                 "description": item.description,
                 "sprite": item.sprite,
                 "model": item.model,
+                "scale_factor": item.scale_factor,
                 "select": item.select,
                 "tower_type": item.tower_type,
+                "shot_speed": item.shot_speed,
+                "shot_type": item.shot_type,
             })
         elif item.item_type == ItemType.CRITTER:
             entry.update({
+                "description": item.description,
+                "value": item.value,
+                "time_between_ms": item.time_between_ms,
+                "capture": dict(item.capture),
+                "bonus": dict(item.bonus),
                 "health": item.health,
                 "speed": item.speed,
                 "armour": item.armour,
@@ -263,6 +272,7 @@ async def handle_item_request(
         elif item.item_type == ItemType.KNOWLEDGE:
             entry.update({
                 "effort": item.effort,
+                "costs": dict(item.costs),
                 "effects": dict(item.effects),
                 "description": item.description,
                 "image": item.image,

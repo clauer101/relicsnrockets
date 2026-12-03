@@ -1,5 +1,5 @@
 /**
- * Empire panel · Trophies tab — the persistent achievements: a tile grid
+ * Rankings panel · Trophies tab — the persistent achievements: a tile grid
  * (earned highlighted, locked dimmed) and a detail view per trophy with
  * condition, progress and bonus, navigable with the arrows / arrow keys.
  * Data: GET /api/empire/trophies (server-computed progress).

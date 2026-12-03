@@ -170,3 +170,48 @@ class TestLoadItemsFromDirectory:
         items = load_items(tmp_path)
         assert len(items) == 1
         assert items[0].item_type == ItemType.ARTIFACT
+
+
+class TestScaleFactor:
+    """`scale_factor` is the one visual size field of critters and towers (YAML key = ItemDetails field)."""
+
+    def test_critter_scale_factor_loaded_from_yaml(self, tmp_path):
+        (tmp_path / "critters.yaml").write_text(
+            "BIG:\n  critter_type: tank\n  era: stone\n  name: Big\n  scale_factor: 2.5\n"
+            "SMALL:\n  critter_type: tank\n  era: stone\n  name: Small\n"
+        )
+        items = {i.iid: i for i in load_items(tmp_path)}
+        assert items["BIG"].scale_factor == 2.5
+        assert items["SMALL"].scale_factor == 1.0
+
+    def test_tower_scale_factor_loaded_from_yaml(self, tmp_path):
+        (tmp_path / "structures.yaml").write_text(
+            "TOWER:\n  tower_type: strong\n  era: stone\n  name: T\n  scale_factor: 0.5\n"
+        )
+        assert load_items(tmp_path)[0].scale_factor == 0.5
+
+    def test_old_scale_key_is_gone_from_config(self):
+        for name in ("critters.yaml", "structures.yaml"):
+            text = (CONFIG_DIR / name).read_text()
+            assert "\n  scale:" not in text and "scaling_factor" not in text, name
+
+    def test_every_critter_and_tower_config_has_scale_factor(self):
+        for name in ("critters.yaml", "structures.yaml"):
+            text = (CONFIG_DIR / name).read_text()
+            assert text.count("\n  scale_factor:") == text.count("\n  era:"), name
+
+    def test_sprite_manifest_fields_use_scale_factor(self, tmp_path):
+        from gameserver.network.web_server import sprite_display_fields
+
+        critters = tmp_path / "critters.yaml"
+        critters.write_text("BIG:\n  animation: assets/sprites/critters/big\n  scale_factor: 1.8\n")
+        rulers = tmp_path / "rulers.yaml"
+        rulers.write_text("")
+        assert sprite_display_fields(critters, rulers)["big"]["scale"] == 1.8
+
+    def test_parse_critters_reads_scale_factor(self, tmp_path):
+        from gameserver.network.web_server import _parse_critters
+
+        path = tmp_path / "critters.yaml"
+        path.write_text("BIG:\n  animation: assets/sprites/critters/big\n  scale_factor: 1.8\n")
+        assert _parse_critters(tmp_path, path)[0]["scale"] == 1.8

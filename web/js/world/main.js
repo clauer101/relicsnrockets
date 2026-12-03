@@ -17,11 +17,16 @@ import { HudBar } from './ui/hud_bar.js';
 import { Dock } from './ui/dock.js';
 import { Overview } from './ui/overview.js';
 import { registerQueuePanels } from './ui/overlays/queue_panels.js';
-import { registerTechtreePanel } from './ui/overlays/techtree.js';
+import { registerRankingsPanel } from './ui/overlays/rankings_panel.js';
+import { startEmpireBadges } from './ui/empire_badges.js';
+import { startViewportDebug } from './ui/viewport_debug.js';
+import { startViewportFit } from './ui/viewport_fit.js';
 import { registerSettingsPanel } from './ui/overlays/settings.js';
 import { registerWorkshopPanel } from './ui/overlays/workshop_panel.js';
 import { registerArmyPanel } from './ui/overlays/army_panel.js';
 import { registerEmpirePanel } from './ui/overlays/empire_panel.js';
+
+startViewportFit(); // before anything renders, so the first layout already fits the visible area
 
 const SUMMARY_REFRESH_MS = 10000; // also how fast a starting attack is noticed
 
@@ -80,8 +85,8 @@ async function boot() {
   const items = await rest.getItems();
 
   registerQueuePanels(overlays);
-  registerTechtreePanel(overlays, { classicUrl });
   registerWorkshopPanel(overlays);
+  registerRankingsPanel(overlays, { classicUrl });
   rest.getWorkshop().catch(() => {}); // prefetch: the panel opens with its data already in place
   registerArmyPanel(overlays);
   registerEmpirePanel(overlays);
@@ -93,6 +98,8 @@ async function boot() {
     },
   });
   const hud = new HudBar(document.getElementById('hud-bar'), overlays);
+  startEmpireBadges(summary);
+  startViewportDebug();
   hud.update(summary);
   new Overview(document.getElementById('hud-left'), overlays);
   new Dock(document.getElementById('hud-dock'), overlays);

@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import { initGltfLoader } from './gltf_loader.js';
 
 const PITCH_DEG = 55;
 const FOV_DEG = 40;
@@ -30,6 +31,7 @@ export class WorldScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    initGltfLoader(this.renderer);
     container.appendChild(this.renderer.domElement);
 
     // DOM labels anchored in 3D (coordinate labels, later HUD text)

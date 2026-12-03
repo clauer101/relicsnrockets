@@ -122,7 +122,7 @@ export async function startWorld({
   const hud = new BattleHud(world, battle, state, critters, structures);
   const flying = new FlyingIcons(document.getElementById('world-stage'));
   let battleCtl = null;
-  const status = new BattleStatus(document.getElementById('hud-left'), { onFightNow: (attackId) => battleCtl.fightNow(attackId) });
+  const status = new BattleStatus(document.getElementById('hud-battle'), { onFightNow: (attackId) => battleCtl.fightNow(attackId) });
   registerBattleSummaryOverlay(overlays);
   battleCtl = new BattleController({
     world, mapState: state, battle, critters, shots, hud, structures, editor, overlays, picker, flying, status, banner,

@@ -57,6 +57,7 @@
     { name: '⚔ Sim Map',      href: 'sim-map.html' },
     { name: '🗺 Maps',         href: 'map-overview.html' },
     { name: '📊 Scatter',      href: 'critter-scatter.html' },
+    { name: '📏 Critter Scale', href: 'critter-scale.html' },
   ];
 
   const current = window.location.pathname.split('/').pop() || 'index.html';

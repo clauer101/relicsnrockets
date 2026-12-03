@@ -18,6 +18,7 @@ import { ModelBatches } from './model_batches.js';
 import { aimAt, animatedNodes, clipTargetNode } from './model_loader.js';
 import { TILE_TOP, baseModel } from './model_rules.js';
 
+const PORTAL_MODEL = 'assets/3d/tiles/portal.glb';
 const PLACEHOLDER_TOWER_HEIGHT = 0.9;
 
 /** Playback speed of the 12 fps flipbook clips (docs/web_integration_fire.md §4). */
@@ -36,7 +37,7 @@ export class StructuresLayer {
    *   events: MapState events that trigger a sync; opacity < 1 draws see-through
    *   copies (enemy towers, F24); ambient: loop the ambient clips (quality setting).
    */
-  constructor(world, state, models, { catalog, eraColor, era = null, source = null, events = ['tiles'], opacity = 1, ambient = true }) {
+  constructor(world, state, models, { catalog, eraColor, era = null, source = null, events = ['tiles', 'path'], opacity = 1, ambient = true }) {
     this.world = world;
     this.state = state;
     this.models = models;
@@ -65,7 +66,7 @@ export class StructuresLayer {
     const seen = new Set();
     for (const [key, type] of this._source()) {
       seen.add(key);
-      if (this._items.get(key)?.type === type) continue;
+      if (this._items.get(key)?.type === type && this._items.get(key).yaw === this._yaw(key, type)) continue;
       this._remove(key);
       this._add(key, type);
     }
@@ -86,13 +87,31 @@ export class StructuresLayer {
     this.world.requestRender();
   }
 
+  /**
+   * Castle and spawnpoint models face along the own path: their +Z axis (castle
+   * gate, portal passage) points at the adjacent path tile. Hex neighbors lie in
+   * multiples of 60°, so the result is one of six exact orientations.
+   */
+  _yaw(key, type) {
+    if (type !== 'castle' && type !== 'spawnpoint') return 0;
+    const path = this.state.path;
+    const { q, r } = parseKey(key);
+    const i = path.findIndex((p) => p.q === q && p.r === r);
+    const next = i < 0 ? null : path[i === 0 ? 1 : i - 1];
+    if (!next) return 0;
+    const from = hexToWorld(q, r);
+    const to = hexToWorld(next.q, next.r);
+    return Math.atan2(to.x - from.x, to.z - from.z);
+  }
+
   _add(key, type) {
     const { q, r } = parseKey(key);
-    const item = { type, object: null, instance: null };
+    const item = { type, object: null, instance: null, yaw: this._yaw(key, type) };
     if (type === 'castle') item.object = createCastle(this.eraColor);
     else if (type === 'spawnpoint') item.object = createSpawnpoint();
     else item.object = createTowerPlaceholder();
     item.object.position.copy(hexToWorld(q, r));
+    item.object.rotation.y = item.yaw;
     this._fade(item.object);
     this.world.scene.add(item.object);
     this._items.set(key, item);
@@ -101,14 +120,18 @@ export class StructuresLayer {
       if (this.era) this._loadModel(key, item, baseModel(this.era), 'base');
       return;
     }
+    if (type === 'spawnpoint') {
+      this._loadModel(key, item, PORTAL_MODEL, 'portal');
+      return;
+    }
     const model = !NON_TOWER_TYPES.has(type) && this.catalog[type]?.model;
-    if (model) this._loadModel(key, item, model, 'structure');
+    if (model) this._loadModel(key, item, model, 'structure', this.catalog[type].scale_factor ?? 1);
   }
 
-  async _loadModel(key, item, model, kind) {
+  async _loadModel(key, item, model, kind, scaleFactor = 1) {
     let entry;
     try {
-      entry = await this.models.get(model, kind);
+      entry = await this.models.get(model, kind, scaleFactor);
     } catch (err) {
       console.warn(`[structures] ${model} failed to load, keeping placeholder:`, err.message);
       return;
@@ -116,6 +139,7 @@ export class StructuresLayer {
     if (this._items.get(key) !== item) return; // tile changed while loading
     const instance = this.models.instantiate(entry);
     instance.object.position.copy(item.object.position);
+    instance.object.rotation.y = item.yaw;
     this._fade(instance.object);
     this.world.scene.remove(item.object);
     disposePlaceholder(item.object);
@@ -137,7 +161,7 @@ export class StructuresLayer {
     if (instance.mixer) {
       for (const name of entry.clips.ambient) {
         const action = instance.actions[name];
-        const flipbook = kind !== 'base' || /flicker/.test(name);
+        const flipbook = kind === 'structure' || /flicker/.test(name);
         action.setEffectiveTimeScale(!flipbook ? 1 : /smoke/i.test(name) ? SMOKE_TIME_SCALE : FIRE_TIME_SCALE);
         action.time = Math.random() * action.getClip().duration; // flames out of step
         action.play();

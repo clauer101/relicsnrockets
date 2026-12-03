@@ -1,9 +1,13 @@
 /**
- * Overview column, top left (Burgfried design): the PROGRESS card with the
- * active research and building. A click opens the matching panel. The battle
- * status widget (incoming attack) sits next to it in the same column. On
- * phones the card starts collapsed (icon + bar per row, the item name and the remaining time on the bar),
- * see collapsible.js.
+ * Overview (Burgfried design "Status tile"): ONE card in the top-left column
+ * with the active research and building (a click opens the matching panel) and,
+ * below them, the battle section (#hud-battle, filled by battle_status.js:
+ * threat summary, timeline, incoming armies, own attacks).
+ *
+ * Collapsed on phones the card turns into a strip docked in the top bar: a chip
+ * per queue (dot: idle / active), the incoming-attack pill (count, next arrival)
+ * and the own-attack pill; a tap expands the card again. On wider screens a
+ * collapsed card keeps just its header. Phones start collapsed.
  *
  * Progress comes from lib/queue_progress.js (shared with the classic queue
  * views); between summary updates the bars tick locally and the next summary
@@ -17,13 +21,15 @@ import { fmtSecs } from '../../lib/format.js';
 import { isGameFrozen } from '../../lib/game_state.js';
 import { activeQueueItem, effortPct } from '../../lib/queue_progress.js';
 import { icon } from './icons.js';
-import { makeCollapsible } from './collapsible.js';
+import { makeCollapsible, isPhone } from './collapsible.js';
 
 const ROWS = [
-  { queue: 'research', label: 'Research' },
-  { queue: 'buildings', label: 'Building' },
+  { queue: 'research', label: 'Research', color: '#9fc3e0' },
+  { queue: 'buildings', label: 'Building', color: '#c8a165' },
 ];
 const TICK_MS = 1000;
+/** Height the collapsed strip adds to the phone top bar (strip + gap). */
+const STRIP_EXTRA = '42px';
 
 export class Overview {
   /**
@@ -32,26 +38,59 @@ export class Overview {
    */
   constructor(column, overlays) {
     this.el = document.createElement('section');
-    this.el.className = 'hud-card hud-progress';
+    this.el.className = 'hud-card hud-overview';
     this.el.innerHTML = `
       <div class="hud-card__head">
-        <h2 class="hud-card__title">Progress</h2>
+        <h2 class="hud-card__title">Overview</h2>
         <button type="button" class="hud-card__toggle">${icon('chevron', { size: 18 })}</button>
       </div>
+      <div class="hud-progress">
       ${ROWS.map((r) => `
-        <button type="button" class="hud-progress__row" data-progress="${r.queue}">
-          <span class="hud-progress__icon">${icon(r.queue, { size: 18 })}</span>
-          <span class="hud-progress__body">
-            <span class="hud-progress__line">
-              <span><span class="muted">${r.label} ·</span> <span data-f="name">idle</span></span>
-              <span data-f="pct"></span>
-            </span>
-            <span class="bar bar--${r.queue}"><span class="bar__fill" data-f="bar"></span><span class="bar__label"><span data-f="label"></span><span data-f="label-time"></span></span></span>
-            <span class="hud-progress__time muted" data-f="time"></span>
+        <button type="button" class="hud-act" data-progress="${r.queue}" style="--c:${r.color}">
+          <span class="hud-act__icon">${icon(r.queue, { size: 16 })}</span>
+          <span class="hud-act__text">
+            <span class="hud-act__label">${r.label}</span>
+            <span class="hud-act__name" data-f="name">Idle</span>
           </span>
-        </button>`).join('')}`;
+          <span class="hud-act__side" data-f="side">Start ›</span>
+          <span class="hud-act__bar"><span data-f="bar"></span></span>
+        </button>`).join('')}
+      </div>
+      <div class="hud-overview__battle" id="hud-battle"></div>`;
     column.prepend(this.el);
-    makeCollapsible(this.el);
+
+    // The collapsed phone strip lives in the top bar
+    this.bar = document.getElementById('hud-bar');
+    this.strip = document.createElement('button');
+    this.strip.type = 'button';
+    this.strip.className = 'hud-strip';
+    this.strip.setAttribute('aria-label', 'Show overview');
+    this.strip.innerHTML = `
+      ${ROWS.map((r) => `<span class="hud-strip__chip" data-chip="${r.queue}" style="--c:${r.color}">${icon(r.queue, { size: 13 })}<span class="hud-strip__dot"></span></span>`).join('')}
+      <span class="hud-strip__alert" data-f="alert" hidden><span class="hud-strip__pulse"></span><b data-f="alert-n"></b><span data-f="alert-next"></span></span>
+      <span class="hud-strip__own" data-f="own" hidden>${icon('arrow', { size: 11 })}<span data-f="own-next"></span></span>
+      <span class="hud-strip__chevron">${icon('chevron', { size: 16 })}</span>`;
+    this.bar?.append(this.strip);
+
+    const collapsible = makeCollapsible(this.el, {
+      anySize: true,
+      startCollapsed: isPhone(),
+      onChange: (collapsed) => {
+        this._onCollapsed(collapsed);
+        // Phones: expanding the overview folds the open big panel (research, army, …) away
+        if (!collapsed && isPhone() && overlays.openPanel) overlays.close(overlays.openPanel);
+      },
+    });
+    this.strip.addEventListener('click', () => collapsible.expand());
+    // Phones: opening any other panel (research, army, settings, …) folds the overview up
+    overlays.onChange((panel) => {
+      if (panel && isPhone()) collapsible.collapse();
+    });
+    // The battle section asks for a collapse via 'hud:collapse' (Fight now)
+    this.el.addEventListener('hud:collapse', () => collapsible.collapse());
+    this.el.addEventListener('hud:attack-summary', (e) => this._setAttacks(e.detail));
+    window.matchMedia?.('(max-width: 640px)').addEventListener('change', () => this._onCollapsed(this.el.dataset.collapsed === 'true'));
+
     for (const btn of this.el.querySelectorAll('[data-progress]')) {
       btn.addEventListener('click', () => overlays.toggle(btn.dataset.progress));
     }
@@ -62,6 +101,25 @@ export class Overview {
     eventBus.on('state:items', () => this.update());
     setInterval(() => this._tick(), TICK_MS);
     this.update();
+  }
+
+  /** The strip shows (and the top bar grows) only for a collapsed card on phones. */
+  _onCollapsed(collapsed) {
+    const on = collapsed && isPhone();
+    if (this.bar) this.bar.dataset.strip = on ? 'on' : 'off';
+    document.documentElement.style.setProperty('--hud-extra', on ? STRIP_EXTRA : '0px');
+  }
+
+  /** Attack summary of the battle section: incoming count and next arrival, own next arrival. */
+  _setAttacks({ incoming, outgoing, nextIn, nextOut }) {
+    const set = (f, text) => { this.strip.querySelector(`[data-f="${f}"]`).textContent = text; };
+    const alert = this.strip.querySelector('[data-f="alert"]');
+    alert.hidden = !incoming;
+    set('alert-n', incoming || '');
+    set('alert-next', nextIn == null ? '' : `next ${fmtSecs(nextIn)}`);
+    const own = this.strip.querySelector('[data-f="own"]');
+    own.hidden = !outgoing;
+    set('own-next', nextOut == null ? '' : fmtSecs(nextOut));
   }
 
   update() {
@@ -78,22 +136,19 @@ export class Overview {
     for (const { queue } of ROWS) {
       const row = this.el.querySelector(`[data-progress="${queue}"]`);
       const a = this._active[queue];
+      const chip = this.strip.querySelector(`[data-chip="${queue}"]`);
+      chip.dataset.active = String(!!a);
+      row.dataset.active = String(!!a);
       if (!a) {
-        row.querySelector('[data-f="name"]').textContent = 'idle';
-        row.querySelector('[data-f="label"]').textContent = 'idle';
-        row.querySelector('[data-f="label-time"]').textContent = '';
-        row.querySelector('[data-f="pct"]').textContent = '';
-        row.querySelector('[data-f="time"]').textContent = '';
+        row.querySelector('[data-f="name"]').textContent = 'Idle';
+        row.querySelector('[data-f="side"]').textContent = 'Start ›';
         row.querySelector('[data-f="bar"]').style.width = '0%';
         continue;
       }
       const remainSecs = Math.max(0, a.remainSecs - elapsed);
       const pct = a.multiplier > 0 ? effortPct(a.fullEffort, remainSecs * a.multiplier) : a.pct;
       row.querySelector('[data-f="name"]').innerHTML = escHtml(a.name);
-      row.querySelector('[data-f="label"]').textContent = a.name;
-      row.querySelector('[data-f="label-time"]').textContent = fmtSecs(remainSecs);
-      row.querySelector('[data-f="pct"]').textContent = `${Math.floor(pct)} %`;
-      row.querySelector('[data-f="time"]').textContent = `${fmtSecs(remainSecs)} left`;
+      row.querySelector('[data-f="side"]').textContent = `${fmtSecs(remainSecs)}`;
       row.querySelector('[data-f="bar"]').style.width = `${pct.toFixed(1)}%`;
     }
   }

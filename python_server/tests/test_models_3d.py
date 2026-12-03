@@ -12,7 +12,7 @@ WEB_DIR = Path(__file__).resolve().parents[2] / "web"
 ROOTS = {"hi": "3d_high", "lo": "3d_low"}
 
 # Critters that have no delivered model yet; the 3D client renders a placeholder.
-CRITTERS_WITHOUT_MODEL = {"CARGO"}
+CRITTERS_WITHOUT_MODEL: set[str] = set()
 
 
 @pytest.fixture(scope="module")
@@ -55,3 +55,13 @@ def _variant(model: str, quality: str) -> Path:
 def test_model_files_exist(items, quality):
     missing = [f"{i.iid}: {i.model}" for i in items if i.model and not _variant(i.model, quality).is_file()]
     assert not missing, f"{quality} model files not found: {missing}"
+
+
+def test_tower_scale_factor_grows_with_era(items):
+    """Towers grow from 0.5 (stone) to 1.0 (future)."""
+    from gameserver.util.eras import ERA_ORDER
+
+    towers = _of_type(items, ItemType.STRUCTURE)
+    for item in towers:
+        expected = 0.5 + 0.5 * ERA_ORDER.index(item.era) / (len(ERA_ORDER) - 1)
+        assert item.scale_factor == pytest.approx(expected), item.iid

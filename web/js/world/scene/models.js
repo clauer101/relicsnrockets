@@ -36,17 +36,20 @@ export class ModelCache {
    * Load and prepare a model once (in this cache's quality variant).
    * @param {string} model  logical model path from the catalog, e.g. 'assets/3d/structures/basic_tower.glb'
    * @param {'structure'|'critter'} kind
+   * @param {number} [scaleFactor]  size multiplier from the catalog (`scale_factor`)
    */
-  get(model, kind) {
+  get(model, kind, scaleFactor = 1) {
     if (!this._entries.has(model)) {
-      this._entries.set(model, this._load(model, kind));
+      this._entries.set(model, this._load(model, kind, scaleFactor));
     }
     return this._entries.get(model);
   }
 
-  async _load(model, kind) {
+  async _load(model, kind, scaleFactor) {
     const overrides = await this._overrides;
-    const override = overrides[model] || {};
+    const fixed = overrides[model] || {};
+    // Server-side size of the item (era-based) on top of the per-model tuning.
+    const override = scaleFactor === 1 ? fixed : { ...fixed, scale: (fixed.scale ?? 1) * scaleFactor };
     const url = modelUrl(model, this.quality);
     const loaded = await loadModel(url, kind, {
       override,

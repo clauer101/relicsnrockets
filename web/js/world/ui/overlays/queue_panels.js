@@ -19,6 +19,7 @@ import {
 } from '../../../lib/queue_progress.js';
 import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML } from './dock_panel.js';
+import { mountTechTree } from './techtree_view.js';
 
 const PANELS = {
   buildings: {
@@ -43,9 +44,21 @@ const TICK_MS = 1000;
 
 /** @param {import('../overlay_manager.js').OverlayManager} overlays */
 export function registerQueuePanels(overlays) {
-  for (const [name, panel] of Object.entries(PANELS)) {
-    registerDockPanel(overlays, name, { title: panel.title, mount: (body) => mountQueuePanel(body, name) });
+  registerDockPanel(overlays, 'buildings', { title: PANELS.buildings.title, mount: (body) => mountQueuePanel(body, 'buildings') });
+  registerDockPanel(overlays, 'research', { title: PANELS.research.title, mount: mountResearchPanel });
+}
+
+/**
+ * Research: the tech tree once the empire has unlocked it; before that the
+ * plain list of startable research (the tree is the only way to start more
+ * once it is available).
+ */
+function mountResearchPanel(body) {
+  if ((state.summary?.effects?.enable_techtree ?? 0) > 0) {
+    body.classList.add('overlay__body--fill');
+    return mountTechTree(body);
   }
+  return mountQueuePanel(body, 'research');
 }
 
 /** @param {'buildings'|'research'} name */

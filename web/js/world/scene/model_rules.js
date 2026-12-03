@@ -15,6 +15,9 @@ export const TILE_TOP = 0.3;
 /** Circumradius of tiles/hex_tile.glb (x extent, flat-top hex). */
 export const TILE_RADIUS = 0.987;
 
+/** Half the width the portal may take on its tile. */
+export const PORTAL_HALF_WIDTH = 0.8;
+
 /** Towers are scaled so their footprint fits inside the hex inner radius. */
 export const TOWER_FOOTPRINT = 0.85;
 
@@ -48,6 +51,12 @@ export function normalizeTransform(kind, box, override = {}) {
   let scale;
   let cx = 0;
   let cz = 0;
+
+  if (kind === 'portal') {
+    // The portal ring is wider than a tile; fit its width inside the hex.
+    const s = (PORTAL_HALF_WIDTH / Math.max(Math.abs(minX), Math.abs(maxX), 1e-6)) * (override.scale ?? 1);
+    return { scale: s, offset: [0, (override.y_offset ?? 0), 0], yaw: ((override.yaw_offset ?? 0) * Math.PI) / 180, hover: 0 };
+  }
 
   if (kind === 'base') {
     // Castle bases are authored as a large hex (≈3 tile radii); scaled so the
@@ -92,7 +101,7 @@ export function normalizeTransform(kind, box, override = {}) {
  * @returns {{walk:string|null, aim:string|null, fire:string[], ambient:string[]}}
  */
 export function classifyClips(kind, names, override = {}) {
-  if (kind === 'base') return { walk: null, aim: null, fire: [], ambient: override.ambient ?? names };
+  if (kind === 'base' || kind === 'portal') return { walk: null, aim: null, fire: [], ambient: override.ambient ?? names };
   if (kind === 'critter') {
     return { walk: override.walk ?? names[0] ?? null, aim: null, fire: [], ambient: [] };
   }

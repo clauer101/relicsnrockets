@@ -296,7 +296,7 @@ def sprite_display_fields(critters_path: Path, rulers_path: Path) -> dict[str, d
 
     Entries are keyed like the battle looks sprites up: by the YAML animation
     folder (util.sprites.sprite_key), falling back to the lowercase IID.
-    Critters: {"iid", "scale", "sprite_y_offset"} from critters.yaml.
+    Critters: {"iid", "scale" (= YAML scale_factor), "sprite_y_offset"} from critters.yaml.
     Rulers: {"iid", "scale": <level 1>, "scale_by_level": [<level 1>, ..., <max level>],
     "sprite_y_offset"}.
     """
@@ -309,7 +309,7 @@ def sprite_display_fields(critters_path: Path, rulers_path: Path) -> dict[str, d
         if isinstance(item, dict):
             fields[sprite_key(str(item.get("animation") or "")) or str(iid).lower()] = {
                 "iid": str(iid),
-                "scale": float(item.get("scale", 1.0)),
+                "scale": float(item.get("scale_factor", 1.0)),
                 "sprite_y_offset": float(item.get("sprite_y_offset", 0.0)),
             }
     ruler_cfg = yaml.safe_load(rulers_path.read_text(encoding="utf-8")) or {}
@@ -355,7 +355,7 @@ def _parse_critters(web_dir: Path, path: Path) -> list[dict[str, Any]]:
             "armour": item.get("armour", 0), "slots": item.get("slots", 1),
             "time_between": item.get("time_between", 2000),
             "is_boss": item.get("is_boss", False),
-            "scale": item.get("scale", 1),
+            "scale": item.get("scale_factor", 1),
             "requirements": item.get("requirements", []),
             "animation": animation,
             "sprite": _resolve_sprite(web_dir, animation),
