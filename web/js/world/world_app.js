@@ -16,6 +16,7 @@ import { clipPaths, enemyStructures } from '../lib/fog_geometry.js';
 import { StructuresLayer } from './scene/structures.js';
 import { ModelCache } from './scene/models.js';
 import { detectQuality } from './quality.js';
+import { lodMode } from './scene/lod.js';
 import { Picker } from './scene/picking.js';
 import { MapState } from './state/map_state.js';
 import { InputController } from './controllers/input.js';
@@ -62,6 +63,9 @@ export async function startWorld({
       : ''),
   });
 
+  // Flight-level models (assets/3d_far): without them (or with ?lod=near) every copy stays near
+  const farModels = lodMode() === 'near' ? null : new ModelCache({ quality: 'far' });
+
   const terrain = new TerrainLayer(world, state);
   new PathLayer(world, { segments: () => [state.path], subscribe: (fn) => state.on('path', fn) });
   const structures = new StructuresLayer(world, state, models, {
@@ -69,6 +73,7 @@ export async function startWorld({
     eraColor: _ERA_COLORS[summary.current_era] || _ERA_COLORS.stone,
     era: _ERA_COLORS[summary.current_era] ? summary.current_era : 'stone',
     ambient: quality.ambient,
+    farModels,
   });
 
   // Fog of war & neighbors (F23–F24): borders, enemy paths and towers
@@ -85,6 +90,7 @@ export async function startWorld({
     events: ['fog'],
     opacity: ENEMY_OPACITY,
     ambient: quality.ambient,
+    farModels,
   });
   await terrain.init();
 
@@ -117,7 +123,7 @@ export async function startWorld({
 
   // Live battle
   const battle = new BattleState();
-  const critters = new CrittersLayer(world, state, battle, models, { catalog });
+  const critters = new CrittersLayer(world, state, battle, models, { catalog, farModels });
   const shots = new ShotsLayer(world, battle, critters, structures);
   const hud = new BattleHud(world, battle, state, critters, structures);
   const flying = new FlyingIcons(document.getElementById('world-stage'));

@@ -119,8 +119,8 @@ export function baseModel(era) {
   return `assets/3d/bases/${era}.glb`;
 }
 
-/** Asset root per quality: `hi` -> assets/3d_high, `lo` -> assets/3d_low. */
-export const MODEL_ROOTS = { hi: 'assets/3d_high', lo: 'assets/3d_low' };
+/** Asset root per quality: `hi` -> assets/3d_high, `lo` -> assets/3d_low; `far` (flight level, scene/lod.js) -> assets/3d_far. */
+export const MODEL_ROOTS = { hi: 'assets/3d_high', lo: 'assets/3d_low', far: 'assets/3d_far' };
 
 /**
  * Relative file path of a model variant. The YAML `model` field is the logical
@@ -128,7 +128,7 @@ export const MODEL_ROOTS = { hi: 'assets/3d_high', lo: 'assets/3d_low' };
  * per-quality roots ("assets/3d_high/towers/basic_tower.glb"). Logical folder
  * `structures` is called `towers` on disk.
  * @param {string} model  logical path from the item catalog
- * @param {'hi'|'lo'} quality
+ * @param {'hi'|'lo'|'far'} quality
  */
 export function modelPath(model, quality) {
   const rel = model.replace(/^assets\/3d\//, '').replace(/^structures\//, 'towers/');
