@@ -66,6 +66,7 @@ async function main() {
   console.log(`\n${DRY_RUN ? '[DRY RUN] ' : ''}Converting ${targets.length} file(s) to WebP:\n`);
 
   let totalSaved = 0;
+  const failed = [];
   for (const { src, dest } of targets) {
     const origSize = (await stat(src)).size;
 
@@ -85,7 +86,14 @@ async function main() {
       pipeline = pipeline.webp({ quality: 85, lossless: false });
     }
 
-    await pipeline.toFile(dest);
+    try {
+      await pipeline.toFile(dest);
+    } catch (err) {
+      // unreadable source (truncated upload, wrong extension): report it, keep the original, go on
+      console.warn(`  [WARN]   ${src} → ${err.message} — keeping original`);
+      failed.push(src);
+      continue;
+    }
     const webpSize = (await stat(dest)).size;
 
     // Don't keep WebP if it's larger than the source (common for small sprites)
