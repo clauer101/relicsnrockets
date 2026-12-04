@@ -232,7 +232,22 @@ export class WorldScene {
       geometries: memory.geometries,
       textures: memory.textures,
       pixelRatio: this.renderer.getPixelRatio(),
+      shadows: this.renderer.shadowMap.enabled,
+      parts: this._drawParts(),
     };
+  }
+
+  /** Visible drawables by kind (where the draw calls come from; with shadows each one counts twice). */
+  _drawParts() {
+    const parts = { instanced: 0, skinned: 0, morph: 0, mesh: 0, sprite: 0, other: 0 };
+    this.scene.traverseVisible((o) => {
+      if (o.isInstancedMesh) parts.instanced += o.count > 0 ? 1 : 0;
+      else if (o.isSkinnedMesh) parts.skinned++;
+      else if (o.isMesh) parts[o.geometry.morphAttributes?.position ? 'morph' : 'mesh']++;
+      else if (o.isSprite) parts.sprite++;
+      else if (o.isLine || o.isPoints) parts.other++;
+    });
+    return parts;
   }
 
   dispose() {
