@@ -66,6 +66,7 @@ async function main() {
   console.log(`\n${DRY_RUN ? '[DRY RUN] ' : ''}Converting ${targets.length} file(s) to WebP:\n`);
 
   let totalSaved = 0;
+  const failed = [];
   for (const { src, dest } of targets) {
     const origSize = (await stat(src)).size;
 
@@ -88,7 +89,9 @@ async function main() {
     try {
       await pipeline.toFile(dest);
     } catch (err) {
-      console.warn(`  [error]  ${basename(src).padEnd(40)} ${err.message} — skipped (corrupt file?)`);
+      // unreadable source (truncated upload, wrong extension): report it, keep the original, go on
+      console.warn(`  [WARN]   ${src} → ${err.message} — keeping original`);
+      failed.push(src);
       continue;
     }
     const webpSize = (await stat(dest)).size;
