@@ -3,8 +3,10 @@
  * ❄ slow, ✨ in ruler aura), ruler aura rings, ✨ above debuffed towers, and
  * the castle health bar ("N / M") as a DOM label.
  *
- * Bars and icons are camera-facing sprites. The camera heading is fixed (north
- * up), so "screen right" is world +X, which keeps the bar layout simple.
+ * Icons are camera-facing sprites (shown only while a status is active). The bars
+ * of all critters are two instanced meshes (background, fill) turned like the
+ * camera: 2 draw calls instead of 2 per critter. The camera heading is fixed
+ * (north up), so "screen right" is world +X, which keeps the bar layout simple.
  */
 
 import * as THREE from 'three';
@@ -36,11 +38,57 @@ function emojiTexture(emoji) {
   return _textures.get(emoji);
 }
 
-function barSprite(color) {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ color, depthTest: false }));
-  s.center.set(0, 0.5);
-  s.renderOrder = 10;
-  return s;
+const MIN_BARS = 32;
+
+/** All health bars: left-anchored quads (background, fill) facing the camera, one instanced mesh each. */
+class BarBatch {
+  /** @param {THREE.Object3D} parent */
+  constructor(parent) {
+    this.parent = parent;
+    this._geometry = new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0); // origin at the left edge, centered vertically
+    this._back = this._create(0x5a1414, 10, MIN_BARS);
+    this._fill = this._create(0x3fb950, 11, MIN_BARS);
+    this._m = new THREE.Matrix4();
+    this._p = new THREE.Vector3();
+    this._s = new THREE.Vector3();
+  }
+
+  _create(color, order, capacity) {
+    const mesh = new THREE.InstancedMesh(this._geometry, new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide }), capacity);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = order;
+    this.parent.add(mesh);
+    return mesh;
+  }
+
+  _grow(capacity) {
+    for (const key of ['_back', '_fill']) {
+      const old = this[key];
+      this.parent.remove(old);
+      old.dispose();
+      this[key] = this._create(old.material.color.getHex(), old.renderOrder, capacity);
+      old.material.dispose();
+    }
+  }
+
+  /**
+   * @param {{x:number, y:number, z:number, ratio:number}[]} bars  left end of each bar and its fill (0..1)
+   * @param {THREE.Quaternion} facing  the camera's orientation
+   */
+  update(bars, facing) {
+    if (bars.length > this._back.instanceMatrix.count) this._grow(bars.length * 2);
+    bars.forEach(({ x, y, z, ratio }, i) => {
+      this._p.set(x, y, z);
+      this._back.setMatrixAt(i, this._m.compose(this._p, facing, this._s.set(BAR_W, BAR_H, 1)));
+      this._fill.setMatrixAt(i, this._m.compose(this._p, facing, this._s.set(BAR_W * ratio, BAR_H, 1)));
+    });
+    for (const mesh of [this._back, this._fill]) {
+      mesh.count = bars.length;
+      mesh.visible = bars.length > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
 }
 
 function iconSprite(emoji) {
@@ -64,25 +112,26 @@ export class BattleHud {
     this.mapState = mapState;
     this.critters = critters;
     this.structures = structures;
-    /** @type {Map<number, {bg:THREE.Sprite, fg:THREE.Sprite, icons:Object<string, THREE.Sprite>, aura:THREE.Mesh|null}>} */
+    /** @type {Map<number, {icons:Object<string, THREE.Sprite>, aura:THREE.Mesh|null}>} */
     this._items = new Map();
     /** @type {Map<number, THREE.Sprite>} sid → ✨ */
     this._debuffs = new Map();
     this._auraMaterial = new THREE.MeshBasicMaterial({ color: 0xffc832, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
     this._castleBar = this._createCastleBar();
+    this._bars = new BarBatch(world.scene);
+    this._barList = [];
   }
 
   update() {
     for (const cid of [...this._items.keys()]) if (!this.battle.critters.has(cid)) this._remove(cid);
+    const bars = this._barList;
+    bars.length = 0;
     for (const [cid, c] of this.battle.critters) {
       const top = this.critters.topOf(cid);
       if (!top) continue;
       const item = this._items.get(cid) || this._add(cid, c);
       const ratio = c.max_health > 0 ? THREE.MathUtils.clamp(c.health / c.max_health, 0, 1) : 1;
-      const left = top.x - BAR_W / 2;
-      item.bg.position.set(left, top.y, top.z);
-      item.fg.position.set(left, top.y, top.z + 0.001);
-      item.fg.scale.set(BAR_W * ratio, BAR_H, 1);
+      bars.push({ x: top.x - BAR_W / 2, y: top.y, z: top.z, ratio });
       const active = [
         ['burn', c.burn_remaining_ms > 0],
         ['slow', c.slow_remaining_ms > 0],
@@ -95,19 +144,17 @@ export class BattleHud {
         item.aura.position.set(ground.x, TILE_TOP + 0.03, ground.z);
       }
     }
+    this._bars.update(bars, this.world.camera.quaternion);
     this._updateDebuffs();
     this._updateCastleBar();
   }
 
   _add(cid, critter) {
     const item = {
-      bg: barSprite(0x5a1414),
-      fg: barSprite(0x3fb950),
       icons: { burn: iconSprite('🔥'), slow: iconSprite('❄️'), aura: iconSprite('✨') },
       aura: null,
     };
-    item.bg.scale.set(BAR_W, BAR_H, 1);
-    this.world.scene.add(item.bg, item.fg, ...Object.values(item.icons));
+    this.world.scene.add(...Object.values(item.icons));
     if (critter.aura_radius > 0) {
       const r = critter.aura_radius * HEX_UNIT;
       item.aura = new THREE.Mesh(new THREE.RingGeometry(r * 0.96, r, 72).rotateX(-Math.PI / 2), this._auraMaterial);
@@ -119,9 +166,7 @@ export class BattleHud {
 
   _remove(cid) {
     const item = this._items.get(cid);
-    this.world.scene.remove(item.bg, item.fg, ...Object.values(item.icons));
-    item.bg.material.dispose();
-    item.fg.material.dispose();
+    this.world.scene.remove(...Object.values(item.icons));
     for (const icon of Object.values(item.icons)) icon.material.dispose();
     if (item.aura) {
       this.world.scene.remove(item.aura);
@@ -182,6 +227,7 @@ export class BattleHud {
       sprite.material.dispose();
     }
     this._debuffs.clear();
+    this._bars.update([], this.world.camera.quaternion);
     this._castleBar.visible = false;
     this._castleBar.element.style.display = 'none';
   }

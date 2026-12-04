@@ -118,5 +118,109 @@ test('capacity grows beyond the initial size', () => {
   near(xAt(instanced(scene)[0], 8), 8);
 });
 
+// ── Level of detail: setActive, double remove, morph poses ───────────────────
+
+test('setActive takes a copy out of its slots and puts it back; an empty mesh is not visible', () => {
+  const scene = new THREE.Scene();
+  const batches = new ModelBatches(scene);
+  const [a, b] = [0, 5].map((x) => place(scene, x));
+  const ha = batches.add(template, a.copy, a.animated);
+  const hb = batches.add(template, b.copy, b.animated);
+  batches.setActive(ha, false);
+  eq(instanced(scene).map((m) => m.count), [1, 1]);
+  near(xAt(instanced(scene)[0], 0), 5); // the last copy moved into the free slot
+  batches.setActive(hb, false);
+  eq(instanced(scene).map((m) => [m.count, m.visible]), [[0, false], [0, false]]);
+  eq(batches.stats(), { meshes: 0, copies: 0 });
+  batches.setActive(ha, true);
+  batches.setActive(ha, true); // twice: no second slot
+  eq(instanced(scene).map((m) => [m.count, m.visible]), [[1, true], [1, true]]);
+  near(xAt(instanced(scene)[0], 0), 0);
+});
+test('remove twice is safe and a removed copy stays out', () => {
+  const scene = new THREE.Scene();
+  const batches = new ModelBatches(scene);
+  const [a, b] = [0, 5].map((x) => place(scene, x));
+  const ha = batches.add(template, a.copy, a.animated);
+  batches.add(template, b.copy, b.animated);
+  batches.remove(ha);
+  batches.remove(ha);
+  batches.setActive(ha, true);
+  eq(instanced(scene)[0].count, 1);
+  near(xAt(instanced(scene)[0], 0), 5);
+  // a detached copy is removed without touching the others
+  const hc = batches.add(template, place(scene, 9).copy, new Set());
+  batches.setActive(hc, false);
+  batches.remove(hc);
+  eq(instanced(scene)[0].count, 1);
+});
+
+/** A far critter: one mesh with 3 pose targets (4 poses). */
+function makeFar() {
+  const root = new THREE.Group();
+  const geo = new THREE.BoxGeometry();
+  geo.morphTargetsRelative = true;
+  geo.morphAttributes.position = [0, 1, 2].map(() => geo.attributes.position.clone());
+  root.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial()));
+  return root;
+}
+const rowOf = (mesh, i) => Array.from(mesh.morphTexture.image.data.slice(i * 4, i * 4 + 4));
+
+test('morphs: per-copy weights live in the morph texture, base influence 1', () => {
+  const far = makeFar();
+  const scene = new THREE.Scene();
+  const batches = new ModelBatches(scene);
+  const handles = [0, 5, 9].map((x) => {
+    const copy = far.clone();
+    copy.position.x = x;
+    scene.add(copy);
+    return batches.add(far, copy, new Set(), { morphs: true, moving: true });
+  });
+  const mesh = instanced(scene)[0];
+  eq(mesh.morphTexture.image.width, 4);
+  eq(mesh.geometry.morphAttributes.position.length, 3); // targets kept (rest geometry would drop them)
+  batches.setMorph(handles[1], [0.25, 0.75, 0]);
+  eq(rowOf(mesh, 1), [1, 0.25, 0.75, 0]);
+  eq(rowOf(mesh, 0), [1, 0, 0, 0]);
+  // removing the first copy moves the last one's row (and its weights) into slot 0
+  batches.setMorph(handles[2], [0, 0, 1]);
+  batches.remove(handles[0]);
+  eq(rowOf(mesh, 0), [1, 0, 0, 1]);
+  eq(rowOf(mesh, 1), [1, 0.25, 0.75, 0]);
+});
+test('morphs: weights survive detach/attach and capacity growth', () => {
+  const far = makeFar();
+  const scene = new THREE.Scene();
+  const batches = new ModelBatches(scene);
+  const h0 = batches.add(far, (() => { const c = far.clone(); scene.add(c); return c; })(), new Set(), { morphs: true });
+  batches.setMorph(h0, [1, 0, 0]);
+  batches.setActive(h0, false);
+  batches.setActive(h0, true);
+  eq(rowOf(instanced(scene)[0], 0), [1, 1, 0, 0]);
+  for (let i = 0; i < 9; i++) { // grows past the initial capacity of 4
+    const c = far.clone();
+    scene.add(c);
+    batches.setMorph(batches.add(far, c, new Set(), { morphs: true }), [0, i / 10, 0]);
+  }
+  const mesh = instanced(scene)[0];
+  eq(mesh.count, 10);
+  eq(mesh.morphTexture.image.height >= 10, true);
+  eq(rowOf(mesh, 0), [1, 1, 0, 0]);
+  near(rowOf(mesh, 5)[2], 0.4, 1e-6);
+});
+test('meshRoot: near and far of one object are batched separately', () => {
+  const scene = new THREE.Scene();
+  const group = new THREE.Group();
+  const near = template.clone();
+  const far = makeFar();
+  group.add(near, far);
+  scene.add(group);
+  const batches = new ModelBatches(scene);
+  batches.add('near', group, new Set(), { meshRoot: near });
+  batches.add('far', group, new Set(), { meshRoot: far, morphs: true });
+  eq(instanced(scene).length, 3); // base + turret (flag stays) / far body
+  eq(far.children[0].visible, false);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

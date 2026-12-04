@@ -19,8 +19,8 @@ import { modelUrl } from './model_rules.js';
 
 export class ModelCache {
   /**
-   * @param {{quality?:'hi'|'lo', onProgress?:(loadedBytes:number, totalBytes:number) => void}} [opts]
-   *   quality: model detail variant to load (see world/quality.js)
+   * @param {{quality?:'hi'|'lo'|'far', onProgress?:(loadedBytes:number, totalBytes:number) => void}} [opts]
+   *   quality: model detail variant to load (see world/quality.js); 'far' = the flight-level models (scene/lod.js)
    */
   constructor({ quality = 'hi', onProgress } = {}) {
     this.quality = quality;
@@ -74,12 +74,15 @@ export class ModelCache {
 
   /**
    * Create a placed instance of a prepared model.
+   * @param {object} entry  from get()
+   * @param {object} [transform]  normalization to place it with (default: its own). The far model of a placed copy is
+   *   placed with the near model's transform, so the two coincide whatever their bounding boxes.
    * @returns {{object:THREE.Object3D, root:THREE.Object3D, mixer:THREE.AnimationMixer|null,
    *   actions:Object<string, THREE.AnimationAction>}}
    */
-  instantiate(entry) {
+  instantiate(entry, transform = entry.transform) {
     const root = entry.kind === 'critter' ? shareSkeletons(cloneSkinned(entry.scene)) : entry.scene.clone();
-    const object = placeNormalized(root, entry.transform);
+    const object = placeNormalized(root, transform);
     let mixer = null;
     const actions = {};
     if (entry.animations.length) {

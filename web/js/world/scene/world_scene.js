@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { initGltfLoader } from './gltf_loader.js';
+import { LodView, lodMode } from './lod.js';
 
 const PITCH_DEG = 55;
 const FOV_DEG = 40;
@@ -21,9 +22,9 @@ const SHADOW_MARGIN = 4;
 export class WorldScene {
   /**
    * @param {HTMLElement} container
-   * @param {{shadows?:boolean, maxPixelRatio?:number}} [quality]  see world/quality.js
+   * @param {{shadows?:boolean, maxPixelRatio?:number, lod?:object}} [quality]  see world/quality.js
    */
-  constructor(container, { shadows = true, maxPixelRatio = 2 } = {}) {
+  constructor(container, { shadows = true, maxPixelRatio = 2, lod = {} } = {}) {
     this.container = container;
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
@@ -44,6 +45,8 @@ export class WorldScene {
     this.scene.fog = new THREE.Fog(0x1b2430, 40, 90);
 
     this.camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.1, 300);
+    /** Near/far decision of placed models (scene/lod.js); prepared once per rendered frame. */
+    this.lodView = new LodView(this.camera, this.renderer, { mode: lodMode(), ...lod });
     this.controls = this._createControls();
     this._setupLights();
     this._setupGround();
@@ -212,6 +215,7 @@ export class WorldScene {
     }
     if (!(this._dirty || moving || this._tickers.size)) return;
     this._dirty = false;
+    this.lodView.prepare();
     for (const fn of this._preRender) fn();
     this.renderer.render(this.scene, this.camera);
     this.labelRenderer.render(this.scene, this.camera);

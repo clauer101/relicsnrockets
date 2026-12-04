@@ -43,4 +43,5 @@ _tmp
 # web/assets/3d_meta/ (models.json, COVERAGE.md) is tracked. See tasks/3D_MAP_MIGRATION.md.
 web/assets/3d_high/
 web/assets/3d_low/
+web/assets/3d_far/
 *skills-lock.json
