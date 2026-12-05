@@ -46,7 +46,7 @@ export class WorldScene {
 
     this.camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.1, 300);
     /** Near/far decision of placed models (scene/lod.js); prepared once per rendered frame. */
-    this.lodView = new LodView(this.camera, this.renderer, { mode: lodMode(), ...lod });
+    this.lodView = new LodView(this.camera, this.renderer, { mode: lodMode(), target: () => this.controls.target, ...lod });
     this.controls = this._createControls();
     this._setupLights();
     this._setupGround();
