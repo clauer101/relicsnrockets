@@ -81,7 +81,10 @@ export class ModelCache {
    *   actions:Object<string, THREE.AnimationAction>}}
    */
   instantiate(entry, transform = entry.transform) {
-    const root = entry.kind === 'critter' ? shareSkeletons(cloneSkinned(entry.scene)) : entry.scene.clone();
+    // Skinned parts (tower weapons, critters) need SkeletonUtils.clone: Object3D.clone() leaves the copy bound to the
+    // cached original's bones, so the mesh is drawn untransformed at the world origin instead of on the tower.
+    const cloned = cloneSkinned(entry.scene);
+    const root = entry.kind === 'critter' ? shareSkeletons(cloned) : cloned;
     const object = placeNormalized(root, transform);
     let mixer = null;
     const actions = {};
