@@ -18,6 +18,12 @@ export const DEFAULT_THRESHOLDS = {
   critter: { near: 70, far: 55 },
 };
 
+/**
+ * Towers switch by zoom, not by their own size: with a `target` the level follows the screen height of a unit this
+ * tall at the camera's distance to its look-at point, so all towers (0.9 .. 2.4 units tall) switch at the same zoom.
+ */
+export const TOWER_REFERENCE_SIZE = 1.5;
+
 /** @returns {'auto'|'near'|'far'} */
 export function lodMode(search = window.location.search) {
   const mode = new URLSearchParams(search).get('lod');
@@ -58,12 +64,14 @@ export class LodView {
   /**
    * @param {THREE.PerspectiveCamera} camera
    * @param {THREE.WebGLRenderer} renderer
-   * @param {{mode?:string, tower?:{near:number, far:number}, critter?:{near:number, far:number}}} [opts]
+   * @param {{mode?:string, tower?:{near:number, far:number}, critter?:{near:number, far:number},
+   *          target?:() => THREE.Vector3}} [opts]  target: the camera's look-at point (towers switch by zoom, see TOWER_REFERENCE_SIZE)
    */
-  constructor(camera, renderer, { mode = 'auto', tower, critter } = {}) {
+  constructor(camera, renderer, { mode = 'auto', tower, critter, target = null } = {}) {
     this.camera = camera;
     this.renderer = renderer;
     this.mode = mode;
+    this.target = target;
     this.thresholds = { tower: tower || DEFAULT_THRESHOLDS.tower, critter: critter || DEFAULT_THRESHOLDS.critter };
     this.frustum = new THREE.Frustum();
     this.bufferHeight = 1;
@@ -113,6 +121,10 @@ export class LodView {
     if (this.mode === 'far') return false;
     if (!this.frustum.intersectsSphere(this._sphere.set(center, size * 0.6))) return false;
     const t = this.thresholds[kind];
-    return nextLevel(wasNear, this.pixels(size, center), t.near, t.far);
+    const zoomLevel = kind === 'tower' && this.target;
+    const px = zoomLevel
+      ? projectedPixels(TOWER_REFERENCE_SIZE, this.camera.position.distanceTo(this.target()), this.bufferHeight, this.camera.fov)
+      : this.pixels(size, center);
+    return nextLevel(wasNear, px, t.near, t.far);
   }
 }

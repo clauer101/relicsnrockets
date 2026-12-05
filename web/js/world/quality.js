@@ -15,12 +15,15 @@ const MOBILE_MAX_WIDTH = 1100; // same breakpoint as the classic defense view
 /** Screen height (drawing-buffer px) at which a copy turns near / falls back to far, see scene/lod.js. */
 const LOD = { tower: { near: 110, far: 90 }, critter: { near: 70, far: 55 } };
 
+/** Towers stay far until they are big on screen — every near tower type costs 13-45 draw calls (x2 with shadows), a far one 2. */
+const LOD_TOWERS_BIG = { tower: { near: 200, far: 170 }, critter: LOD.critter };
+
 /** @typedef {{level:'hi'|'lo', shadows:boolean, ambient:boolean, maxPixelRatio:number, lod:typeof LOD}} QualityProfile */
 
 /** @type {Record<'hi'|'lo', QualityProfile>} */
 export const QUALITY_PROFILES = {
-  hi: { level: 'hi', shadows: true, ambient: true, maxPixelRatio: 2, lod: LOD },
-  lo: { level: 'lo', shadows: false, ambient: false, maxPixelRatio: 1.5, lod: LOD },
+  hi: { level: 'hi', shadows: true, ambient: true, maxPixelRatio: 2, lod: LOD_TOWERS_BIG },
+  lo: { level: 'lo', shadows: false, ambient: false, maxPixelRatio: 1.5, lod: LOD_TOWERS_BIG },
 };
 
 /**
