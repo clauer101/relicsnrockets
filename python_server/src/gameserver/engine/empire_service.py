@@ -663,7 +663,12 @@ class EmpireService:
                 completed.add(k)
         completed.update(empire.artifacts)
 
-        if not self._upgrades.check_requirements(iid, completed):
+        from gameserver.models.items import ItemType
+
+        # A building that has been started was paid for and placed: requirements are only
+        # checked at its first start, never when resuming (its predecessor may be gone).
+        resuming = item.item_type == ItemType.BUILDING and iid in empire.buildings
+        if not resuming and not self._upgrades.check_requirements(iid, completed):
             return f"Requirements not met for {iid}"
 
         # Check excludes: block if this item or any completed item mutually excludes the other
@@ -674,8 +679,6 @@ class EmpireService:
             comp_item = self._upgrades.get(comp_iid)
             if comp_item and iid in comp_item.excludes:
                 return f"Cannot build {iid}: excluded by completed item {comp_iid}"
-
-        from gameserver.models.items import ItemType
 
         if item.item_type == ItemType.BUILDING:
             if iid in empire.buildings and empire.buildings[iid] <= 0:

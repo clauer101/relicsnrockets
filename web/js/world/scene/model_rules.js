@@ -21,6 +21,9 @@ export const PORTAL_HALF_WIDTH = 0.8;
 /** Towers are scaled so their footprint fits inside the hex inner radius. */
 export const TOWER_FOOTPRINT = 0.85;
 
+/** Space a building model leaves free around the centers of its footprint tiles (tile inner radius ≈ 0.85). */
+export const BUILDING_MARGIN = 0.8;
+
 /** Infantry-like critters are scaled to this height. */
 export const CRITTER_HEIGHT = 0.9;
 
@@ -38,7 +41,7 @@ const AIM_CLIP = /_turret_rotate$/;
 /**
  * Compute the placement transform for a model.
  *
- * @param {'structure'|'critter'|'base'} kind
+ * @param {'structure'|'critter'|'base'|'portal'|'building'} kind
  * @param {{min:number[], max:number[]}} box  Model-space bounding box [x, y, z].
  * @param {object} [override]  Entry from models.json.
  * @returns {{scale:number, offset:number[], yaw:number, hover:number}}
@@ -63,6 +66,19 @@ export function normalizeTransform(kind, box, override = {}) {
     // footprint fills exactly one tile, y = 0 on the tile surface.
     const s = (TILE_RADIUS / Math.max(Math.abs(minX), Math.abs(maxX), 1e-6)) * (override.scale ?? 1);
     return { scale: s, offset: [0, override.y_offset ?? 0, 0], yaw: ((override.yaw_offset ?? 0) * Math.PI) / 180, hover: 0 };
+  }
+
+  if (kind === 'building') {
+    // Buildings are fitted into the bounding box of their footprint (override.fit, see
+    // rules/placement_rules.js buildingFit), centered on it, bottom on the tile surface.
+    const fit = override.fit ?? { width: 2 * BUILDING_MARGIN, depth: 2 * BUILDING_MARGIN };
+    const s = Math.min(fit.width / Math.max(maxX - minX, 1e-6), fit.depth / Math.max(maxZ - minZ, 1e-6)) * (override.scale ?? 1);
+    return {
+      scale: s,
+      offset: [-((minX + maxX) / 2) * s, -minY * s + (override.y_offset ?? 0), -((minZ + maxZ) / 2) * s],
+      yaw: ((override.yaw_offset ?? 0) * Math.PI) / 180,
+      hover: 0,
+    };
   }
 
   if (kind === 'structure') {

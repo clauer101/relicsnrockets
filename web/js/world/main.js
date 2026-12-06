@@ -102,7 +102,8 @@ async function boot() {
   startViewportDebug();
   hud.update(summary);
   new Overview(document.getElementById('hud-left'), overlays);
-  new Dock(document.getElementById('hud-dock'), overlays);
+  const dock = new Dock(document.getElementById('hud-dock'), overlays);
+  dock.update(summary);
 
   setBootStatus('Loading 3D engine…');
   const { startWorld } = await import('./world_app.js');
@@ -114,7 +115,7 @@ async function boot() {
     summary, items, overlays, harness, classicUrl, replay,
     spectate: replay ? null : spectateFromHash(),
     onLoading: setLoadingStatus,
-    onSummary: (s) => hud.update(s),
+    onSummary: (s) => { hud.update(s); dock.update(s); },
   });
   if (!harness) app.battleCtl.onSummary(summary);
 
@@ -122,6 +123,7 @@ async function boot() {
     try {
       const fresh = await rest.getSummary();
       hud.update(fresh);
+      dock.update(fresh);
       if (!harness) app.battleCtl.onSummary(fresh);
     } catch (err) {
       console.warn('[world] summary refresh failed:', err.message);

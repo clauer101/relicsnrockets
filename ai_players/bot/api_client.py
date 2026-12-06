@@ -125,6 +125,25 @@ class ApiClient:
     def build(self, iid: str) -> dict:
         return self.post("/api/empire/build", {"iid": iid})
 
+    def building_spots(self, iid: str) -> dict:
+        """Valid anchor tiles for a building (server-validated, see docs/API.md)."""
+        return self.get("/api/empire/building/spots", params={"iid": iid})
+
+    def build_building(self, iid: str) -> dict:
+        """Start a building. New buildings need a tile: take the server's first valid anchor.
+
+        A paused building is already placed (``current`` is set) and resumes
+        without a position.
+        """
+        spots = self.building_spots(iid)
+        if spots.get("current") is None:
+            anchors = spots.get("anchors") or []
+            if not anchors:
+                return {"success": False, "iid": iid, "error": "No valid tile to place the building"}
+            q, r = anchors[0]
+            return self.post("/api/empire/build", {"iid": iid, "q": q, "r": r})
+        return self.build(iid)
+
     def citizen_upgrade(self) -> dict:
         return self.post("/api/empire/citizen/upgrade")
 

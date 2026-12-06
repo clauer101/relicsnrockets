@@ -114,6 +114,7 @@ export class EditorController {
     else if (tile.type === 'empty') {
       if (!this.locked) this._openTileOverlay('place', q, r);
     } else if (tile.type === 'castle' || tile.type === 'spawnpoint') this._openTileOverlay('base', q, r);
+    else if (tile.type === 'building') this._openTileOverlay('building', q, r);
   }
 
   // ── Edits ─────────────────────────────────────────────────

@@ -14,6 +14,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { hexKey, parseKey } from '../../lib/hex.js';
 import { hexToWorld } from './terrain.js';
 import { TILE_TOP } from './model_rules.js';
+import { applyLabelScale } from './label_scale.js';
 
 const BAR_W = 0.55;
 const BAR_H = 0.07;
@@ -197,7 +198,7 @@ export class BattleHud {
   _createCastleBar() {
     const el = document.createElement('div');
     el.className = 'castle-bar';
-    el.innerHTML = '<div class="castle-bar__track"><div class="castle-bar__fill"></div></div><span class="castle-bar__text"></span>';
+    el.innerHTML = '<div class="castle-bar__box"><div class="castle-bar__track"><div class="castle-bar__fill"></div></div><span class="castle-bar__text"></span></div>';
     const obj = new CSS2DObject(el);
     obj.visible = false;
     this.world.scene.add(obj);
@@ -211,6 +212,7 @@ export class BattleHud {
     this._castleBar.visible = show;
     this._castleBar.element.style.display = show ? '' : 'none';
     if (!show) return;
+    applyLabelScale(this._castleBar.element, this.world);
     const { q, r } = parseKey(castleKey);
     this._castleBar.position.copy(hexToWorld(q, r, TILE_TOP + this.structures.heightAt(castleKey) + 0.45));
     const ratio = THREE.MathUtils.clamp(life / max, 0, 1);

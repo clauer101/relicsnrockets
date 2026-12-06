@@ -1,0 +1,424 @@
+"""Building placement on the hex map: engine rules, handlers, map-save protection."""
+
+from __future__ import annotations
+
+import pytest
+
+from gameserver.engine.building_placement import (
+    REASON_BATTLE_PATH,
+    REASON_OCCUPIED,
+    REASON_OUTSIDE,
+    REASON_PATH_BLOCKED,
+    building_anchor,
+    building_cells,
+    check_placement,
+    placement_spots,
+    reconcile_building_tiles,
+)
+from gameserver.engine.empire_service import EmpireService
+from gameserver.engine.upgrade_provider import UpgradeProvider
+from gameserver.main import Services
+from gameserver.models.empire import Empire
+from gameserver.models.items import ItemDetails, ItemType
+from gameserver.models.messages import MapSaveRequest
+from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
+from gameserver.network.handlers import (
+    handle_building_move,
+    handle_building_spots,
+    handle_map_save_request,
+    handle_new_item,
+)
+from gameserver.util.events import EventBus
+
+
+def _two_lane_map() -> dict:
+    """Spawn at 0,0, castle at 6,0, two more lanes at r=1 and r=2, a void tile."""
+    tiles: dict = {"0,0": "spawnpoint", "6,0": "castle"}
+    for q in range(1, 6):
+        tiles[f"{q},0"] = "empty"
+    for q in range(0, 7):
+        tiles[f"{q},1"] = "empty"
+        tiles[f"{q},2"] = "empty"
+    tiles["7,1"] = "void"
+    return tiles
+
+
+def _corridor_map() -> dict:
+    """A single-lane corridor: any building on it blocks the path."""
+    tiles: dict = {"0,0": "spawnpoint", "4,0": "castle"}
+    for q in range(1, 4):
+        tiles[f"{q},0"] = "empty"
+    return tiles
+
+
+def _items() -> list[ItemDetails]:
+    def b(iid: str, footprint: str, effort: int = 20, costs: dict | None = None, reqs: list | None = None,
+          builds_on: list | None = None):
+        return ItemDetails(
+            iid=iid, name=iid, item_type=ItemType.BUILDING, effort=effort,
+            costs=costs or {}, requirements=reqs or ["INIT"], effects={}, footprint=footprint,
+            builds_on=builds_on or [],
+        )
+    return [
+        ItemDetails(iid="INIT", name="Init", item_type=ItemType.BUILDING, effort=0,
+                    costs={}, requirements=[], effects={}),
+        b("HUT", "single", costs={"gold": 10.0}),
+        b("LONGHOUSE", "2-strip"),
+        b("HALL", "3-triangle"),
+        b("MANOR", "2-strip", builds_on=["HUT"]),
+        b("KEEP", "3-triangle", builds_on=["HUT", "LONGHOUSE"]),
+    ]
+
+
+@pytest.fixture(autouse=True)
+def _unfreeze():
+    from gameserver.engine.global_state import set_season_reset_triggered
+    set_season_reset_triggered(False)
+    yield
+    set_season_reset_triggered(False)
+
+
+@pytest.fixture
+def svc():
+    import gameserver.network.handlers as handlers
+    s = Services()
+    s.event_bus = EventBus()
+    s.upgrade_provider = UpgradeProvider()
+    s.upgrade_provider.load(_items())
+    s.empire_service = EmpireService(s.upgrade_provider, s.event_bus)
+    empire = Empire(
+        uid=7, name="Builder", resources={"gold": 100.0, "culture": 0.0, "life": 10.0},
+        buildings={"INIT": 0.0}, hex_map=_two_lane_map(),
+    )
+    s.empire_service.register(empire)
+    handlers._services = s
+    return s
+
+
+def _empire(svc) -> Empire:
+    return svc.empire_service.get(7)
+
+
+def _msg(**fields):
+    from gameserver.network.rest_api import _stub_message
+    return _stub_message(**fields)
+
+
+# -- engine rules ---------------------------------------------------------
+
+def test_valid_single_and_multi_tile_placement():
+    m = _two_lane_map()
+    assert check_placement(m, "HUT", "single", 2, 1) is None
+    assert check_placement(m, "LONGHOUSE", "2-strip", 2, 1) is None
+    assert check_placement(m, "HALL", "3-triangle", 1, 0) is None
+
+
+def test_outside_territory_and_void():
+    m = _two_lane_map()
+    assert check_placement(m, "HUT", "single", 20, 20) == REASON_OUTSIDE
+    assert check_placement(m, "HUT", "single", 7, 1) == REASON_OUTSIDE
+    # 2-strip anchored on the last owned tile sticks out into the void.
+    assert check_placement(m, "LONGHOUSE", "2-strip", 6, 1) == REASON_OUTSIDE
+
+
+def test_every_footprint_tile_must_be_free():
+    m = _two_lane_map()
+    assert check_placement(m, "LONGHOUSE", "2-strip", 5, 0) == REASON_OCCUPIED  # 6,0 is the castle
+    assert check_placement(m, "HUT", "single", 0, 0) == REASON_OCCUPIED
+
+
+def test_path_must_stay_open():
+    m = _corridor_map()
+    assert check_placement(m, "HUT", "single", 2, 0) == REASON_PATH_BLOCKED
+    # Touching the path is fine while another lane exists.
+    assert check_placement(_two_lane_map(), "HUT", "single", 2, 0) is None
+
+
+def test_active_battle_path_is_off_limits():
+    m = _two_lane_map()
+    assert check_placement(m, "HUT", "single", 2, 0, {(2, 0)}) == REASON_BATTLE_PATH
+    assert check_placement(m, "HUT", "single", 2, 1, {(2, 0)}) is None
+
+
+def test_move_may_overlap_own_tiles():
+    from gameserver.engine.building_placement import footprint_cells, place_building
+    m = _two_lane_map()
+    place_building(m, "LONGHOUSE", footprint_cells("2-strip", 2, 1), (2, 1))
+    assert check_placement(m, "LONGHOUSE", "2-strip", 3, 1) is None  # overlaps itself at 3,1
+    assert check_placement(m, "HUT", "single", 2, 1) == REASON_OCCUPIED  # another building: blocked
+    assert building_anchor(m, "LONGHOUSE") == (2, 1)
+    assert sorted(building_cells(m, "LONGHOUSE")) == [(2, 1), (3, 1)]
+
+
+def test_spots_list_valid_anchors_and_reasons():
+    spots = placement_spots(_two_lane_map(), "LONGHOUSE", "2-strip")
+    assert [2, 1] in spots["anchors"]
+    assert spots["reasons"]["6,1"] == REASON_OUTSIDE
+    assert spots["reasons"]["5,0"] == REASON_OCCUPIED
+
+
+def test_building_tiles_are_not_towers():
+    assert "building" in NON_TOWER_TILE_TYPES
+
+
+def test_building_tiles_block_pathfinding_and_make_no_towers():
+    from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
+    from gameserver.network.handlers.battle_task import _sync_battle_structures
+
+    tiles = _corridor_map()
+    tiles["2,0"] = {"type": "building", "iid": "HUT", "anchor": True}
+    assert find_path_from_spawn_to_castle({k: v if isinstance(v, str) else v["type"] for k, v in tiles.items()}) is None
+
+    class _Battle:
+        structures: dict = {}
+    assert _sync_battle_structures(_Battle(), tiles, {}) == []
+
+
+# -- handlers -------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_new_building_requires_position(svc):
+    resp = await handle_new_item(_msg(iid="HUT"), 7)
+    assert resp["success"] is False
+    assert "Position required" in resp["error"]
+    assert "HUT" not in _empire(svc).buildings
+    assert _empire(svc).resources["gold"] == 100.0
+
+
+@pytest.mark.asyncio
+async def test_new_building_is_placed_and_charged(svc):
+    resp = await handle_new_item(_msg(iid="LONGHOUSE", q=2, r=1), 7)
+    assert resp["success"] is True
+    empire = _empire(svc)
+    assert building_anchor(empire.hex_map, "LONGHOUSE") == (2, 1)
+    assert empire.hex_map["3,1"] == {"type": "building", "iid": "LONGHOUSE"}
+    assert empire.build_queue == "LONGHOUSE"
+
+
+@pytest.mark.asyncio
+async def test_rejected_placement_costs_nothing(svc):
+    resp = await handle_new_item(_msg(iid="HUT", q=0, r=0), 7)
+    assert resp["success"] is False
+    assert "occupied" in resp["error"]
+    empire = _empire(svc)
+    assert empire.resources["gold"] == 100.0
+    assert "HUT" not in empire.buildings
+
+
+@pytest.mark.asyncio
+async def test_build_failure_leaves_map_untouched(svc):
+    _empire(svc).resources["gold"] = 1.0  # HUT costs 10
+    before = dict(_empire(svc).hex_map)
+    resp = await handle_new_item(_msg(iid="HUT", q=2, r=1), 7)
+    assert resp["success"] is False
+    assert _empire(svc).hex_map == before
+
+
+@pytest.mark.asyncio
+async def test_resuming_a_paused_building_needs_no_position(svc):
+    await handle_new_item(_msg(iid="LONGHOUSE", q=2, r=1), 7)
+    await handle_new_item(_msg(iid="HUT", q=4, r=1), 7)  # pauses LONGHOUSE
+    assert _empire(svc).build_queue == "HUT"
+    resp = await handle_new_item(_msg(iid="LONGHOUSE"), 7)
+    assert resp["success"] is True
+    assert _empire(svc).build_queue == "LONGHOUSE"
+    assert building_anchor(_empire(svc).hex_map, "LONGHOUSE") == (2, 1)
+
+
+@pytest.mark.asyncio
+async def test_move_building(svc):
+    await handle_new_item(_msg(iid="LONGHOUSE", q=2, r=1), 7)
+    gold = _empire(svc).resources["gold"]
+    resp = await handle_building_move(_msg(iid="LONGHOUSE", q=3, r=1), 7)
+    assert resp["success"] is True
+    empire = _empire(svc)
+    assert sorted(building_cells(empire.hex_map, "LONGHOUSE")) == [(3, 1), (4, 1)]
+    assert empire.hex_map["2,1"] == "empty"
+    assert empire.resources["gold"] == gold  # free
+
+
+@pytest.mark.asyncio
+async def test_move_rejects_invalid_target_and_unplaced(svc):
+    resp = await handle_building_move(_msg(iid="LONGHOUSE", q=3, r=1), 7)
+    assert resp["success"] is False  # not placed yet
+    await handle_new_item(_msg(iid="LONGHOUSE", q=2, r=1), 7)
+    resp = await handle_building_move(_msg(iid="LONGHOUSE", q=0, r=0), 7)
+    assert resp["success"] is False
+    assert building_anchor(_empire(svc).hex_map, "LONGHOUSE") == (2, 1)
+
+
+@pytest.mark.asyncio
+async def test_spots_endpoint(svc):
+    resp = await handle_building_spots(_msg(iid="HALL"), 7)
+    assert resp["success"] is True
+    assert resp["footprint"] == [[0, 0], [1, 0], [0, 1]]
+    assert resp["current"] is None
+    assert [2, 0] in resp["anchors"]
+
+
+@pytest.mark.asyncio
+async def test_map_save_cannot_change_building_tiles(svc):
+    await handle_new_item(_msg(iid="LONGHOUSE", q=2, r=1), 7)
+    empire = _empire(svc)
+    # Client sends the building tiles as plain "building" strings.
+    tiles = {k: (v["type"] if isinstance(v, dict) else v) for k, v in empire.hex_map.items()}
+    ok = await handle_map_save_request(MapSaveRequest(type="map_save_request", tiles=dict(tiles)), 7)
+    assert ok["success"] is True
+    assert empire.hex_map["2,1"] == {"type": "building", "iid": "LONGHOUSE", "anchor": True}
+
+    removed = dict(tiles)
+    removed["2,1"] = "empty"
+    resp = await handle_map_save_request(MapSaveRequest(type="map_save_request", tiles=removed), 7)
+    assert resp["success"] is False
+
+    added = dict(tiles)
+    added["1,1"] = "building"
+    resp = await handle_map_save_request(MapSaveRequest(type="map_save_request", tiles=added), 7)
+    assert resp["success"] is False
+
+
+def test_reconcile_restores_stored_tile_data():
+    old = {"1,0": {"type": "building", "iid": "HUT", "anchor": True}, "2,0": "empty"}
+    new = {"1,0": "building", "2,0": "empty"}
+    assert reconcile_building_tiles(old, new) is None
+    assert new["1,0"] == {"type": "building", "iid": "HUT", "anchor": True}
+
+
+def test_state_round_trip_keeps_building_tiles():
+    from gameserver.persistence.state_load import _deserialize_editor_hex_map
+    from gameserver.persistence.state_save import _serialize_editor_hex_map
+
+    hex_map = {
+        "0,0": "spawnpoint",
+        "1,0": {"type": "building", "iid": "HUT", "anchor": True},
+        "2,0": {"type": "building", "iid": "HUT"},
+    }
+    assert _deserialize_editor_hex_map(_serialize_editor_hex_map(hex_map)) == hex_map
+
+
+# -- chains: builds_on -------------------------------------------------------
+
+def _chain_empire(svc, *, hut=(2, 1), longhouse=None, hut_done=True):
+    """HUT (single) at ``hut``, optionally LONGHOUSE (2-strip), both completed."""
+    from gameserver.engine.building_placement import footprint_cells, place_building
+    empire = _empire(svc)
+    place_building(empire.hex_map, "HUT", [hut], hut)
+    empire.buildings["HUT"] = 0.0 if hut_done else 5.0
+    if longhouse:
+        place_building(empire.hex_map, "LONGHOUSE", footprint_cells("2-strip", *longhouse), longhouse)
+        empire.buildings["LONGHOUSE"] = 0.0
+    return empire
+
+
+def _preds(empire, iid, svc):
+    from gameserver.engine.building_placement import placed_predecessors
+    return placed_predecessors(empire.hex_map, svc.upgrade_provider.get(iid).builds_on, empire.buildings)
+
+
+def test_successor_may_cover_its_predecessor_and_free_tiles(svc):
+    empire = _chain_empire(svc)
+    preds = _preds(empire, "MANOR", svc)
+    assert preds == {"HUT"}
+    # 2-strip anchored on the hut: hut tile + free tile east of it
+    assert check_placement(empire.hex_map, "MANOR", "2-strip", 2, 1, None, preds) is None
+    # ... or the free tile west of it, hut at the east end
+    assert check_placement(empire.hex_map, "MANOR", "2-strip", 1, 1, None, preds) is None
+
+
+def test_successor_must_be_built_on_its_predecessor(svc):
+    empire = _chain_empire(svc)
+    preds = _preds(empire, "MANOR", svc)
+    assert check_placement(empire.hex_map, "MANOR", "2-strip", 4, 1, None, preds) == "predecessor_required"
+
+
+def test_successor_cannot_cover_other_buildings(svc):
+    empire = _chain_empire(svc, longhouse=(3, 1))
+    preds = _preds(empire, "MANOR", svc)  # only HUT is a predecessor of MANOR
+    # hut (2,1) + longhouse tile (3,1): the longhouse is no predecessor
+    assert check_placement(empire.hex_map, "MANOR", "2-strip", 2, 1, None, preds) == REASON_OCCUPIED
+
+
+def test_without_a_placed_completed_predecessor_nothing_is_valid(svc):
+    from gameserver.engine.building_placement import remove_building
+    empire = _chain_empire(svc, hut_done=False)
+    assert _preds(empire, "MANOR", svc) == set()  # still under construction: cannot be built over yet
+    assert check_placement(empire.hex_map, "MANOR", "2-strip", 4, 1, None, set()) == "predecessor_required"
+    assert check_placement(empire.hex_map, "MANOR", "2-strip", 2, 1, None, set()) == REASON_OCCUPIED
+    assert placement_spots(empire.hex_map, "MANOR", "2-strip", None, set())["anchors"] == []
+    # completed, but never placed: also nothing to build on
+    remove_building(empire.hex_map, "HUT")
+    empire.buildings["HUT"] = 0.0
+    assert _preds(empire, "MANOR", svc) == set()
+    assert placement_spots(empire.hex_map, "MANOR", "2-strip", None, set())["anchors"] == []
+
+
+@pytest.mark.asyncio
+async def test_unbuilt_predecessor_blocks_the_successor(svc):
+    resp = await handle_new_item(_msg(iid="MANOR", q=4, r=1), 7)  # HUT was never built
+    assert resp["success"] is False and "predecessor_required" in resp["error"]
+    spots = await handle_building_spots(_msg(iid="MANOR"), 7)
+    assert spots["anchors"] == [] and spots["builds_on"] == ["HUT"] and spots["on_top_of"] == []
+
+
+@pytest.mark.asyncio
+async def test_built_but_unplaced_building_can_be_placed_for_free(svc):
+    empire = _empire(svc)
+    empire.buildings["HUT"] = 0.0  # built before placement existed
+    gold = empire.resources["gold"]
+    resp = await handle_building_move(_msg(iid="HUT", q=2, r=1), 7)
+    assert resp["success"] is True, resp
+    assert building_anchor(empire.hex_map, "HUT") == (2, 1)
+    assert empire.resources["gold"] == gold
+    # the successor can now be built over it
+    assert (await handle_new_item(_msg(iid="MANOR", q=2, r=1), 7))["success"] is True
+    # never built: nothing to place
+    resp = await handle_building_move(_msg(iid="LONGHOUSE", q=4, r=1), 7)
+    assert resp["success"] is False
+
+
+def test_several_predecessors_any_covered_one_is_enough(svc):
+    empire = _chain_empire(svc, longhouse=(4, 1))
+    preds = _preds(empire, "KEEP", svc)
+    assert preds == {"HUT", "LONGHOUSE"}
+    # 3-triangle anchored at (2,1): (2,1) hut, (3,1) free, (2,2) free -> only the hut
+    assert check_placement(empire.hex_map, "KEEP", "3-triangle", 2, 1, None, preds) is None
+    # anchored at (3,1): (3,1), (4,1) longhouse, (3,2) -> only the longhouse
+    assert check_placement(empire.hex_map, "KEEP", "3-triangle", 3, 1, None, preds) is None
+    # nowhere near a predecessor
+    assert check_placement(empire.hex_map, "KEEP", "3-triangle", 0, 1, None, preds) == "predecessor_required"
+
+
+@pytest.mark.asyncio
+async def test_building_over_a_predecessor_removes_it_from_the_map(svc):
+    empire = _chain_empire(svc, longhouse=(4, 1))
+    resp = await handle_new_item(_msg(iid="KEEP", q=3, r=1), 7)  # covers (3,1) free, (4,1) longhouse, (3,2) free
+    assert resp["success"] is True, resp
+    assert building_anchor(empire.hex_map, "KEEP") == (3, 1)
+    assert building_cells(empire.hex_map, "LONGHOUSE") == []  # built over, also its (5,1) tile
+    assert empire.hex_map["5,1"] == "empty"
+    assert building_anchor(empire.hex_map, "HUT") == (2, 1)  # not covered: stays
+    assert empire.buildings["LONGHOUSE"] == 0.0  # still completed
+
+
+@pytest.mark.asyncio
+async def test_spots_report_predecessors_and_move_ignores_the_chain(svc):
+    _chain_empire(svc)
+    resp = await handle_building_spots(_msg(iid="MANOR"), 7)
+    assert resp["on_top_of"] == ["HUT"]
+    assert [2, 1] in resp["anchors"] and [4, 1] not in resp["anchors"]
+    assert resp["reasons"]["4,1"] == "predecessor_required"
+
+    assert (await handle_new_item(_msg(iid="MANOR", q=2, r=1), 7))["success"] is True
+    # placed now: moving anywhere free is fine, no predecessor needed
+    resp = await handle_building_spots(_msg(iid="MANOR"), 7)
+    assert resp["on_top_of"] == [] and resp["current"] == [2, 1]
+    assert [4, 1] in resp["anchors"]
+    assert (await handle_building_move(_msg(iid="MANOR", q=4, r=1), 7))["success"] is True
+
+
+@pytest.mark.asyncio
+async def test_rejected_chain_placement_costs_nothing(svc):
+    empire = _chain_empire(svc)
+    resp = await handle_new_item(_msg(iid="MANOR", q=4, r=1), 7)
+    assert resp["success"] is False and "predecessor_required" in resp["error"]
+    assert "MANOR" not in empire.buildings

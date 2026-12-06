@@ -4,6 +4,8 @@ Contains battle register/unregister/next_wave handlers and all battle task helpe
 """
 from __future__ import annotations
 
+from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
+
 import logging
 from typing import Any, Iterable, Optional, TYPE_CHECKING
 
@@ -240,7 +242,7 @@ async def _send_battle_setup_to_observer(attack: "Attack", observer_uid: int) ->
     items_dict = svc.upgrade_provider.items if svc.upgrade_provider else {}
     for tile_key, tile_val in tiles.items():
         tile_type = _tile_type(tile_val)
-        if tile_type not in ("empty", "path", "spawnpoint", "castle", "blocked", "void"):
+        if tile_type not in NON_TOWER_TILE_TYPES:
             item = items_dict.get(tile_type)
             if item:
                 q, r = map(int, tile_key.split(","))

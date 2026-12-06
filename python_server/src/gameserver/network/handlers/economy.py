@@ -163,6 +163,8 @@ async def handle_item_request(
             "image": item.image,
             "era": item.era,
             "footprint": [list(t) for t in resolve_footprint(item.footprint)],
+            "placement": item.placement,
+            "builds_on": list(item.builds_on),
             "advances_era": _advances_era(item),
         }
 
@@ -290,6 +292,10 @@ async def handle_item_request(
                 "description": item.description,
                 "image": item.image,
                 "excludes": list(item.excludes),
+                "footprint": [list(t) for t in resolve_footprint(item.footprint)],
+                "placement": item.placement,
+                "builds_on": list(item.builds_on),
+                "model": item.model,
             })
         elif item.item_type == ItemType.ARTIFACT:
             entry.update({
@@ -318,34 +324,66 @@ async def handle_new_item(
 ) -> Optional[dict[str, Any]]:
     """Handle ``new_item`` — start building or researching an item.
 
+    A building that is started for the first time must come with an anchor
+    tile (``q``, ``r``): its footprint is validated and written to the hex map
+    together with the build start. Resuming a paused building needs no tile.
+
     Sends push notification (build_response) to client without request_id.
     Returns build_queue and research_queue so UI can update immediately.
     """
     svc = _svc()
     iid = getattr(message, "iid", "")
+    q = getattr(message, "q", None)
+    r = getattr(message, "r", None)
     target_uid = sender_uid if sender_uid > 0 else message.sender
     empire = svc.empire_service.get(target_uid)
-    if empire is None:
-        return {
-            "type": "build_response",
-            "success": False,
-            "iid": iid,
-            "error": "No empire found",
-            "build_queue": "",
-            "research_queue": "",
-        }
 
-    error = svc.empire_service.build_item(empire, iid)
-    if error:
-        log.info("new_item failed uid=%d iid=%s: %s", target_uid, iid, error)
+    def _fail(error: str) -> dict[str, Any]:
         return {
             "type": "build_response",
             "success": False,
             "iid": iid,
             "error": error,
-            "build_queue": empire.build_queue,
-            "research_queue": empire.research_queue,
+            "build_queue": empire.build_queue if empire else "",
+            "research_queue": empire.research_queue if empire else "",
         }
+
+    if empire is None:
+        return _fail("No empire found")
+
+    from gameserver.models.items import ItemType
+    item = svc.upgrade_provider.get(iid) if svc.upgrade_provider else None
+    needs_position = (
+        item is not None
+        and item.item_type == ItemType.BUILDING
+        and item.placement == "tile"
+        and iid not in empire.buildings
+    )
+    if needs_position and (q is None or r is None):
+        return _fail("Position required: place the building on the map")
+
+    async with svc.empire_service.mutation_lock(target_uid):
+        battle = _get_active_battles().get(target_uid)
+        if needs_position:
+            from gameserver.engine.building_placement import check_placement, placed_predecessors
+            assert item is not None and q is not None and r is not None
+            predecessors = (
+                placed_predecessors(empire.hex_map, item.builds_on, empire.buildings) if item.builds_on else None
+            )
+            reason = check_placement(
+                empire.hex_map, iid, item.footprint, q, r, _battle_path_cells(battle), predecessors,
+            )
+            if reason:
+                return _fail(f"Cannot place building: {reason}")
+
+        error = svc.empire_service.build_item(empire, iid)
+        if error:
+            log.info("new_item failed uid=%d iid=%s: %s", target_uid, iid, error)
+            return _fail(error)
+
+        if needs_position:
+            assert item is not None and q is not None and r is not None
+            _write_building(svc, empire, battle, iid, item.footprint, q, r, predecessors)
 
     log.info("new_item success uid=%d iid=%s", target_uid, iid)
     return {
@@ -356,6 +394,128 @@ async def handle_new_item(
         "build_queue": empire.build_queue,
         "research_queue": empire.research_queue,
     }
+
+
+def _battle_path_cells(battle: Any) -> set[tuple[int, int]]:
+    """Cells of the fixed critter path of an active battle (empty if none)."""
+    if battle is None or not battle.critter_path:
+        return set()
+    return {(c.q, c.r) for c in battle.critter_path}
+
+
+def _write_building(
+    svc: Any, empire: Any, battle: Any, iid: str, footprint: str, q: int, r: int,
+    predecessors: Optional[set[str]] = None,
+) -> None:
+    """Write the (validated) building tiles, then refresh index and battle.
+
+    Covered predecessors are built over (removed from the map).
+    """
+    from gameserver.engine.building_placement import (
+        footprint_cells, place_building, remove_building,
+    )
+    remove_building(empire.hex_map, iid)
+    place_building(empire.hex_map, iid, footprint_cells(footprint, q, r), (q, r), predecessors or ())
+    svc.empire_service.invalidate_tile_index()
+    _sync_active_battle(svc, battle, empire.hex_map, label="building")
+
+
+def _frozen_response(kind: str) -> Optional[dict[str, Any]]:
+    from gameserver.engine.global_state import is_season_reset_triggered
+    if is_season_reset_triggered():
+        return {"type": kind, "success": False, "error": "Season is frozen — map changes unavailable"}
+    return None
+
+
+def _placed_building_item(svc: Any, empire: Any, iid: str) -> tuple[Any, Optional[str]]:
+    """(item, error) for a building that can be moved or queried for spots."""
+    from gameserver.models.items import ItemType
+    item = svc.upgrade_provider.get(iid) if svc.upgrade_provider else None
+    if item is None or item.item_type != ItemType.BUILDING:
+        return None, f"Unknown building: {iid}"
+    if item.placement == "border":
+        return None, f"{item.name} sits on the border of your empire and cannot be placed or moved"
+    return item, None
+
+
+async def handle_building_spots(
+    message: GameMessage, sender_uid: int,
+) -> Optional[dict[str, Any]]:
+    """Valid anchor tiles for placing (or moving) a building.
+
+    ``anchors`` lists every valid anchor ``[q, r]``; ``reasons`` maps each
+    invalid candidate anchor ``"q,r"`` to a reason code. The footprint offsets
+    are included so clients can draw the footprint without extra lookups.
+    """
+    svc = _svc()
+    iid = getattr(message, "iid", "")
+    target_uid = sender_uid if sender_uid > 0 else message.sender
+    empire = svc.empire_service.get(target_uid)
+    if empire is None:
+        return {"success": False, "error": "No empire found"}
+    item, error = _placed_building_item(svc, empire, iid)
+    if error or item is None:
+        return {"success": False, "error": error}
+
+    from gameserver.engine.building_placement import (
+        building_anchor, placed_predecessors, placement_spots,
+    )
+    battle = _get_active_battles().get(target_uid)
+    current = building_anchor(empire.hex_map, iid)
+    # The chain only applies to the first placement (together with payment); once the
+    # building has been started its predecessor is gone and must not be required again.
+    chained = bool(item.builds_on) and iid not in empire.buildings
+    predecessors = placed_predecessors(empire.hex_map, item.builds_on, empire.buildings) if chained else None
+    spots = placement_spots(empire.hex_map, iid, item.footprint, _battle_path_cells(battle), predecessors)
+    return {
+        "success": True,
+        "iid": iid,
+        "footprint": [list(t) for t in resolve_footprint(item.footprint)],
+        "current": list(current) if current else None,
+        "builds_on": list(item.builds_on),
+        "on_top_of": sorted(predecessors or ()),
+        **spots,
+    }
+
+
+async def handle_building_move(
+    message: GameMessage, sender_uid: int,
+) -> Optional[dict[str, Any]]:
+    """Move a placed building to a new anchor tile (free of charge).
+
+    Also places a building that was built before placement existed and has no
+    position yet; it is subject to the same rules as a new one (chain included).
+    """
+    frozen = _frozen_response("building_move_response")
+    if frozen:
+        return frozen
+    svc = _svc()
+    iid = getattr(message, "iid", "")
+    q = getattr(message, "q", None)
+    r = getattr(message, "r", None)
+    target_uid = sender_uid if sender_uid > 0 else message.sender
+    empire = svc.empire_service.get(target_uid)
+    if empire is None:
+        return {"success": False, "error": "No empire found"}
+    item, error = _placed_building_item(svc, empire, iid)
+    if error or item is None:
+        return {"success": False, "error": error}
+    if q is None or r is None:
+        return {"success": False, "error": "Position required"}
+
+    from gameserver.engine.building_placement import building_anchor, check_placement
+    async with svc.empire_service.mutation_lock(target_uid):
+        placed = building_anchor(empire.hex_map, iid) is not None
+        if not placed and iid not in empire.buildings:
+            return {"success": False, "error": f"Building {iid} has not been built"}
+        battle = _get_active_battles().get(target_uid)
+        # Paid for already: the chain was checked at the first placement, not again here
+        reason = check_placement(empire.hex_map, iid, item.footprint, q, r, _battle_path_cells(battle))
+        if reason:
+            return {"success": False, "error": f"Cannot place building: {reason}"}
+        _write_building(svc, empire, battle, iid, item.footprint, q, r)
+        path_data = _current_path_data(battle, empire.hex_map)
+    return {"success": True, "iid": iid, "path": path_data, "tiles": empire.hex_map}
 
 
 async def handle_new_structure(
@@ -552,6 +712,52 @@ async def handle_map_load_request(
     }
 
 
+def _sync_active_battle(svc: Any, battle: Any, tiles: dict[str, Any], label: str) -> None:
+    """Sync structures into the defender's active battle (if one is running)."""
+    if battle is None:
+        return
+    items_dict = svc.upgrade_provider.items if svc.upgrade_provider else {}
+    new_sids = _sync_battle_structures(battle, tiles, items_dict)
+    if not new_sids:
+        return
+    log.info("[%s] Synced %d new/changed structures into active battle bid=%d",
+             label, len(new_sids), battle.bid)
+    # Broadcast updated structure list to all observers
+    structure_update_msg = {
+        "type": "structure_update",
+        "bid": battle.bid,
+        "structures": [
+            {
+                "sid": s.sid,
+                "iid": s.iid,
+                "q": s.position.q,
+                "r": s.position.r,
+                "damage": s.damage,
+                "range": s.range,
+                "select": s.select,
+            }
+            for s in battle.structures.values()
+        ],
+    }
+    if svc.server:
+        import asyncio
+        for uid in battle.observer_uids:
+            asyncio.create_task(svc.server.send_to(uid, structure_update_msg))
+
+
+def _current_path_data(battle: Any, tiles: dict[str, Any]) -> list[list[int]]:
+    """Path for the client to display.
+
+    During an active battle the critter path is fixed, so the displayed path
+    never changes while critters are moving. Otherwise it is recomputed.
+    """
+    if battle is not None and battle.critter_path:
+        return [[c.q, c.r] for c in battle.critter_path]
+    from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
+    computed_path = find_path_from_spawn_to_castle({k: _tile_type(v) for k, v in tiles.items()})
+    return [[c.q, c.r] for c in computed_path] if computed_path else []
+
+
 async def handle_map_save_request(
     message: MapSaveRequest, sender_uid: int,
 ) -> Optional[dict[str, Any]]:
@@ -613,6 +819,12 @@ async def handle_map_save_request(
             tiles[k] = {'type': tile_type, 'select': select_val} if select_val != 'first' else tile_type
         else:
             tiles[k] = v
+
+    # Building tiles are server-owned: the editor can neither add nor remove them.
+    from gameserver.engine.building_placement import reconcile_building_tiles
+    building_error = reconcile_building_tiles(empire.hex_map or {}, tiles)
+    if building_error:
+        return {"type": "map_save_response", "success": False, "error": building_error}
 
     # -- Validation --------------------------------------------------
     type_counts: dict[str, int] = {}
@@ -769,46 +981,9 @@ async def handle_map_save_request(
     svc.empire_service.invalidate_tile_index()
     log.info(f"Map saved for empire {empire.name} (uid={target_uid}): {tile_count} tiles")
 
-    # ── Sync structures into active battle (if one is running) ──────
     battle = _active_battles.get(target_uid)
-    if battle is not None:
-        items_dict = svc.upgrade_provider.items if svc.upgrade_provider else {}
-        new_sids = _sync_battle_structures(battle, tiles, items_dict)
-        if new_sids:
-            log.info("[map_save] Synced %d new/changed structures into active battle bid=%d",
-                     len(new_sids), battle.bid)
-            # Broadcast updated structure list to all observers
-            structure_update_msg = {
-                "type": "structure_update",
-                "bid": battle.bid,
-                "structures": [
-                    {
-                        "sid": s.sid,
-                        "iid": s.iid,
-                        "q": s.position.q,
-                        "r": s.position.r,
-                        "damage": s.damage,
-                        "range": s.range,
-                        "select": s.select,
-                    }
-                    for s in battle.structures.values()
-                ],
-            }
-            if svc.server:
-                import asyncio
-                for uid in battle.observer_uids:
-                    asyncio.create_task(svc.server.send_to(uid, structure_update_msg))
-
-    # Return the path for the client to display.
-    # During an active battle the critter path is fixed — return battle.critter_path
-    # so the displayed path never changes while critters are moving.
-    # Outside of battle, recompute from the saved tiles.
-    if battle is not None and battle.critter_path:
-        path_data: list[list[int]] = [[c.q, c.r] for c in battle.critter_path]
-    else:
-        from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
-        computed_path = find_path_from_spawn_to_castle({k: _tile_type(v) for k, v in tiles.items()})
-        path_data = [[c.q, c.r] for c in computed_path] if computed_path else []
+    _sync_active_battle(svc, battle, tiles, label="map_save")
+    path_data = _current_path_data(battle, tiles)
 
     return {
         "type": "map_save_response",

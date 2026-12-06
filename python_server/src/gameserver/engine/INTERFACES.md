@@ -17,6 +17,7 @@ engine/
 ├── statistics.py       → (keine Service-Abhängigkeiten)
 ├── upgrade_provider.py → (keine Service-Abhängigkeiten)
 ├── hex_pathfinding.py  → (nur models/hex)
+├── building_placement.py → hex_pathfinding, models/footprints (pure functions: building footprint placement, spots, map-save reconciliation)
 ├── structure_stats.py  → (pure functions: tower upgrade multipliers, effective stats, sell refund rate)
 ├── critter_stats.py    → (pure function: critter stats after workshop upgrades)
 ├── workshop.py         → (pure functions: upgradeable stats per item, workshop rows with values/prices)
@@ -49,6 +50,20 @@ upgrade_citizen(empire) -> str | None                 # +1 Bürger
 change_citizens(empire, distribution) -> str | None   # Umverteilen
 ```
 Rückgabe: `None` = Erfolg, `str` = Fehlermeldung.
+
+### building_placement (pure functions on `Empire.hex_map`)
+```python
+check_placement(hex_map, iid, footprint, q, r, battle_path=None, predecessors=None) -> str | None  # reason code or None
+placement_spots(hex_map, iid, footprint, battle_path=None, predecessors=None) -> {"anchors", "reasons"}
+placed_predecessors(hex_map, builds_on, buildings) -> set[str]  # completed + placed: must be built over
+place_building(hex_map, iid, cells, anchor, predecessors=()) -> None   # writes tiles; covered predecessors are removed
+remove_building(hex_map, iid) -> None                 # tiles back to "empty"
+reconcile_building_tiles(old_map, new_tiles) -> str | None  # PUT /api/map must not change building tiles
+```
+Reason codes: `outside_territory`, `occupied`, `battle_path`, `path_blocked`, `predecessor_required`. A placed building
+occupies every footprint tile (tile type `building`, see `models/tile_types.py`), so it blocks
+critters like a tower. The network handlers (`handle_new_item`, `handle_building_move`,
+`handle_building_spots`) call these under `EmpireService.mutation_lock(uid)`.
 
 ### BattleService
 ```python

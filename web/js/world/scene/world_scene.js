@@ -22,9 +22,9 @@ const SHADOW_MARGIN = 4;
 export class WorldScene {
   /**
    * @param {HTMLElement} container
-   * @param {{shadows?:boolean, maxPixelRatio?:number, lod?:object}} [quality]  see world/quality.js
+   * @param {{shadows?:boolean, maxPixelRatio?:number, lod?:object, effects?:{on:number, off:number}}} [quality]  see world/quality.js
    */
-  constructor(container, { shadows = true, maxPixelRatio = 2, lod = {} } = {}) {
+  constructor(container, { shadows = true, maxPixelRatio = 2, lod = {}, effects } = {}) {
     this.container = container;
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
@@ -46,7 +46,7 @@ export class WorldScene {
 
     this.camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.1, 300);
     /** Near/far decision of placed models (scene/lod.js); prepared once per rendered frame. */
-    this.lodView = new LodView(this.camera, this.renderer, { mode: lodMode(), target: () => this.controls.target, ...lod });
+    this.lodView = new LodView(this.camera, this.renderer, { mode: lodMode(), target: () => this.controls.target, effects, ...lod });
     this.controls = this._createControls();
     this._setupLights();
     this._setupGround();
@@ -162,6 +162,16 @@ export class WorldScene {
     this.camera.position.z += z - t.z;
     t.x = x;
     t.z = z;
+  }
+
+  /** Move camera and target together on the ground plane (edge panning while dragging). */
+  panBy(dx, dz) {
+    this.controls.target.x += dx;
+    this.controls.target.z += dz;
+    this.camera.position.x += dx;
+    this.camera.position.z += dz;
+    this._clampTarget();
+    this.requestRender();
   }
 
   /** Point the fixed-angle camera at a world position from a given distance. */

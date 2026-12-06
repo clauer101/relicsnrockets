@@ -44,6 +44,30 @@ def _footprint_name(iid: str, attrs: dict[str, Any]) -> str:
     return name
 
 
+PLACEMENTS = ("tile", "border")
+
+
+def _placement(iid: str, attrs: dict[str, Any]) -> str:
+    """Return the validated placement mode of an item (default: tile)."""
+    mode = str(attrs.get("placement", "tile"))
+    if mode not in PLACEMENTS:
+        raise ValueError(f"{iid}: unknown placement {mode!r} (expected one of {PLACEMENTS})")
+    return mode
+
+
+def _requirements(attrs: dict[str, Any]) -> list[str]:
+    """Explicit requirements plus the predecessors of the chain (``builds_on`` is a requirement too)."""
+    requirements = list(attrs.get("requirements", []))
+    return requirements + [iid for iid in _as_list(attrs.get("builds_on")) if iid not in requirements]
+
+
+def _as_list(value: str | list[str] | None) -> list[str]:
+    """Normalize an optional scalar-or-list YAML field to a list."""
+    if value is None:
+        return []
+    return [value] if isinstance(value, str) else list(value)
+
+
 def _parse_section(type_key: str, section: dict[str, Any]) -> list[ItemDetails]:
     """Parse a single category section dict into ItemDetails."""
     item_type = _type_for_category(type_key)
@@ -58,8 +82,9 @@ def _parse_section(type_key: str, section: dict[str, Any]) -> list[ItemDetails]:
             item_type=item_type,
             effort=float(attrs.get("effort", 0)),
             costs=attrs.get("costs", {}),
-            requirements=attrs.get("requirements", []),
+            requirements=_requirements(attrs),
             excludes=attrs.get("excludes", []),
+            builds_on=_as_list(attrs.get("builds_on")),
             effects=attrs.get("effects") or {},
             damage=float(attrs.get("damage", 0)),
             range=float(attrs.get("range", 0)),
@@ -88,6 +113,7 @@ def _parse_section(type_key: str, section: dict[str, Any]) -> list[ItemDetails]:
             animation=attrs.get("animation", ""),
             image=attrs.get("image", ""),
             footprint=_footprint_name(iid, attrs),
+            placement=_placement(iid, attrs),
             era=attrs.get("era", ""),
             branch=attrs.get("branch", "main"),
             branch_label=attrs.get("branch_label", ""),

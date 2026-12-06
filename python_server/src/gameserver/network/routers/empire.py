@@ -14,11 +14,13 @@ from gameserver.engine.global_state import (
     is_season_reset_triggered,
 )
 from gameserver.models.hex import HexCoord
+from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
 from gameserver.network.rest_models import (
     BuildRequest,
     BuyTileRequest,
     CitizenDistribution,
     MapSaveBody,
+    MoveBuildingRequest,
     ChooseRulerRequest,
     RulerSkillUpRequest,
     RulerAuraChoiceRequest,
@@ -415,8 +417,22 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
     @limiter.limit("60/minute")
     async def build_item(request: Request, body: BuildRequest, uid: int = Depends(get_current_uid)) -> dict[str, Any]:
         from gameserver.network.handlers import handle_new_item
-        msg = _stub_message(iid=body.iid)
+        msg = _stub_message(iid=body.iid, q=body.q, r=body.r)
         resp = await handle_new_item(msg, uid)
+        return resp or {"success": False, "error": "No response"}
+
+    @router.get("/api/empire/building/spots")
+    @limiter.limit("120/minute")
+    async def building_spots(request: Request, iid: str, uid: int = Depends(get_current_uid)) -> dict[str, Any]:
+        from gameserver.network.handlers import handle_building_spots
+        resp = await handle_building_spots(_stub_message(iid=iid), uid)
+        return resp or {"success": False, "error": "No response"}
+
+    @router.post("/api/empire/building/move")
+    @limiter.limit("60/minute")
+    async def move_building(request: Request, body: MoveBuildingRequest, uid: int = Depends(get_current_uid)) -> dict[str, Any]:
+        from gameserver.network.handlers import handle_building_move
+        resp = await handle_building_move(_stub_message(iid=body.iid, q=body.q, r=body.r), uid)
         return resp or {"success": False, "error": "No response"}
 
     @router.delete("/api/empire/build")
@@ -832,11 +848,10 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
 
             # Tower gold: sum gold costs of all structures placed on the hex map
             # hex_map values are plain strings (the IID / tile type)
-            NON_STRUCTURE = {"path", "castle", "spawnpoint", "empty", "void", "blocked", ""}
             tower_gold = 0.0
             for tile_val in e.hex_map.values():
                 iid = tile_val.get("type") if isinstance(tile_val, dict) else tile_val
-                if iid and iid not in NON_STRUCTURE and iid in upgrades:
+                if iid and iid not in NON_TOWER_TILE_TYPES and iid in upgrades:
                     tower_gold += upgrades[iid].costs.get("gold", 0.0)
 
             # Army gold: sum critter value × estimated critter count per wave

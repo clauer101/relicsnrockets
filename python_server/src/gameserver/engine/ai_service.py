@@ -50,6 +50,8 @@ Every outcome is logged as::
 
 from __future__ import annotations
 
+from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
+
 import logging
 import random
 from collections import deque
@@ -532,9 +534,7 @@ class AIService:
             for tile_type in empire.hex_map.values():
                 if isinstance(tile_type, dict):
                     tile_type = tile_type.get("type", "")
-                if tile_type not in {
-                    "empty", "path", "spawnpoint", "castle", "blocked", "void"
-                }:
+                if tile_type not in NON_TOWER_TILE_TYPES:
                     structure_tiles += 1
         tile_score = structure_tiles * 1_000.0 * p.tile_weight
 
