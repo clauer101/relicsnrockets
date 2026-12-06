@@ -275,27 +275,27 @@ WATCH_TOWER:
     wave_delay_offset: 1000
     map_vision_radius_offset: 1
 
-  SCRIBAL_SCHOOL:
-    era: bronze
-    image: assets/sprites/buildings/scribal_school
-    name: "Scribal School"
-    description: "A formal school trains scribes and preserves administrative knowledge."
-    effort: 9500
-    costs: {gold: 1800}
-    requirements: [MUSIC, ALPHABET_WRITING]
-    effects:
-      research_speed_offset: 0.15
+SCRIBAL_SCHOOL:
+  era: bronze
+  image: assets/sprites/buildings/scribal_school
+  name: "Scribal School"
+  description: "A formal school trains scribes and preserves administrative knowledge."
+  effort: 9500
+  costs: {gold: 1800}
+  requirements: [MUSIC, ALPHABET_WRITING]
+  effects:
+    research_speed_offset: 0.15
 
-  BRONZE_FOUNDRY:
-    era: bronze
-    image: assets/sprites/buildings/bronze_foundry
-    name: "Bronze Foundry"
-    description: "A foundry casts the tools and fittings needed for larger construction projects."
-    effort: 10500
-    costs: {gold: 2200}
-    requirements: [COPPER_BRONZE]
-    effects:
-      build_speed_offset: 0.15
+BRONZE_FOUNDRY:
+  era: bronze
+  image: assets/sprites/buildings/bronze_foundry
+  name: "Bronze Foundry"
+  description: "A foundry casts the tools and fittings needed for larger construction projects."
+  effort: 10500
+  costs: {gold: 2200}
+  requirements: [COPPER_BRONZE]
+  effects:
+    build_speed_offset: 0.15
 
   # STABLES:
   #   era: bronze
@@ -308,16 +308,16 @@ WATCH_TOWER:
   #   effects:
   #     travel_offset: -600
 
-  PHYSICIANS_HOUSE:
-    era: bronze
-    image: assets/sprites/buildings/physicians_house
-    name: "Physician's House"
-    description: "A center for early medical practice and the care of the community."
-    effort: 12500
-    costs: {gold: 2800}
-    requirements: [HERBOLOGY]
-    effects:
-      max_life_modifier: 2
+PHYSICIANS_HOUSE:
+  era: bronze
+  image: assets/sprites/buildings/physicians_house
+  name: "Physician's House"
+  description: "A center for early medical practice and the care of the community."
+  effort: 12500
+  costs: {gold: 2800}
+  requirements: [HERBOLOGY]
+  effects:
+    max_life_modifier: 2
 
 HARBOR:
   era: bronze
@@ -576,17 +576,17 @@ OBSERVATORY:
     research_speed_modifier: 0.1
     research_speed_offset: 0.4
 
-  AQUEDUCT:
-    era: iron
-    image: assets/sprites/buildings/aqueduct
-    name: "Aqueduct"
-    description: "A concrete waterworks improves public health and the resilience of the population."
-    effort: 85000
-    costs: {gold: 24000}
-    requirements: [HYDRAULICS]
-    effects:
-      life_regen_modifier: 0.001
-      max_life_modifier: 3
+AQUEDUCT:
+  era: iron
+  image: assets/sprites/buildings/aqueduct
+  name: "Aqueduct"
+  description: "A concrete waterworks improves public health and the resilience of the population."
+  effort: 85000
+  costs: {gold: 24000}
+  requirements: [HYDRAULICS]
+  effects:
+    life_regen_modifier: 0.001
+    max_life_modifier: 3
 
 QUARTERMASTER:
   era: iron
