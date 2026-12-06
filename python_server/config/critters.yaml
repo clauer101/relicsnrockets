@@ -667,7 +667,7 @@ SIEGE_TANK:
   name: "Siege Tank"
   description: "Massively armored siege vehicle with near-impenetrable defense. Slow but almost impossible to destroy."
   speed: 0.45
-  health: 700
+  health: 800
   value: 2700
   damage: 3
   armour: 20
@@ -778,7 +778,7 @@ MECH_WARRIOR:
   name: "Mech Warrior"
   description: "A two-slot combat mech with heavy armor that releases Special Ops on destruction. The pinnacle of future warfare."
   speed: 0.5
-  health: 1100
+  health: 1200
   value: 5000
   damage: 4
   armour: 29
