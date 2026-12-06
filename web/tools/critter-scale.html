@@ -199,7 +199,7 @@ async function loadItems(list) {
   await Promise.all(list.map(async (it) => {
     try {
       if (!it.loaded) {
-        it.loaded = await loadModel(modelUrl(it.model, 'lo'), 'critter', { override: overrides[it.model] || {} });
+        it.loaded = await loadModel(modelUrl(it.model, 'hi'), 'critter', { override: overrides[it.model] || {} });
         it.cloneSrc = it.loaded.scene;
       }
       if (token !== loadToken) return;

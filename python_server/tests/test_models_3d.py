@@ -9,7 +9,7 @@ from gameserver.models.items import ItemType
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
-ROOTS = {"hi": "3d_high", "lo": "3d_low"}
+MODEL_ROOT = "3d_high"
 
 # Critters that have no delivered model yet; the 3D client renders a placeholder.
 CRITTERS_WITHOUT_MODEL: set[str] = set()
@@ -43,18 +43,17 @@ def test_model_paths_follow_convention(items):
         assert item.model.endswith(".glb"), item.iid
 
 
-def _variant(model: str, quality: str) -> Path:
-    """File of a model variant: the YAML path is a logical id, files live in 3d_high/ and 3d_low/."""
+def _model_file(model: str) -> Path:
+    """File of a model: the YAML path is a logical id, files live in 3d_high/."""
     rel = model.removeprefix("assets/3d/").replace("structures/", "towers/", 1)
-    return WEB_DIR / "assets" / ROOTS[quality] / rel
+    return WEB_DIR / "assets" / MODEL_ROOT / rel
 
 
-@pytest.mark.skipif(not (WEB_DIR / "assets" / ROOTS["hi"] / "towers").is_dir(),
+@pytest.mark.skipif(not (WEB_DIR / "assets" / MODEL_ROOT / "towers").is_dir(),
                     reason="GLB files are not part of this checkout")
-@pytest.mark.parametrize("quality", ["hi", "lo"])
-def test_model_files_exist(items, quality):
-    missing = [f"{i.iid}: {i.model}" for i in items if i.model and not _variant(i.model, quality).is_file()]
-    assert not missing, f"{quality} model files not found: {missing}"
+def test_model_files_exist(items):
+    missing = [f"{i.iid}: {i.model}" for i in items if i.model and not _model_file(i.model).is_file()]
+    assert not missing, f"model files not found: {missing}"
 
 
 def test_tower_scale_factor_grows_with_era(items):

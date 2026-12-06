@@ -2118,7 +2118,7 @@ if _BUILD_MODE == "production":
         NoCacheStaticFiles(directory=str(WEB_DIR / "assets" / "sprites")),
         name="sprites"
     )
-    for _name in ("3d_high", "3d_low", "3d_far", "3d_meta"):
+    for _name in ("3d_high", "3d_far", "3d_meta"):
         # 3d_far (flight-level models) may be missing: Starlette refuses a mount without its directory
         if _name == "3d_far" and not (WEB_DIR / "assets" / _name).is_dir():
             continue

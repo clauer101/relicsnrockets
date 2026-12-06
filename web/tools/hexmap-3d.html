@@ -178,7 +178,6 @@ let entries = [];
 let current = null;       // { entry, model, holder, mixer, actions, aimNode, restQuat, tune }
 let loadToken = 0;
 let maxTex = DEFAULT_MAX_TEXTURE_SIZE;
-let quality = 'hi'; // model detail variant: hi (desktop) | lo (mobile)
 let walkT = 0;
 let fireT = 0;
 
@@ -241,7 +240,7 @@ async function select(entry) {
   statusEl.textContent = `Loading ${entry.model}…`;
   const t0 = performance.now();
   try {
-    const model = await loadModel(modelUrl(entry.model, quality), entry.kind, {
+    const model = await loadModel(modelUrl(entry.model, 'hi'), entry.kind, {
       override: overrides[entry.model] || {},
       maxTextureSize: maxTex,
       onProgress: (l, t) => { statusEl.textContent = `Loading ${entry.model}… ${(l / 1048576).toFixed(1)} / ${(t / 1048576).toFixed(1)} MB`; },
@@ -317,7 +316,7 @@ function renderInfo(entry, cur) {
     <h2>${entry.name}</h2>
     <dl>
       <dt>IID</dt><dd>${entry.iid}</dd><dt>Era</dt><dd>${entry.era}</dd>
-      <dt>Model</dt><dd>${entry.model} (${quality})</dd>
+      <dt>Model</dt><dd>${entry.model}</dd>
       <dt>File</dt><dd>${(model.bytes / 1048576).toFixed(1)} MB, ${cur.loadMs.toFixed(0)} ms</dd>
       <dt>Raw size</dt><dd>${size}</dd>
       <dt>Scale</dt><dd id="derived">${model.transform.scale.toFixed(4)}</dd>
@@ -332,9 +331,6 @@ function renderInfo(entry, cur) {
       <input type="range" data-tune="${k}" min="${min}" max="${max}" step="${step}" value="${cur.tune[k]}" />
       <span id="v-${k}">${cur.tune[k]}</span></label>`).join('')}
     <label class="slider"><span>approved</span><input type="checkbox" id="approved" ${cur.tune.approved ? 'checked' : ''} /></label>
-    <label class="slider"><span>variant</span><select id="quality">
-      ${['hi', 'lo'].map((v) => `<option value="${v}" ${v === quality ? 'selected' : ''}>${v === 'hi' ? 'hi (desktop)' : 'lo (mobile)'}</option>`).join('')}
-    </select></label>
     <label class="slider"><span>texture cap</span><select id="texcap">
       ${[512, 1024, 2048, 8192].map((v) => `<option value="${v}" ${v === maxTex ? 'selected' : ''}>${v === 8192 ? 'off' : `${v} px`}</option>`).join('')}
     </select></label>
@@ -352,10 +348,6 @@ function renderInfo(entry, cur) {
   document.getElementById('approved').addEventListener('change', (e) => {
     cur.tune.approved = e.target.checked;
     document.getElementById('json').value = overrideJson();
-  });
-  document.getElementById('quality').addEventListener('change', (e) => {
-    quality = e.target.value;
-    select(entry);
   });
   document.getElementById('texcap').addEventListener('change', (e) => {
     maxTex = Number(e.target.value);

@@ -79,7 +79,9 @@ export class WorldScene {
     controls.screenSpacePanning = false;
     controls.zoomToCursor = true;
     controls.enableDamping = true;
-    controls.dampingFactor = 0.12;
+    // Touch: tight damping so the map sticks to the finger; mouse keeps the soft glide
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    controls.dampingFactor = coarse ? 0.4 : 0.12;
     controls.minDistance = MIN_DISTANCE;
     controls.maxDistance = MAX_DISTANCE;
     controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };

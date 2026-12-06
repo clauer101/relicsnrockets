@@ -22,7 +22,7 @@ import { ModelBatches } from './model_batches.js';
 import { aimAt, animatedNodes, clipTargetNode } from './model_loader.js';
 import { TILE_TOP, baseModel } from './model_rules.js';
 
-const PORTAL_MODEL = 'assets/3d/tiles/portal.glb';
+const PORTAL_MODEL = 'assets/3d/bases/portal.glb';
 const PLACEHOLDER_TOWER_HEIGHT = 0.9;
 
 /** Playback speed of the 12 fps flipbook clips (docs/web_integration_fire.md §4). */
@@ -39,7 +39,7 @@ export class StructuresLayer {
    *   era: era key of the castle base model (none = placeholder castle);
    *   source: [hex key, structure type] pairs to show (default: the own tiles);
    *   events: MapState events that trigger a sync; opacity < 1 draws see-through
-   *   copies (enemy towers, F24); ambient: loop the ambient clips (quality setting);
+   *   copies (enemy towers, F24); ambient: loop the ambient clips;
    *   farModels: cache of the far (flight level) models, none = every copy stays near.
    */
   constructor(world, state, models, { catalog, eraColor, era = null, source = null, events = ['tiles', 'path'], opacity = 1, ambient = true, farModels = null }) {

@@ -15,7 +15,7 @@ import { FogController } from './controllers/fog.js';
 import { clipPaths, enemyStructures } from '../lib/fog_geometry.js';
 import { StructuresLayer } from './scene/structures.js';
 import { ModelCache } from './scene/models.js';
-import { detectQuality } from './quality.js';
+import { QUALITY } from './quality.js';
 import { lodMode } from './scene/lod.js';
 import { Picker } from './scene/picking.js';
 import { MapState } from './state/map_state.js';
@@ -52,18 +52,17 @@ export async function startWorld({
   summary, items, overlays, onLoading, onSummary, classicUrl, harness = null, spectate = null, replay = null,
 }) {
   const catalog = items.catalog || {};
-  const quality = detectQuality();
-  const world = new WorldScene(document.getElementById('world-stage'), quality);
+  const world = new WorldScene(document.getElementById('world-stage'), QUALITY);
   const state = new MapState();
   const picker = new Picker(world);
   const models = new ModelCache({
-    quality: quality.level,
     onProgress: (loaded, total) => onLoading(loaded < total
       ? `Loading models… ${fmtBytes(loaded)} / ${fmtBytes(total)}`
       : ''),
   });
 
-  // Flight-level models (assets/3d_far): without them (or with ?lod=near) every copy stays near
+  // Flight-level models (assets/3d_far): LOD switching is off by default (scene/lod.js DEFAULT_LOD_MODE), so
+  // they are only loaded with ?lod=auto|far; without them every copy stays near
   const farModels = lodMode() === 'near' ? null : new ModelCache({ quality: 'far' });
 
   const terrain = new TerrainLayer(world, state);
@@ -72,7 +71,6 @@ export async function startWorld({
     catalog,
     eraColor: _ERA_COLORS[summary.current_era] || _ERA_COLORS.stone,
     era: _ERA_COLORS[summary.current_era] ? summary.current_era : 'stone',
-    ambient: quality.ambient,
     farModels,
   });
 
@@ -89,7 +87,6 @@ export async function startWorld({
     source: () => enemyStructures(state.neighbors).map(({ key, iid }) => [key, iid]),
     events: ['fog'],
     opacity: ENEMY_OPACITY,
-    ambient: quality.ambient,
     farModels,
   });
   await terrain.init();
@@ -170,7 +167,7 @@ export async function startWorld({
   }
 
   return {
-    world, state, picker, terrain, structures, models, input, clicks, editor, range, banner, quality,
+    world, state, picker, terrain, structures, models, input, clicks, editor, range, banner,
     borders, enemyPaths, enemyStructures: enemyStructuresLayer, fog,
     battle, critters, shots, hud, flying, status, battleCtl, replay: replayCtl,
   };
