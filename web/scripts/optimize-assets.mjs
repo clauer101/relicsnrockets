@@ -85,7 +85,12 @@ async function main() {
       pipeline = pipeline.webp({ quality: 85, lossless: false });
     }
 
-    await pipeline.toFile(dest);
+    try {
+      await pipeline.toFile(dest);
+    } catch (err) {
+      console.warn(`  [error]  ${basename(src).padEnd(40)} ${err.message} — skipped (corrupt file?)`);
+      continue;
+    }
     const webpSize = (await stat(dest)).size;
 
     // Don't keep WebP if it's larger than the source (common for small sprites)
