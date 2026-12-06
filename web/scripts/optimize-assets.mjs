@@ -87,11 +87,16 @@ async function main() {
     }
 
     try {
+      try {
       await pipeline.toFile(dest);
     } catch (err) {
       // unreadable source (truncated upload, wrong extension): report it, keep the original, go on
       console.warn(`  [WARN]   ${src} → ${err.message} — keeping original`);
       failed.push(src);
+      continue;
+    }
+    } catch (err) {
+      console.warn(`  [error]  ${basename(src).padEnd(40)} ${err.message} — skipped (corrupt file?)`);
       continue;
     }
     const webpSize = (await stat(dest)).size;
