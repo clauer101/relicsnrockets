@@ -20,6 +20,7 @@ import {
 import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML } from './dock_panel.js';
 import { mountTechTree } from './techtree_view.js';
+import { placementBridge } from '../../state/placement_bridge.js';
 
 const PANELS = {
   buildings: {
@@ -44,7 +45,7 @@ const TICK_MS = 1000;
 
 /** @param {import('../overlay_manager.js').OverlayManager} overlays */
 export function registerQueuePanels(overlays) {
-  registerDockPanel(overlays, 'buildings', { title: PANELS.buildings.title, mount: (body) => mountQueuePanel(body, 'buildings') });
+  registerDockPanel(overlays, 'buildings', { title: PANELS.buildings.title, mount: (body) => mountQueuePanel(body, 'buildings', overlays) });
   registerDockPanel(overlays, 'research', { title: PANELS.research.title, mount: mountResearchPanel });
 }
 
@@ -61,8 +62,11 @@ function mountResearchPanel(body) {
   return mountQueuePanel(body, 'research');
 }
 
-/** @param {'buildings'|'research'} name */
-function mountQueuePanel(body, name) {
+/**
+ * @param {'buildings'|'research'} name
+ * @param {import('../overlay_manager.js').OverlayManager} overlays  (the Buildings panel closes itself when a placement starts)
+ */
+function mountQueuePanel(body, name, overlays) {
   const q = QUEUES[name];
   const panel = PANELS[name];
   let showDone = false;
@@ -84,6 +88,7 @@ function mountQueuePanel(body, name) {
     entries = entries.filter((e) => e.status !== 'in-progress');
     if (!showDone) entries = entries.filter((e) => e.status === 'available');
 
+    const placement = name === 'buildings' ? placementBridge.active : null;
     const act = activeIid ? itemMap[activeIid] : null;
     const prog = act ? queueProgress(summary, act, activeIid, q.storedKey, q.speedFn) : null;
     active = prog ? { ...prog, at: performance.now() } : null;
@@ -96,19 +101,41 @@ function mountQueuePanel(body, name) {
         <div class="queue-active__line"><span class="muted" data-f="time"></span>
           <button type="button" class="btn btn--sm" data-action="pause">Pause</button></div>
       </div>` : `<p class="muted queue-idle">Nothing in progress.</p>`}
+      ${name === 'buildings' ? unplacedHtml(summary, items, placement) : ''}
       <label class="check"><input type="checkbox" data-show-done ${showDone ? 'checked' : ''} /> Show completed &amp; excluded</label>
-      ${entries.length ? `<ul class="queue-list">${entries.map((e) => itemHtml(e, summary, q, panel, discount)).join('')}</ul>`
+      ${entries.length ? `<ul class="queue-list">${entries.map((e) => itemHtml(e, summary, q, panel, discount, placement)).join('')}</ul>`
         : act ? '' : `<p class="muted">${escHtml(panel.empty)}</p>`}`;
     tick();
 
+    body.querySelectorAll('[data-action="place"]').forEach((btn) => btn.addEventListener('click', () => {
+      placementBridge.start(btn.dataset.iid, { moving: true });
+      overlays.close('buildings');
+    }));
     body.querySelector('[data-show-done]').addEventListener('change', (ev) => {
       showDone = ev.target.checked;
       render();
     });
     body.querySelector('[data-action="pause"]')?.addEventListener('click', (ev) =>
       run(ev.currentTarget, body.querySelector('.queue-active'), panel.cancel));
-    body.querySelectorAll('[data-action="start"]').forEach((btn) => btn.addEventListener('click', () =>
-      run(btn, btn.closest('.queue-item'), () => rest.buildItem(btn.dataset.iid))));
+    body.querySelectorAll('[data-action="start"]').forEach((btn) => btn.addEventListener('click', () => {
+      const row = btn.closest('.queue-item');
+      // A building that was never started needs a tile: it is placed on the map first
+      if (name === 'buildings' && summary.buildings?.[btn.dataset.iid] == null) startPlacement(btn.dataset.iid, row);
+      else run(btn, row, () => rest.buildItem(btn.dataset.iid));
+    }));
+  };
+
+  const startPlacement = (iid, row) => {
+    if (!placementBridge.ready) {
+      const msg = row?.querySelector('[data-msg]');
+      if (msg) {
+        msg.textContent = 'The map is not ready yet.';
+        msg.classList.add('text-danger');
+      }
+      return;
+    }
+    placementBridge.start(iid);
+    overlays.close('buildings'); // the panel would cover part of the map the building is placed on
   };
 
   const tick = () => {
@@ -123,10 +150,12 @@ function mountQueuePanel(body, name) {
   };
 
   const off = onStateEvents(['state:summary', 'state:items'], render);
+  const offPlacement = placementBridge.on(render);
   const timer = setInterval(tick, TICK_MS);
   render();
   return () => {
     off();
+    offPlacement();
     clearInterval(timer);
   };
 }
@@ -147,7 +176,32 @@ async function run(btn, row, action) {
   }
 }
 
-function itemHtml({ iid, info, status }, summary, q, panel, discount) {
+/**
+ * Buildings that were completed before placement existed and still have no tile.
+ * They keep working; placing one is free (and needed before a successor can be built on it).
+ */
+function unplacedHtml(summary, items, placement) {
+  const iids = Object.entries(summary.buildings || {})
+    .filter(([iid, remaining]) => remaining <= 0 && items.catalog?.[iid]?.placement === 'tile' && !placementBridge.placed.has(iid))
+    .map(([iid]) => iid);
+  if (!iids.length) return '';
+  const lock = placement ? ' disabled title="Finish placing the current building first"' : '';
+  return `
+    <div class="queue-unplaced">
+      <p class="muted">Not placed on the map</p>
+      <ul class="queue-list">${iids.map((iid) => `
+        <li class="queue-item queue-item--completed">
+          <div class="queue-item__head">
+            <span class="queue-item__name">${escHtml(items.catalog[iid].name || iid)}</span>
+            ${placement?.iid === iid
+    ? '<span class="status-badge status-badge--placing">PLACING</span>'
+    : `<button type="button" class="btn btn--sm" data-action="place" data-iid="${escAttr(iid)}"${lock}>Place</button>`}
+          </div>
+        </li>`).join('')}</ul>
+    </div>`;
+}
+
+function itemHtml({ iid, info, status }, summary, q, panel, discount, placement) {
   const res = summary.resources || {};
   const prog = queueProgress(summary, info, iid, q.storedKey, q.speedFn);
   const costs = Object.entries(info.costs || {}).map(([r, cost]) => {
@@ -158,9 +212,14 @@ function itemHtml({ iid, info, status }, summary, q, panel, discount) {
   }).join('');
   const era = info.era ? ERA_ROMAN[ERA_YAML_TO_KEY[info.era]] || '' : '';
   const effects = fmtEffectsInline(info.effects);
-  const action = status === 'available'
-    ? `<button type="button" class="btn btn--sm btn--primary" data-action="start" data-iid="${escAttr(iid)}">${panel.action}</button>`
-    : `<span class="status-badge status-badge--${status}">${status}</span>`;
+  let action = `<span class="status-badge status-badge--${status}">${status}</span>`;
+  if (status === 'available' && placement?.iid === iid) {
+    action = '<span class="status-badge status-badge--placing">PLACING</span>';
+  } else if (status === 'available') {
+    // One placement at a time: the other Build buttons wait
+    const lock = placement ? ' disabled title="Finish placing the current building first"' : '';
+    action = `<button type="button" class="btn btn--sm btn--primary" data-action="start" data-iid="${escAttr(iid)}"${lock}>${panel.action}</button>`;
+  }
   return `
     <li class="queue-item queue-item--${status}${splash(info).cls}" data-iid="${escAttr(iid)}"${splash(info).style}>
       <div class="queue-item__head">

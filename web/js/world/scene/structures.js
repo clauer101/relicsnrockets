@@ -57,6 +57,8 @@ export class StructuresLayer {
     this._batches = new ModelBatches(world.scene);
     /** A copy was added: decide its level on the next frame even if the camera stands still. */
     this._lodDirty = false;
+    /** Flags/fire/smoke currently drawn (zoom level, see _updateEffects). */
+    this._fx = true;
     world.addPreRender(() => {
       this._updateLod();
       this._batches.flush();
@@ -177,6 +179,12 @@ export class StructuresLayer {
       staticMorphs: !this.ambientEnabled,
       keep: animatedNodes(instance.root, fireClips),
     });
+    // Flags, fire and smoke: morph meshes the batches left visible; switched off by zoom (_updateEffects).
+    item.fxMeshes = [];
+    instance.object.traverse((o) => {
+      if (o.isMesh && o.visible && Object.keys(o.geometry.morphAttributes).length) item.fxMeshes.push(o);
+    });
+    this._lodDirty = true;
     if (farEntry) this._addFar(item, entry, farEntry, aimClip);
     if (instance.mixer) {
       for (const name of entry.clips.ambient) {
@@ -198,6 +206,7 @@ export class StructuresLayer {
       });
       this._addMixer(instance.mixer);
     }
+    if (!this._fx) this._applyEffects(item, false); // loaded while zoomed out
     this.world.requestRender();
   }
 
@@ -229,11 +238,27 @@ export class StructuresLayer {
     const view = this.world.lodView;
     if (!view.changed && !this._lodDirty) return;
     this._lodDirty = false;
+    this._updateEffects(view);
     for (const item of this._items.values()) {
       if (!item.far) continue;
       const near = view.wantsNear(item.near, 'tower', item.size, item.center);
       if (near !== item.near) this._setNear(item, near);
     }
+  }
+
+  /** Zoomed out: do not draw (or animate) flags, fire and smoke — each is a draw call of its own. */
+  _updateEffects(view) {
+    const on = view.wantsEffects(this._fx);
+    if (on === this._fx) return;
+    this._fx = on;
+    for (const item of this._items.values()) this._applyEffects(item, on);
+    this.world.requestRender();
+  }
+
+  _applyEffects(item, on) {
+    if (!item.fxMeshes?.length) return;
+    for (const mesh of item.fxMeshes) mesh.visible = on;
+    for (const name of item.entry.clips.ambient) item.instance.actions[name].paused = !on || !this.ambientEnabled;
   }
 
   _setNear(item, near) {
@@ -384,11 +409,11 @@ export class StructuresLayer {
   }
 }
 
-/** Structures on the own tiles: everything except empty, void and path tiles. */
+/** Structures on the own tiles: everything except empty, void, path and building tiles (see BuildingsLayer). */
 function ownStructures(tiles) {
   const out = [];
   for (const [key, tile] of tiles) {
-    if (tile.type !== 'empty' && tile.type !== 'void' && tile.type !== 'path') out.push([key, tile.type]);
+    if (!['empty', 'void', 'path', 'building'].includes(tile.type)) out.push([key, tile.type]);
   }
   return out;
 }

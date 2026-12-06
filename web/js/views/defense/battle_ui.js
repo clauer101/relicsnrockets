@@ -202,7 +202,7 @@ export function createBattleUi(ctx) {
     if (!msg || !Array.isArray(msg.structures) || !grid) return;
     ctx.addDebugLog(`🏗 Structure update: ${msg.structures.length} towers`);
 
-    const NON_STRUCTURE = new Set(['path', 'castle', 'spawnpoint', 'empty', 'void', 'blocked']);
+    const NON_STRUCTURE = new Set(['path', 'castle', 'spawnpoint', 'empty', 'void', 'blocked', 'building']);
 
     for (const [key, tile] of grid.tiles) {
       if (!NON_STRUCTURE.has(tile.type)) {

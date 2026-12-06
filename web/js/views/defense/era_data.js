@@ -18,7 +18,7 @@ export const _ERA_COLORS = {
   future: '#9B59B6',
 };
 
-export const _NON_TOWER = new Set(['castle', 'spawnpoint', 'path', 'empty', 'void', '']);
+export const _NON_TOWER = new Set(['castle', 'spawnpoint', 'path', 'empty', 'void', 'building', '']);
 
 export const _ERA_CASTLE_SPRITES = {
   stone: '/assets/sprites/bases/base_stone.webp',

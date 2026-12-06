@@ -496,12 +496,30 @@ class RestClient {
   // ── Building / Research ───────────────────────────────────
 
   /**
-   * Queue a building or research item.
+   * Queue a building or research item. A building started for the first time
+   * needs the anchor tile of its footprint.
    * @param {string} iid Item IID
+   * @param {number} [q] anchor tile (new buildings)
+   * @param {number} [r]
    * @returns {Promise<object>}
    */
-  async buildItem(iid) {
-    return this._post('/api/empire/build', { iid });
+  async buildItem(iid, q, r) {
+    return this._post('/api/empire/build', q == null ? { iid } : { iid, q, r });
+  }
+
+  /**
+   * Valid anchor tiles for placing or moving a building (server-validated).
+   * @param {string} iid
+   * @returns {Promise<{success:boolean, footprint:number[][], current:number[]|null,
+   *                    anchors:number[][], reasons:Object<string,string>}>}
+   */
+  async buildingSpots(iid) {
+    return this._get(`/api/empire/building/spots?iid=${encodeURIComponent(iid)}`);
+  }
+
+  /** Move a placed building (free). Resolves with the new tiles and path. */
+  async moveBuilding(iid, q, r) {
+    return this._post('/api/empire/building/move', { iid, q, r });
   }
 
   async cancelBuild() {

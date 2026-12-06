@@ -496,6 +496,97 @@
         ]
       }
     },
+    "/api/empire/building/spots": {
+      "get": {
+        "summary": "Building Spots",
+        "operationId": "building_spots_api_empire_building_spots_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "iid",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Iid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Building Spots Api Empire Building Spots Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/empire/building/move": {
+      "post": {
+        "summary": "Move Building",
+        "operationId": "move_building_api_empire_building_move_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveBuildingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Move Building Api Empire Building Move Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/empire/research": {
       "delete": {
         "summary": "Cancel Research",
@@ -3758,6 +3849,28 @@
           "iid": {
             "type": "string",
             "title": "Iid"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          },
+          "r": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R"
           }
         },
         "type": "object",
@@ -4040,6 +4153,29 @@
           "tiles"
         ],
         "title": "MapSaveBody"
+      },
+      "MoveBuildingRequest": {
+        "properties": {
+          "iid": {
+            "type": "string",
+            "title": "Iid"
+          },
+          "q": {
+            "type": "integer",
+            "title": "Q"
+          },
+          "r": {
+            "type": "integer",
+            "title": "R"
+          }
+        },
+        "type": "object",
+        "required": [
+          "iid",
+          "q",
+          "r"
+        ],
+        "title": "MoveBuildingRequest"
       },
       "PushSubscribeRequest": {
         "properties": {

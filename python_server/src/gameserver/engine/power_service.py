@@ -17,6 +17,8 @@ Design principles
 
 from __future__ import annotations
 
+from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
+
 from dataclasses import dataclass
 from typing import Any, TYPE_CHECKING
 
@@ -217,10 +219,9 @@ def defense_power(empire: "Empire", upgrades: "UpgradeProvider", path_length: in
     item_upgrades = empire.item_upgrades
 
     # ── Placed structures on hex map ─────────────────────────────────
-    NON_TOWER = {"castle", "spawnpoint", "path", "empty", "blocked", "void", ""}
     for tile_val in empire.hex_map.values():
         tile_type = tile_val.get("type", "") if isinstance(tile_val, dict) else str(tile_val)
-        if tile_type in NON_TOWER:
+        if tile_type in NON_TOWER_TILE_TYPES:
             continue
         item = upgrades.get(tile_type)
         if item is None or item.item_type != ItemType.STRUCTURE:

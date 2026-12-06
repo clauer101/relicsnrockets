@@ -13,7 +13,7 @@ import { parseServerTiles, voidNeighborKeys } from '../../lib/map_tiles.js';
 import { visionRings, parseNeighborTiles } from '../../lib/fog_geometry.js';
 
 /** Tile types that are not towers. Every other type is a tower iid. */
-export const NON_TOWER_TYPES = new Set(['empty', 'void', 'path', 'castle', 'spawnpoint']);
+export const NON_TOWER_TYPES = new Set(['empty', 'void', 'path', 'castle', 'spawnpoint', 'building']);
 
 export class MapState {
   constructor() {

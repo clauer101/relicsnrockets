@@ -14,6 +14,9 @@ export const DOCK_ITEMS = [
   { id: 'workshop', label: 'Workshop' },
 ];
 
+/** Dock buttons that stay hidden until the matching era effect is unlocked. */
+const GATED = { army: 'enable_army', workshop: 'enable_workshop' };
+
 export class Dock {
   /**
    * @param {HTMLElement} el
@@ -32,6 +35,18 @@ export class Dock {
         btn.setAttribute('aria-pressed', String(btn.dataset.dock === panel));
       }
     });
+    this.el = el;
+    for (const btn of el.querySelectorAll('[data-dock]')) {
+      if (GATED[btn.dataset.dock]) btn.hidden = true;
+    }
     el.hidden = false;
+  }
+
+  /** @param {object} summary  /api/empire/summary response */
+  update(summary) {
+    for (const [id, effect] of Object.entries(GATED)) {
+      const btn = this.el.querySelector(`[data-dock="${id}"]`);
+      btn.hidden = !((summary.effects?.[effect] ?? 0) > 0);
+    }
   }
 }

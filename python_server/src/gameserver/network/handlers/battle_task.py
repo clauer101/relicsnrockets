@@ -5,6 +5,8 @@ All public names are re-exported from battle.py so external callers are unchange
 """
 from __future__ import annotations
 
+from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
+
 import asyncio
 import logging
 import time
@@ -56,12 +58,10 @@ def _sync_battle_structures(battle: "BattleState", tiles: dict[str, Any], items_
     from gameserver.models.structure import structure_from_item
     from gameserver.models.hex import HexCoord
 
-    NON_STRUCTURE = {"empty", "path", "spawnpoint", "castle", "blocked", "void"}
-
     new_pos_types: dict[tuple[int, int], tuple[str, str]] = {}
     for tile_key, tile_val in tiles.items():
         tile_type = _tile_type(tile_val)
-        if tile_type not in NON_STRUCTURE:
+        if tile_type not in NON_TOWER_TILE_TYPES:
             q, r = map(int, tile_key.split(","))
             new_pos_types[(q, r)] = (tile_type, _tile_select(tile_val))
 
@@ -1407,7 +1407,7 @@ def _create_battle_start_handler() -> Callable[..., Any]:
             items_dict = svc.upgrade_provider.items if svc.upgrade_provider else {}
             for tile_key, tile_val in tiles.items():
                 tile_type = _tile_type(tile_val)
-                if tile_type not in ("empty", "path", "spawnpoint", "castle", "blocked", "void"):
+                if tile_type not in NON_TOWER_TILE_TYPES:
                     item = items_dict.get(tile_type)
                     if item:
                         q, r = map(int, tile_key.split(","))

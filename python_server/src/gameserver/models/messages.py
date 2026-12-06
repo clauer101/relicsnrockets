@@ -104,6 +104,9 @@ class MilitaryResponse(GameMessage):
 class NewItemRequest(GameMessage):
     type: Literal["new_item"] = "new_item"
     iid: str = ""
+    # Anchor tile; required when a building is built for the first time.
+    q: Optional[int] = None
+    r: Optional[int] = None
 
 
 class NewStructureRequest(GameMessage):

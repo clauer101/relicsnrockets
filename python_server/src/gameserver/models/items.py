@@ -37,6 +37,8 @@ class ItemDetails:
         effort: Build / research effort (buildings, knowledge, wonders).
         costs: Resource costs to build / research. {resource_key: amount}
         requirements: List of IIDs that must be completed first.
+        builds_on: IIDs of the previous building(s) in this building's chain
+            (empty = chain head; several = chains merge here).
         effects: Passive effects granted. {effect_key: value}
 
         # Structure-specific
@@ -67,6 +69,7 @@ class ItemDetails:
     costs: dict[str, float] = field(default_factory=dict)
     requirements: list[str] = field(default_factory=list)
     excludes: list[str] = field(default_factory=list)
+    builds_on: list[str] = field(default_factory=list)
     effects: dict[str, float] = field(default_factory=dict)
     description: str = ""
 
@@ -100,6 +103,7 @@ class ItemDetails:
     animation: str = ""  # Sprite folder path, e.g. assets/sprites/critters/slave
     image: str = ""  # Image path prefix, e.g. assets/sprites/buildings/hangar
     footprint: str = "single"  # Building footprint name, see models/footprints.py (buildings only)
+    placement: str = "tile"  # Buildings: "tile" (footprint on the hex map) or "border" (walls on the empire's outline)
     era: str = ""    # Era key from YAML (e.g. "stone")
     branch: str = "main"  # Tech tree grid column: left | right | main (layout only)
     branch_label: str = ""  # Free-text label shown in the research queue (e.g. "Trade")

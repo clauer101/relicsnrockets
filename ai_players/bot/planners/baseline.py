@@ -291,7 +291,7 @@ def baseline_options(ctx: BotContext) -> list[Option]:
                 gain=GAIN_ECON_ITEM if iid == econ_iid else GAIN_PLAIN_ITEM,
                 mandatory=True, priority=PRIO_BUILD_QUEUE,
                 description=f"baseline build {iid}",
-                run=lambda api, iid=iid: api.build(iid)))
+                run=lambda api, iid=iid: api.build_building(iid)))
 
     # 4. Citizen upgrade (culture-funded, always beneficial)
     citizen_price = float(ctx.summary.get("citizen_price", 0.0) or 0.0)

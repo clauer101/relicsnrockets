@@ -153,16 +153,16 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 /* ── Main-menu dock (bottom center) ──────────────────────── */
 .dock {
-  position: fixed; z-index: 22; left: 50%; transform: translateX(-50%);
+  position: fixed; z-index: 22; left: 0; right: 0; margin-inline: auto;
   bottom: calc(var(--gutter) + env(safe-area-inset-bottom));
-  width: min(680px, calc(100% - 2 * var(--gutter)));
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px;
+  width: max-content; max-width: calc(100% - 2 * var(--gutter));
+  display: grid; grid-auto-flow: column; grid-auto-columns: 160px; gap: 6px; padding: 8px;
   background: var(--ribbon); border: 2px solid var(--frame); border-radius: 12px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
 }
 .dock[hidden] { display: none; }
 .dock__btn {
-  height: 68px; border-radius: var(--radius); cursor: pointer;
+  min-width: 0; height: 68px; border-radius: var(--radius); cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   font: 700 14px/1 var(--font-display); color: var(--text);
   background: var(--inset); border: 1px solid var(--border);
@@ -362,6 +362,47 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .map-banner[hidden] { display: none; }
 .map-banner .btn { padding: 5px 10px; }
 
+/* ── Building placement (controllers/placement.js) ───────── */
+.placement-bar {
+  pointer-events: auto; position: absolute; left: 50%; transform: translateX(-50%);
+  top: calc(var(--hud-h) + env(safe-area-inset-top) + 12px); max-width: calc(100% - 24px);
+  display: flex; align-items: center; gap: 14px; padding: 8px 12px 8px 16px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.placement-bar[hidden] { display: none; }
+.placement-bar__dot { width: 10px; height: 10px; border-radius: 50%; background: #e0574a; box-shadow: 0 0 0 4px rgba(224, 87, 74, 0.25); }
+.placement-bar[data-tone="valid"] .placement-bar__dot { background: #7fe06a; box-shadow: 0 0 0 4px rgba(127, 224, 106, 0.25); }
+.placement-bar__text { display: flex; flex-direction: column; gap: 2px; }
+.placement-bar__title { font: 700 13px/1.2 var(--font-display); letter-spacing: 0.1em; color: var(--link); }
+.placement-bar__status { font-size: 12px; color: var(--muted); }
+.placement-bar kbd { padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; font-size: 11px; color: var(--muted); }
+@media (max-width: 1100px) { .placement-bar kbd { display: none; } }
+
+.placement-label { pointer-events: none; }
+.placement-btn {
+  pointer-events: auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  background: #d9b97c; color: #2a1a0c; border: 1px solid #f4dfb0; border-radius: 6px; cursor: pointer;
+  font: 700 14px var(--font-display); letter-spacing: 0.06em; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transform: translateY(-50%);
+}
+.placement-btn:hover:not(:disabled) { background: #e6c98f; }
+.placement-btn:disabled { opacity: 0.7; cursor: progress; }
+.placement-pill {
+  transform: translateY(-50%); padding: 6px 12px; white-space: nowrap; font: 600 12px 'Inter', sans-serif;
+  background: #3a1210; border: 1px solid #e0574a; border-radius: 999px; color: #ffc9c2;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.building-label { pointer-events: none; }
+.building-label__box {
+  transform: scale(var(--label-scale, 1)); display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: #1e150d; border: 1px solid #a8864f; border-radius: 6px; color: #e9d3a4;
+}
+.building-label__box .bar { width: 64px; }
+.building-label__pause { display: flex; }
+.building-label__pause[hidden] { display: none; }
+.status-badge--placing { border-color: var(--accent); color: var(--link); font-weight: 600; }
+
 /* ── Overview tile: activity cells + battle section, one collapsible card ── */
 .hud-overview { gap: 10px; padding: 6px 12px 12px 14px; background: linear-gradient(#211910, #1a140d); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6); }
 .hud-overview > .hud-card__head .hud-card__title { letter-spacing: 0.12em; font-size: 13px; color: var(--link); }
@@ -510,7 +551,8 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   background: var(--inset); color: var(--text); font: inherit;
 }
 
-.castle-bar { display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
+.castle-bar { pointer-events: none; }
+.castle-bar__box { display: flex; flex-direction: column; align-items: center; gap: 2px; transform: scale(var(--label-scale, 1)); }
 .castle-bar__track { width: 90px; height: 8px; background: #3a1010; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px #000; }
 .castle-bar__fill { height: 100%; width: 100%; }
 .castle-bar__text { font: 600 11px/1 'Inter', sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
@@ -904,7 +946,7 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   /* Dock: an edge-to-edge tab bar down to the screen edge, buttons above the home-indicator swipe zone.
      It touches the bottom itself, so Safari tints its toolbar with the ribbon color and #bottom-tint is not needed. */
   .dock {
-    left: 0; right: 0; width: auto; transform: none; bottom: 0; gap: 4px;
+    width: auto; max-width: none; margin-inline: 0; grid-auto-columns: minmax(0, 1fr); bottom: 0; gap: 4px;
     padding: 4px 8px calc(4px + var(--safe-b));
     border-width: 2px 0 0; border-radius: 14px 14px 0 0;
   }
@@ -1099,3 +1141,16 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .tt-detail__chips { gap: 4px; }
   .tt-chip { min-height: 22px; font-size: 10px; }
 }
+
+/* Building overlay: property grid and effects */
+.building-props { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
+.building-props .tt-dp-label { color: var(--muted); }
+.building-effects { margin-top: 8px; }
+.building-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.building-costs { display: inline-flex; gap: 12px; }
+.building-desc { margin: 0 0 12px; }
+.building-progress { margin-bottom: 12px; }
+.building-progress .queue-active__line { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.building-effects { margin: 0 0 12px; padding: 8px 10px; background: var(--inset); border-radius: 6px; }
+.building-effects .building-props { margin: 0; }
+.overlay__body .btn--block + .btn--block { margin-top: 8px; }

@@ -10,7 +10,7 @@ const LOD = { tower: { near: 110, far: 90 }, critter: { near: 70, far: 55 } };
 /** Towers stay far until they are big on screen — every near tower type costs 13-45 draw calls (x2 with shadows), a far one 2. */
 const LOD_TOWERS_BIG = { tower: { near: 200, far: 170 }, critter: LOD.critter };
 
-/** @typedef {{shadows:boolean, ambient:boolean, maxPixelRatio:number, lod:typeof LOD}} QualityProfile */
+/** @typedef {{shadows:boolean, ambient:boolean, maxPixelRatio:number, lod:typeof LOD, effects:{on:number, off:number}}} QualityProfile */
 
 /** @type {QualityProfile} */
-export const QUALITY = { shadows: true, ambient: true, maxPixelRatio: 2, lod: LOD_TOWERS_BIG };
+export const QUALITY = { shadows: true, ambient: true, maxPixelRatio: 2, lod: LOD_TOWERS_BIG, effects: { on: 160, off: 130 } };

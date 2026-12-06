@@ -73,6 +73,15 @@ class ResetPasswordRequest(BaseModel):
 
 class BuildRequest(BaseModel):
     iid: str
+    # Anchor tile; required when a building is built for the first time.
+    q: int | None = None
+    r: int | None = None
+
+
+class MoveBuildingRequest(BaseModel):
+    iid: str
+    q: int
+    r: int
 
 
 class BuildResponse(BaseModel):

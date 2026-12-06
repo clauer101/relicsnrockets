@@ -46,7 +46,7 @@
   "url": "https://relicsnrockets.io/api.html",
   "image": "https://relicsnrockets.io/assets/sprites/banner.webp",
   "inLanguage": "en",
-  "dateModified": "2026-12-05",
+  "dateModified": "2026-12-06",
   "audience": {
     "@type": "Audience",
     "audienceType": "Developer"
@@ -371,6 +371,8 @@ GET  /api/messages          → read battle reports</code></pre>
 <li class="toc-d3"><a href="#get-apiempireseternal">`GET /api/empires/eternal`</a></li>
 <li class="toc-d3"><a href="#post-apiempirerename">`POST /api/empire/rename`</a></li>
 <li class="toc-d3"><a href="#post-apiempirebuild">`POST /api/empire/build`</a></li>
+<li class="toc-d3"><a href="#get-apiempirebuildingspotsiidsawmill">`GET /api/empire/building/spots?iid=SAWMILL`</a></li>
+<li class="toc-d3"><a href="#post-apiempirebuildingmove">`POST /api/empire/building/move`</a></li>
 <li class="toc-d3"><a href="#post-apiempirecitizenupgrade">`POST /api/empire/citizen/upgrade`</a></li>
 <li class="toc-d3"><a href="#put-apiempirecitizen">`PUT /api/empire/citizen`</a></li>
 <li class="toc-d2"><a href="#map">Map</a></li>
@@ -924,12 +926,62 @@ empires are <strong>not</strong> pooled here — alliances are a per-season cons
 <h3 id="post-apiempirebuild"><code>POST /api/empire/build</code>  🔐</h3>
 <p>Queue a building or research item.</p>
 <p><strong>Request body</strong></p>
-<pre><code class="language-json">{ &quot;iid&quot;: &quot;SAWMILL&quot; }
+<pre><code class="language-json">{ &quot;iid&quot;: &quot;SAWMILL&quot;, &quot;q&quot;: 3, &quot;r&quot;: -2 }
 </code></pre>
+<p><code>q</code>/<code>r</code> is the <strong>anchor tile</strong> of the building&#39;s footprint. It is <strong>required when a
+building is started for the first time</strong> (the server answers <code>&quot;Position required: place the building on the map&quot;</code> otherwise) and ignored for research and for resuming a paused building,
+which is already placed. Placement is validated before anything is charged: every footprint tile
+must be an own <code>empty</code> tile, not on the critter path of an active battle, and the path from
+spawnpoint to castle must stay open. A rejected placement costs nothing; its error reads
+<code>&quot;Cannot place building: &lt;reason&gt;&quot;</code> with a reason code from <code>GET /api/empire/building/spots</code>.
+On success the footprint tiles become <code>building</code> tiles (see <code>GET /api/map</code>).</p>
+<p><strong>Chains (<code>builds_on</code>):</strong> a building that builds on predecessor(s) is built <em>over</em> them. A footprint
+tile may be <code>empty</code> or belong to a <strong>completed, placed</strong> predecessor, and the footprint must cover at
+least one tile of such a predecessor (<code>predecessor_required</code> otherwise). With several predecessors
+(merged chains) covering any one is enough. Every covered predecessor is removed from the map as a
+whole; it stays completed. A predecessor that is unfinished or not placed (empires that predate
+placement) does not constrain the placement. Moving a placed building ignores the chain.</p>
 <p><strong>Response:</strong> <code>{ &quot;success&quot;: true, &quot;iid&quot;: &quot;SAWMILL&quot;, &quot;build_queue&quot;: [...] }</code></p>
 <blockquote>
 <p><strong>AI usage:</strong> Check <code>summary.completed_buildings</code> and <code>summary.active_buildings</code> to decide what to build. The item catalog (<code>/api/empire/items</code>) shows costs and required preconditions. Buildings improve resource production; knowledge unlocks buildings, critters, and game mechanics.</p>
 </blockquote>
+<hr>
+<h3 id="get-apiempirebuildingspotsiidsawmill"><code>GET /api/empire/building/spots?iid=SAWMILL</code>  🔐</h3>
+<p>Valid anchor tiles for placing — or moving — a building. The server evaluates every rule
+(territory, occupancy, active-battle path, open spawn→castle path), so clients never
+re-implement them. Works for buildings that are not placed yet and for placed ones (the
+building&#39;s own tiles then count as free).</p>
+<p><strong>Response</strong></p>
+<pre><code class="language-json">{
+  &quot;success&quot;: true,
+  &quot;iid&quot;: &quot;SAWMILL&quot;,
+  &quot;footprint&quot;: [[0, 0], [1, 0]],
+  &quot;current&quot;: null,
+  &quot;on_top_of&quot;: [],
+  &quot;anchors&quot;: [[2, 1], [3, 1]],
+  &quot;reasons&quot;: { &quot;5,0&quot;: &quot;occupied&quot;, &quot;6,1&quot;: &quot;outside_territory&quot; }
+}
+</code></pre>
+<ul>
+<li><code>footprint</code> — axial offsets from the anchor (see <code>models/footprints.py</code>); also in
+<code>items.buildings[iid].footprint</code> and <code>items.catalog[iid].footprint</code>.</li>
+<li><code>builds_on</code> — iids of the predecessors a building must be built over (also in <code>items.catalog[iid]</code>). The loader also adds them to <code>requirements</code>, so a building is neither available nor buildable until all of them are built, and clients list them under &quot;Requires&quot;.</li>
+<li><code>placement</code> — <code>tile</code> (footprint on the map) or <code>border</code> (walls: no tile, they stand on the empire&#39;s outline; no position on <code>POST /api/empire/build</code>, <code>building/spots</code> and <code>building/move</code> reject them).</li>
+<li><code>items.catalog[iid].model</code> — logical GLB path of a building (<code>assets/3d/buildings/&lt;name&gt;.glb</code>) or
+<code>null</code>; the 3D map shows it fitted into the footprint, a placeholder until it has loaded.</li>
+<li><code>current</code> — anchor of the placed building as <code>[q, r]</code>, or <code>null</code>.</li>
+<li><code>on_top_of</code> — completed, placed predecessors the building must be built over (empty when moving).</li>
+<li><code>anchors</code> — every valid anchor <code>[q, r]</code>.</li>
+<li><code>reasons</code> — invalid candidate anchors (those whose footprint touches an own tile) mapped to a
+reason: <code>outside_territory</code>, <code>occupied</code>, <code>battle_path</code>, <code>path_blocked</code>, <code>predecessor_required</code>. An anchor in neither
+collection touches no own tile (<code>outside_territory</code>).</li>
+</ul>
+<hr>
+<h3 id="post-apiempirebuildingmove"><code>POST /api/empire/building/move</code>  🔐</h3>
+<p>Move a placed building (finished or under construction) to a new anchor tile. Free of charge.</p>
+<p><strong>Request body:</strong> <code>{ &quot;iid&quot;: &quot;SAWMILL&quot;, &quot;q&quot;: 4, &quot;r&quot;: 1 }</code></p>
+<p><strong>Response:</strong> <code>{ &quot;success&quot;: true, &quot;iid&quot;: &quot;SAWMILL&quot;, &quot;path&quot;: [[q, r], ...], &quot;tiles&quot;: {...} }</code> or
+<code>{ &quot;success&quot;: false, &quot;error&quot;: &quot;Cannot place building: occupied&quot; }</code></p>
 <hr>
 <h3 id="post-apiempirecitizenupgrade"><code>POST /api/empire/citizen/upgrade</code>  🔐</h3>
 <p>Buy one more citizen slot (costs <code>summary.citizen_price</code> gold). Citizens are allocated to merchant / scientist / artist via <code>PUT /api/empire/citizen</code>.</p>
@@ -960,6 +1012,13 @@ empires are <strong>not</strong> pooled here — alliances are a per-season cons
 }
 </code></pre>
 <p>Keys are <code>&quot;q,r&quot;</code> axial hex coordinates. Values are tile type strings or dicts with <code>type</code> + <code>iid</code>.</p>
+<p><strong>Building tiles:</strong> every tile of a placed building has type <code>building</code> and carries the building&#39;s
+<code>iid</code>; the anchor tile also has <code>&quot;anchor&quot;: true</code>:
+<code>&quot;2,1&quot;: { &quot;type&quot;: &quot;building&quot;, &quot;iid&quot;: &quot;SAWMILL&quot;, &quot;anchor&quot;: true }</code>, <code>&quot;3,1&quot;: { &quot;type&quot;: &quot;building&quot;, &quot;iid&quot;: &quot;SAWMILL&quot; }</code>.
+Building tiles are not walkable (they block critters like towers) and are never towers.
+<code>PUT /api/map</code> cannot add, remove or change them — send them back as <code>&quot;building&quot;</code> and the server
+restores the stored data; any other change is rejected. Use <code>POST /api/empire/build</code> and
+<code>POST /api/empire/building/move</code> instead.</p>
 <hr>
 <h3 id="put-apimap"><code>PUT /api/map</code>  🔐</h3>
 <p>Save the empire&#39;s full hex map (replace all tiles).</p>

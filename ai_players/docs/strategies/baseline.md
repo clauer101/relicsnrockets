@@ -53,6 +53,11 @@ preferring items with an economic effect (`_has_econ_effect`/`ECON_EFFECTS`
 in `baseline.py`) over plain filler at the same price — the baseline only
 guarantees the queues never sit idle while something is affordable.
 
+A building that is started for the first time needs a map tile: the baseline
+asks `GET /api/empire/building/spots` and builds on the first valid anchor the
+server returns (`ApiClient.build_building`). Resuming a paused building needs
+no tile. If no anchor is valid, the build action fails and is retried next cycle.
+
 Research selection, in priority order, once the queue is empty:
 
 1. **Resume a paused item** — only if it is still unlocked (its remaining

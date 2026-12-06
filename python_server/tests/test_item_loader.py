@@ -215,3 +215,17 @@ class TestScaleFactor:
         path = tmp_path / "critters.yaml"
         path.write_text("BIG:\n  animation: assets/sprites/critters/big\n  scale_factor: 1.8\n")
         assert _parse_critters(tmp_path, path)[0]["scale"] == 1.8
+
+
+def test_walls_are_placed_on_the_border():
+    items = {i.iid: i for i in load_items(CONFIG_DIR)}
+    walls = {"EARTH_WALL", "PALISADE", "CITY_WALLS", "ELECTRIC_FENCE"}
+    assert {iid for iid, i in items.items() if i.placement == "border"} == walls
+
+
+def test_builds_on_is_also_a_requirement():
+    items = {i.iid: i for i in load_items(CONFIG_DIR)}
+    for item in items.values():
+        for pred in item.builds_on:
+            assert pred in item.requirements, f"{item.iid} builds on {pred} without requiring it"
+    assert items["PALISADE"].requirements.count("EARTH_WALL") == 1

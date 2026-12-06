@@ -7,6 +7,7 @@
  */
 
 import * as THREE from 'three';
+import { hexToPixel } from '../../lib/hex.js';
 
 const _materials = new Map();
 function mat(color, opts = {}) {
@@ -100,6 +101,95 @@ export function createCargoPlaceholder() {
     g.add(wheel);
   }
   return g;
+}
+
+/**
+ * Building stand-in until the 3D models exist: a stone slab per footprint tile
+ * with a small house on it. The origin is the anchor tile center on the tile
+ * surface; `offsets` are the footprint's axial offsets from the anchor.
+ *
+ * Materials are private to the group (not cached), so one building can fade
+ * while others stay opaque — see setBuildingOpacity / disposeBuildingPlaceholder.
+ *
+ * @param {{dq:number, dr:number}[]} offsets
+ */
+export function createBuildingPlaceholder(offsets, { opacity = 1 } = {}) {
+  const g = new THREE.Group();
+  const materials = [
+    new THREE.MeshStandardMaterial({ color: 0x8d877c, roughness: 0.9 }), // slab
+    new THREE.MeshStandardMaterial({ color: 0xc9b48a, roughness: 0.85 }), // walls
+    new THREE.MeshStandardMaterial({ color: 0x8a4b32, roughness: 0.8 }), // roof
+  ];
+  const [slabMat, wallMat, roofMat] = materials;
+  for (const { dq, dr } of offsets) {
+    const p = hexToPixel(dq, dr, 1);
+    const cell = new THREE.Group();
+    cell.position.set(p.x, 0, p.y);
+    // CylinderGeometry puts the first vertex on +z; hexToPixel's hexes are flat-top (vertex on +x)
+    const slab = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.08, 6).rotateY(Math.PI / 2), slabMat);
+    slab.position.y = 0.04;
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.4, 0.5), wallMat);
+    walls.position.y = 0.08 + 0.2;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.32, 4).rotateY(Math.PI / 4), roofMat);
+    roof.scale.set(1.15, 1, 0.95);
+    roof.position.y = 0.08 + 0.4 + 0.16;
+    cell.add(slab, walls, roof);
+    g.add(cell);
+  }
+  g.userData.materials = materials;
+  setBuildingOpacity(g, opacity);
+  return g;
+}
+
+/** Fade a building placeholder (opacity < 1: see-through, no shadow). */
+export function setBuildingOpacity(group, opacity) {
+  group.userData.opacity = opacity;
+  const solid = opacity >= 1;
+  for (const m of group.userData.materials) {
+    m.transparent = !solid;
+    m.opacity = opacity;
+    m.depthWrite = solid;
+    m.needsUpdate = true;
+  }
+  group.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = solid;
+      o.receiveShadow = true;
+    }
+  });
+}
+
+/** Free geometries and the private materials of a building placeholder. */
+export function disposeBuildingPlaceholder(group) {
+  group.userData.disposed = true; // a model that is still loading must not attach any more
+  const model = group.userData.model;
+  group.traverse((o) => o.isMesh && !isInside(o, model) && o.geometry.dispose());
+  group.userData.materials.forEach((m) => m.dispose()); // includes the private copies of a model's materials
+}
+
+function isInside(obj, ancestor) {
+  for (let o = obj; ancestor && o; o = o.parent) if (o === ancestor) return true;
+  return false;
+}
+
+/**
+ * Show a loaded GLB instead of the placeholder parts. The model's materials are copied, so the building
+ * fades on its own; its geometries stay with the shared model cache.
+ * @param {THREE.Group} group  from createBuildingPlaceholder
+ * @param {THREE.Object3D} model  placed instance (origin at the footprint center on the tile surface)
+ * @param {{x:number, z:number}} center  footprint center relative to the group origin
+ */
+export function attachBuildingModel(group, model, center) {
+  for (const child of [...group.children]) child.visible = false;
+  model.position.set(center.x, 0, center.z);
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
+    group.userData.materials.push(...[o.material].flat());
+  });
+  group.userData.model = model;
+  group.add(model);
+  setBuildingOpacity(group, group.userData.opacity ?? 1);
 }
 
 /** Dispose geometries of a placeholder (materials are shared and kept). */

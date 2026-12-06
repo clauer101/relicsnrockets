@@ -23,6 +23,12 @@ export const DEFAULT_THRESHOLDS = {
 };
 
 /**
+ * Flags, fire and smoke (morph-target meshes, one draw call each) are only drawn when zoomed in: on at `on` px,
+ * off again below `off` px, measured like the tower level (a TOWER_REFERENCE_SIZE unit at the look-at distance).
+ */
+export const DEFAULT_EFFECTS = { on: 160, off: 130 };
+
+/**
  * Towers switch by zoom, not by their own size: with a `target` the level follows the screen height of a unit this
  * tall at the camera's distance to its look-at point, so all towers (0.9 .. 2.4 units tall) switch at the same zoom.
  */
@@ -74,12 +80,13 @@ export class LodView {
    * @param {{mode?:string, tower?:{near:number, far:number}, critter?:{near:number, far:number},
    *          target?:() => THREE.Vector3}} [opts]  target: the camera's look-at point (towers switch by zoom, see TOWER_REFERENCE_SIZE)
    */
-  constructor(camera, renderer, { mode = 'auto', tower, critter, target = null } = {}) {
+  constructor(camera, renderer, { mode = 'auto', tower, critter, effects, target = null } = {}) {
     this.camera = camera;
     this.renderer = renderer;
     this.mode = mode;
     this.target = target;
     this.thresholds = { tower: tower || DEFAULT_THRESHOLDS.tower, critter: critter || DEFAULT_THRESHOLDS.critter };
+    this.effects = effects || DEFAULT_EFFECTS;
     this.frustum = new THREE.Frustum();
     this.bufferHeight = 1;
     /** True when camera or viewport differ from the previous prepare() (layers re-decide only then). */
@@ -133,5 +140,15 @@ export class LodView {
       ? projectedPixels(TOWER_REFERENCE_SIZE, this.camera.position.distanceTo(this.target()), this.bufferHeight, this.camera.fov)
       : this.pixels(size, center);
     return nextLevel(wasNear, px, t.near, t.far);
+  }
+
+  /**
+   * Should the ambient effects (flags, fire, smoke) of a tower be drawn? Follows the zoom, never the mode.
+   * @param {boolean} wasOn  current state (hysteresis)
+   */
+  wantsEffects(wasOn) {
+    if (!this.target) return true;
+    const px = projectedPixels(TOWER_REFERENCE_SIZE, this.camera.position.distanceTo(this.target()), this.bufferHeight, this.camera.fov);
+    return nextLevel(wasOn, px, this.effects.on, this.effects.off);
   }
 }

@@ -6,6 +6,8 @@ gameserver REST app via register_web_routes().
 
 from __future__ import annotations
 
+from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
+
 import json
 import logging
 import os
@@ -73,7 +75,6 @@ _SPRITE_EXTS = [".png", ".webp", ".jpg"]
 _map_power_upgrades = None
 _structure_era_map: dict[str, str] | None = None
 _structure_name_map: dict[str, str] | None = None
-NON_TOWER = {"castle", "spawnpoint", "path", "empty", "blocked", "void", ""}
 
 
 # ── Helper functions ──────────────────────────────────────────────────────────
@@ -640,7 +641,7 @@ def _compute_map_age_pct(m: dict[str, Any]) -> dict[str, float]:
         tt = t.get("type", "")
         if isinstance(tt, dict):
             tt = tt.get("type", "")
-        if tt in NON_TOWER or not tt:
+        if tt in NON_TOWER_TILE_TYPES or not tt:
             continue
         era_label = tower_era.get(tt)
         if era_label:
@@ -669,7 +670,7 @@ def _compute_map_towers(m: dict[str, Any]) -> list[dict[str, Any]]:
         tt = t.get("type", "")
         if isinstance(tt, dict):
             tt = tt.get("type", "")
-        if tt in NON_TOWER or not tt:
+        if tt in NON_TOWER_TILE_TYPES or not tt:
             continue
         name = tower_names.get(tt, tt)
         counts[name] = counts.get(name, 0) + 1

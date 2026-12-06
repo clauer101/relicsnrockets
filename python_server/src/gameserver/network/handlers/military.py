@@ -4,6 +4,8 @@ Contains armies, attacks, waves, siege, and spy handlers.
 """
 from __future__ import annotations
 
+from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
+
 import html
 import logging
 from typing import Any, Optional
@@ -390,14 +392,13 @@ def _build_spy_report(defender: Any, svc: Any, attacker: Any = None) -> tuple[st
         return " ".join(parts) if parts else "(no upgrades)"
 
     # Placed towers from the defender's hex map
-    _NON_TOWER = {"path", "castle", "spawnpoint", "empty", "void", "blocked"}
     _hex_map: dict[str, Any] = defender.hex_map or {}
     str_map: dict[str, str] = {k: (v if isinstance(v, str) else v.get("type", "empty"))
                                 for k, v in _hex_map.items()}
     placed_towers = [
         {"type": tile_type}
         for tile_type in str_map.values()
-        if tile_type not in _NON_TOWER
+        if tile_type not in NON_TOWER_TILE_TYPES
     ]
 
     # Path length

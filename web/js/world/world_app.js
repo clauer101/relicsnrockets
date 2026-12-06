@@ -11,9 +11,13 @@ import { WorldScene } from './scene/world_scene.js';
 import { TerrainLayer } from './scene/terrain.js';
 import { PathLayer } from './scene/path_layer.js';
 import { BorderLayer } from './scene/border_layer.js';
+import { WallLayer } from './scene/walls.js';
 import { FogController } from './controllers/fog.js';
 import { clipPaths, enemyStructures } from '../lib/fog_geometry.js';
 import { StructuresLayer } from './scene/structures.js';
+import { BuildingsLayer } from './scene/buildings.js';
+import { placementBridge } from './state/placement_bridge.js';
+import { placedBuildings } from './rules/placement_rules.js';
 import { ModelCache } from './scene/models.js';
 import { QUALITY } from './quality.js';
 import { lodMode } from './scene/lod.js';
@@ -21,11 +25,13 @@ import { Picker } from './scene/picking.js';
 import { MapState } from './state/map_state.js';
 import { InputController } from './controllers/input.js';
 import { EditorController } from './controllers/editor.js';
+import { PlacementController } from './controllers/placement.js';
 import { RangeRing } from './scene/range_ring.js';
 import { MapBanner } from './ui/map_banner.js';
 import { registerPlaceOverlay } from './ui/overlays/place_menu.js';
 import { registerTowerOverlay } from './ui/overlays/tower_panel.js';
 import { registerTileActionOverlays } from './ui/overlays/tile_actions.js';
+import { registerBuildingOverlay } from './ui/overlays/building_panel.js';
 import { BattleState } from './state/battle_state.js';
 import { CrittersLayer } from './scene/critters.js';
 import { ShotsLayer } from './scene/shots.js';
@@ -74,6 +80,10 @@ export async function startWorld({
     farModels,
   });
 
+  const buildings = new BuildingsLayer(world, state, models);
+  const walls = new WallLayer(world, state, models);
+  state.on('tiles', () => placementBridge.setPlaced(new Set(placedBuildings(state.tiles).keys())));
+
   // Fog of war & neighbors (F23–F24): borders, enemy paths and towers
   const borders = new BorderLayer(world, state);
   const enemyPaths = new PathLayer(world, {
@@ -106,6 +116,8 @@ export async function startWorld({
   registerPlaceOverlay(overlays, editor, { classicUrl });
   registerTowerOverlay(overlays, editor);
   registerTileActionOverlays(overlays, editor);
+  const placement = new PlacementController({ world, state, models, picker, buildings, walls, banner, editor, onSummary });
+  registerBuildingOverlay(overlays, editor, placement);
 
   /** Recent tile clicks — read by the contract tests. */
   const clicks = [];
@@ -113,7 +125,8 @@ export async function startWorld({
     isTile: (hex) => state.tiles.has(hexKey(hex.q, hex.r)) || !!state.enemyAt(hex.q, hex.r),
     onTileClick: (hex) => {
       clicks.push(hex);
-      editor.onTileClick(hex);
+      if (placement.active) placement.onTileClick(hex);
+      else editor.onTileClick(hex);
     },
     onTileHover: (hex) => terrain.setHover(hex),
   });
@@ -167,7 +180,7 @@ export async function startWorld({
   }
 
   return {
-    world, state, picker, terrain, structures, models, input, clicks, editor, range, banner,
+    world, state, picker, terrain, structures, buildings, walls, placement, models, input, clicks, editor, range, banner,
     borders, enemyPaths, enemyStructures: enemyStructuresLayer, fog,
     battle, critters, shots, hud, flying, status, battleCtl, replay: replayCtl,
   };

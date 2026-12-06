@@ -1,0 +1,430 @@
+/**
+ * Building placement on the world map.
+ *
+ * "Build" in the Buildings panel spawns the building as a ghost on the map.
+ * The ghost is dragged (mouse, touch) or tapped onto a tile and always snaps to
+ * the tile grid. Its footprint is green on a valid spot — then a "Place here"
+ * button floats above it — and red otherwise. Whether a spot is valid is the
+ * server's call (GET /api/empire/building/spots); this controller only shows it.
+ * "Place here" starts the build (POST /api/empire/build with the anchor tile);
+ * an already placed building is moved the same way (Move, free of charge).
+ *
+ * Walls (catalog `placement: 'border'`) have no tile: the outline of the empire shows
+ * the wall model and "Place here" builds it. They cannot be moved.
+ */
+
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { rest } from '../../rest.js';
+import { state as store } from '../../state.js';
+import { escHtml } from '../../lib/html.js';
+import { apiCall } from '../ui/overlays/dock_panel.js';
+import { hexToWorld } from '../scene/terrain.js';
+import { parseKey } from '../../lib/hex.js';
+import { TILE_TOP } from '../scene/model_rules.js';
+import { createBuildingPlaceholder, disposeBuildingPlaceholder } from '../scene/placeholders.js';
+import { showBuildingModel } from '../scene/building_models.js';
+import { TargetArrows } from '../scene/target_arrows.js';
+import { FootprintOverlay } from '../scene/footprint_overlay.js';
+import { isWall } from '../rules/wall_rules.js';
+import { PlacementBar } from '../ui/placement_bar.js';
+import { placementBridge } from '../state/placement_bridge.js';
+import {
+  parseSpots, spotCheck, footprintCells, grabOffset, anchorFromGrab, cellsCenter, reasonText, usableCells, placedBuildings,
+} from '../rules/placement_rules.js';
+
+const GHOST_OPACITY = 0.9;
+const GHOST_OPACITY_DRAG = 0.75;
+/** Height the ghost hovers while it is dragged (world units). */
+const LIFT = 0.15;
+const LABEL_HEIGHT = 1.15;
+/** Height of a building's slab: a successor is drawn above it (world units). */
+const ON_PREDECESSOR_LIFT = 0.12;
+/** Panning starts this close to the canvas edge while dragging (px), at this many camera distances per second. */
+const EDGE_PX = 56;
+const EDGE_SPEED = 0.8;
+const ERROR_MS = 4000;
+
+export class PlacementController {
+  /**
+   * @param {object} deps
+   * @param {import('../scene/world_scene.js').WorldScene} deps.world
+   * @param {import('../state/map_state.js').MapState} deps.state
+   * @param {import('../scene/picking.js').Picker} deps.picker
+   * @param {import('../scene/buildings.js').BuildingsLayer} deps.buildings
+   * @param {import('../ui/map_banner.js').MapBanner} deps.banner
+   * @param {{locked:boolean}} deps.editor  map edits are locked while spectating
+   * @param {(summary:object) => void} deps.onSummary  HUD refresh
+   */
+  constructor({ world, state, models, picker, buildings, walls, banner, editor, onSummary }) {
+    this.world = world;
+    this.state = state;
+    this.models = models;
+    this.picker = picker;
+    this.buildings = buildings;
+    this.walls = walls;
+    this.banner = banner;
+    this.editor = editor;
+    this.onSummary = onSummary;
+    this.overlay = new FootprintOverlay(world);
+    this.arrows = new TargetArrows(world);
+    this.bar = new PlacementBar(document.getElementById('overlay-root'), { onCancel: () => this.cancel() });
+    /** @type {null|{iid:string, moving:boolean, spots:object, anchor:{q:number,r:number}, ghost:THREE.Group,
+     *   label:CSS2DObject, dragging:boolean, grab:object|null, pointer:{x:number,y:number}|null,
+     *   busy:boolean, error:string}} */
+    this._session = null;
+    this._canvas = world.renderer.domElement;
+
+    this._onDown = (e) => this._pointerDown(e);
+    this._onMove = (e) => this._pointerMove(e);
+    this._onUp = () => this._pointerUp();
+    this._onKey = (e) => { if (e.key === 'Escape') this.cancel(); };
+    this._onContext = (e) => { if (this._session) { e.preventDefault(); this.cancel(); } };
+    // Capture phase on the stage: runs before MapControls sees the press
+    world.container.addEventListener('pointerdown', this._onDown, true);
+    world.container.addEventListener('contextmenu', this._onContext);
+    placementBridge.bind((iid, opts) => this.start(iid, opts));
+  }
+
+  get active() {
+    return !!this._session;
+  }
+
+  /** Iid being placed, or null (read by tests). */
+  get iid() {
+    return this._session?.iid ?? null;
+  }
+
+  /** Anchor tile of the ghost, or null (read by tests). */
+  get anchor() {
+    return this._session ? { ...this._session.anchor } : null;
+  }
+
+  /**
+   * Spawn the ghost for `iid`: a new building, or an already placed one to move.
+   * @param {string} iid
+   * @param {{moving?:boolean}} [opts]
+   */
+  async start(iid, { moving = false } = {}) {
+    if (this.editor.locked) return;
+    this.cancel();
+    if (isWall(store.items?.catalog?.[iid])) {
+      this._startWall(iid);
+      return;
+    }
+    let resp;
+    try {
+      resp = await apiCall(rest.buildingSpots(iid));
+    } catch (err) {
+      this._flashError(err.message);
+      return;
+    }
+    if (this._session) return; // another start() won the race while the request ran
+    const spots = parseSpots(resp);
+    const anchor = (moving && spots.current) || this._viewCenterHex() || { q: 0, r: 0 };
+
+    const ghost = createBuildingPlaceholder(spots.footprint, { opacity: GHOST_OPACITY });
+    this.world.scene.add(ghost);
+    showBuildingModel(this.models, ghost, store.items?.catalog?.[iid]?.model, spots.footprint)
+      .then((shown) => shown && this.world.requestRender());
+    const labelEl = document.createElement('div');
+    labelEl.className = 'placement-label';
+    labelEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action="confirm"]')) this._confirm();
+    });
+    const label = new CSS2DObject(labelEl);
+    this.world.scene.add(label);
+
+    this._session = {
+      iid, moving, spots, anchor, ghost, label, dragging: false, grab: null, pointer: null, busy: false, error: '',
+    };
+    if (moving) this.buildings.setHidden(iid);
+    document.addEventListener('keydown', this._onKey);
+    placementBridge.setActive({ iid, moving });
+    this.overlay.showAvailable(usableCells(spots));
+    this._render();
+  }
+
+  /** Walls: the outline shows the wall, nothing to drag. */
+  _startWall(iid) {
+    const labelEl = document.createElement('div');
+    labelEl.className = 'placement-label';
+    labelEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action="confirm"]')) this._confirm();
+    });
+    const label = new CSS2DObject(labelEl);
+    this.world.scene.add(label);
+    this._session = { iid, wall: true, moving: false, label, dragging: false, busy: false, error: '' };
+    document.addEventListener('keydown', this._onKey);
+    placementBridge.setActive({ iid, moving: false });
+    this.walls.setPreview(iid);
+    this._renderWall();
+  }
+
+  /** Abort without charging anything. */
+  cancel() {
+    if (this._session) this._finish();
+  }
+
+  /** A tap or click on a map tile while placing: move the ghost there. */
+  onTileClick(hex) {
+    const s = this._session;
+    if (!s || s.busy || s.wall) return;
+    if (grabOffset(s.anchor, s.spots.footprint, hex)) return; // on the ghost itself
+    this._moveTo(hex);
+  }
+
+  // ── Dragging ──────────────────────────────────────────────
+
+  _local(e) {
+    const rect = this._canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  _viewCenterHex() {
+    return this.picker.hexAt(this._canvas.clientWidth / 2, this._canvas.clientHeight / 2);
+  }
+
+  _pointerDown(e) {
+    const s = this._session;
+    if (!s || s.wall || s.busy || e.target !== this._canvas || !e.isPrimary) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const p = this._local(e);
+    const hex = this.picker.hexAt(p.x, p.y);
+    const grab = hex && grabOffset(s.anchor, s.spots.footprint, hex);
+    if (!grab) return; // not on the ghost: the map pans, a tap moves the ghost
+    e.stopPropagation();
+    e.preventDefault();
+    s.dragging = true;
+    s.grab = grab;
+    s.pointer = p;
+    this.world.controls.enabled = false;
+    this._canvas.setPointerCapture?.(e.pointerId);
+    window.addEventListener('pointermove', this._onMove);
+    window.addEventListener('pointerup', this._onUp);
+    window.addEventListener('pointercancel', this._onUp);
+    this._offEdgePan = this.world.addTicker((dt) => this._edgePan(dt));
+    this._render();
+  }
+
+  _pointerMove(e) {
+    const s = this._session;
+    if (!s?.dragging) return;
+    s.pointer = this._local(e);
+    this._followPointer();
+  }
+
+  _pointerUp() {
+    this._endDrag();
+    this._render();
+  }
+
+  _endDrag() {
+    const s = this._session;
+    window.removeEventListener('pointermove', this._onMove);
+    window.removeEventListener('pointerup', this._onUp);
+    window.removeEventListener('pointercancel', this._onUp);
+    this._offEdgePan?.();
+    this._offEdgePan = null;
+    this.world.controls.enabled = true;
+    if (s) {
+      s.dragging = false;
+      s.grab = null;
+    }
+  }
+
+  /** Snap the ghost to the tile under the pointer. */
+  _followPointer() {
+    const s = this._session;
+    const hex = this.picker.hexAt(s.pointer.x, s.pointer.y);
+    if (hex) this._moveTo(anchorFromGrab(hex, s.grab));
+  }
+
+  /** Pan the camera while the pointer rests near the canvas edge, so far tiles can be reached. */
+  _edgePan(dt) {
+    const s = this._session;
+    if (!s?.pointer) return;
+    const { clientWidth: w, clientHeight: h } = this._canvas;
+    const push = (v, max) => (v < EDGE_PX ? -(EDGE_PX - v) / EDGE_PX : v > max - EDGE_PX ? (v - (max - EDGE_PX)) / EDGE_PX : 0);
+    const dx = push(s.pointer.x, w);
+    const dz = push(s.pointer.y, h);
+    if (!dx && !dz) return;
+    const speed = this.world.camera.position.distanceTo(this.world.controls.target) * EDGE_SPEED * dt;
+    this.world.panBy(dx * speed, dz * speed);
+    this._followPointer();
+  }
+
+  _moveTo(anchor) {
+    const s = this._session;
+    if (anchor.q === s.anchor.q && anchor.r === s.anchor.r) return;
+    s.anchor = anchor;
+    s.error = '';
+    this._render();
+  }
+
+  // ── Confirm ───────────────────────────────────────────────
+
+  async _confirm() {
+    const s = this._session;
+    if (!s || s.busy || s.dragging || (!s.wall && !spotCheck(s.spots, s.anchor).valid)) return;
+    s.busy = true;
+    s.error = '';
+    this._render();
+    const { iid, moving, anchor } = s;
+    try {
+      if (s.wall) {
+        await apiCall(rest.buildItem(iid));
+        this.onSummary(await rest.getSummary());
+      } else if (moving) {
+        const resp = await apiCall(rest.moveBuilding(iid, anchor.q, anchor.r));
+        this.state.setFromServer({ tiles: resp.tiles, path: resp.path });
+      } else {
+        await apiCall(rest.buildItem(iid, anchor.q, anchor.r));
+        // Summary first: the building must appear as "under construction" right away
+        this.onSummary(await rest.getSummary());
+        this.state.setFromServer(await rest.loadMap());
+      }
+    } catch (err) {
+      if (this._session === s) {
+        s.busy = false;
+        s.error = err.message;
+        this._render();
+      }
+      return;
+    }
+    if (this._session === s) this._finish();
+  }
+
+  _finish() {
+    const s = this._session;
+    this._endDrag();
+    this._session = null;
+    document.removeEventListener('keydown', this._onKey);
+    if (s.wall) {
+      this.walls.setPreview(null);
+    } else {
+      this.world.scene.remove(s.ghost);
+      disposeBuildingPlaceholder(s.ghost);
+    }
+    this.world.scene.remove(s.label);
+    s.label.element.remove();
+    if (!s.wall) {
+      this.overlay.hide();
+      this.arrows.hide();
+    }
+    this.bar.hide();
+    this.buildings.setHidden(null);
+    placementBridge.setActive(null);
+    this.world.requestRender();
+  }
+
+  // ── View ──────────────────────────────────────────────────
+
+  /** Redraw ghost, footprint, floating label and status bar for the current anchor. */
+  _render() {
+    const s = this._session;
+    if (s.wall) {
+      this._renderWall();
+      return;
+    }
+    const check = spotCheck(s.spots, s.anchor);
+    const cells = footprintCells(s.anchor, s.spots.footprint);
+    const onPredecessor = (c) => this._onPredecessor(c);
+    const ownFree = (c) => this._isUsable(c);
+    // Cosmetic only: the blocked tiles of an invalid footprint are drawn stronger
+    this.overlay.show(cells, check.valid, (c) => !ownFree(c));
+
+    this._showArrows(s, check.valid);
+
+    const base = hexToWorld(s.anchor.q, s.anchor.r);
+    // Built over a predecessor: rest on top of its slab instead of z-fighting with it
+    const raised = cells.some(onPredecessor) ? ON_PREDECESSOR_LIFT : 0;
+    s.ghost.position.set(base.x, base.y + raised + (s.dragging ? LIFT : 0), base.z);
+    for (const m of s.ghost.userData.materials) {
+      m.opacity = s.dragging ? GHOST_OPACITY_DRAG : GHOST_OPACITY;
+    }
+
+    const center = cellsCenter(cells);
+    s.label.position.set(center.x, TILE_TOP + LABEL_HEIGHT, center.z);
+    s.label.element.innerHTML = s.dragging ? '' : this._labelHtml(s, check);
+    s.label.visible = !s.dragging;
+
+    const name = store.items?.catalog?.[s.iid]?.name || s.iid;
+    const chain = s.spots.buildsOn.length > 0;
+    const needs = chain && !s.spots.onTopOf.length && !s.spots.current; // nothing to build on yet
+    const target = chain ? `onto ${this._names(s.spots.buildsOn).join(' or ')}` : 'onto a free tile in your territory';
+    let status = `Drag ${target}`;
+    if (needs) status = `Build and place ${this._names(s.spots.buildsOn).join(' or ')} first`;
+    if (check.valid) status = 'Valid spot – confirm with Place here';
+    if (s.dragging) status = 'Release to drop – snaps to the nearest tile';
+    this.bar.show({
+      title: `${s.spots.current ? 'MOVING' : 'PLACING'} · ${name.toUpperCase()}`,
+      status,
+      tone: check.valid ? 'valid' : 'invalid',
+    });
+    this.world.requestRender();
+  }
+
+  /** Walls: floating "Place here" over the empire and the status bar. */
+  _renderWall() {
+    const s = this._session;
+    const owned = [...this.state.tiles].filter(([, t]) => t.type !== 'void').map(([key]) => parseKey(key));
+    const center = cellsCenter(owned);
+    s.label.position.set(center.x, TILE_TOP + LABEL_HEIGHT, center.z);
+    s.label.element.innerHTML = s.error ? `<div class="placement-pill">${escHtml(s.error)}</div>` : `<div class="placement-confirm">
+      <button type="button" class="placement-btn" data-action="confirm"${s.busy ? ' disabled' : ''}>
+      ${s.busy ? 'Placing…' : '✓ Place here'}</button><span class="placement-confirm__tip"></span></div>`;
+    const name = store.items?.catalog?.[s.iid]?.name || s.iid;
+    this.bar.show({
+      title: `PLACING · ${name.toUpperCase()}`,
+      status: 'Walls stand on the border of your empire – confirm with Place here',
+      tone: 'valid',
+    });
+    this.world.requestRender();
+  }
+
+  /** Golden arrows over the predecessors the building has to be built on (not once the ghost sits on one). */
+  _showArrows(s, valid) {
+    const placed = placedBuildings(this.state.tiles);
+    const points = valid ? [] : s.spots.onTopOf.filter((i) => placed.has(i)).map((i) => {
+      const { anchor, footprint } = placed.get(i);
+      return cellsCenter(footprintCells(anchor, footprint));
+    });
+    this.arrows.show(points);
+  }
+
+  _onPredecessor(c) {
+    const t = this.state.getTile(c.q, c.r);
+    return t?.type === 'building' && this._session.spots.onTopOf.includes(t.iid);
+  }
+
+  /** Tile the building could occupy: empty, a predecessor's, or (when moving) its own. */
+  _isUsable(c) {
+    const s = this._session;
+    const t = this.state.getTile(c.q, c.r);
+    return t?.type === 'empty' || this._onPredecessor(c) || (s.moving && t?.type === 'building' && t.iid === s.iid);
+  }
+
+  _labelHtml(s, check) {
+    if (s.error) return `<div class="placement-pill">${escHtml(s.error)}</div>`;
+    if (!check.valid) return `<div class="placement-pill">${escHtml(reasonText(check.reason, this._names(s.spots.buildsOn)))}</div>`;
+    return `<div class="placement-confirm"><button type="button" class="placement-btn" data-action="confirm"${s.busy ? ' disabled' : ''}>
+      ${s.busy ? 'Placing…' : '✓ Place here'}</button><span class="placement-confirm__tip"></span></div>`;
+  }
+
+  _names(iids) {
+    return iids.map((i) => store.items?.catalog?.[i]?.name || i);
+  }
+
+  _flashError(text) {
+    this.banner.show(`❌ ${text}`, { level: 'error' });
+    setTimeout(() => this.banner.hide(), ERROR_MS);
+  }
+
+  destroy() {
+    this.cancel();
+    this.world.container.removeEventListener('pointerdown', this._onDown, true);
+    this.world.container.removeEventListener('contextmenu', this._onContext);
+    this.overlay.destroy();
+    this.arrows.destroy();
+  }
+}

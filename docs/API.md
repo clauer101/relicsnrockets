@@ -568,12 +568,72 @@ Queue a building or research item.
 
 **Request body**
 ```json
-{ "iid": "SAWMILL" }
+{ "iid": "SAWMILL", "q": 3, "r": -2 }
 ```
+
+`q`/`r` is the **anchor tile** of the building's footprint. It is **required when a
+building is started for the first time** (the server answers `"Position required: place the
+building on the map"` otherwise) and ignored for research and for resuming a paused building,
+which is already placed. Placement is validated before anything is charged: every footprint tile
+must be an own `empty` tile, not on the critter path of an active battle, and the path from
+spawnpoint to castle must stay open. A rejected placement costs nothing; its error reads
+`"Cannot place building: <reason>"` with a reason code from `GET /api/empire/building/spots`.
+On success the footprint tiles become `building` tiles (see `GET /api/map`).
+
+**Chains (`builds_on`):** a building that builds on predecessor(s) is built *over* them. A footprint
+tile may be `empty` or belong to a **completed, placed** predecessor, and the footprint must cover at
+least one tile of such a predecessor (`predecessor_required` otherwise). With several predecessors
+(merged chains) covering any one is enough. Every covered predecessor is removed from the map as a
+whole; it stays completed. A predecessor that is unfinished or not placed (empires that predate
+placement) does not constrain the placement. Moving a placed building ignores the chain.
 
 **Response:** `{ "success": true, "iid": "SAWMILL", "build_queue": [...] }`
 
 > **AI usage:** Check `summary.completed_buildings` and `summary.active_buildings` to decide what to build. The item catalog (`/api/empire/items`) shows costs and required preconditions. Buildings improve resource production; knowledge unlocks buildings, critters, and game mechanics.
+
+---
+
+### `GET /api/empire/building/spots?iid=SAWMILL`  🔐
+Valid anchor tiles for placing — or moving — a building. The server evaluates every rule
+(territory, occupancy, active-battle path, open spawn→castle path), so clients never
+re-implement them. Works for buildings that are not placed yet and for placed ones (the
+building's own tiles then count as free).
+
+**Response**
+```json
+{
+  "success": true,
+  "iid": "SAWMILL",
+  "footprint": [[0, 0], [1, 0]],
+  "current": null,
+  "on_top_of": [],
+  "anchors": [[2, 1], [3, 1]],
+  "reasons": { "5,0": "occupied", "6,1": "outside_territory" }
+}
+```
+
+- `footprint` — axial offsets from the anchor (see `models/footprints.py`); also in
+  `items.buildings[iid].footprint` and `items.catalog[iid].footprint`.
+- `builds_on` — iids of the predecessors a building must be built over (also in `items.catalog[iid]`). The loader also adds them to `requirements`, so a building is neither available nor buildable until all of them are built, and clients list them under "Requires".
+- `placement` — `tile` (footprint on the map) or `border` (walls: no tile, they stand on the empire's outline; no position on `POST /api/empire/build`, `building/spots` and `building/move` reject them).
+- `items.catalog[iid].model` — logical GLB path of a building (`assets/3d/buildings/<name>.glb`) or
+  `null`; the 3D map shows it fitted into the footprint, a placeholder until it has loaded.
+- `current` — anchor of the placed building as `[q, r]`, or `null`.
+- `on_top_of` — completed, placed predecessors the building must be built over (empty when moving).
+- `anchors` — every valid anchor `[q, r]`.
+- `reasons` — invalid candidate anchors (those whose footprint touches an own tile) mapped to a
+  reason: `outside_territory`, `occupied`, `battle_path`, `path_blocked`, `predecessor_required`. An anchor in neither
+  collection touches no own tile (`outside_territory`).
+
+---
+
+### `POST /api/empire/building/move`  🔐
+Move a placed building (finished or under construction) to a new anchor tile. Free of charge.
+
+**Request body:** `{ "iid": "SAWMILL", "q": 4, "r": 1 }`
+
+**Response:** `{ "success": true, "iid": "SAWMILL", "path": [[q, r], ...], "tiles": {...} }` or
+`{ "success": false, "error": "Cannot place building: occupied" }`
 
 ---
 
@@ -618,6 +678,14 @@ Load the empire's current hex map (tile layout for the defense board).
 ```
 
 Keys are `"q,r"` axial hex coordinates. Values are tile type strings or dicts with `type` + `iid`.
+
+**Building tiles:** every tile of a placed building has type `building` and carries the building's
+`iid`; the anchor tile also has `"anchor": true`:
+`"2,1": { "type": "building", "iid": "SAWMILL", "anchor": true }`, `"3,1": { "type": "building", "iid": "SAWMILL" }`.
+Building tiles are not walkable (they block critters like towers) and are never towers.
+`PUT /api/map` cannot add, remove or change them — send them back as `"building"` and the server
+restores the stored data; any other change is rejected. Use `POST /api/empire/build` and
+`POST /api/empire/building/move` instead.
 
 ---
 
