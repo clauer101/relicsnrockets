@@ -5,7 +5,7 @@
  *
  * Checks (warnings only, exit code 0 unless --strict):
  *   - every `model:` path in structures.yaml / critters.yaml exists
- *   - no orphan GLB files in assets/3d_high|3d_low towers and critters
+ *   - no orphan GLB files in assets/3d_high towers and critters
  *   - towers have a `*_turret_rotate` clip, critters have at least one clip
  * Reads GLB JSON headers only — no dependencies, no full parse.
  *
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG = join(WEB, '..', 'python_server', 'config');
 const META = join(WEB, 'assets', '3d_meta');
-const ROOTS = { hi: '3d_high', lo: '3d_low' };
+const ROOTS = { hi: '3d_high' };
 const STRICT = process.argv.includes('--strict');
 
 const warnings = [];
@@ -86,7 +86,7 @@ const shotSprites = [...new Set(structures.map((s) => s.shot_sprite).filter(Bool
 
 // The YAML `model` is a logical id; files live in per-quality folders
 // (same rule as modelUrl() in js/world/scene/model_rules.js).
-const QUALITIES = ['hi', 'lo'];
+const QUALITIES = ['hi'];
 const variantPath = (model, q) =>
   `assets/${ROOTS[q]}/${model.replace(/^assets\/3d\//, '').replace(/^structures\//, 'towers/')}`;
 
@@ -105,7 +105,6 @@ function modelRow(item, kind) {
     }
     if (kind === 'critter' && stats[q].clips.length === 0) warn(`${item.iid}: ${q} critter model has no clip`);
   }
-  if (stats.hi.clips.join() !== stats.lo.clips.join()) warn(`${item.iid}: hi and lo variants have different clips`);
   return { status: 'model', stats };
 }
 
@@ -128,13 +127,13 @@ const check = (model) => (overrides[model]?.approved ? '✅' : '—');
 
 function itemTable(items, kind) {
   const rows = [
-    '| IID | Era | Status | Model | MB hi / lo | Tris hi / lo | Mat | Tex hi / lo | Clips | Approved |',
+    '| IID | Era | Status | Model | MB | Tris | Mat | Tex | Clips | Approved |',
     '|---|---|---|---|---:|---:|---:|---:|---:|:---:|',
   ];
   for (const item of items) {
     const { status, stats } = modelRow(item, kind);
     rows.push(stats
-      ? `| ${item.iid} | ${item.era} | ${status} | \`${item.model.split('/').pop()}\` | ${fmt(stats.hi.mb)} / ${fmt(stats.lo.mb)} | ${stats.hi.tris} / ${stats.lo.tris} | ${stats.hi.materials} | ${stats.hi.textures} / ${stats.lo.textures} | ${stats.hi.clips.length} | ${check(item.model)} |`
+      ? `| ${item.iid} | ${item.era} | ${status} | \`${item.model.split('/').pop()}\` | ${fmt(stats.hi.mb)} | ${stats.hi.tris} | ${stats.hi.materials} | ${stats.hi.textures} | ${stats.hi.clips.length} | ${check(item.model)} |`
       : `| ${item.iid} | ${item.era} | **${status}** | — | — | — | — | — | — | — |`);
   }
   return rows.join('\n');

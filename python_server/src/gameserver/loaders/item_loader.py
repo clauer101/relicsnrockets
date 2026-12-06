@@ -16,6 +16,7 @@ from pathlib import Path
 
 import yaml
 
+from gameserver.models.footprints import DEFAULT_FOOTPRINT, resolve_footprint
 from gameserver.models.items import ItemDetails, ItemType
 
 # Category keys and the file stems they map to.
@@ -31,6 +32,16 @@ def _type_for_category(cat: str) -> ItemType:
     """Map a plural category key to its ItemType enum value."""
     singular = _CATEGORY_TO_TYPE.get(cat, cat.rstrip("s"))  # buildings → building
     return ItemType(singular)
+
+
+def _footprint_name(iid: str, attrs: dict[str, Any]) -> str:
+    """Return the validated footprint name of an item (default: single)."""
+    name = str(attrs.get("footprint", DEFAULT_FOOTPRINT))
+    try:
+        resolve_footprint(name)
+    except ValueError as exc:
+        raise ValueError(f"{iid}: {exc}") from exc
+    return name
 
 
 def _parse_section(type_key: str, section: dict[str, Any]) -> list[ItemDetails]:
@@ -76,6 +87,7 @@ def _parse_section(type_key: str, section: dict[str, Any]) -> list[ItemDetails]:
             sprite_y_offset=float(attrs.get("sprite_y_offset", 0.0)),
             animation=attrs.get("animation", ""),
             image=attrs.get("image", ""),
+            footprint=_footprint_name(iid, attrs),
             era=attrs.get("era", ""),
             branch=attrs.get("branch", "main"),
             branch_label=attrs.get("branch_label", ""),

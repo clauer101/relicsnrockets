@@ -8,6 +8,7 @@ import logging
 from typing import Any, Optional
 
 from gameserver.engine.structure_stats import effective_structure_stats, sell_refund_rate
+from gameserver.models.footprints import resolve_footprint
 from gameserver.models.messages import GameMessage, MapSaveRequest
 
 log = logging.getLogger(__name__)
@@ -161,6 +162,7 @@ async def handle_item_request(
             "effects": dict(item.effects),
             "image": item.image,
             "era": item.era,
+            "footprint": [list(t) for t in resolve_footprint(item.footprint)],
             "advances_era": _advances_era(item),
         }
 

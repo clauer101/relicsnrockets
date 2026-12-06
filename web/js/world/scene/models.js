@@ -19,7 +19,7 @@ import { modelUrl } from './model_rules.js';
 
 export class ModelCache {
   /**
-   * @param {{quality?:'hi'|'lo'|'far', onProgress?:(loadedBytes:number, totalBytes:number) => void}} [opts]
+   * @param {{quality?:'hi'|'far', onProgress?:(loadedBytes:number, totalBytes:number) => void}} [opts]
    *   quality: model detail variant to load (see world/quality.js); 'far' = the flight-level models (scene/lod.js)
    */
   constructor({ quality = 'hi', onProgress } = {}) {

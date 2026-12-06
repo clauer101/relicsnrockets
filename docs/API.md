@@ -385,8 +385,8 @@ Returns the full item catalog (buildings, knowledge, structures, critters, artif
 Tower (`structures`) and critter (`critters`) entries, both in their own sections and in
 `catalog`, carry a `model` field: the logical GLB path relative to the web root
 (e.g. `"assets/3d/structures/basic_tower.glb"`), or `null` when no 3D model exists yet.
-The files exist in two detail variants (`assets/3d_high/…` for desktop, `assets/3d_low/…` for
-mobile; folder `structures` is `towers` on disk); the client picks one.
+The files live in `assets/3d_high/…` (folder `structures` is `towers` on disk). The flight-level
+variants in `assets/3d_far/…` are currently unused: LOD switching is disabled (see `web/js/world/scene/lod.js`).
 Towers also carry `scale_factor` (0.5 in the stone era up to 1.0 in the future era): the
 size multiplier of the 3D model on its tile.
 The 3D client resolves models by `iid` from this catalog.

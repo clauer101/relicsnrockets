@@ -1,11 +1,15 @@
 /**
- * Level of detail of placed models: every copy is drawn either `near` (the hi/lo model of the device quality,
+ * Level of detail of placed models: every copy is drawn either `near` (the assets/3d_high model,
  * detailed, animated by clips) or `far` (assets/3d_far: vertex colours, no textures, one instanced mesh per model type;
  * a critter's walk cycle is a set of poses blended through per-instance morph weights).
  *
  * The level follows the size a copy has on screen (drawing-buffer pixels, with hysteresis) and whether it is in the
  * view at all: seen from the flight level everything is far, zooming in turns the copies close to the camera near.
- * `?lod=near|far` forces one level (near = the behaviour before levels existed), default `auto`.
+ * `?lod=near|far|auto` selects the mode.
+ *
+ * Automatic switching is DISABLED for now (DEFAULT_LOD_MODE = 'near'): everything stays on the assets/3d_high
+ * models at every zoom, and the far models are not even loaded (world_app.js). The switch itself (LodView, nextLevel,
+ * assets/3d_far, thresholds) is kept; set DEFAULT_LOD_MODE to 'auto' to re-enable it, or use `?lod=auto` to try it.
  */
 
 import * as THREE from 'three';
@@ -24,10 +28,13 @@ export const DEFAULT_THRESHOLDS = {
  */
 export const TOWER_REFERENCE_SIZE = 1.5;
 
+/** Mode without a `?lod=` parameter. 'near' = LOD switching off (always high); 'auto' = switch by zoom. */
+export const DEFAULT_LOD_MODE = 'near';
+
 /** @returns {'auto'|'near'|'far'} */
 export function lodMode(search = window.location.search) {
   const mode = new URLSearchParams(search).get('lod');
-  return LOD_MODES.includes(mode) ? mode : 'auto';
+  return LOD_MODES.includes(mode) ? mode : DEFAULT_LOD_MODE;
 }
 
 /** Height in drawing-buffer pixels of something `size` world units tall at `distance` from a perspective camera. */

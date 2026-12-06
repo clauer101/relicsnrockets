@@ -84,7 +84,7 @@ test('clips: override wins', () => {
 
 test('modelUrl: logical model id → per-quality file URL', () => {
   eq(modelUrl('assets/3d/structures/basic_tower.glb', 'hi'), '/assets/3d_high/towers/basic_tower.glb');
-  eq(modelUrl('assets/3d/critters/mech_warrior.glb', 'lo'), '/assets/3d_low/critters/mech_warrior.glb');
+  eq(modelUrl('assets/3d/critters/mech_warrior.glb', 'hi'), '/assets/3d_high/critters/mech_warrior.glb');
   eq(modelUrl('assets/3d/structures/basic_tower.glb', 'far'), '/assets/3d_far/towers/basic_tower.glb');
   eq(modelUrl('assets/3d/critters/knight.glb', 'far'), '/assets/3d_far/critters/knight.glb');
 });

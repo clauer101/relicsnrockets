@@ -10,7 +10,7 @@
  * representative; draw calls, triangles, textures and download size are.
  *
  * Usage:
- *   node scripts/measure-3d-budgets.mjs [hi|lo] [fixture]
+ *   node scripts/measure-3d-budgets.mjs [fixture]
  *   fixture: a file in tools/fixtures/maps (default many-tower-types;
  *            all-tower-types = 66 towers of all 30 types)
  * Env: BASE_URL (default http://dev.relicsnrockets.io, resolved to localhost),
@@ -21,8 +21,7 @@
 import { chromium } from 'playwright';
 import { E2E_USER, E2E_PASS } from '../e2e/world_helpers.js';
 
-const QUALITY = process.argv[2] === 'lo' ? 'lo' : 'hi';
-const FIXTURE = process.argv[3] || 'many-tower-types';
+const FIXTURE = process.argv[2] || 'many-tower-types';
 const BASE_URL = process.env.BASE_URL || 'http://dev.relicsnrockets.io';
 const API_URL = process.env.API_URL || 'http://localhost:8180';
 const MIXES = {
@@ -31,7 +30,7 @@ const MIXES = {
   modern: ['SPECOPS', 'SMALL_TANK', 'DRONE'],
   worst: ['WARRIOR', 'SPECOPS', 'SIEGE_RAM'],
 };
-const BUDGET_CALLS = { hi: 1500, lo: 600 };
+const BUDGET_CALLS = 1500;
 
 const PROD = /localhost:(8000|8080)|\/\/(www\.)?relicsnrockets\.io/;
 if (PROD.test(BASE_URL) || PROD.test(API_URL)) throw new Error('Refusing to measure against prod — use the dev server.');
@@ -47,13 +46,13 @@ const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     '--host-resolver-rules=MAP dev.relicsnrockets.io 127.0.0.1'],
 });
-const page = await browser.newPage({ viewport: QUALITY === 'lo' ? { width: 412, height: 915 } : { width: 1280, height: 800 } });
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await page.addInitScript((t) => localStorage.setItem('e3_jwt_token', t), login.token);
 
 const t0 = Date.now();
-await page.goto(`${BASE_URL}/?harness=${FIXTURE}&quality=${QUALITY}`);
+await page.goto(`${BASE_URL}/?harness=${FIXTURE}`);
 await page.waitForFunction(() => window.__world?.ready, null, { timeout: 60000 });
 await page.waitForFunction(() => window.__world.structures.stats().placeholders === 0, null, { timeout: 300000 });
 const loadS = (Date.now() - t0) / 1000;
@@ -93,9 +92,9 @@ const env = await page.evaluate(() => ({
   shadows: window.__world.world.renderer.shadowMap.enabled,
   towers: window.__world.structures.stats(),
 }));
-const budget = BUDGET_CALLS[QUALITY];
+const budget = BUDGET_CALLS;
 const flag = (calls) => (calls <= budget ? 'ok' : `OVER (${budget})`);
-console.log(`${QUALITY} · ${FIXTURE}: ${env.towers.structures} structures, load ${loadS.toFixed(1)} s, `
+console.log(`${FIXTURE}: ${env.towers.structures} structures, load ${loadS.toFixed(1)} s, `
   + `download ${env.downloadMB.toFixed(1)} MB, shadows ${env.shadows ? 'on' : 'off'}`);
 console.log(`  towers only  calls ${base.calls} ${flag(base.calls)} · tris ${base.tris} · textures ${base.textures} · ~${base.textureMB} MB`);
 

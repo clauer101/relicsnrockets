@@ -99,6 +99,7 @@ class ItemDetails:
     sprite_y_offset: float = 0.0  # Vertical sprite shift, fraction of rendered sprite height (+ = up)
     animation: str = ""  # Sprite folder path, e.g. assets/sprites/critters/slave
     image: str = ""  # Image path prefix, e.g. assets/sprites/buildings/hangar
+    footprint: str = "single"  # Building footprint name, see models/footprints.py (buildings only)
     era: str = ""    # Era key from YAML (e.g. "stone")
     branch: str = "main"  # Tech tree grid column: left | right | main (layout only)
     branch_label: str = ""  # Free-text label shown in the research queue (e.g. "Trade")

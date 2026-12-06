@@ -23,7 +23,7 @@ Goal: a **new app whose central main page is a real 3D map** (Three.js + GLB mod
 |---|---|
 | Role of 3D | full replacement, no 2D fallback inside the new app; the old code stays as reference |
 | Dev URL | `/` on dev = new 3D app, classic app under `/classic`; prod `/` stays classic |
-| Towers | optimized models in two variants: `hi` (desktop) and `lo` (mobile) |
+| Towers | optimized models, `hi` only (the `lo` variant and the Low/High switch were removed 2026-12-05); `far` LOD variants exist but switching is disabled |
 | Model optimization | no file pipeline for now |
 | Missing models | procedural placeholders + coverage report |
 | Camera | fixed view direction: pan + zoom only |
@@ -526,7 +526,7 @@ in the classic app. On dev: `/` new app, `/classic` classic. **No `./deploy.sh p
     the slot is a sheet above the dock.
   - *Panels:* `buildings` / `research` (`ui/overlays/queue_panels.js`, logic shared
     with the classic views via `lib/queue_progress.js`), `techtree` (era ladder),
-    `settings` (quality hi/lo, classic view, logout), tower inspector restyled.
+    `settings` (classic view, logout; the hi/lo quality switch was removed 2026-12-05), tower inspector restyled.
   - *Army* (2026-11-29, `ui/overlays/army_panel.js`, PanelA "army", 500 px slot):
     target search with autocomplete, spy card, army cards (rename, attack / status
     with live countdown, wave tiles, add wave, siege corruption toggle, drag reorder),

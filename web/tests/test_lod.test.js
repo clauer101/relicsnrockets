@@ -89,11 +89,12 @@ test('prepare: changed only when camera or viewport moved', () => {
   eq(view.bufferHeight, 400);
 });
 
-test('lodMode: ?lod= parameter, default auto', () => {
+test('lodMode: ?lod= parameter, default near (switching disabled)', () => {
   eq(lodMode('?lod=near'), 'near');
   eq(lodMode('?x=1&lod=far'), 'far');
-  eq(lodMode('?lod=bogus'), 'auto');
-  eq(lodMode(''), 'auto');
+  eq(lodMode('?lod=bogus'), 'near');
+  eq(lodMode(''), 'near');
+  eq(lodMode('?lod=auto'), 'auto');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

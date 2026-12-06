@@ -763,8 +763,8 @@ accounts without an email.</p>
 <p>Tower (<code>structures</code>) and critter (<code>critters</code>) entries, both in their own sections and in
 <code>catalog</code>, carry a <code>model</code> field: the logical GLB path relative to the web root
 (e.g. <code>&quot;assets/3d/structures/basic_tower.glb&quot;</code>), or <code>null</code> when no 3D model exists yet.
-The files exist in two detail variants (<code>assets/3d_high/…</code> for desktop, <code>assets/3d_low/…</code> for
-mobile; folder <code>structures</code> is <code>towers</code> on disk); the client picks one.
+The files live in <code>assets/3d_high/…</code> (folder <code>structures</code> is <code>towers</code> on disk). The flight-level
+variants in <code>assets/3d_far/…</code> are currently unused: LOD switching is disabled (see <code>web/js/world/scene/lod.js</code>).
 Towers also carry <code>scale_factor</code> (0.5 in the stone era up to 1.0 in the future era): the
 size multiplier of the 3D model on its tile.
 The 3D client resolves models by <code>iid</code> from this catalog.</p>

@@ -4,6 +4,7 @@
 # costs: resource costs {gold: ..., culture: ...}
 # requirements: list of prerequisite IIDs (buildings or knowledge)
 # effects: passive effects granted when complete
+# footprint: named hex shape (see gameserver/models/footprints.py)
 
 
 
@@ -13,6 +14,7 @@
 
 BASE_CAMP:
   era: stone
+  footprint: single
   image: assets/sprites/buildings/base_camp
   name: "Base Camp"
   description: "Starting structure. Foundation for all empire development."
@@ -26,6 +28,7 @@ BASE_CAMP:
 
 FIRE_PLACE:
   era: stone
+  footprint: single
   image: assets/sprites/buildings/fire_place
   name: "Fire Place"
   description: "Generates gold resources. Small but reliable income."
@@ -37,6 +40,7 @@ FIRE_PLACE:
 
 STONE_CIRCLE:
   era: stone
+  footprint: single
   image: assets/sprites/buildings/stone_circle
   name: "Stone Circle"
   description: "Generates culture resources. Requires mystical knowledge."
@@ -48,6 +52,7 @@ STONE_CIRCLE:
 
 MAIN_HOUSE:
   era: stone
+  footprint: single
   image: assets/sprites/buildings/main_house
   name: "Main House"
   description: "Basic residential structure. Requires gold investment."
@@ -59,6 +64,7 @@ MAIN_HOUSE:
 
 EARTH_WALL:
   era: stone
+  footprint: single
   image: assets/sprites/buildings/earth_wall
   name: "Earth Wall"
   description: "Defensive structure protecting empire from attacks."
@@ -72,6 +78,7 @@ EARTH_WALL:
 
 EPIC_DRAWINGS:
   era: stone
+  footprint: single
   image: assets/sprites/buildings/epic_drawings
   name: "Epic Drawings"
   description: "Boosts culture generation. Requires hunting stories."
@@ -85,6 +92,7 @@ EPIC_DRAWINGS:
 
 EXCHANGE_POST:
   era: stone
+  footprint: single
   image: assets/sprites/buildings/exchange_post
   name: "Exchange Post"
   description: "Boosts gold generation. Requires craftsmanship and trade."
@@ -96,6 +104,7 @@ EXCHANGE_POST:
 
 WORK_SHOP:
   era: stone
+  footprint: single
   image: assets/sprites/buildings/work_shop
   name: "Work Shop"
   description: "Increases construction speed. Requires craftsmanship knowledge."
@@ -108,6 +117,7 @@ WORK_SHOP:
 
 SHRINE:
   era: stone
+  footprint: single
   image: assets/sprites/buildings/shrine
   name: "Shrine"
   description: "Religious structure. Foundation for spiritual buildings."
@@ -119,6 +129,7 @@ SHRINE:
 
 BULLETIN_BOARD:
   era: stone
+  footprint: single
   image: assets/sprites/buildings/bulletin_board
   name: "Bulletin Board"
   description: "Communication hub. Requires written language."
@@ -136,6 +147,7 @@ BULLETIN_BOARD:
 
 GRANARY:
   era: neolithic
+  footprint: single
   image: assets/sprites/buildings/granary
   name: "Granary"
   description: "Food storage facility boosting steady income. Requires agriculture."
@@ -147,6 +159,7 @@ GRANARY:
 
 SCRIBE_HUT:
   era: neolithic
+  footprint: single
   image: assets/sprites/buildings/scribe_hut
   name: "Scribe's Hut"
   description: "A place for scribes to record knowledge and support scholarship."
@@ -158,6 +171,7 @@ SCRIBE_HUT:
 
 KILN:
   era: neolithic
+  footprint: single
   image: assets/sprites/buildings/kiln
   name: "Kiln"
   description: "A pottery kiln improves the tools and materials available to builders."
@@ -169,6 +183,7 @@ KILN:
 
 PALISADE:
   era: neolithic
+  footprint: single
   image: assets/sprites/buildings/palisade
   name: "Palisade"
   description: "A timber perimeter slows attackers and delays incoming waves."
@@ -181,6 +196,7 @@ PALISADE:
 
 BURIAL_MOUND:
   era: neolithic
+  footprint: single
   image: assets/sprites/buildings/burial_mound
   name: "Burial Mound"
   description: "A communal monument honoring ancestors and strengthening shared identity."
@@ -192,6 +208,7 @@ BURIAL_MOUND:
 
 FIELD_HEALER:
   era: neolithic
+  footprint: single
   image: assets/sprites/buildings/field_healer
   name: "Field Healer"
   description: "Mobile healing unit boosting population health further."
@@ -204,6 +221,7 @@ FIELD_HEALER:
 
 BOW_MAKER:
   era: bronze
+  footprint: single
   image: assets/sprites/buildings/bow_maker
   name: "Bow Maker"
   description: "Weapon workshop for ranged combat. Requires fletching knowledge."
@@ -214,6 +232,7 @@ BOW_MAKER:
 
 HERBALIST:
   era: neolithic
+  footprint: single
   image: assets/sprites/buildings/herbalist
   name: "Herbalist"
   description: "Medical facility increasing population health slightly."
@@ -226,6 +245,7 @@ HERBALIST:
 
 TRADING_POST:
   era: neolithic
+  footprint: single
   image: assets/sprites/buildings/trading_post
   name: "Trading Post"
   description: "A gathering spot where tribes barter goods, boosting gold income."
@@ -237,6 +257,7 @@ TRADING_POST:
 
 TRIBAL_COUNCIL:
   era: neolithic
+  footprint: single
   image: assets/sprites/buildings/tribal_council
   name: "Tribal Council"
   description: "A gathering place where the tribe elects a leader to guide and represent the people. Unlocks the ruler system."
@@ -248,6 +269,7 @@ TRIBAL_COUNCIL:
 
 WARRIORS_LODGE :
   era: neolithic
+  footprint: single
   image: assets/sprites/buildings/warriors_lodge
   name: "Warriors Lodge"
   description: "A place where warriors gather, train, and organize for war. Unlocks the army."
@@ -264,6 +286,7 @@ WARRIORS_LODGE :
 
 WATCH_TOWER:
   era: bronze
+  footprint: single
   image: assets/sprites/buildings/watch_tower
   name: "Watch Tower"
   description: "Advanced defensive tower. Requires bronze metallurgy."
@@ -321,6 +344,7 @@ WATCH_TOWER:
 
 HARBOR:
   era: bronze
+  footprint: single
   image: assets/sprites/buildings/harbor
   name: "Harbor"
   description: "Coastal trade hub for maritime commerce. Requires sailing."
@@ -344,6 +368,7 @@ HARBOR:
 
 MARKET_PLACE:
   era: bronze
+  footprint: single
   image: assets/sprites/buildings/market_place
   name: "Market Place"
   description: "Major trade hub doubling gold generation with currency."
@@ -355,6 +380,7 @@ MARKET_PLACE:
 
 BOOT_CAMP:
   era: bronze
+  footprint: single
   image: assets/sprites/buildings/boot_camp
   name: "Boot Camp"
   description: "Military training facility. Requires weapon training."
@@ -368,6 +394,7 @@ BOOT_CAMP:
 
 CHAPEL:
   era: bronze
+  footprint: single
   image: assets/sprites/buildings/chapel
   name: "Chapel"
   description: "Religious building boosting culture. Requires organized religion."
@@ -379,6 +406,7 @@ CHAPEL:
 
 TOWN_GUARD:
   era: bronze
+  footprint: single
   image: assets/sprites/buildings/town_guard
   name: "Town Guard"
   description: "Local militia defending settlements. Requires military training."
@@ -392,6 +420,7 @@ TOWN_GUARD:
 
 CHURCH:
   era: bronze
+  footprint: single
   image: assets/sprites/buildings/church
   name: "Church"
   description: "Major religious institution. Requires organized faith."
@@ -403,6 +432,7 @@ CHURCH:
 
 SANCTUARY:
   era: bronze
+  footprint: single
   image: assets/sprites/buildings/sanctuary
   name: "Sanctuary"
   description: "Consecrated ground staffed by an ordained priesthood. Deepens the cultural devotion of the populace."
@@ -418,6 +448,7 @@ SANCTUARY:
 
 LIBRARY:
   era: iron
+  footprint: single
   image: assets/sprites/buildings/library
   name: "Library"
   description: "Accelerates research progress. Requires writing knowledge."
@@ -430,6 +461,7 @@ LIBRARY:
 
 LORE_COLLECTION:
   era: iron
+  footprint: single
   image: assets/sprites/buildings/lore_collection
   name: "Lore Collection"
   description: "Archive of cultural knowledge. Requires arts and libraries."
@@ -442,6 +474,7 @@ LORE_COLLECTION:
 
 FORGE:
   era: iron
+  footprint: single
   image: assets/sprites/buildings/forge
   name: "Forge"
   description: "Iron working facility. Greatly increases construction speed."
@@ -453,6 +486,7 @@ FORGE:
 
 TREASURE_CHAMBER:
   era: iron
+  footprint: single
   image: assets/sprites/buildings/treasure_chamber
   name: "Treasure Chamber"
   description: "Vault storing wealth. Boosts steady gold income."
@@ -467,6 +501,7 @@ TREASURE_CHAMBER:
 
 CARTOGRAPHER:
   era: iron
+  footprint: single
   image: assets/sprites/buildings/cartographer
   name: "Cartographer"
   description: "Maps territories for exploration and navigation."
@@ -499,6 +534,7 @@ CARTOGRAPHER:
 
 TOOL_SHOP:
   era: iron
+  footprint: single
   image: assets/sprites/buildings/tool_shop
   name: "Tool Shop"
   description: "General manufacturing hub. Requires mechanical engineering."
@@ -511,6 +547,7 @@ TOOL_SHOP:
 
 THEATER:
   era: iron
+  footprint: 2-strip
   image: assets/sprites/buildings/theater
   name: "Theater"
   description: "Cultural venue. Significantly boosts culture generation."
@@ -522,6 +559,7 @@ THEATER:
 
 TREADWHEEL_CRANE:
   era: iron
+  footprint: 2-strip
   image: assets/sprites/buildings/treadwheel_crane
   name: "Treadwheel Crane"
   description: "Medieval lifting machine. Assists construction work."
@@ -533,6 +571,7 @@ TREADWHEEL_CRANE:
 
 TEMPLE:
   era: iron
+  footprint: 2-strip
   image: assets/sprites/buildings/temple
   name: "Temple"
   description: "Grand religious structure. Requires architectural mastery."
@@ -544,6 +583,7 @@ TEMPLE:
 
 ARTISANS_WORKSHOP:
   era: iron
+  footprint: 2-strip
   image: assets/sprites/buildings/artisans_workshop
   name: "Artisans' Workshop"
   description: "Workshop of skilled craftsmen producing fine artworks. Requires painting technique."
@@ -565,6 +605,7 @@ ARTISANS_WORKSHOP:
 
 OBSERVATORY:
   era: iron
+  footprint: single
   image: assets/sprites/buildings/observatory
   name: "Observatory"
   description: "Astronomical research tower. Greatly accelerates scientific discovery."
@@ -590,6 +631,7 @@ OBSERVATORY:
 
 QUARTERMASTER:
   era: iron
+  footprint: single
   image: assets/sprites/buildings/quartermaster
   name: "Quartermaster"
   description: "Central supply depot reducing army deployment costs."
@@ -608,6 +650,7 @@ QUARTERMASTER:
 
 GUILD:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/guild
   name: "Guild"
   description: "Craftsmen association. Requires advanced economy."
@@ -620,6 +663,7 @@ GUILD:
 
 SOVEREIGN_GUARD:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/sovereign_guard
   name: "Sovereign Guard"
   description: "Elite military facility. Requires advanced command structure."
@@ -633,6 +677,7 @@ SOVEREIGN_GUARD:
 
 MONASTERY:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/monastery
   name: "Monastery"
   description: "Cloistered religious community center."
@@ -645,6 +690,7 @@ MONASTERY:
 
 MANOR:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/manor
   name: "Manor"
   description: "Noble residence. Requires feudal hierarchy."
@@ -656,6 +702,7 @@ MANOR:
 
 BANK:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/bank
   name: "Bank"
   description: "Financial institution. Massively boosts gold generation."
@@ -667,6 +714,7 @@ BANK:
 
 ACADEMY:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/academy
   name: "Academy"
   description: "Higher learning institution. Accelerates research significantly."
@@ -678,6 +726,7 @@ ACADEMY:
 
 CITY_WALLS:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/city_walls
   name: "City Walls"
   description: "Massive defensive structure. Requires architecture and iron."
@@ -690,6 +739,7 @@ CITY_WALLS:
 
 CASTLE:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/castle
   name: "Castle"
   description: "Imperial stronghold symbol of power and rule."
@@ -702,6 +752,7 @@ CASTLE:
 
 MUSEUM:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/museum
   name: "Museum"
   description: "Artifact showcase. Boosts culture significantly."
@@ -713,6 +764,7 @@ MUSEUM:
 
 THE_KINGS_LAIR:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/the_kings_lair
   name: "The King's Lair"
   description: "Royal residence and power center. Requires monarchy."
@@ -725,6 +777,7 @@ THE_KINGS_LAIR:
 
 LABORATORY:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/laboratory
   name: "Laboratory"
   description: "Scientific research center. Further boosts research speed."
@@ -736,6 +789,7 @@ LABORATORY:
 
 TRIUMPHAL_ARC:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/triumphal_arc
   name: "Triumphal Arc"
   description: "Monument to victory and imperial power."
@@ -747,6 +801,7 @@ TRIUMPHAL_ARC:
 
 COURTHOUSE:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/courthouse
   name: "Courthouse"
   description: "Legal center administering justice and law."
@@ -760,6 +815,7 @@ COURTHOUSE:
 
 PARADE_GROUND:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/parade_ground
   name: "Parade Ground"
   description: "Military display grounds. Requires advanced command."
@@ -772,6 +828,7 @@ PARADE_GROUND:
 
 GUNSMITH:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/gunsmith
   name: "Gunsmith"
   description: "Firearms manufacturer. Requires gunpowder technology."
@@ -782,6 +839,7 @@ GUNSMITH:
 
 BOTANIC_GARDENS:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/botanic_gardens
   name: "Botanic Gardens"
   description: "Plant research and cultivation. Scientific approach to botany."
@@ -803,6 +861,7 @@ BOTANIC_GARDENS:
 
 MERCHANT_GUILD:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/merchant_guild
   name: "Merchant Guild"
   description: "Powerful trading association. Massively boosts gold income."
@@ -815,6 +874,7 @@ MERCHANT_GUILD:
 
 COLONIAL_OFFICE:
   era: medieval
+  footprint: 2-strip
   image: assets/sprites/buildings/colonial_office
   name: "Colonial Office"
   description: "Expansion authority reducing the cost of settling new territories."
@@ -832,6 +892,7 @@ COLONIAL_OFFICE:
 
 CATHEDRAL:
   era: renaissance
+  footprint: 2-strip
   image: assets/sprites/buildings/cathedral
   name: "Cathedral"
   description: "Architectural masterpiece and religious center combined."
@@ -843,6 +904,7 @@ CATHEDRAL:
 
 ARCHIVES:
   era: renaissance
+  footprint: 2-strip
   image: assets/sprites/buildings/archives
   name: "Archives"
   description: "Document repository. Requires printing technology."
@@ -912,6 +974,7 @@ ARCHIVES:
 
 UNIVERSITY:
   era: renaissance
+  footprint: 2-strip
   image: assets/sprites/buildings/university
   name: "University"
   description: "Elite research and education institution combined."
@@ -923,6 +986,7 @@ UNIVERSITY:
 
 HIGH_COURT:
   era: renaissance
+  footprint: 2-strip
   image: assets/sprites/buildings/high_court
   name: "High Court"
   description: "Supreme judicial authority. Requires constitutional law."
@@ -935,6 +999,7 @@ HIGH_COURT:
 
 PARLIAMENT:
   era: renaissance
+  footprint: 2-strip
   image: assets/sprites/buildings/parliament
   name: "Parliament"
   description: "Democratic legislative body. Requires constitutional system."
@@ -948,6 +1013,7 @@ PARLIAMENT:
 
 EMPERORS_PALACE:
   era: renaissance
+  footprint: 2-strip
   image: assets/sprites/buildings/emperors_palace
   name: "Emperor's Palace"
   description: "Ultimate seat of imperial power and authority."
@@ -960,6 +1026,7 @@ EMPERORS_PALACE:
 
 PATENT_OFFICE:
   era: renaissance
+  footprint: 2-strip
   image: assets/sprites/buildings/patent_office
   name: "Patent Office"
   description: "Intellectual property authority reducing workshop upgrade costs."
@@ -972,6 +1039,7 @@ PATENT_OFFICE:
 
 MEDICS_CORPS:
   era: renaissance
+  footprint: 2-strip
   image: assets/sprites/buildings/medics_corps
   name: "Medics Corps"
   description: "Organized battlefield medicine restoring life during combat."
@@ -989,6 +1057,7 @@ MEDICS_CORPS:
 
 STOCK_MARKET:
   era: industrial
+  footprint: 2-strip
   image: assets/sprites/buildings/stock_market
   name: "Stock Market"
   description: "Financial trading hub. Advanced economic institution."
@@ -1000,6 +1069,7 @@ STOCK_MARKET:
 
 HEAVY_EQUIPMENT:
   era: industrial
+  footprint: 3-strip
   image: assets/sprites/buildings/heavy_equipment
   name: "Heavy Equipment"
   description: "Industrial machinery factory for mass production."
@@ -1011,6 +1081,7 @@ HEAVY_EQUIPMENT:
 
 RAIL_ROADS:
   era: industrial
+  footprint: 3-strip
   image: assets/sprites/buildings/rail_roads
   name: "Rail Roads"
   description: "Steam-powered transportation network."
@@ -1023,6 +1094,7 @@ RAIL_ROADS:
 
 OPERA_HOUSE:
   era: industrial
+  footprint: 3-strip
   image: assets/sprites/buildings/opera_house
   name: "Opera House"
   description: "A grand public venue makes the performing arts part of civic life."
@@ -1034,6 +1106,7 @@ OPERA_HOUSE:
 
 TELEGRAPH_OFFICE:
   era: industrial
+  footprint: 2-strip
   image: assets/sprites/buildings/telegraph_office
   name: "Telegraph Office"
   description: "A telegraph network speeds the circulation of messages and strategic information."
@@ -1056,6 +1129,7 @@ TELEGRAPH_OFFICE:
 
 ELECTRIC_FENCE:
   era: industrial
+  footprint: 2-strip
   image: assets/sprites/buildings/electric_fence
   name: "Electric Fence"
   description: "Fortified perimeter with electric barriers."
@@ -1068,6 +1142,7 @@ ELECTRIC_FENCE:
 
 AIRFIELD:
   era: industrial
+  footprint: 3-strip
   image: assets/sprites/buildings/airfield
   name: "Airfield"
   description: "Airport for aircraft. Requires combustion engines."
@@ -1089,6 +1164,7 @@ AIRFIELD:
 
 HOSPITAL:
   era: industrial
+  footprint: 3-strip
   image: assets/sprites/buildings/hospital
   name: "Hospital"
   description: "Modern medical facility. Significantly boosts health."
@@ -1101,6 +1177,7 @@ HOSPITAL:
 
 FACTORY:
   era: industrial
+  footprint: 3-strip
   image: assets/sprites/buildings/factory
   name: "Factory"
   description: "Industrial production center. Requires steam power."
@@ -1114,6 +1191,7 @@ FACTORY:
 
 EMERGENCY_ROOM:
   era: industrial
+  footprint: 2-strip
   image: assets/sprites/buildings/emergency_room
   name: "Emergency Room"
   description: "Critical care facility in hospitals."
@@ -1136,6 +1214,7 @@ EMERGENCY_ROOM:
 
 FEDERAL_RESERVE:
   era: industrial
+  footprint: 2-strip
   image: assets/sprites/buildings/federal_reserve
   name: "Federal Reserve"
   description: "Central banking institution controlling monetary policy."
@@ -1147,6 +1226,7 @@ FEDERAL_RESERVE:
 
 CENSUS_BUREAU:
   era: industrial
+  footprint: 2-strip
   image: assets/sprites/buildings/census_bureau
   name: "Census Bureau"
   description: "Systematic population records and civil registration. Requires bureaucratic reform."
@@ -1158,6 +1238,7 @@ CENSUS_BUREAU:
 
 DEFENSE_MINISTRY:
   era: industrial
+  footprint: 2-strip
   image: assets/sprites/buildings/defense_ministry
   name: "Defense Ministry"
   description: "Centralized command overseeing mobilization and wartime logistics. Requires bureaucratic reform."
@@ -1169,6 +1250,7 @@ DEFENSE_MINISTRY:
 
 RESEARCH_VAULT:
   era: industrial
+  footprint: 2-strip
   image: assets/sprites/buildings/research_vault
   name: "Research Vault"
   description: "Secure research storage. Requires advanced technology."
@@ -1180,6 +1262,7 @@ RESEARCH_VAULT:
 
 SUPPLY_CHAIN:
   era: industrial
+  footprint: 2-strip
   image: assets/sprites/buildings/supply_chain
   name: "Supply Chain"
   description: "Industrial logistics network reducing army deployment costs."
@@ -1194,6 +1277,7 @@ SUPPLY_CHAIN:
 
 BROADCASTING_STATION:
   era: industrial
+  footprint: 2-strip
   image: assets/sprites/buildings/broadcasting_station
   name: "Broadcasting Station"
   description: "Radio and mass media boosting cultural output."
@@ -1212,6 +1296,7 @@ BROADCASTING_STATION:
 
 DEFENSE_DEPARTMENT:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/defense_department
   name: "Defense Department"
   description: "Military command center for strategic defense."
@@ -1225,6 +1310,7 @@ DEFENSE_DEPARTMENT:
 
 CRYPTOGRAPHERS_GUILD:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/cryptographers_guild
   name: "Cryptographers Guild"
   description: "Organization for advanced cryptographic research."
@@ -1248,6 +1334,7 @@ CRYPTOGRAPHERS_GUILD:
 
 WMD_SITE:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/wmd_site
   name: "WMD Site"
   description: "Weapons of mass destruction development facility."
@@ -1258,6 +1345,7 @@ WMD_SITE:
 
 ARTS_GALLERY:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/arts_gallery
   name: "Arts Gallery"
   description: "Elite art exhibition and commerce facility."
@@ -1269,6 +1357,7 @@ ARTS_GALLERY:
 
 RESEARCH_LAB:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/research_lab
   name: "Research Lab"
   description: "High-tech scientific research facility."
@@ -1280,6 +1369,7 @@ RESEARCH_LAB:
 
 ECHELON_DEFENSE_FACILITY:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/echelon_defense_facility
   name: "Echelon Defense Facility"
   description: "Classified military surveillance and defense complex."
@@ -1292,6 +1382,7 @@ ECHELON_DEFENSE_FACILITY:
 
 SOCIAL_SECURITY_SYSTEM:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/social_security_system
   name: "Social Security System"
   description: "Public welfare infrastructure supporting citizens."
@@ -1305,6 +1396,7 @@ SOCIAL_SECURITY_SYSTEM:
 
 EXECUTIVE_CARPOOL:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/executive_carpool
   name: "Executive Carpool"
   description: "Luxury transportation for elite leadership."
@@ -1316,6 +1408,7 @@ EXECUTIVE_CARPOOL:
 
 NAVIGATION_SYSTEM:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/navigation_system
   name: "Navigation System"
   description: "Satellite-based positioning infrastructure."
@@ -1328,6 +1421,7 @@ NAVIGATION_SYSTEM:
 
 DERIVATIVE_MARKET:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/derivative_market
   name: "Derivative Market"
   description: "Advanced financial derivatives trading platform."
@@ -1339,6 +1433,7 @@ DERIVATIVE_MARKET:
 
 NATIONAL_ARCHIVE:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/national_archive
   name: "National Archive"
   description: "Repository of state records and heritage. Requires global integration."
@@ -1352,6 +1447,7 @@ NATIONAL_ARCHIVE:
 
 THINK_TANK:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/think_tank
   name: "Think Tank"
   description: "Independent policy and technology research institute. Requires global integration."
@@ -1374,6 +1470,7 @@ THINK_TANK:
 
 NUCLEAR_POWER_PLANT:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/nuclear_power_plant
   name: "Nuclear Power Plant"
   description: "Clean energy generation through nuclear fission."
@@ -1386,6 +1483,7 @@ NUCLEAR_POWER_PLANT:
 
 ROBO_MANUFACTURE:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/robo_manufacture
   name: "Robo Manufacture"
   description: "Automated robotic assembly and manufacturing."
@@ -1398,6 +1496,7 @@ ROBO_MANUFACTURE:
 
 INTELLIGENCE_AGENCY:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/intelligence_agency
   name: "Intelligence Agency"
   description: "Covert operations and espionage headquarters."
@@ -1411,6 +1510,7 @@ INTELLIGENCE_AGENCY:
 
 ELITE_ACADEMY:
   era: modern
+  footprint: 3-triangle
   image: assets/sprites/buildings/elite_academy
   name: "Elite Academy"
   description: "Ultimate officer training and leadership development."
@@ -1437,6 +1537,7 @@ ELITE_ACADEMY:
 
 MECH_WARRIOR_LAB:
   era: future
+  footprint: 3-triangle
   image: assets/sprites/buildings/mech_warrior_lab
   name: "Mech Warrior Lab"
   description: "Giant robot creation and development facility."
@@ -1447,6 +1548,7 @@ MECH_WARRIOR_LAB:
 
 GENE_CLINIC:
   era: future
+  footprint: 3-triangle
   image: assets/sprites/buildings/gene_clinic
   name: "Gene Clinic"
   description: "Advanced genetic medicine improves population health and longevity."
@@ -1459,6 +1561,7 @@ GENE_CLINIC:
 
 QUANTUM_COMPUTING_CENTER:
   era: future
+  footprint: 3-triangle
   image: assets/sprites/buildings/quantum_computing_center
   name: "Quantum Computing Center"
   description: "Quantum processors accelerate research across the empire."
@@ -1472,6 +1575,7 @@ QUANTUM_COMPUTING_CENTER:
 
 NANOFABRICATOR:
   era: future
+  footprint: 3-triangle
   image: assets/sprites/buildings/nanofabricator
   name: "Nanofabricator"
   description: "Molecular-scale manufacturing makes construction more efficient."
@@ -1483,6 +1587,7 @@ NANOFABRICATOR:
 
 THE_WORLD_WONDER:
   era: future
+  footprint: 5-triangle
   image: assets/sprites/buildings/the_world_wonder
   name: "The World Wonder"
   type: wonder
@@ -1495,6 +1600,7 @@ THE_WORLD_WONDER:
 
 SPACE_CENTER:
   era: future
+  footprint: 3-triangle
   image: assets/sprites/buildings/space_center
   name: "Space Center"
   description: "Space exploration and orbital research facility."
@@ -1506,6 +1612,7 @@ SPACE_CENTER:
 
 CYBER_COMMAND:
   era: future
+  footprint: 3-triangle
   image: assets/sprites/buildings/cyber_command
   name: "Cyber Command"
   description: "Digital warfare and cyber operations headquarters."
@@ -1517,6 +1624,7 @@ CYBER_COMMAND:
 
 FUSION_REACTOR:
   era: future
+  footprint: 3-triangle
   image: assets/sprites/buildings/fusion_reactor
   name: "Fusion Reactor"
   description: "Ultimate clean energy source through nuclear fusion."
@@ -1528,6 +1636,7 @@ FUSION_REACTOR:
 
 AGI:
   era: future
+  footprint: 3-triangle
   image: assets/sprites/buildings/agi
   name: "AGI"
   description: "Artificial general intelligence."
