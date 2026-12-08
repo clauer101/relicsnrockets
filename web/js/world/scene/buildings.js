@@ -23,6 +23,7 @@ import { placedBuildings, footprintCells, cellsCenter } from '../rules/placement
 import { hexToWorld } from './terrain.js';
 import { TILE_TOP } from './model_rules.js';
 import { showBuildingModel } from './building_models.js';
+import { gateEdges } from './base_assembly.js';
 import { createBuildingPlaceholder, disposeBuildingPlaceholder, setBuildingOpacity } from './placeholders.js';
 
 /** Opacity of a building under construction. */
@@ -48,7 +49,12 @@ export class BuildingsLayer {
     /** @type {{iid:string, remainSecs:number, at:number}|null} countdown of the building being built */
     this._active = null;
 
+    /** @type {Set<THREE.AnimationMixer>} flames, smoke and flags of the modular era bases */
+    this._mixers = new Set();
+    this._stopTicker = null;
+
     state.on('tiles', () => this.sync());
+    state.on('path', () => this._onPath());
     eventBus.on('state:summary', () => this.sync());
     eventBus.on('state:items', () => this.sync());
     this._timer = setInterval(() => this._tick(), 1000);
@@ -108,8 +114,13 @@ export class BuildingsLayer {
     const object = createBuildingPlaceholder(footprint, { opacity: underConstruction ? CONSTRUCTION_OPACITY : 1 });
     object.position.copy(hexToWorld(anchor.q, anchor.r));
     this.world.scene.add(object);
-    showBuildingModel(this.models, object, store.items?.catalog?.[iid]?.model, footprint)
-      .then((shown) => shown && this.world.requestRender());
+    showBuildingModel(this.models, object, store.items?.catalog?.[iid]?.model, footprint, { anchor, path: this.state.path })
+      .then((shown) => {
+        if (!shown) return;
+        const mixer = object.userData.mixer;
+        if (mixer) this._addMixer(mixer);
+        this.world.requestRender();
+      });
 
     const labelEl = document.createElement('div');
     labelEl.className = 'building-label';
@@ -125,7 +136,7 @@ export class BuildingsLayer {
     this.world.scene.add(label);
 
     this._items.set(iid, {
-      signature, object, label, underConstruction,
+      signature, object, label, underConstruction, anchor, footprint, gates: this._gateKey(anchor, footprint),
       pause: labelEl.querySelector('.building-label__pause'),
       text: labelEl.querySelector('.building-label__text'),
       fill: labelEl.querySelector('.bar__fill'),
@@ -155,9 +166,43 @@ export class BuildingsLayer {
     item.fill.style.width = `${pct}%`;
   }
 
+  /** Gate edges of a modular base for the current path (a changed key re-assembles the base). */
+  _gateKey(anchor, footprint) {
+    return gateEdges(footprint, anchor, this.state.path).map((g) => `${g.cell}/${g.normal}`).join(';');
+  }
+
+  /** The critter path changed: modular era bases move their gate to the new entry edge. */
+  _onPath() {
+    for (const [iid, item] of [...this._items]) {
+      if (!item.object.userData.modular || item.gates === this._gateKey(item.anchor, item.footprint)) continue;
+      const { anchor, footprint, signature, underConstruction } = item;
+      this._remove(iid);
+      this._add(iid, anchor, footprint, signature, underConstruction);
+    }
+    this.world.requestRender();
+  }
+
+  _addMixer(mixer) {
+    this._mixers.add(mixer);
+    if (!this._stopTicker) {
+      this._stopTicker = this.world.addTicker((dt) => {
+        for (const m of this._mixers) m.update(dt);
+      });
+    }
+  }
+
   _remove(iid) {
     const item = this._items.get(iid);
     if (!item) return;
+    const mixer = item.object.userData.mixer;
+    if (mixer) {
+      mixer.stopAllAction();
+      this._mixers.delete(mixer);
+      if (!this._mixers.size && this._stopTicker) {
+        this._stopTicker();
+        this._stopTicker = null;
+      }
+    }
     this.world.scene.remove(item.object);
     this.world.scene.remove(item.label);
     item.label.element.remove();
@@ -200,6 +245,8 @@ export class BuildingsLayer {
 
   destroy() {
     clearInterval(this._timer);
+    this._stopTicker?.();
+    this._stopTicker = null;
     this.world.controls.removeEventListener('change', this._onZoom);
     for (const iid of [...this._items.keys()]) this._remove(iid);
   }
