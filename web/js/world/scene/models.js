@@ -230,8 +230,10 @@ function layoutSignature(geometry) {
 export function mergeByAnimatedGroup(root, animations) {
   root.updateMatrixWorld(true);
   const animated = animatedNodes(root, animations);
+  // Modular era bases (scene/base_assembly.js): the module roots (part_core, part_wall_cc ...) are assembled per
+  // placement, so nothing may be merged across them.
   const groupOf = (obj) => {
-    for (let o = obj; o && o !== root; o = o.parent) if (animated.has(o)) return o;
+    for (let o = obj; o && o !== root; o = o.parent) if (animated.has(o) || /part_[a-z]+(_[cf]{2})?$/.test(o.name)) return o;
     return root;
   };
 

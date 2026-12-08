@@ -21,6 +21,7 @@ import { createCastle, createSpawnpoint, createTowerPlaceholder, disposePlacehol
 import { ModelBatches } from './model_batches.js';
 import { aimAt, animatedNodes, clipTargetNode } from './model_loader.js';
 import { TILE_TOP, baseModel } from './model_rules.js';
+import { isModularBase } from './base_assembly.js';
 
 const PORTAL_MODEL = 'assets/3d/bases/portal.glb';
 const PLACEHOLDER_TOWER_HEIGHT = 0.9;
@@ -164,6 +165,9 @@ export class StructuresLayer {
       return;
     }
     if (this._items.get(key) !== item) return; // tile changed while loading
+    // a modular era base (scene/base_assembly.js) fits only the footprint of its BASE_* building: a plain one-tile
+    // castle keeps its placeholder
+    if (kind === 'base' && isModularBase(entry.scene)) return;
     const instance = this.models.instantiate(entry);
     instance.object.position.copy(item.object.position);
     instance.object.rotation.y = item.yaw;

@@ -1455,7 +1455,7 @@ BROADCASTING_STATION:
 
 BASE_INDUSTRIAL:
   era: modern
-  footprint: 4-square
+  footprint: 4-block
   image: assets/sprites/bases/industrial
   model: assets/3d/bases/industrial.glb
   name: "Industrial Base"
