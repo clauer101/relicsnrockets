@@ -133,6 +133,7 @@ export function createBuildingPlaceholder(offsets, { opacity = 1 } = {}) {
     const roof = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.32, 4).rotateY(Math.PI / 4), roofMat);
     roof.scale.set(1.15, 1, 0.95);
     roof.position.y = 0.08 + 0.4 + 0.16;
+    for (const m of [slab, walls, roof]) m.castShadow = true;
     cell.add(slab, walls, roof);
     g.add(cell);
   }
@@ -141,7 +142,10 @@ export function createBuildingPlaceholder(offsets, { opacity = 1 } = {}) {
   return g;
 }
 
-/** Fade a building placeholder (opacity < 1: see-through, no shadow). */
+/**
+ * Fade a building placeholder (opacity < 1: see-through, no shadow). Solid again restores each material's and mesh's
+ * own settings: alpha-blended effects (smoke) must stay transparent without depth write, effect cards cast no shadow.
+ */
 export function setBuildingOpacity(group, opacity) {
   group.userData.opacity = opacity;
   const solid = opacity >= 1;
@@ -161,7 +165,8 @@ export function setBuildingOpacity(group, opacity) {
   }
   group.traverse((o) => {
     if (o.isMesh) {
-      o.castShadow = solid;
+      o.userData.ownCastShadow ??= o.castShadow;
+      o.castShadow = solid && o.userData.ownCastShadow;
       o.receiveShadow = true;
     }
   });

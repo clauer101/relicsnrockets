@@ -245,6 +245,7 @@ export function assembleBase(scene, animations, cells, gates = []) {
     mesh.name = `${b.morph ? 'fx' : 'static'}_${i++}`;
     mesh.castShadow = !b.morph;
     mesh.receiveShadow = !b.morph;
+    mesh.frustumCulled = !b.morph; // the morph basis is collapsed: its bounds would cull visible flames, smoke and water
     if (b.morph) {
       mesh.updateMorphTargets();
       // every flipbook of one material runs the same keys: drive the merged mesh with the clip of its first source
