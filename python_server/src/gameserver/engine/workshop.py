@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable
 
+from gameserver.engine.upgrade_provider import with_implied
 from gameserver.engine.critter_stats import upgraded_critter_stats
 from gameserver.engine.structure_stats import effective_structure_stats
 from gameserver.models.items import ItemType
@@ -122,6 +123,7 @@ def workshop_view(
 ) -> dict[str, list[dict[str, Any]]]:
     """Unlocked towers and (non-boss) critters, newest first."""
     out: dict[str, list[dict[str, Any]]] = {"structures": [], "critters": []}
+    completed = with_implied(completed, {i.iid: i for i in items})
     for item in reversed(items):
         if item.item_type == ItemType.STRUCTURE:
             key = "structures"

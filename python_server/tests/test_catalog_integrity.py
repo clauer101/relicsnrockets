@@ -13,11 +13,15 @@ import pytest
 
 from gameserver.loaders.item_loader import load_items
 from gameserver.models.items import ItemType
+from gameserver.util.eras import ERA_ORDER, ERA_ITEM_TO_INDEX
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 
 _REACHABILITY_TYPES = {ItemType.BUILDING, ItemType.KNOWLEDGE, ItemType.STRUCTURE, ItemType.CRITTER}
 _USEFUL_TYPES = {ItemType.BUILDING, ItemType.KNOWLEDGE}
+# Era bases (BASE_<ERA>) are the era's milestone buildings: they are not required by
+# anything and grant no effects by design, so they are exempt from the usefulness rule.
+_ERA_BASE_PREFIX = "BASE_"
 
 
 def _build_catalog():
@@ -25,7 +29,11 @@ def _build_catalog():
 
 
 def _reachable_iids(catalog: dict) -> set[str]:
-    """BFS over the requirement graph, returns the set of all reachable IIDs."""
+    """BFS over the requirement graph, returns the set of all reachable IIDs.
+
+    Era requirements (``STONE_AGE`` ... ``FUTURE``) are not catalog entries: an era
+    is reachable up to the highest era of a reachable building or knowledge item.
+    """
     reachable = {iid for iid, item in catalog.items() if not item.requirements}
     changed = True
     while changed:
@@ -33,6 +41,18 @@ def _reachable_iids(catalog: dict) -> set[str]:
         for iid, item in catalog.items():
             if iid not in reachable and all(r in reachable for r in item.requirements):
                 reachable.add(iid)
+                changed = True
+        top = max(
+            (
+                ERA_ORDER.index(item.era)
+                for iid, item in catalog.items()
+                if iid in reachable and item.item_type in _USEFUL_TYPES and item.era in ERA_ORDER
+            ),
+            default=0,
+        )
+        for era, index in ERA_ITEM_TO_INDEX.items():
+            if index <= top and era not in reachable:
+                reachable.add(era)
                 changed = True
     return reachable
 
@@ -46,8 +66,14 @@ _REACHABILITY_IDS = [
     iid for iid, item in CATALOG.items() if item.item_type in _REACHABILITY_TYPES
 ]
 _USEFUL_IDS = [
-    iid for iid, item in CATALOG.items() if item.item_type in _USEFUL_TYPES
+    iid for iid, item in CATALOG.items()
+    if item.item_type in _USEFUL_TYPES and not iid.startswith(_ERA_BASE_PREFIX)
 ]
+
+
+def _unknown_requirements(iid: str) -> list[str]:
+    """Requirements that are neither a catalog entry nor an era key."""
+    return [r for r in CATALOG[iid].requirements if r not in CATALOG and r not in ERA_ITEM_TO_INDEX]
 
 
 class TestReachability:
@@ -55,8 +81,8 @@ class TestReachability:
 
     @pytest.mark.parametrize("iid", _REACHABILITY_IDS)
     def test_item_is_reachable(self, iid):
-        missing = [r for r in CATALOG[iid].requirements if r not in CATALOG]
-        unreachable = [r for r in CATALOG[iid].requirements if r in CATALOG and r not in REACHABLE]
+        missing = _unknown_requirements(iid)
+        unreachable = [r for r in CATALOG[iid].requirements if r not in missing and r not in REACHABLE]
         msg_parts = []
         if missing:
             msg_parts.append(f"unknown requirements: {missing}")
@@ -73,7 +99,7 @@ class TestRequirementsExist:
 
     @pytest.mark.parametrize("iid", _REACHABILITY_IDS)
     def test_requirements_exist(self, iid):
-        missing = [r for r in CATALOG[iid].requirements if r not in CATALOG]
+        missing = _unknown_requirements(iid)
         assert not missing, (
             f"{iid} ({CATALOG[iid].name!r}) lists unknown requirements: {missing}"
         )

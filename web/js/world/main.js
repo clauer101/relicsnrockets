@@ -18,6 +18,7 @@ import { Dock } from './ui/dock.js';
 import { Overview } from './ui/overview.js';
 import { registerQueuePanels } from './ui/overlays/queue_panels.js';
 import { registerRankingsPanel } from './ui/overlays/rankings_panel.js';
+import { registerMessagesPanel } from './ui/overlays/messages_panel.js';
 import { startEmpireBadges } from './ui/empire_badges.js';
 import { startViewportDebug } from './ui/viewport_debug.js';
 import { startViewportFit } from './ui/viewport_fit.js';
@@ -87,15 +88,17 @@ async function boot() {
   registerQueuePanels(overlays);
   registerWorkshopPanel(overlays);
   registerRankingsPanel(overlays, { classicUrl });
+  registerMessagesPanel(overlays);
   rest.getWorkshop().catch(() => {}); // prefetch: the panel opens with its data already in place
   registerArmyPanel(overlays);
   registerEmpirePanel(overlays);
   registerSettingsPanel(overlays, {
-    classicUrl: classicUrl(),
+    classicUrl,
     onLogout: () => {
       rest.logout();
       window.location.reload();
     },
+    onRenamed: () => window.location.reload(), // the empire name is shown in several HUD places
   });
   const hud = new HudBar(document.getElementById('hud-bar'), overlays);
   startEmpireBadges(summary);
@@ -111,9 +114,15 @@ async function boot() {
   // ?harness=<fixture> shows a map fixture instead of the own map — dev only
   const harness = summary.is_dev ? params.get('harness') : null;
   const replay = replayFromHash();
+  // Replays and spectating load once per page: a change of #replay= or #spectate= (e.g. the "Observe" link) reloads the app.
+  const spectate = replay ? null : spectateFromHash();
+  const spectateKey = (s) => (s ? `${s.uid}:${s.attackId}` : '');
+  window.addEventListener('hashchange', () => {
+    if (replayFromHash() !== replay || spectateKey(spectateFromHash()) !== spectateKey(spectate)) window.location.reload();
+  });
   const app = await startWorld({
     summary, items, overlays, harness, classicUrl, replay,
-    spectate: replay ? null : spectateFromHash(),
+    spectate,
     onLoading: setLoadingStatus,
     onSummary: (s) => { hud.update(s); dock.update(s); },
   });

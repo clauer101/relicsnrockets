@@ -19,14 +19,16 @@ export class InputController {
    * @param {import('../scene/picking.js').Picker} picker
    * @param {{isTile:(hex:{q:number,r:number}) => boolean,
    *          onTileClick:(hex:{q:number,r:number}) => void,
-   *          onTileHover?:(hex:{q:number,r:number}|null) => void}} handlers
+   *          onTileHover?:(hex:{q:number,r:number}|null) => void,
+   *          onObjectClick?:(x:number, y:number) => boolean}} handlers
    */
-  constructor(canvas, picker, { isTile, onTileClick, onTileHover }) {
+  constructor(canvas, picker, { isTile, onTileClick, onTileHover, onObjectClick }) {
     this.canvas = canvas;
     this.picker = picker;
     this.isTile = isTile;
     this.onTileClick = onTileClick;
     this.onTileHover = onTileHover;
+    this.onObjectClick = onObjectClick;
     this._down = null;
     this._lastClick = { key: null, t: 0 };
     this._hoverKey = null;
@@ -76,6 +78,7 @@ export class InputController {
 
   /** Resolve a click at a canvas position (also used by tests). */
   clickAt(x, y) {
+    if (this.onObjectClick?.(x, y)) return null; // a drawn object (wall) took the click
     const hex = this.tileAt(x, y);
     if (!hex) return null;
     const key = `${hex.q},${hex.r}`;

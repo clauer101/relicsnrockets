@@ -11,8 +11,10 @@
 import { rest } from '../rest.js';
 import { fmtHoursMins } from './format.js';
 import { escHtml } from './html.js';
+import { sourceRows as sourceRowsOf } from './effect_breakdown.js';
 
 const NONE = '<div class="fx-none">No items contribute yet</div>';
+const orNone = (html) => html || NONE;
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
 const row = (label, value, cls = '') =>
   `<div class="panel-row"><span class="label">${label}</span><span class="value${cls ? ` ${cls}` : ''}">${value}</span></div>`;
@@ -35,20 +37,8 @@ export async function armyEffectsHtml({ summary = {}, items = {} }) {
   const effects = summary.effects || {};
   const name = (iid) => escHtml(items?.buildings?.[iid]?.name || items?.knowledge?.[iid]?.name
     || items?.catalog?.[iid]?.name || iid);
-  const rulerName = summary.ruler?.name ? escHtml(summary.ruler.name) : '';
 
-  const sourceRows = (key, fmt) => {
-    const src = sources[key] || {};
-    let html = '';
-    for (const [iid, v] of Object.entries(src.buildings || {})) if (v) html += row(fmt(v), name(iid));
-    for (const [iid, v] of Object.entries(src.knowledge || {})) if (v) html += row(fmt(v), name(iid));
-    for (const [iid, v] of Object.entries(src.artifacts || {})) if (v) html += row(fmt(v), `⚜ ${name(iid)}`, 'fx-artifact');
-    for (const [iid, v] of Object.entries(src.trophies || {})) if (v) html += row(fmt(v), `🏆 ${name(iid)}`, 'fx-trophy');
-    if (src.ruler && rulerName) html += row(fmt(src.ruler), `👑 ${rulerName}`, 'fx-artifact');
-    if (src.end_rally) html += row(fmt(src.end_rally), '⚔ End Rally', 'fx-era');
-    if (src.era) html += row(fmt(src.era), 'Era', 'fx-era');
-    return html || NONE;
-  };
+  const sourceRows = (key, fmt) => orNone(sourceRowsOf(sources, key, fmt, { rulerName: summary.ruler?.name || '', items }));
 
   const eraBase = summary.era_travel_base_seconds ?? summary.travel_time_seconds ?? 0;
   const travelOffset = effects.travel_offset || 0;

@@ -1,8 +1,9 @@
 /**
  * Unread badges of the Empire panel: a red dot on the Citizens tab while a new
  * citizen can be bought (Grow Settlement), and on the Ruler tab after a ruler
- * level-up. The dots also show on the empire name in the ribbon and disappear
- * once the tab was visited ("read"), like an unread-message marker.
+ * level-up. The ruler dot also shows on the empire name in the HUD bar (the
+ * citizen dot does not). Dots disappear once the tab was visited ("read"),
+ * like an unread-message marker. Ruler XP alone never lights a dot.
  *
  *  - Citizens: pending while the culture covers the next citizen; read when the
  *    tab is visited; it re-arms when the empire can no longer afford one.
@@ -33,11 +34,6 @@ export class EmpireBadges {
   onChange(fn) {
     this._listeners.add(fn);
     return () => this._listeners.delete(fn);
-  }
-
-  /** @returns {boolean} whether a dot shows on the empire name */
-  get any() {
-    return this.pending.citizens || this.pending.ruler;
   }
 
   /** The Empire panel shows this tab right now (null: closed) — it counts as read. */

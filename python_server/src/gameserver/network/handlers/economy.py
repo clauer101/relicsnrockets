@@ -10,6 +10,8 @@ from typing import Any, Optional
 from gameserver.engine.structure_stats import effective_structure_stats, sell_refund_rate
 from gameserver.models.footprints import resolve_footprint
 from gameserver.models.messages import GameMessage, MapSaveRequest
+from gameserver.models.tile_types import is_era_base_tile
+from gameserver.util.sprites import sprite_key
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +61,9 @@ def build_rulers_catalog(rulers: dict[str, Any]) -> dict[str, Any]:
             "name": ruler_def.get("name", ruler_id),
             "description": ruler_def.get("description", ""),
             "splash": f"/{animation}/{animation.split('/')[-1]}_splash.webp",
+            # 3D model (logical path) and the battle sprite_key that identifies this ruler's critters
+            "model": ruler_def.get("model", ""),
+            "sprite_key": sprite_key(animation),
             "skills": {
                 skill: {**ruler_def[f"{skill}_meta"], "levels": ruler_def.get(skill, [])}
                 for skill in ("q", "w", "e", "r")
@@ -159,7 +164,8 @@ async def handle_item_request(
             "costs": dict(item.costs),
             "requirements": list(item.requirements),
             "excludes": list(item.excludes),
-            "effects": dict(item.effects),
+            "effects": up.get_effects(item.iid),
+            "effect_sources": up.effect_sources(item.iid),
             "image": item.image,
             "era": item.era,
             "footprint": [list(t) for t in resolve_footprint(item.footprint)],
@@ -288,7 +294,8 @@ async def handle_item_request(
             entry.update({
                 "effort": item.effort,
                 "costs": dict(item.costs),
-                "effects": dict(item.effects),
+                "effects": up.get_effects(item.iid),
+                "effect_sources": up.effect_sources(item.iid),
                 "description": item.description,
                 "image": item.image,
                 "excludes": list(item.excludes),
@@ -409,7 +416,8 @@ def _write_building(
 ) -> None:
     """Write the (validated) building tiles, then refresh index and battle.
 
-    Covered predecessors are built over (removed from the map).
+    Covered predecessors are built over: their tiles leave the map, but they stay
+    in the empire's buildings (they still count as built).
     """
     from gameserver.engine.building_placement import (
         footprint_cells, place_building, remove_building,
@@ -458,10 +466,12 @@ async def handle_building_spots(
         return {"success": False, "error": error}
 
     from gameserver.engine.building_placement import (
-        building_anchor, placed_predecessors, placement_spots,
+        building_anchor, built_over, placed_predecessors, placement_spots,
     )
     battle = _get_active_battles().get(target_uid)
     current = building_anchor(empire.hex_map, iid)
+    if current is None and iid in built_over(empire.buildings, svc.upgrade_provider.items):
+        return {"success": False, "error": f"{item.name} has been built over and cannot be placed again"}
     # The chain only applies to the first placement (together with payment); once the
     # building has been started its predecessor is gone and must not be required again.
     chained = bool(item.builds_on) and iid not in empire.buildings
@@ -503,11 +513,13 @@ async def handle_building_move(
     if q is None or r is None:
         return {"success": False, "error": "Position required"}
 
-    from gameserver.engine.building_placement import building_anchor, check_placement
+    from gameserver.engine.building_placement import building_anchor, built_over, check_placement
     async with svc.empire_service.mutation_lock(target_uid):
         placed = building_anchor(empire.hex_map, iid) is not None
         if not placed and iid not in empire.buildings:
             return {"success": False, "error": f"Building {iid} has not been built"}
+        if not placed and iid in built_over(empire.buildings, svc.upgrade_provider.items):
+            return {"success": False, "error": f"{item.name} has been built over and cannot be placed again"}
         battle = _get_active_battles().get(target_uid)
         # Paid for already: the chain was checked at the first placement, not again here
         reason = check_placement(empire.hex_map, iid, item.footprint, q, r, _battle_path_cells(battle))
@@ -516,6 +528,108 @@ async def handle_building_move(
         _write_building(svc, empire, battle, iid, item.footprint, q, r)
         path_data = _current_path_data(battle, empire.hex_map)
     return {"success": True, "iid": iid, "path": path_data, "tiles": empire.hex_map}
+
+
+def _placed_tower(svc: Any, empire: Any, q: Any, r: Any) -> tuple[Any, Optional[str]]:
+    """(tile value, error) for a tower standing on ``(q, r)`` of the empire's map."""
+    from gameserver.models.items import ItemType
+    from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
+    if q is None or r is None:
+        return None, "Position required"
+    tile = (empire.hex_map or {}).get(f"{q},{r}")
+    tower_type = _tile_type(tile)
+    item = svc.upgrade_provider.get(tower_type) if svc.upgrade_provider and tower_type not in NON_TOWER_TILE_TYPES else None
+    if item is None or item.item_type != ItemType.STRUCTURE:
+        return None, f"No tower at {q},{r}"
+    return tile, None
+
+
+async def handle_tower_spots(
+    message: GameMessage, sender_uid: int,
+) -> Optional[dict[str, Any]]:
+    """Valid tiles for a tower (one tile).
+
+    With ``iid``: a tower that is not placed yet (every free tile of the territory).
+    With ``(q, r)``: a placed tower that is moved (its own tile counts as free).
+    Same response shape as :func:`handle_building_spots`.
+    """
+    from gameserver.engine.building_placement import new_tower_spots, tower_spots
+    from gameserver.models.items import ItemType
+    svc = _svc()
+    target_uid = sender_uid if sender_uid > 0 else message.sender
+    empire = svc.empire_service.get(target_uid)
+    if empire is None:
+        return {"success": False, "error": "No empire found"}
+    battle = _get_active_battles().get(target_uid)
+    iid = getattr(message, "iid", "")
+    if iid:
+        item = svc.upgrade_provider.get(iid) if svc.upgrade_provider else None
+        if item is None or item.item_type != ItemType.STRUCTURE:
+            return {"success": False, "error": f"Unknown tower: {iid}"}
+        spots = new_tower_spots(empire.hex_map, _battle_path_cells(battle))
+        return {"success": True, "footprint": [[0, 0]], "current": None, "builds_on": [], "on_top_of": [], **spots}
+    q = getattr(message, "q", None)
+    r = getattr(message, "r", None)
+    _tile, error = _placed_tower(svc, empire, q, r)
+    if error:
+        return {"success": False, "error": error}
+    assert q is not None and r is not None
+    spots = tower_spots(empire.hex_map, q, r, _battle_path_cells(battle))
+    return {
+        "success": True,
+        "footprint": [[0, 0]],
+        "current": [q, r],
+        "builds_on": [],
+        "on_top_of": [],
+        **spots,
+    }
+
+
+async def handle_tower_move(
+    message: GameMessage, sender_uid: int,
+) -> Optional[dict[str, Any]]:
+    """Move a tower from ``(from_q, from_r)`` to ``(q, r)`` (free of charge).
+
+    The tower keeps its target mode. Battle rules apply as for placement: the
+    target must be free, in the territory, off the active critter path, and must
+    leave an open spawn→castle path.
+    """
+    frozen = _frozen_response("tower_move_response")
+    if frozen:
+        return frozen
+    from gameserver.engine.building_placement import PlacementChecker, map_without_tower
+    svc = _svc()
+    target_uid = sender_uid if sender_uid > 0 else message.sender
+    empire = svc.empire_service.get(target_uid)
+    if empire is None:
+        return {"success": False, "error": "No empire found"}
+    from_q = getattr(message, "from_q", None)
+    from_r = getattr(message, "from_r", None)
+    q = getattr(message, "q", None)
+    r = getattr(message, "r", None)
+
+    async with svc.empire_service.mutation_lock(target_uid):
+        tile, error = _placed_tower(svc, empire, from_q, from_r)
+        if error:
+            return {"success": False, "error": error}
+        assert from_q is not None and from_r is not None
+        if q is None or r is None:
+            return {"success": False, "error": "Position required"}
+        if (q, r) == (from_q, from_r):
+            return {"success": True, "path": _current_path_data(_get_active_battles().get(target_uid), empire.hex_map), "tiles": empire.hex_map}
+
+        battle = _get_active_battles().get(target_uid)
+        checker = PlacementChecker(map_without_tower(empire.hex_map, from_q, from_r), "single", _battle_path_cells(battle))
+        reason = checker.reason(q, r)
+        if reason:
+            return {"success": False, "error": f"Cannot place tower: {reason}"}
+
+        empire.hex_map[f"{from_q},{from_r}"] = "empty"
+        empire.hex_map[f"{q},{r}"] = tile
+        svc.empire_service.invalidate_tile_index()
+        _sync_active_battle(svc, battle, empire.hex_map, label="tower_move")
+        path_data = _current_path_data(battle, empire.hex_map)
+    return {"success": True, "path": path_data, "tiles": empire.hex_map}
 
 
 async def handle_new_structure(
@@ -701,8 +815,7 @@ async def handle_map_load_request(
 
     # Compute and return the path so the client never needs to pathfind itself
     from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
-    normalized = {k: _tile_type(v) for k, v in hex_map.items()}
-    computed_path = find_path_from_spawn_to_castle(normalized)
+    computed_path = find_path_from_spawn_to_castle(hex_map)
     path_data = [[c.q, c.r] for c in computed_path] if computed_path else None
 
     return {
@@ -754,7 +867,7 @@ def _current_path_data(battle: Any, tiles: dict[str, Any]) -> list[list[int]]:
     if battle is not None and battle.critter_path:
         return [[c.q, c.r] for c in battle.critter_path]
     from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
-    computed_path = find_path_from_spawn_to_castle({k: _tile_type(v) for k, v in tiles.items()})
+    computed_path = find_path_from_spawn_to_castle(tiles)
     return [[c.q, c.r] for c in computed_path] if computed_path else []
 
 
@@ -832,16 +945,13 @@ async def handle_map_save_request(
         t = _tile_type(v)
         type_counts[t] = type_counts.get(t, 0) + 1
 
-    castle_count = type_counts.get('castle', 0)
+    # An era base (BASE_*) takes the castle's place; it need not be finished yet.
+    base_count = sum(1 for v in tiles.values() if is_era_base_tile(v))
     spawnpoint_count = type_counts.get('spawnpoint', 0)
     errors: list[str] = []
 
-    if castle_count > 1:
-        errors.append(
-            f"Map must contain at most 1 castle (found {castle_count})"
-        )
-    if castle_count == 0:
-        errors.append("Kein Castle platziert")
+    if base_count == 0:
+        errors.append("Map must contain at least one era base (BASE_*)")
     if spawnpoint_count == 0:
         errors.append("Kein Spawnpoint platziert")
 

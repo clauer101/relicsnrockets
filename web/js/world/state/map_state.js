@@ -111,9 +111,4 @@ export class MapState {
   getTile(q, r) {
     return this.tiles.get(hexKey(q, r)) || null;
   }
-
-  /** Keys of the tiles on the own path (for terrain tinting). */
-  pathKeys() {
-    return new Set(this.path.map((p) => hexKey(p.q, p.r)));
-  }
 }

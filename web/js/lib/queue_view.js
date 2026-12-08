@@ -215,7 +215,9 @@ export function createQueueView(cfg) {
         const { fullEffort, multiplier, remainSecs, pct, wasStarted } =
           queueProgress(summary, info, iid, cfg.storedKey, cfg.speedFn);
 
-        const imgUrl = info.image ? `/${info.image}/${info.image.split('/').pop()}.webp` : '';
+        // Partially progressed, not the active item: shown as paused with its bar.
+        const paused = status === 'available' && wasStarted;
+        const imgUrl = info.image ?`/${info.image}/${info.image.split('/').pop()}.webp` : '';
         const exclusiveGlow = info.excludes?.length > 0 ? 'box-shadow:0 0 0 2px #c9a84c,0 0 10px 2px rgba(201,168,76,0.45);' : '';
         return `<tr data-row-iid="${iid}">
         <td class="col-name" data-label="Name" style="padding:0;">
@@ -225,7 +227,7 @@ export function createQueueView(cfg) {
               <div><strong style="font-size:1.1em;">${status === 'in-progress' ? cfg.actionIcon : ''}${info.name || iid}</strong>${info.era ? `<span style="font-size:0.75em;color:#c9a84c;margin-left:6px;font-weight:400;">${ERA_ROMAN[ERA_YAML_TO_KEY[info.era]] || ''}</span>` : ''}${info.advances_era ? '<span class="badge badge--era-advance" title="Completing this item advances your empire to a new era">⬆ New Era</span>' : ''}</div>
               ${info.branch && info.branch !== 'main' ? `<div style="font-size:0.7em;color:#4fc3f7;font-weight:600;">${escHtml(info.branch_label || 'optional')} branch</div>` : ''}
               <div class="${cfg.msgClass}"></div>
-              <div class="item-description" style="font-size:0.9em; color:#aaa; margin-top:4px;">${info.description || '—'}</div>
+              <div class="item-description item-text-backdrop" style="font-size:0.9em; color:#aaa; margin-top:4px;">${info.description || '—'}</div>
             </div>
             <div style="margin-left:12px;position:relative;">
               ${
@@ -239,12 +241,15 @@ export function createQueueView(cfg) {
           </div>
         </td>
         <td class="col-details" data-label="Details">
+          <div class="item-text-backdrop">
           <div class="detail-row"><span class="detail-label">Duration:</span> <span style="font-variant-numeric:tabular-nums"${status === 'in-progress' ? ` data-active-cd data-remain="${remainSecs.toFixed(2)}" data-full="${fullEffort}" data-mult="${multiplier.toFixed(6)}"` : ''}>${fmtSecs(remainSecs)}</span></div>
-          <div style="background:var(--border-color,#333);border-radius:3px;height:6px;margin:2px 0 4px"><div class="queue-progress-bar" style="background:${cfg.progressColor};width:${pct.toFixed(1)}%;height:100%;border-radius:3px;transition:width .5s"></div></div>
+          ${paused ? `<div class="queue-paused-label" style="font-size:0.8em;color:var(--text-dim,#9999a8);margin-top:2px;">⏸ paused · ${pct.toFixed(0)}%</div>` : ''}
+          <div style="background:var(--border-color,#333);border-radius:3px;height:6px;margin:2px 0 4px"><div class="queue-progress-bar" style="background:${cfg.progressColor};width:${pct.toFixed(1)}%;height:100%;border-radius:3px;transition:width .5s;opacity:${paused ? 0.5 : 1};"></div></div>
           ${info.costs && Object.keys(info.costs).length > 0 ? `<div class="detail-row"><span class="detail-label">Costs:</span> ${_fmtCosts(info.costs, summary, wasStarted, goldDiscount(summary, cfg.categoryKey))}</div>` : ''}
           ${info.effects && Object.keys(info.effects).length > 0 ? `<div class="detail-row"><span class="detail-label">Effects:</span>${_fmtEffects(info.effects)}</div>` : ''}
           ${(unlocksMap[iid] || []).length > 0 ? `<div class="detail-row"><span class="detail-label">Required for:</span> ${(unlocksMap[iid] || []).map((u) => { const hypothetical = new Set([...completed, iid]); const allMet = (catalog[u.iid]?.requirements || []).every((r) => hypothetical.has(r)); return _overlay.linkBadge(u.iid, u.name, u.category, allMet ? 'tt-ubadge-ready' : 'tt-ubadge-blocked'); }).join('')}</div>` : ''}
           ${(info.excludes || []).length > 0 ? `<div class="detail-row"><span class="detail-label" style="color:#c9a84c;text-shadow:0 0 6px rgba(201,168,76,0.6);font-weight:600;">✦ Epic Building</span> <span style="color:var(--text-dim,#888);font-size:0.85em;">excludes:</span> ${(info.excludes).map((e) => { const ci = catalog[e]; return ci ? _overlay.linkBadge(e, ci.name || e, ci.item_type || 'building') : `<span class="tt-ubadge">${e}</span>`; }).join('')}</div>` : ''}
+          </div>
         </td>
       </tr>`;
       })

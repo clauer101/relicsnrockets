@@ -300,6 +300,16 @@ export function fmtSecs(s) {
   return `${sec}s`;
 }
 
+/** Seconds → "2h 05m" from one hour up, "14m 05s" below: compact countdown for the collapsed overview. */
+export function fmtCountdown(s) {
+  if (s == null || s < 0) return '—';
+  const total = Math.floor(s);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+  return `${String(m).padStart(2, '0')}m ${String(total % 60).padStart(2, '0')}s`;
+}
+
 /** Seconds → "1h 30m" (rounded to the minute, sign-aware for effect deltas). */
 export function fmtHoursMins(s) {
   if (s == null) return '—';
@@ -350,4 +360,24 @@ export function showIconLegend() {
     if (e.target === ov || e.target.classList.contains('tt-close')) ov.remove();
   });
   document.body.appendChild(ov);
+}
+
+/**
+ * Short message timestamp: time only today, "Yesterday hh:mm", else date and time.
+ * @param {string} sentAt  ISO timestamp from the server
+ */
+export function fmtSentAt(sentAt) {
+  if (!sentAt) return '';
+  const d = new Date(sentAt);
+  if (isNaN(d)) return sentAt.replace('T', ' ');
+  const tz = 'Europe/Berlin';
+  const now = new Date();
+  const dateStr = d.toLocaleDateString('de-DE', { timeZone: tz });
+  const nowStr = now.toLocaleDateString('de-DE', { timeZone: tz });
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  const time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: tz });
+  if (dateStr === nowStr) return time;
+  if (dateStr === yest.toLocaleDateString('de-DE', { timeZone: tz })) return `Yesterday ${time}`;
+  return `${dateStr} ${time}`;
 }

@@ -1005,6 +1005,8 @@ class BattleService:
                     "sprite_y_offset": critter.sprite_y_offset,
                     "sprite_key": critter.sprite_key,
                     "aura_radius": critter.aura_radius,
+                    "is_ruler": critter.is_ruler,
+                    "owner_uid": critter.owner_uid,
                     "speed": critter.speed,
                     "path_length": max(1, len(critter.path) - 1),
                 })
@@ -1034,6 +1036,9 @@ class BattleService:
 
         debuffed_sids = [sid for sid, s in battle.structures.items()
                          if s.aura_damage_modifier > 0 or s.aura_reload_modifier > 0]
+        # Towers keep their turret on the critter they are focused on, between shots too
+        focus_targets = [[sid, s.focus_cid] for sid, s in battle.structures.items()
+                         if s.focus_cid is not None and s.focus_cid in battle.critters]
 
         msg: dict[str, Any] = {
             "type": "battle_update",
@@ -1045,6 +1050,7 @@ class BattleService:
             "removed_critters": battle.removed_critters,
             "defender_life": round(defender_life, 1),
             "debuffed_sids": debuffed_sids,
+            "focus_targets": focus_targets,
         }
 
         if wave_infos_json != battle.last_wave_infos_json:
@@ -1152,13 +1158,7 @@ class BattleService:
         if battle.defender and getattr(battle.defender, 'hex_map', None):
             from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
 
-            def _tile_type_local(v: object) -> str:
-                if isinstance(v, dict):
-                    return str(v.get('type', 'empty'))
-                return str(v) if v else 'empty'
-
-            normalized = {k: _tile_type_local(v) for k, v in battle.defender.hex_map.items()}
-            computed_path = find_path_from_spawn_to_castle(normalized)
+            computed_path = find_path_from_spawn_to_castle(battle.defender.hex_map)
             msg["path"] = [[c.q, c.r] for c in computed_path] if computed_path else None
         else:
             msg["path"] = None

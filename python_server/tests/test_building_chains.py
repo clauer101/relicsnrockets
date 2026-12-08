@@ -52,3 +52,83 @@ def test_footprint_covers_sum_of_predecessors() -> None:
             assert tiles(iid) >= need, (
                 f"{iid}: {tiles(iid)} tiles < {need} (builds on {parents})"
             )
+
+
+def test_superseded_buildings_and_requirements_follow_the_successor() -> None:
+    from gameserver.engine.upgrade_provider import UpgradeProvider, with_implied
+    from gameserver.loaders.item_loader import load_items
+
+    provider = UpgradeProvider()
+    provider.load(load_items(CONFIG.parent))
+    # A successor that is started or completed supersedes its predecessor
+    assert provider.superseded_buildings({"EPIC_DRAWINGS": 0.0, "SCRIBE_HUT": 10.0}) == {"EPIC_DRAWINGS"}
+    assert provider.superseded_buildings({"EPIC_DRAWINGS": 0.0}) == set()
+    # Whatever required the replaced building stays unlocked through its successor
+    assert "EPIC_DRAWINGS" in with_implied({"SCRIBE_HUT"}, provider.items)
+
+
+def test_successor_grants_effects_of_replaced_buildings() -> None:
+    """The YAML holds own effects; a successor also grants those of every building it replaced."""
+    from gameserver.engine.empire_service import EmpireService
+    from gameserver.engine.upgrade_provider import UpgradeProvider
+    from gameserver.loaders.item_loader import load_items
+    from gameserver.models.empire import Empire
+    from gameserver.util.events import EventBus
+
+    provider = UpgradeProvider()
+    provider.load(load_items(CONFIG.parent))
+    own = {iid: provider.items[iid].effects for iid in ("STONE_CIRCLE", "BURIAL_MOUND", "CHAPEL")}
+
+    assert provider.get_effects("STONE_CIRCLE") == own["STONE_CIRCLE"]
+    chapel = provider.get_effects("CHAPEL")
+    assert chapel["culture_offset"] == sum(e["culture_offset"] for e in own.values())
+    # The shown effects are non-destructive: the loaded item keeps its own values
+    assert provider.items["CHAPEL"].effects["culture_offset"] == own["CHAPEL"]["culture_offset"]
+
+    # Merged chains count a shared ancestor once (FORGE <- TOOL_SHOP, BRONZE_FOUNDRY <- KILN)
+    forge = provider.get_effects("FORGE")
+    kiln = provider.items["KILN"].effects["build_speed_offset"]
+    offsets = [provider.items[i].effects.get("build_speed_offset", 0)
+               for i in ("FORGE", "TOOL_SHOP", "BRONZE_FOUNDRY")]
+    assert abs(forge["build_speed_offset"] - (sum(offsets) + kiln)) < 1e-9
+
+    # A predecessor still listed next to its finished successor is not counted twice
+    service = EmpireService(provider, EventBus())
+    empire = Empire(uid=1, name="t")
+    empire.buildings = {"STONE_CIRCLE": 0, "BURIAL_MOUND": 0}
+    service.recalculate_effects(empire)
+    assert abs(empire.effects["culture_offset"] - provider.get_effects("BURIAL_MOUND")["culture_offset"]) < 1e-9
+
+
+def test_effect_sources_list_the_building_then_its_predecessors() -> None:
+    from gameserver.engine.upgrade_provider import UpgradeProvider
+    from gameserver.loaders.item_loader import load_items
+
+    provider = UpgradeProvider()
+    provider.load(load_items(CONFIG.parent))
+    assert [iid for iid, _ in provider.effect_sources("CHAPEL")] == ["CHAPEL", "BURIAL_MOUND", "STONE_CIRCLE"]
+    forge = [iid for iid, _ in provider.effect_sources("FORGE")]
+    assert forge[0] == "FORGE" and forge.count("KILN") == 1
+
+
+def test_era_requirement_is_met_at_that_era_or_later() -> None:
+    from gameserver.engine.upgrade_provider import UpgradeProvider, with_implied
+    from gameserver.loaders.item_loader import load_items
+    from gameserver.models.items import ItemType
+
+    provider = UpgradeProvider()
+    provider.load(load_items(CONFIG.parent))
+    # The starting era is always reached, later eras only once a building or knowledge of them is done
+    assert "STONE_AGE" in with_implied(set(), provider.items)
+    assert "NEOLITHIC" not in with_implied(set(), provider.items)
+    neolithic_done = next(
+        i.iid for i in provider.items.values()
+        if i.item_type in (ItemType.BUILDING, ItemType.KNOWLEDGE) and i.era == "neolithic"
+    )
+    implied = with_implied({neolithic_done}, provider.items)
+    assert {"STONE_AGE", "NEOLITHIC"} <= implied and "BRONZE_AGE" not in implied
+    # Bases need their own era: not available before it, available once it is reached
+    assert not provider.check_requirements("BASE_BRONZE", set())
+    assert not provider.check_requirements("BASE_BRONZE", implied | {"BRONZE_AGE"})  # builds on BASE_NEOLITHIC
+    assert provider.check_requirements("BASE_BRONZE", implied | {"BRONZE_AGE", "BASE_NEOLITHIC"})
+    assert provider.check_requirements("BASE_STONE", with_implied(set(), provider.items))

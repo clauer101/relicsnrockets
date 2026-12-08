@@ -2,7 +2,7 @@
  * Fog of war & neighbors in the 3D world (P5 of tasks/3D_MAP_MIGRATION.md) — dev only.
  *
  * 1. Harness fixture `fog` (many-tower-types + a recorded neighbors response
- *    with one enemy empire on the east side): vision rings, borders, enemy
+ *    with one enemy empire on the east side): vision rings, enemy
  *    towers/path and the enemy-territory overlay — deterministic.
  * 2. Live map of `world_e2e_user`: panning refetches GET /api/map/neighbors
  *    with the new viewport bounds.
@@ -19,7 +19,7 @@ test.beforeAll(async ({ request }) => {
   ({ token } = await prepareE2eUser(request));
 });
 
-test('fog — vision rings, borders, enemy towers and path from the neighbors response', async ({ page, request }) => {
+test('fog — vision rings, enemy towers and path from the neighbors response', async ({ page, request }) => {
   test.setTimeout(180000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -39,7 +39,6 @@ test('fog — vision rings, borders, enemy towers and path from the neighbors re
       radius: w.state.visionRadius,
       inner: w.state.fog.inner.size,
       ring: w.state.fog.ring.size,
-      borders: w.borders.stats(),
       enemyPaths: w.enemyPaths.count,
       enemy: w.enemyStructures.stats(),
     };
@@ -47,8 +46,6 @@ test('fog — vision rings, borders, enemy towers and path from the neighbors re
   expect(info.radius).toBe(fixture.neighbors.vision_radius);
   expect(info.inner).toBeGreaterThan(0);
   expect(info.ring).toBeGreaterThan(0);
-  expect(info.borders.own).toBeGreaterThan(0);
-  expect(info.borders.enemy).toBeGreaterThan(0);
   expect(info.enemyPaths).toBeGreaterThan(0);
   expect(info.enemy.structures).toBe(enemyBuilt.length);
   await page.waitForFunction(() => window.__world.enemyStructures.stats().placeholders === 0, null, { timeout: 60000 });

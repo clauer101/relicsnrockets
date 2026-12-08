@@ -44,9 +44,9 @@ def _ruler_level_t(level: int, curve: "RulerLevelCurve") -> float:
     return float(norm ** curve.power)
 
 
-def ruler_scale(scale_base: float, level: int) -> float:
-    """Visual battle scale of a ruler: grows linearly from scale_base to 2x at max level."""
-    return scale_base * (1.0 + level / RULER_MAX_LEVEL)
+def ruler_scale(scale_min: float, scale_max: float, level: int, curve: "RulerLevelCurve") -> float:
+    """Visual battle scale of a ruler: interpolated from scale_min to scale_max along the level curve."""
+    return scale_min + (scale_max - scale_min) * _ruler_level_t(level, curve)
 
 
 def ruler_critter_stats(
@@ -70,7 +70,7 @@ def ruler_critter_stats(
         "armour":      _lerp(ruler_cfg["armour_min"],  ruler_cfg["armour_max"]),
         "damage":      round(_lerp(ruler_cfg["damage_min"],  ruler_cfg["damage_max"])),
         "value":       _lerp(ruler_cfg["value_min"],   ruler_cfg["value_max"]),
-        "scale":        ruler_scale(ruler_cfg["scale_base"], level),
+        "scale":        ruler_scale(ruler_cfg["scale_min"], ruler_cfg["scale_max"], level, curve or RulerLevelCurve()),
         "sprite_y_offset": ruler_cfg.get("sprite_y_offset", 0.0),
         "animation":    ruler_cfg["animation"],
         "aura_radius":  _lerp(ruler_cfg.get("aura_min", 0.0), ruler_cfg.get("aura_max", 0.0)),
@@ -526,8 +526,11 @@ class EmpireService:
     def recalculate_effects(self, empire: Empire) -> None:
         """Rebuild empire effects from all completed buildings, knowledge, current era, and trophies."""
         empire.effects.clear()
-        for iid, remaining in empire.buildings.items():
-            if remaining <= 0:
+        completed = {iid: r for iid, r in empire.buildings.items() if r <= 0}
+        # A completed successor already carries its predecessors' effects (get_effects).
+        replaced = self._upgrades.superseded_buildings(completed)
+        for iid in completed:
+            if iid not in replaced:
                 effects = self._upgrades.get_effects(iid)
                 for key, value in effects.items():
                     empire.effects[key] = empire.effects.get(key, 0.0) + value

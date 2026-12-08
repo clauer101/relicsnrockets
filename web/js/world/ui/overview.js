@@ -17,7 +17,7 @@
 import { eventBus } from '../../events.js';
 import { state } from '../../state.js';
 import { escHtml } from '../../lib/html.js';
-import { fmtSecs } from '../../lib/format.js';
+import { fmtSecs, fmtCountdown } from '../../lib/format.js';
 import { isGameFrozen } from '../../lib/game_state.js';
 import { activeQueueItem, effortPct } from '../../lib/queue_progress.js';
 import { icon } from './icons.js';
@@ -66,7 +66,7 @@ export class Overview {
     this.strip.className = 'hud-strip';
     this.strip.setAttribute('aria-label', 'Show overview');
     this.strip.innerHTML = `
-      ${ROWS.map((r) => `<span class="hud-strip__chip" data-chip="${r.queue}" style="--c:${r.color}">${icon(r.queue, { size: 13 })}<span class="hud-strip__dot"></span></span>`).join('')}
+      ${ROWS.map((r) => `<span class="hud-strip__chip" data-chip="${r.queue}" style="--c:${r.color}"><span class="hud-strip__fill"><span data-f="fill"></span></span>${icon(r.queue, { size: 13 })}<span class="hud-strip__time" data-f="time"></span><span class="hud-strip__dot"></span></span>`).join('')}
       <span class="hud-strip__alert" data-f="alert" hidden><span class="hud-strip__pulse"></span><b data-f="alert-n"></b><span data-f="alert-next"></span></span>
       <span class="hud-strip__own" data-f="own" hidden>${icon('arrow', { size: 11 })}<span data-f="own-next"></span></span>
       <span class="hud-strip__chevron">${icon('chevron', { size: 16 })}</span>`;
@@ -116,10 +116,10 @@ export class Overview {
     const alert = this.strip.querySelector('[data-f="alert"]');
     alert.hidden = !incoming;
     set('alert-n', incoming || '');
-    set('alert-next', nextIn == null ? '' : `next ${fmtSecs(nextIn)}`);
+    set('alert-next', nextIn == null ? '' : fmtCountdown(nextIn));
     const own = this.strip.querySelector('[data-f="own"]');
     own.hidden = !outgoing;
-    set('own-next', nextOut == null ? '' : fmtSecs(nextOut));
+    set('own-next', nextOut == null ? '' : fmtCountdown(nextOut));
   }
 
   update() {
@@ -143,13 +143,17 @@ export class Overview {
         row.querySelector('[data-f="name"]').textContent = 'Idle';
         row.querySelector('[data-f="side"]').textContent = 'Start ›';
         row.querySelector('[data-f="bar"]').style.width = '0%';
+        chip.querySelector('[data-f="fill"]').style.width = '0%';
+        chip.querySelector('[data-f="time"]').textContent = '';
         continue;
       }
       const remainSecs = Math.max(0, a.remainSecs - elapsed);
       const pct = a.multiplier > 0 ? effortPct(a.fullEffort, remainSecs * a.multiplier) : a.pct;
       row.querySelector('[data-f="name"]').innerHTML = escHtml(a.name);
-      row.querySelector('[data-f="side"]').textContent = `${fmtSecs(remainSecs)}`;
+      row.querySelector('[data-f="side"]').textContent = fmtSecs(remainSecs);
       row.querySelector('[data-f="bar"]').style.width = `${pct.toFixed(1)}%`;
+      chip.querySelector('[data-f="fill"]').style.width = `${pct.toFixed(1)}%`;
+      chip.querySelector('[data-f="time"]').textContent = fmtCountdown(remainSecs);
     }
   }
 }

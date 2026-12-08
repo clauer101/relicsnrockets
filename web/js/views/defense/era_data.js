@@ -21,15 +21,14 @@ export const _ERA_COLORS = {
 export const _NON_TOWER = new Set(['castle', 'spawnpoint', 'path', 'empty', 'void', 'building', '']);
 
 export const _ERA_CASTLE_SPRITES = {
-  stone: '/assets/sprites/bases/base_stone.webp',
-  neolithic: '/assets/sprites/bases/base_neolithicum.webp',
-  bronze: '/assets/sprites/bases/base_bronze.webp',
-  iron: '/assets/sprites/bases/base_iron.webp',
-  medieval: '/assets/sprites/bases/base_medieval.webp',
-  renaissance: '/assets/sprites/bases/base_renaissance.webp',
-  industrial: '/assets/sprites/bases/base_industrial.webp',
-  modern: '/assets/sprites/bases/base_modern.webp',
-  future: '/assets/sprites/bases/base_future.webp',
+  stone: '/assets/sprites/bases/stone/stone.webp',
+  neolithic: '/assets/sprites/bases/neolithic/neolithic.webp',
+  bronze: '/assets/sprites/bases/bronze/bronze.webp',
+  iron: '/assets/sprites/bases/iron/iron.webp',
+  medieval: '/assets/sprites/bases/medieval/medieval.webp',
+  industrial: '/assets/sprites/bases/industrial/industrial.webp',
+  modern: '/assets/sprites/bases/modern/modern.webp',
+  future: '/assets/sprites/bases/future/future.webp',
 };
 
 export const _ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];

@@ -30,6 +30,7 @@ export class BattleController {
    * @param {import('../scene/critters.js').CrittersLayer} d.critters
    * @param {import('../scene/shots.js').ShotsLayer} d.shots
    * @param {import('../scene/battle_hud.js').BattleHud} d.hud
+   * @param {import('./ruler_cam.js').RulerCamController} d.rulerCam
    * @param {import('../scene/structures.js').StructuresLayer} d.structures
    * @param {import('./editor.js').EditorController} d.editor
    * @param {import('../ui/overlay_manager.js').OverlayManager} d.overlays
@@ -41,9 +42,11 @@ export class BattleController {
    * @param {number|null} [d.spectateUid]
    * @param {number|null} [d.attackId]
    * @param {boolean} [d.replay]  replay mode: no socket, no status widget, no server calls
+   * @param {((msg:object) => void)|null} [d.onBattleMessage]  live spectating: every battle message (feeds the banner)
    */
   constructor(d) {
     Object.assign(this, d);
+    this.onBattleMessage = d.onBattleMessage ?? null;
     this.spectateUid = d.spectateUid ?? null;
     this.attackId = d.attackId ?? null;
     this.replay = !!d.replay;
@@ -121,6 +124,7 @@ export class BattleController {
   }
 
   _onMessage(msg) {
+    this.onBattleMessage?.(msg);
     switch (msg.type) {
       case 'battle_setup': return this._onSetup(msg);
       case 'battle_update': return this._onUpdate(msg);
@@ -249,13 +253,7 @@ export class BattleController {
     if (this.replay) return; // the replay panel shows the state
     const { phase } = this.battle;
     if (phase === 'waiting' && !this.ws.isConnected()) return;
-    this.status.show({
-      phase,
-      ...this.meta,
-      waveSnapshot: this.battle.waveSnapshot,
-      foreign: this._foreign,
-      canFightNow: this.spectateUid == null && this.attackId != null && phase === 'in_siege',
-    });
+    this.status.show({ phase, foreign: this._foreign });
   }
 
   /** "Fight now": end the siege of an army early (own defense only; default: the followed attack). */
@@ -279,12 +277,15 @@ export class BattleController {
 
   _frame(dt) {
     this.critters.update(dt);
-    for (const shot of this.battle.shots.values()) {
-      const target = this.critters.centerOf(shot.target_cid);
-      if (target) this.structures.aim(this.shots.towerKey(shot), target);
+    // Every focused tower turns its turret at its target, not only while a shot is in flight
+    for (const [sid, cid] of this.battle.focusTargets) {
+      const struct = this.battle.structures.get(sid);
+      const target = this.critters.centerOf(cid);
+      if (struct && target) this.structures.aim(hexKey(struct.q, struct.r), target);
     }
     this.shots.update();
     this.hud.update();
+    this.rulerCam.update();
     if (this.battle.phase === 'finished') this._stopTickerIfIdle();
   }
 
@@ -292,5 +293,6 @@ export class BattleController {
     this.critters.clear();
     this.shots.clear();
     this.hud.clear();
+    this.rulerCam.update(); // a running ruler mode flies back on its own (its ruler is gone)
   }
 }

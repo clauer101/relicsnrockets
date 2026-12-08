@@ -54,18 +54,19 @@ services:
       retries: 3
       start_period: 10s
 
-  bots:
-    build:
-      context: .
-      target: bots
-    image: empire1-bots-dev
-    restart: unless-stopped
-    environment:
-      SERVER_URL: http://gameserver:8080
-      BOT_COUNT: "3"
-    volumes:
-      - ./data/dev/bot_states:/app/states
-      - ./data/dev/bot_logs:/app/logs
-    depends_on:
-      gameserver:
-        condition: service_healthy
+  # Bots disabled on dev (2026-12-08). Re-enable by uncommenting.
+  # bots:
+  #   build:
+  #     context: .
+  #     target: bots
+  #   image: empire1-bots-dev
+  #   restart: unless-stopped
+  #   environment:
+  #     SERVER_URL: http://gameserver:8080
+  #     BOT_COUNT: "3"
+  #   volumes:
+  #     - ./data/dev/bot_states:/app/states
+  #     - ./data/dev/bot_logs:/app/logs
+  #   depends_on:
+  #     gameserver:
+  #       condition: service_healthy

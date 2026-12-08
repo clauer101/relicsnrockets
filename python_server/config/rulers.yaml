@@ -3,6 +3,8 @@
 # R: 3 levels of ability effects
 # sprite_y_offset: optional vertical sprite shift in battle, as a fraction of the
 #   rendered sprite height (0.1 = 10% up, -0.1 = 10% down; default 0 = no shift)
+# model: 3D model (GLB) of the ruler, relative to the web root (served from
+#   web/assets/3d_high/). Placeholder: the slave model until the final ruler models exist.
 
 MAJA:
   name: Maja Soulstone
@@ -19,10 +21,12 @@ MAJA:
   damage_max: 24.0
   value_min: 10.0
   value_max: 100000.0
-  scale_base: 1.0
+  scale_min: 0.6
+  scale_max: 1.2
   aura_min: 1.5
   aura_max: 2.4
   animation: assets/sprites/ruler/maja
+  model: assets/3d/critters/slave.glb
   q:
     name: Chrono-Scholar’s Insight
     description: ''
@@ -73,10 +77,12 @@ NANDI:
   damage_max: 24.0
   value_min: 10.0
   value_max: 100000.0
-  scale_base: 1.0
+  scale_min: 0.6
+  scale_max: 1.2
   aura_min: 1.5
   aura_max: 2.7
   animation: assets/sprites/ruler/nandi
+  model: assets/3d/critters/slave.glb
   q:
     name: Voice of the Commons
     description: ''
@@ -127,10 +133,12 @@ LUCIEN:
   damage_max: 30.0
   value_min: 10.0
   value_max: 100000.0
-  scale_base: 1.0
+  scale_min: 0.6
+  scale_max: 1.2
   aura_min: 1.5
   aura_max: 2.0
   animation: assets/sprites/ruler/lucien
+  model: assets/3d/critters/slave.glb
   q:
     name: Golden Interest
     description: ''
@@ -181,10 +189,12 @@ BORIN:
   damage_max: 24.0
   value_min: 10.0
   value_max: 100000.0
-  scale_base: 1.0
+  scale_min: 0.6
+  scale_max: 1.2
   aura_min: 1.5
   aura_max: 2.0
   animation: assets/sprites/ruler/borin
+  model: assets/3d/critters/slave.glb
   q:
     name: Juggernauts Resolve
     description: ''
@@ -234,10 +244,12 @@ ALRIC:
   damage_max: 30.0
   value_min: 10.0
   value_max: 100000.0
-  scale_base: 1.0
+  scale_min: 0.6
+  scale_max: 1.2
   aura_min: 1.5
   aura_max: 2.0
   animation: assets/sprites/ruler/alric
+  model: assets/3d/critters/slave.glb
   q:
     name: Shadow Conscription
     description: ''
@@ -295,10 +307,12 @@ MAGNUS:
   damage_max: 24.0
   value_min: 10.0
   value_max: 100000.0
-  scale_base: 1.0
+  scale_min: 0.6
+  scale_max: 1.2
   aura_min: 1.5
   aura_max: 2.2
   animation: assets/sprites/ruler/magnus
+  model: assets/3d/critters/slave.glb
   q:
     name: Master Mason’s Pace
     description: ''
@@ -349,10 +363,12 @@ SILAS:
   damage_max: 26.0
   value_min: 10.0
   value_max: 100000.0
-  scale_base: 1.0
+  scale_min: 0.6
+  scale_max: 1.2
   aura_min: 1.5
   aura_max: 2.0
   animation: assets/sprites/ruler/silas
+  model: assets/3d/critters/slave.glb
   q:
     name: Hidden Routes
     description: ''

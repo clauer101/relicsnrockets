@@ -23,6 +23,8 @@ export class BattleState {
     this.structures = new Map();
     /** @type {Set<number>} tower sids under a ruler aura */
     this.debuffedSids = new Set();
+    /** @type {Array<[number, number]>} [sid, cid] of towers and the critter their turret is focused on */
+    this.focusTargets = [];
     this.defenderLife = null;
     this.defenderMaxLife = null;
     /** 'waiting' | 'traveling' | 'in_siege' | 'in_battle' | 'finished' */
@@ -38,6 +40,7 @@ export class BattleState {
     this.critters.clear();
     this.shots.clear();
     this.debuffedSids.clear();
+    this.focusTargets = [];
   }
 
   get active() {
@@ -86,6 +89,7 @@ export class BattleState {
       if (msg.defender_max_life != null) this.defenderMaxLife = msg.defender_max_life;
     }
     if (msg.debuffed_sids != null) this.debuffedSids = new Set(msg.debuffed_sids);
+    if (msg.focus_targets != null) this.focusTargets = msg.focus_targets;
     if ('wave_info' in msg) this.setWaveInfo(msg.wave_info, now);
     return { removed, newShots };
   }

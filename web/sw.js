@@ -3,8 +3,8 @@ const CACHE_NAME = 'empire-sprites-v1';
 // Minimal precache on install — just the most critical battle assets.
 // Everything else is cached on first request via cache-first fetch handler.
 const PRECACHE = [
-  '/assets/sprites/bases/path.webp',
-  '/assets/sprites/bases/spawnpoint.webp',
+  '/assets/sprites/bases/path/path.webp',
+  '/assets/sprites/bases/spawnpoint/spawnpoint.webp',
   '/assets/sprites/images/texture.webp',
   '/assets/sprites/images/tctd.webp',
   '/assets/sprites/maps/map.webp',

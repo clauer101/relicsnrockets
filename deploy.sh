@@ -11,6 +11,8 @@
 #   ./deploy.sh -f           # force deploy both
 #   ./deploy.sh -w prod      # wait until no battles, then deploy prod
 #   ./deploy.sh -w           # wait until no battles, then deploy both
+#
+# Prod (incl. "both") is only deployed from branch 'main'; other branches abort.
 
 set -euo pipefail
 
@@ -257,6 +259,21 @@ deploy() {
 
 TARGET="${1:-both}"
 ACTION="${2:-deploy}"
+
+# Guard: prod may only be deployed from the main branch (no override).
+require_main_for_prod() {
+    local branch
+    branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+    if [[ "$branch" != "main" ]]; then
+        echo -e "${RED}[ABORT] Prod deploys are only allowed from branch 'main' (current: '$branch').${NC}" >&2
+        echo "        Use './deploy.sh dev' instead." >&2
+        exit 1
+    fi
+}
+
+if [[ "$ACTION" != "stop" && ( "$TARGET" == "prod" || "$TARGET" == "both" || -z "$TARGET" ) ]]; then
+    require_main_for_prod
+fi
 
 stop_env() {
     local env="$1"

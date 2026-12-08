@@ -15,9 +15,10 @@ from __future__ import annotations
 
 import math
 from collections import deque
-from typing import Optional
+from typing import Any, Mapping, Optional
 
 from gameserver.models.hex import HexCoord
+from gameserver.models.tile_types import CASTLE_TILE_TYPE, tile_kind
 
 # sqrt(3) — distance between two adjacent flat-top hex centers in "size=1" space
 _SQRT3 = math.sqrt(3)
@@ -43,57 +44,50 @@ def validate_path(path: list[HexCoord]) -> bool:
     return all(path[i].distance_to(path[i + 1]) == 1 for i in range(len(path) - 1))
 
 
-def find_path_from_spawn_to_castle(tiles: dict[str, str]) -> Optional[list[HexCoord]]:
+def find_path_from_spawn_to_castle(tiles: Mapping[str, Any]) -> Optional[list[HexCoord]]:
     """Find a path from any spawnpoint to the castle using BFS.
-    
+
+    The castle is the empire's era base (any ``BASE_*`` building, see
+    ``tile_types.tile_kind``); a plain ``castle`` tile counts too.
     Traverses spawnpoint, path, empty, and castle tiles via 6-connected hex neighbors.
     Explicit path tiles are supported for backwards compatibility but are no longer
     required — the shortest route through empty land is used automatically.
-    
+
     Args:
-        tiles: Dict of {"q,r": "tile_type"} where tile_type is 'castle', 'spawnpoint', etc.
-    
+        tiles: ``{"q,r": tile}`` where a tile is a type string or a tile dict.
+
     Returns:
-        List of HexCoord from spawn to castle, or None if no path exists.
+        List of HexCoord from spawn to the nearest castle, or None if no path exists.
     """
-    # Find castle and spawnpoints
-    castle_key: Optional[str] = None
+    castle_keys: set[tuple[int, int]] = set()
     spawn_keys: list[str] = []
-    
-    for key, tile_type in tiles.items():
-        if tile_type == 'castle':
-            castle_key = key
-        elif tile_type == 'spawnpoint':
+
+    for key, value in tiles.items():
+        kind = tile_kind(value)
+        if kind == CASTLE_TILE_TYPE:
+            castle_keys.add(_key_to_coords(key))
+        elif kind == 'spawnpoint':
             spawn_keys.append(key)
-    
-    if not castle_key or not spawn_keys:
+
+    if not castle_keys or not spawn_keys:
         return None
-    
-    def key_to_coords(k: str) -> tuple[int, int]:
-        q, r = k.split(',')
-        return int(q), int(r)
-    
+
     def hex_neighbors(q: int, r: int) -> list[tuple[int, int]]:
         return [(q + dq, r + dr) for dq, dr in HEX_DIRS]
-    
-    def coords_to_key(q: int, r: int) -> str:
-        return f"{q},{r}"
-    
-    castle_q, castle_r = key_to_coords(castle_key)
-    
+
     # BFS from each spawnpoint
     for spawn_key in spawn_keys:
-        spawn_q, spawn_r = key_to_coords(spawn_key)
-        
+        spawn_q, spawn_r = _key_to_coords(spawn_key)
+
         queue: deque[tuple[int, int]] = deque([(spawn_q, spawn_r)])
         visited: set[tuple[int, int]] = {(spawn_q, spawn_r)}
         parent: dict[tuple[int, int], Optional[tuple[int, int]]] = {(spawn_q, spawn_r): None}
-        
+
         while queue:
             q, r = queue.popleft()
-            
-            # Reached castle?
-            if (q, r) == (castle_q, castle_r):
+
+            # Reached a castle (era base)?
+            if (q, r) in castle_keys:
                 # Reconstruct path
                 path: list[tuple[int, int]] = []
                 current: Optional[tuple[int, int]] = (q, r)
@@ -102,21 +96,25 @@ def find_path_from_spawn_to_castle(tiles: dict[str, str]) -> Optional[list[HexCo
                     current = parent.get(current)
                 path.reverse()
                 return [HexCoord(pq, pr) for pq, pr in path]
-            
+
             # Explore neighbors
             for nq, nr in hex_neighbors(q, r):
                 if (nq, nr) not in visited:
-                    key = coords_to_key(nq, nr)
-                    neighbor_tile: str = tiles.get(key) or ""
+                    neighbor_key = f"{nq},{nr}"
+                    neighbor_kind = tile_kind(tiles[neighbor_key]) if neighbor_key in tiles else ""
 
                     # Only traverse through passable tiles
-                    if neighbor_tile in ('spawnpoint', 'path', 'empty', 'castle'):
+                    if neighbor_kind in ('spawnpoint', 'path', 'empty', CASTLE_TILE_TYPE):
                         visited.add((nq, nr))
                         parent[(nq, nr)] = (q, r)
                         queue.append((nq, nr))
-    
+
     return None
 
+
+def _key_to_coords(k: str) -> tuple[int, int]:
+    q, r = k.split(',')
+    return int(q), int(r)
 
 def path_distance(path: list[HexCoord]) -> int:
     """Return the number of steps in a path (len - 1)."""

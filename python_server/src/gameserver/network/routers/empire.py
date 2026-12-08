@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING
 
 from fastapi import APIRouter, Depends, Request
 from slowapi import Limiter
@@ -14,13 +14,14 @@ from gameserver.engine.global_state import (
     is_season_reset_triggered,
 )
 from gameserver.models.hex import HexCoord
-from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
+from gameserver.models.tile_types import NON_TOWER_TILE_TYPES, tile_kind
 from gameserver.network.rest_models import (
     BuildRequest,
     BuyTileRequest,
     CitizenDistribution,
     MapSaveBody,
     MoveBuildingRequest,
+    MoveTowerRequest,
     ChooseRulerRequest,
     RulerSkillUpRequest,
     RulerAuraChoiceRequest,
@@ -435,6 +436,25 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
         resp = await handle_building_move(_stub_message(iid=body.iid, q=body.q, r=body.r), uid)
         return resp or {"success": False, "error": "No response"}
 
+    @router.get("/api/empire/tower/spots")
+    @limiter.limit("120/minute")
+    async def tower_spots(
+        request: Request, q: Optional[int] = None, r: Optional[int] = None, iid: str = "",
+        uid: int = Depends(get_current_uid),
+    ) -> dict[str, Any]:
+        """Spots of a placed tower (q, r) to move it, or of a new tower (iid)."""
+        from gameserver.network.handlers import handle_tower_spots
+        resp = await handle_tower_spots(_stub_message(q=q, r=r, iid=iid), uid)
+        return resp or {"success": False, "error": "No response"}
+
+    @router.post("/api/empire/tower/move")
+    @limiter.limit("60/minute")
+    async def move_tower(request: Request, body: MoveTowerRequest, uid: int = Depends(get_current_uid)) -> dict[str, Any]:
+        from gameserver.network.handlers import handle_tower_move
+        msg = _stub_message(from_q=body.from_q, from_r=body.from_r, q=body.q, r=body.r)
+        resp = await handle_tower_move(msg, uid)
+        return resp or {"success": False, "error": "No response"}
+
     @router.delete("/api/empire/build")
     @limiter.limit("30/minute")
     async def cancel_build(request: Request, uid: int = Depends(get_current_uid)) -> dict[str, Any]:
@@ -819,7 +839,7 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
                     wq, wr = (int(v) for v in key.split(","))
                 except (ValueError, AttributeError):
                     continue
-                if tile_type == "castle":
+                if tile_kind(tile_type) == "castle":
                     castle_q, castle_r = wq, wr
                 if clip and not (lo_q <= wq <= hi_q and lo_r <= wr <= hi_r):
                     continue

@@ -46,7 +46,7 @@
   "url": "https://relicsnrockets.io/api.html",
   "image": "https://relicsnrockets.io/assets/sprites/banner.webp",
   "inLanguage": "en",
-  "dateModified": "2026-12-06",
+  "dateModified": "2026-12-08",
   "audience": {
     "@type": "Audience",
     "audienceType": "Developer"
@@ -373,6 +373,8 @@ GET  /api/messages          → read battle reports</code></pre>
 <li class="toc-d3"><a href="#post-apiempirebuild">`POST /api/empire/build`</a></li>
 <li class="toc-d3"><a href="#get-apiempirebuildingspotsiidsawmill">`GET /api/empire/building/spots?iid=SAWMILL`</a></li>
 <li class="toc-d3"><a href="#post-apiempirebuildingmove">`POST /api/empire/building/move`</a></li>
+<li class="toc-d3"><a href="#get-apiempiretowerspotsq2r1">`GET /api/empire/tower/spots?q=2&amp;r=1`</a></li>
+<li class="toc-d3"><a href="#post-apiempiretowermove">`POST /api/empire/tower/move`</a></li>
 <li class="toc-d3"><a href="#post-apiempirecitizenupgrade">`POST /api/empire/citizen/upgrade`</a></li>
 <li class="toc-d3"><a href="#put-apiempirecitizen">`PUT /api/empire/citizen`</a></li>
 <li class="toc-d2"><a href="#map">Map</a></li>
@@ -664,6 +666,7 @@ accounts without an email.</p>
   },
   &quot;active_buildings&quot;: [&quot;MARKET&quot;],     // currently building
   &quot;completed_buildings&quot;: [&quot;SAWMILL&quot;],
+  &quot;built_over_buildings&quot;: [],   // finished buildings a successor has replaced on the map (never placed again)
   &quot;active_research&quot;: [&quot;BANKING&quot;],
   &quot;completed_research&quot;: [&quot;IRON_WORKING&quot;],
   &quot;build_queue&quot;: [&quot;MARKET&quot;],
@@ -966,6 +969,7 @@ building&#39;s own tiles then count as free).</p>
 <li><code>footprint</code> — axial offsets from the anchor (see <code>models/footprints.py</code>); also in
 <code>items.buildings[iid].footprint</code> and <code>items.catalog[iid].footprint</code>.</li>
 <li><code>builds_on</code> — iids of the predecessors a building must be built over (also in <code>items.catalog[iid]</code>). The loader also adds them to <code>requirements</code>, so a building is neither available nor buildable until all of them are built, and clients list them under &quot;Requires&quot;.</li>
+<li><code>effects</code> (buildings) — the effects the building grants: its own plus those of every building it replaced (<code>builds_on</code>, transitively), since a replaced building&#39;s effects end. <code>effect_sources</code> — the breakdown as <code>[[iid, {key: value}], …]</code>, the building itself first, then its predecessors nearest first (both in <code>items.buildings[iid]</code> and <code>items.catalog[iid]</code>).</li>
 <li><code>placement</code> — <code>tile</code> (footprint on the map) or <code>border</code> (walls: no tile, they stand on the empire&#39;s outline; no position on <code>POST /api/empire/build</code>, <code>building/spots</code> and <code>building/move</code> reject them).</li>
 <li><code>items.catalog[iid].model</code> — logical GLB path of a building (<code>assets/3d/buildings/&lt;name&gt;.glb</code>) or
 <code>null</code>; the 3D map shows it fitted into the footprint, a placeholder until it has loaded.</li>
@@ -982,6 +986,18 @@ collection touches no own tile (<code>outside_territory</code>).</li>
 <p><strong>Request body:</strong> <code>{ &quot;iid&quot;: &quot;SAWMILL&quot;, &quot;q&quot;: 4, &quot;r&quot;: 1 }</code></p>
 <p><strong>Response:</strong> <code>{ &quot;success&quot;: true, &quot;iid&quot;: &quot;SAWMILL&quot;, &quot;path&quot;: [[q, r], ...], &quot;tiles&quot;: {...} }</code> or
 <code>{ &quot;success&quot;: false, &quot;error&quot;: &quot;Cannot place building: occupied&quot; }</code></p>
+<hr>
+<h3 id="get-apiempiretowerspotsq2r1"><code>GET /api/empire/tower/spots?q=2&amp;r=1</code>  🔐</h3>
+<p>Valid tiles a tower standing on <code>(q, r)</code> can be moved to. The same rules as for buildings apply
+(territory, free tile, open spawn→castle path, active-battle path); the tower&#39;s own tile counts as free.
+Response has the same shape as <code>building/spots</code> (<code>footprint</code> is <code>[[0, 0]]</code>, <code>current</code> is <code>[q, r]</code>,
+<code>anchors</code>, <code>reasons</code>). Errors: <code>{ &quot;success&quot;: false, &quot;error&quot;: &quot;No tower at 2,1&quot; }</code>.</p>
+<hr>
+<h3 id="post-apiempiretowermove"><code>POST /api/empire/tower/move</code>  🔐</h3>
+<p>Move a tower to another tile. Free of charge. The tower keeps its target mode (<code>select</code>).</p>
+<p><strong>Request body:</strong> <code>{ &quot;from_q&quot;: 2, &quot;from_r&quot;: 1, &quot;q&quot;: 3, &quot;r&quot;: 1 }</code></p>
+<p><strong>Response:</strong> <code>{ &quot;success&quot;: true, &quot;path&quot;: [[q, r], ...], &quot;tiles&quot;: {...} }</code> or
+<code>{ &quot;success&quot;: false, &quot;error&quot;: &quot;Cannot place tower: occupied&quot; }</code></p>
 <hr>
 <h3 id="post-apiempirecitizenupgrade"><code>POST /api/empire/citizen/upgrade</code>  🔐</h3>
 <p>Buy one more citizen slot (costs <code>summary.citizen_price</code> gold). Citizens are allocated to merchant / scientist / artist via <code>PUT /api/empire/citizen</code>.</p>

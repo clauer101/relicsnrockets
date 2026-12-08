@@ -252,7 +252,10 @@ function _render(data, preserveScroll = false) {
       _sortDir = 'desc';
     }
     _sorted = _sort(_empiresData);
+    const hScrollX = container.querySelector('#es-hscroll')?.scrollLeft ?? 0;
     _render(_sorted, false);
+    const hScrollEl = container.querySelector('#es-hscroll');
+    if (hScrollEl) hScrollEl.scrollLeft = hScrollX;
   });
 
   _initLazyScroll();

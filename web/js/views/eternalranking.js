@@ -5,9 +5,9 @@
  * (GET /api/empires/eternal). All of them are listed here — the threshold is
  * what keeps the table short, so there is no windowing and no gap to mark.
  *
- * Three columns: Total (all seasons summed), Current (the running season —
- * during a season reset the one about to start) and Seasons (how many
- * seasons the empire actually scored in).
+ * Two value columns: Total (all seasons summed) with Current (the running
+ * season — during a season reset the one about to start) in parentheses,
+ * and Seasons (how many seasons the empire actually scored in).
  */
 
 import { rest } from '../rest.js';
@@ -69,8 +69,7 @@ function _rowHtml(row) {
   return `<tr class="er-row${row.is_self ? ' er-self' : ''}" style="${bg}">
     <td style="padding:4px 8px;text-align:right;color:#666;font-size:0.8em;">${row.rank}</td>
     <td style="padding:4px 8px;font-size:0.85em;color:${nameColor};max-width:160px;overflow:hidden;text-overflow:ellipsis;">${_medal(row.rank)}${escHtml(row.name)}${row.is_bot ? ' 🤖' : ''}${row.is_self ? ' ★' : ''}</td>
-    <td style="${cell}color:var(--accent,#4fc3f7);font-weight:600;">${fmtEffort(row.total_culture)}</td>
-    <td style="${cell}color:var(--text-dim,#9999a8);">${fmtEffort(row.current_culture)}</td>
+    <td style="${cell}"><span style="color:var(--accent,#4fc3f7);font-weight:600;">${fmtEffort(row.total_culture)}</span> <span style="color:var(--text-dim,#9999a8);">(${fmtEffort(row.current_culture)})</span></td>
     <td style="${cell}color:var(--text-dim,#9999a8);">${row.seasons_played}</td>
   </tr>`;
 }
@@ -113,8 +112,7 @@ function _render(data) {
             <tr>
               ${_headerCell('#', 'right')}
               ${_headerCell('Empire', 'left')}
-              ${_headerCell('Total', 'right')}
-              ${_headerCell('Current', 'right')}
+              ${_headerCell('Total (Current)', 'right')}
               ${_headerCell('Seasons', 'right')}
             </tr>
           </thead>

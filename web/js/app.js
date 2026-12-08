@@ -242,7 +242,7 @@ async function _showEraOverlay() {
   }
   _eraOverlay.querySelector('.era-numeral').textContent = ERA_ROMAN[era] || '';
   _eraOverlay.querySelector('.era-name').textContent = ERA_LABEL_EN[era] || era;
-  _eraOverlay.querySelector('.era-base-img').src = `/assets/sprites/bases/base_${sprite}.webp`;
+  _eraOverlay.querySelector('.era-base-img').src = `/assets/sprites/bases/${sprite}/${sprite}.webp`;
   const effectRows = Object.entries(effects)
     .map(([k, v]) => `<div class="era-effect-row">${formatEffect(k, v)}</div>`)
     .join('');

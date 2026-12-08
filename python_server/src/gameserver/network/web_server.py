@@ -6,7 +6,7 @@ gameserver REST app via register_web_routes().
 
 from __future__ import annotations
 
-from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
+from gameserver.models.tile_types import NON_TOWER_TILE_TYPES, tile_kind
 
 import json
 import logging
@@ -292,7 +292,9 @@ def _save_gold_costs(path: Path, updates: dict[str, Any]) -> None:
     path.write_text("\n".join(result), encoding="utf-8")
 
 
-def sprite_display_fields(critters_path: Path, rulers_path: Path) -> dict[str, dict[str, Any]]:
+def sprite_display_fields(
+    critters_path: Path, rulers_path: Path, game_path: Path = GAME_CONFIG_PATH,
+) -> dict[str, dict[str, Any]]:
     """Battle display fields per sprite-manifest name, for the /api/critters endpoints.
 
     Entries are keyed like the battle looks sprites up: by the YAML animation
@@ -302,8 +304,10 @@ def sprite_display_fields(critters_path: Path, rulers_path: Path) -> dict[str, d
     "sprite_y_offset"}.
     """
     from gameserver.engine.empire_service import RULER_MAX_LEVEL, ruler_scale
+    from gameserver.loaders.game_config_loader import load_game_config
     from gameserver.util.sprites import sprite_key
 
+    curve = load_game_config(str(game_path)).ruler_level_curve
     fields: dict[str, dict[str, Any]] = {}
     critter_cfg = yaml.safe_load(critters_path.read_text(encoding="utf-8")) or {}
     for iid, item in critter_cfg.items():
@@ -318,8 +322,12 @@ def sprite_display_fields(critters_path: Path, rulers_path: Path) -> dict[str, d
         key = sprite_key(str(item.get("animation") or "")) if isinstance(item, dict) else ""
         if not key:
             continue
-        base = float(item.get("scale_base", 1.0))
-        by_level = [round(ruler_scale(base, lvl), 3) for lvl in range(1, RULER_MAX_LEVEL + 1)]
+        scale_min = float(item.get("scale_min", 1.0))
+        scale_max = float(item.get("scale_max", 2.0))
+        by_level = [
+            round(ruler_scale(scale_min, scale_max, lvl, curve), 3)
+            for lvl in range(1, RULER_MAX_LEVEL + 1)
+        ]
         fields[key] = {
             "iid": str(iid),
             "scale": by_level[0],
@@ -679,8 +687,7 @@ def _compute_map_towers(m: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _compute_map_path_length(m: dict[str, Any]) -> int | None:
     from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
-    from gameserver.util.maze_loader import tile_type
-    str_map = {f"{t['q']},{t['r']}": tile_type(t.get("type", "empty")) for t in (m.get("hex_map") or [])}
+    str_map = {f"{t['q']},{t['r']}": tile_kind(t.get("type", "empty")) for t in (m.get("hex_map") or [])}
     path = find_path_from_spawn_to_castle(str_map)
     return len(path) - 1 if path else None
 
@@ -689,9 +696,8 @@ def _compute_map_defense_power(m: dict[str, Any]) -> float:
     from gameserver.engine.power_service import defense_power
     from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
     from gameserver.models.empire import Empire
-    from gameserver.util.maze_loader import tile_type
     upgrades, default_life = _get_map_power_upgrades()
-    hex_map = {f"{t['q']},{t['r']}": {"type": tile_type(t.get("type", "empty"))} for t in (m.get("hex_map") or [])}
+    hex_map = {f"{t['q']},{t['r']}": {"type": tile_kind(t.get("type", "empty"))} for t in (m.get("hex_map") or [])}
     empire = Empire(uid=0, name="")
     empire.hex_map = hex_map
     empire.max_life = float(m.get("life") or default_life)

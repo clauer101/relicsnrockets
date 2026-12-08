@@ -2,18 +2,16 @@ const CACHE_NAME = 'empire-sprites-v1';
 
 const STATIC_SPRITES = [
   // Bases
-  '/assets/sprites/bases/base.webp',
-  '/assets/sprites/bases/base_stone.webp',
-  '/assets/sprites/bases/base_neolithicum.webp',
-  '/assets/sprites/bases/base_bronze.webp',
-  '/assets/sprites/bases/base_iron.webp',
-  '/assets/sprites/bases/base_medieval.webp',
-  '/assets/sprites/bases/base_renaissance.webp',
-  '/assets/sprites/bases/base_industrial.webp',
-  '/assets/sprites/bases/base_modern.webp',
-  '/assets/sprites/bases/base_future.webp',
-  '/assets/sprites/bases/path.webp',
-  '/assets/sprites/bases/spawnpoint.webp',
+  '/assets/sprites/bases/stone/stone.webp',
+  '/assets/sprites/bases/neolithic/neolithic.webp',
+  '/assets/sprites/bases/bronze/bronze.webp',
+  '/assets/sprites/bases/iron/iron.webp',
+  '/assets/sprites/bases/medieval/medieval.webp',
+  '/assets/sprites/bases/industrial/industrial.webp',
+  '/assets/sprites/bases/modern/modern.webp',
+  '/assets/sprites/bases/future/future.webp',
+  '/assets/sprites/bases/path/path.webp',
+  '/assets/sprites/bases/spawnpoint/spawnpoint.webp',
   // Map / textures
   '/assets/sprites/images/texture.webp',
   '/assets/sprites/images/tctd.webp',

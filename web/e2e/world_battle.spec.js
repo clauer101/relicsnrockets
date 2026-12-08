@@ -63,7 +63,7 @@ test('battle — AI attack: fight now, critters, shots, icons, castle bar, summa
   });
 
   // The summary refresh (10 s) notices the attack and connects; siege → Fight now.
-  const fight = page.locator('.battle-status [data-action="fight"]');
+  const fight = page.locator('.battle-status [data-action="fight-army"]');
   await expect(fight).toBeVisible({ timeout: 90000 });
   await fight.click();
 

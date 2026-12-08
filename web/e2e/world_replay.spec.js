@@ -32,10 +32,12 @@ test('replay — download, map, 4× playback with critters, summary, restart', a
   await page.goto(worldUrl(`#replay=${pick.replay_key}`));
   await page.waitForFunction(() => window.__world?.ready, null, { timeout: 30000 });
 
-  const panel = page.locator('.replay-panel');
+  const panel = page.locator('.replay-banner');
   const play = panel.locator('[data-action="play"]');
   await expect(play).toBeEnabled({ timeout: 60000 });
   await expect(panel).toContainText('Ready');
+  await expect(panel).toContainText(/Your map|Map of /);
+  await expect(panel).toContainText('Recorded view, not the current state of this map.');
   const setup = await page.evaluate(() => ({
     tiles: window.__world.state.tiles.size,
     path: window.__world.state.path.length,
@@ -68,7 +70,7 @@ test('replay — download, map, 4× playback with critters, summary, restart', a
   const summary = page.locator('[data-overlay="battle-summary"]');
   await expect(summary).toBeVisible();
   await expect(summary).not.toContainText('Gold Earned');
-  expect(await page.locator('.battle-status:not(.replay-panel)').isVisible()).toBe(false);
+  expect(await page.locator('.battle-status').isVisible()).toBe(false);
 
   // Restart from the beginning
   await page.keyboard.press('Escape');

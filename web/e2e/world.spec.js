@@ -205,10 +205,7 @@ test('world HUD — phone: attack section only while attacked, count + next arri
   await page.evaluate(([siege, travel, spy]) => {
     const { battleCtl, status } = window.__world;
     battleCtl.onSummary = () => {};
-    status.show({
-      phase: 'waiting', attackerLabel: '', defenderName: null, elapsedMs: 0, elapsedAt: performance.now(),
-      timeSinceStartS: 0, waveSnapshot: null, canFightNow: false, foreign: false,
-    });
+    status.show({ phase: 'waiting', foreign: false });
     status.setAttacks([spy]);
     window.__incoming = [siege, travel];
   }, [
@@ -734,7 +731,7 @@ test('world empire — ruler tab: server skill-up state, spending a point, locke
   await panel.locator('[data-tab="ruler"]').click();
   await expect(panel.locator('.ruler-hero__title')).toContainText('Maja');
   await expect(panel.locator('.ruler-hero__xp')).toContainText('2340 XP');
-  await expect(panel.locator('.emp-points')).toHaveText('5 skill points to spend');
+  await expect(panel.locator('.ruler-hero__levelup')).toHaveText('level up');
   await expect(panel.locator('.ruler-aura')).toContainText('Aura');
 
   // Server decides: q can be raised, r is locked with its hint
@@ -747,7 +744,7 @@ test('world empire — ruler tab: server skill-up state, spending a point, locke
   await skills.first().locator('[data-skill="q"]').click();
   await expect(skills.first()).not.toContainText('not learned');
   expect(skillUps).toBe(1);
-  await expect(panel.locator('.emp-points')).toHaveText('4 skill points to spend');
+  await expect(panel.locator('.ruler-hero__levelup')).toHaveText('level up');
 
   // Change ruler: the picker warns, and Cancel changes nothing
   await panel.locator('[data-action="change"]').click();

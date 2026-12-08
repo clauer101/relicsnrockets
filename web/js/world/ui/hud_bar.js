@@ -15,6 +15,7 @@ import { empireBadges, badgeDotHtml } from './empire_badges.js';
 
 /** Round ribbon buttons → the panel each one toggles. */
 const NAV = [
+  { action: 'messages', label: 'Messages', panel: 'messages' },
   { action: 'rankings', label: 'Rankings', panel: 'rankings' },
   { action: 'settings', label: 'Settings', panel: 'settings' },
 ];
@@ -47,6 +48,8 @@ export class HudBar {
     for (const { action, panel } of NAV) {
       el.querySelector(`[data-action="${action}"]`).addEventListener('click', () => overlays.toggle(panel));
     }
+    this.msgBtn = el.querySelector('[data-action="messages"]');
+    this.msgBtn.insertAdjacentHTML('beforeend', '<span class="hud-round__badge" hidden></span>');
     el.querySelectorAll('[data-open]').forEach((btn) =>
       btn.addEventListener('click', () => overlays.toggle(btn.dataset.open)));
     overlays.onChange((panel) => {
@@ -57,8 +60,9 @@ export class HudBar {
     });
     const dot = el.querySelector('[data-badge="empire"]');
     const paint = () => {
-      dot.hidden = !empireBadges.any;
-      this.el.querySelector('.hud-bar__empire').title = empireBadges.any ? 'Empire — something new' : 'Empire';
+      const newRuler = empireBadges.pending.ruler; // title dot: ruler level-up only
+      dot.hidden = !newRuler;
+      this.el.querySelector('.hud-bar__empire').title = newRuler ? 'Empire — ruler level up' : 'Empire';
     };
     empireBadges.onChange(paint);
     paint();
@@ -75,6 +79,10 @@ export class HudBar {
     this._set('gold', fmtRes(res.gold));
     this._set('culture', fmtRes(res.culture));
     this._set('life', `${Math.round(res.life ?? 0)}${summary.max_life ? ` / ${summary.max_life}` : ''}`);
+    const unread = summary.unread_messages || 0;
+    const badge = this.msgBtn.querySelector('.hud-round__badge');
+    badge.hidden = unread === 0;
+    badge.textContent = unread > 9 ? '9+' : String(unread);
   }
 
   _set(stat, text) {

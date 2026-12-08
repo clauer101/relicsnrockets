@@ -42,7 +42,7 @@ def _empire(svc) -> Empire:
 
 
 def _base_map():
-    return {"0,0": "spawnpoint", "1,0": "path", "2,0": "castle"}
+    return {"0,0": "spawnpoint", "1,0": "path", "2,0": {"type": "building", "iid": "BASE_STONE", "anchor": True}}
 
 
 def _cheapest_tower(svc) -> tuple[str, float]:
@@ -60,6 +60,7 @@ def _cheapest_tower(svc) -> tuple[str, float]:
 async def test_sell_tower_refunds_gold(mock_services):
     """Selling a tower refunds the correct fraction of its build cost."""
     _patch(mock_services)
+    _empire(mock_services).hex_map = _base_map()  # the base is stored on the empire
     tower_iid, tower_cost = _cheapest_tower(mock_services)
 
     # Place tower on an extra tile
@@ -87,6 +88,7 @@ async def test_sell_tower_refunds_gold(mock_services):
 async def test_sell_tower_no_double_refund(mock_services):
     """Removing two different towers gives independent refunds."""
     _patch(mock_services)
+    _empire(mock_services).hex_map = _base_map()  # the base is stored on the empire
     tower_iid, tower_cost = _cheapest_tower(mock_services)
 
     map_with_two = {**_base_map(), "3,0": tower_iid, "4,0": tower_iid}
@@ -110,6 +112,7 @@ async def test_sell_tower_no_double_refund(mock_services):
 async def test_replace_tower_charges_new_and_refunds_old(mock_services):
     """Replacing a tower on the same tile refunds the old and charges the new."""
     _patch(mock_services)
+    _empire(mock_services).hex_map = _base_map()  # the base is stored on the empire
     from gameserver.models.items import ItemType
 
     # Pick two different towers

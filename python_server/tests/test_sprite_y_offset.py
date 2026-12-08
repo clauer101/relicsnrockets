@@ -14,7 +14,7 @@ _RULER_CFG = {
     "armour_min": 0.0, "armour_max": 5.0,
     "damage_min": 1.0, "damage_max": 10.0,
     "value_min": 10, "value_max": 100,
-    "scale_base": 1.0, "animation": "assets/sprites/ruler/test",
+    "scale_min": 1.0, "scale_max": 2.0, "animation": "assets/sprites/ruler/test",
 }
 
 

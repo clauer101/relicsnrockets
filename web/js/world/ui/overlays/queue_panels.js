@@ -21,16 +21,18 @@ import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML } from './dock_panel.js';
 import { mountTechTree } from './techtree_view.js';
 import { placementBridge } from '../../state/placement_bridge.js';
+import { towerCardsHtml, bindTowerCards } from './place_menu.js';
+import { buildSwitchHtml, wireBuildSwitch } from './build_switch.js';
 
 const PANELS = {
   buildings: {
     title: 'Buildings', action: 'Build', verb: 'Building', empty: 'No buildings available.',
-    cancel: () => rest.cancelBuild(),
+    barClass: 'bar--buildings', cancel: () => rest.cancelBuild(),
   },
   research: {
     title: 'Research', action: 'Research', verb: 'Researching',
     empty: 'No research possible — build a Fire Place first.',
-    cancel: () => rest.cancelResearch(),
+    barClass: 'bar--research', cancel: () => rest.cancelResearch(),
   },
 };
 /** Splash image of an item as the box background (same file as the classic queue views). */
@@ -45,8 +47,35 @@ const TICK_MS = 1000;
 
 /** @param {import('../overlay_manager.js').OverlayManager} overlays */
 export function registerQueuePanels(overlays) {
-  registerDockPanel(overlays, 'buildings', { title: PANELS.buildings.title, mount: (body) => mountQueuePanel(body, 'buildings', overlays) });
+  registerDockPanel(overlays, 'buildings', { title: PANELS.buildings.title, mount: (body) => mountBuildingsDock(body, overlays) });
   registerDockPanel(overlays, 'research', { title: PANELS.research.title, mount: mountResearchPanel });
+}
+
+/** Buildings dock: Buildings | Towers switch on top. */
+function mountBuildingsDock(body, overlays) {
+  body.innerHTML = `${buildSwitchHtml('buildings')}<div data-build-body></div>`;
+  const inner = body.querySelector('[data-build-body]');
+  let cleanup = null;
+  const show = (id) => {
+    cleanup?.();
+    cleanup = id === 'towers' ? mountTowerChoice(inner, overlays) : mountQueuePanel(inner, 'buildings', overlays);
+  };
+  wireBuildSwitch(body, show);
+  show('buildings');
+  return () => cleanup?.();
+}
+
+/** Towers tab: tower cards; a click starts the placement like a building (ghost to drag, or the tapped tile). */
+function mountTowerChoice(body, overlays) {
+  const render = () => {
+    body.innerHTML = `<p class="muted">Pick a tower, then tap an empty tile of your territory.</p>${towerCardsHtml()}`;
+    bindTowerCards(body, (iid) => {
+      overlays.close('buildings');
+      placementBridge.start(iid);
+    });
+  };
+  render();
+  return onStateEvents(['state:summary', 'state:items'], render);
 }
 
 /**
@@ -181,8 +210,10 @@ async function run(btn, row, action) {
  * They keep working; placing one is free (and needed before a successor can be built on it).
  */
 function unplacedHtml(summary, items, placement) {
+  const builtOver = new Set(summary.built_over_buildings || []); // replaced by a successor: never placed again
   const iids = Object.entries(summary.buildings || {})
-    .filter(([iid, remaining]) => remaining <= 0 && items.catalog?.[iid]?.placement === 'tile' && !placementBridge.placed.has(iid))
+    .filter(([iid, remaining]) => remaining <= 0 && items.catalog?.[iid]?.placement === 'tile' && !placementBridge.placed.has(iid)
+      && !builtOver.has(iid))
     .map(([iid]) => iid);
   if (!iids.length) return '';
   const lock = placement ? ' disabled title="Finish placing the current building first"' : '';
@@ -220,6 +251,10 @@ function itemHtml({ iid, info, status }, summary, q, panel, discount, placement)
     const lock = placement ? ' disabled title="Finish placing the current building first"' : '';
     action = `<button type="button" class="btn btn--sm btn--primary" data-action="start" data-iid="${escAttr(iid)}"${lock}>${panel.action}</button>`;
   }
+  // Partly progressed but not active: paused, its progress stays visible
+  const paused = status === 'available' && prog.wasStarted
+    ? `<div class="queue-item__paused"><div class="queue-item__meta"><span class="muted">⏸ paused</span><span>${Math.floor(prog.pct)} %</span></div><div class="bar ${panel.barClass}"><span class="bar__fill" style="width:${prog.pct.toFixed(1)}%"></span></div></div>`
+    : '';
   return `
     <li class="queue-item queue-item--${status}${splash(info).cls}" data-iid="${escAttr(iid)}"${splash(info).style}>
       <div class="queue-item__head">
@@ -228,6 +263,7 @@ function itemHtml({ iid, info, status }, summary, q, panel, discount, placement)
       </div>
       ${info.description ? `<div class="queue-item__desc muted">${escHtml(info.description)}</div>` : ''}
       <div class="queue-item__meta">${costs}<span class="muted">${fmtSecs(prog.remainSecs)}</span></div>
+      ${paused}
       ${effects ? `<div class="queue-item__effects muted">${escHtml(effects)}</div>` : ''}
       <p class="overlay-msg" data-msg></p>
     </li>`;

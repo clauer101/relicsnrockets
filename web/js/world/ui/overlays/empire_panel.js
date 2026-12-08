@@ -1,20 +1,22 @@
 /**
  * Empire panel — the common view of everything about the empire itself that
- * the HUD does not show: era (effects, season, end rally), ruler and citizens.
- * Opens from the era crest or the empire name in the ribbon; the tab
- * is remembered between opens (the first time: Citizens).
+ * the HUD does not show: ruler and citizens (and their effect breakdowns).
+ * Opens from the empire name in the ribbon; the tab is remembered between opens
+ * (the first time: Citizens).
  *
- * The Citizens and Era tabs live here; Ruler (+ its dialogs) in ruler_panel.js.
+ * The Citizens tab lives here; Ruler (+ its dialogs) in ruler_panel.js.
  * Trophies moved to the Rankings panel. Display only: effects, prices and rules are
  * server values.
  */
 
 import { state } from '../../../state.js';
 import { rest } from '../../../rest.js';
-import { escHtml, escAttr } from '../../../lib/html.js';
-import { ERA_ROMAN, ERA_LABEL_EN, ERA_SPRITE_KEY } from '../../../lib/eras.js';
-import { formatEffect, fmtHoursMins, fmtRes } from '../../../lib/format.js';
+import { fmtRes } from '../../../lib/format.js';
 import { citizenSliderHtml, initCitizenSlider } from '../../../lib/citizen_slider.js';
+import { armyEffectsHtml } from '../../../lib/army_effects.js';
+import {
+  buildSpeedHtml, siegeSpeedHtml, researchSpeedHtml, restoreLifeHtml, resourceIncomeHtml, defenseEffectsHtml, constructionGroupHtml,
+} from '../../../lib/effect_breakdown.js';
 import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML, msgHtml } from './dock_panel.js';
 import { mountRulerTab, registerRulerOverlays } from './ruler_panel.js';
@@ -26,7 +28,6 @@ const BADGE_TABS = new Set(['citizens', 'ruler']);
 const TABS = [
   { id: 'citizens', label: 'Citizens', mount: mountCitizensTab },
   { id: 'ruler', label: 'Ruler', mount: mountRulerTab },
-  { id: 'era', label: 'Era', mount: mountEraTab },
 ];
 
 /** Selected tab — kept across panel opens. */
@@ -62,6 +63,10 @@ function mountEmpirePanel(body, params, ctl, overlays) {
       b.setAttribute('aria-selected', String(on));
     });
     tabBody.innerHTML = '';
+    // The ruler tab fills the panel down to its bottom edge (its image is the background)
+    const fill = id === 'ruler';
+    body.classList.toggle('overlay__body--fill', fill);
+    tabBody.classList.toggle('emp-body--fill', fill);
     cleanup = TABS.find((t) => t.id === id).mount(tabBody, { overlays }) || null;
   };
   body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
@@ -79,52 +84,6 @@ function mountEmpirePanel(body, params, ctl, overlays) {
   };
 }
 
-// ── Era ──────────────────────────────────────────────────────────────
-
-/** Era effects are static per season: loaded once per mount. */
-function mountEraTab(el) {
-  let eraMap = null;
-  let alive = true;
-
-  const render = () => {
-    const summary = state.summary;
-    const era = summary?.current_era;
-    if (!summary || !era) {
-      el.innerHTML = LOADING_HTML;
-      return;
-    }
-    const effects = Object.entries(eraMap?.era_effects?.[era] || {});
-    const rally = summary.end_rally;
-    el.innerHTML = `
-      <div class="era-hero">
-        <img class="era-hero__img" src="/assets/sprites/bases/base_${escAttr(ERA_SPRITE_KEY[era] || 'stone')}.webp" alt="" loading="lazy">
-        <div class="era-hero__text">
-          ${eraMap ? `<div class="muted">Season ${eraMap.season_number ?? 1}${eraMap.season_title ? ` · ${escHtml(eraMap.season_title)}` : ''}</div>` : ''}
-          <div class="era-hero__name"><span class="era-hero__crest">${ERA_ROMAN[era] || ''}</span> ${escHtml(ERA_LABEL_EN[era] || era)}</div>
-        </div>
-      </div>
-      <div class="emp-sub"><b>Era effects</b></div>
-      ${eraMap
-        ? (effects.length ? `<ul class="emp-effects">${effects.map(([k, v]) => `<li>${escHtml(formatEffect(k, v))}</li>`).join('')}</ul>` : '<p class="muted">This era has no effects.</p>')
-        : LOADING_HTML}
-      ${rally?.active ? `
-      <div class="era-rally">
-        <div class="era-rally__title">⚔ End Rally active</div>
-        <ul class="emp-effects">${Object.entries(rally.effects || {}).map(([k, v]) => `<li>${escHtml(formatEffect(k, v))}</li>`).join('')}</ul>
-        <div class="muted">Ends in ${fmtHoursMins(rally.seconds_remaining || 0)}</div>
-      </div>` : ''}`;
-  };
-
-  render();
-  rest.getEraMap().then((m) => { eraMap = m; }).catch(() => { eraMap = { era_effects: {} }; })
-    .finally(() => { if (alive) render(); });
-  const off = onStateEvents(['state:summary'], render);
-  return () => {
-    alive = false;
-    off();
-  };
-}
-
 // ── Citizens ─────────────────────────────────────────────────────────
 
 const ROLE_ICONS = {
@@ -132,6 +91,89 @@ const ROLE_ICONS = {
   scientist: icon('research', { size: 14 }),
   artist: icon('culture', { size: 14 }),
 };
+
+/** Effect breakdown reached from the Citizens tab (under the citizen bars). */
+const FX_TABS = [
+  { id: 'economy', label: 'Economy' },
+  { id: 'army', label: 'Army' },
+  { id: 'defense', label: 'Defense' },
+];
+let fxTab = 'economy';
+
+/** What a siege does to construction; same text as the classic Build Speed Disrupted overlay. */
+const SIEGE_EXPLAINER_HTML = '<div style="color:#aaa;font-size:0.85em;line-height:1.4;margin-bottom:6px">'
+  + 'Your empire is under siege. Besieging armies disrupt construction work and slow your builders. '
+  + '<span style="color:#888">Some buildings reduce the siege disruption cap. '
+  + 'End the siege phase early with the End Siege button in the Attacks panel.</span></div>';
+
+/** Economy: gold, culture and life income, build and research speed, restore after defeat (classic Status view). */
+function economyHtml(summary, items, sources) {
+  const effects = summary.effects || {};
+  const citizens = summary.citizens || {};
+  const citizenEffect = summary.citizen_effect || 0;
+  const rulerName = summary.ruler?.name || '';
+  const common = { sources, effects, citizens, citizenEffect, rulerName, items };
+  const section = (title, html) => `<div class="prod-overlay-section"><div class="prod-overlay-title">${title}</div>${html}</div>`;
+  const siegeArmyCount = (summary.attacks_incoming || []).filter((a) => a.phase === 'in_siege').length;
+  const restore = restoreLifeHtml({ ...common, baseRestore: summary.base_restore_life ?? 1 });
+  const siege = siegeSpeedHtml({
+    effects, baseBuildSpeed: summary.base_build_speed, siegeArmyCount,
+    baseSiegePerArmy: summary.base_siege_construction_speed_per_army_modifier, inlineTotal: true,
+  });
+  return [
+    section('<span style="color:#FFD700">● Gold Income</span>', resourceIncomeHtml('gold', {
+      ...common, baseAmount: summary.base_gold, currentGold: summary.resources?.gold,
+      buildingGoldMod: summary.building_gold_modifier, buildingCount: (summary.completed_buildings || []).length,
+    })),
+    section('<span style="color:#ffa726">● Culture Income</span>', resourceIncomeHtml('culture', { ...common, baseAmount: summary.base_culture })),
+    section('<span style="color:#90ee90">● Life Regen</span>', resourceIncomeHtml('life', { ...common, baseAmount: 0 })),
+    constructionGroupHtml(
+      section('<span style="color:#4fc3f7">● Construction Speed</span>', buildSpeedHtml({
+        ...common, baseBuildSpeed: summary.base_build_speed, siegeArmyCount,
+      })),
+      siege ? section('<span style="color:#ef5350">● Siege Construction Disruption</span>', `${SIEGE_EXPLAINER_HTML}${siege}`) : '',
+    ),
+    section('<span style="color:#ffa726">● Research Speed</span>', researchSpeedHtml({ ...common, baseResearchSpeed: summary.base_research_speed })),
+    restore ? section('<span style="color:#ef9a9a">● Restore Life</span>', restore) : '',
+  ].join('');
+}
+
+/** HTML of one effect tab, from the summary and the effect sources. */
+async function effectsHtml(id) {
+  const summary = state.summary || {};
+  const items = state.items;
+  if (id === 'army') return armyEffectsHtml({ summary, items });
+  let sources = {};
+  try { sources = await rest.getEffectSources(); } catch { /* show without sources */ }
+  if (id === 'economy') return economyHtml(summary, items, sources);
+  return defenseEffectsHtml({ sources, summary, items, rulerName: summary.ruler?.name || '' });
+}
+
+/**
+ * Last breakdown per tab. A summary update re-renders the whole Citizens tab; with the
+ * previous HTML in place the body keeps its height, so the scroll position survives.
+ */
+const fxCache = new Map();
+
+/** Show the effect breakdown of `id`: cached HTML at once, the fresh one replaces it when loaded. */
+function showEffects(el, id) {
+  fxTab = id;
+  const body = el.querySelector('[data-fx-body]');
+  if (!body) return;
+  el.querySelectorAll('[data-fx-tab]').forEach((b) => {
+    const on = b.dataset.fxTab === id;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  body.innerHTML = fxCache.get(id) ?? LOADING_HTML;
+  effectsHtml(id).then((html) => {
+    const wrapped = `<div class="emp-fx-body">${html}</div>`;
+    fxCache.set(id, wrapped);
+    // Look the body up again: the tab may have been re-rendered or switched meanwhile
+    const current = el.querySelector('[data-fx-body]');
+    if (current && fxTab === id) current.innerHTML = wrapped;
+  });
+}
 
 function mountCitizensTab(el) {
   let msg = { text: '', error: false };
@@ -152,7 +194,13 @@ function mountCitizensTab(el) {
         <span>Next citizen</span><span class="${culture >= price ? '' : 'muted'}">${icon('culture', { size: 14 })} ${fmtRes(price)} Culture</span>
       </div>
       ${culture >= price ? '<button type="button" class="btn btn--primary btn--block" data-action="grow">Grow Settlement</button>' : ''}
-      ${msgHtml(msg.text, { error: msg.error })}`;
+      ${msgHtml(msg.text, { error: msg.error })}
+      <div class="segmented" role="tablist" aria-label="Effects">
+        ${FX_TABS.map((t) => `<button type="button" role="tab" class="segmented__btn" data-fx-tab="${t.id}">${t.label}</button>`).join('')}
+      </div>
+      <div class="emp-fx" role="tabpanel" data-fx-body></div>`;
+    el.querySelectorAll('[data-fx-tab]').forEach((b) => b.addEventListener('click', () => showEffects(el, b.dataset.fxTab)));
+    showEffects(el, fxTab);
 
     slider = initCitizenSlider(el, {
       onChange: async (dist) => {

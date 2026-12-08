@@ -157,6 +157,8 @@ def attack_power(empire: "Empire", upgrades: "UpgradeProvider", gc: "GameConfig 
     completed: set[str] = {
         iid for iid, r in {**empire.buildings, **empire.knowledge}.items() if r <= 0
     }
+    from gameserver.engine.upgrade_provider import with_implied
+    completed = with_implied(completed, upgrades.items)
     available = [
         item for item in upgrades.items.values()
         if item.item_type == ItemType.CRITTER

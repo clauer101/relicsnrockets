@@ -138,7 +138,7 @@ function mountEmpires(el, ctx) {
       <div class="rk-scroll"><ul class="rk-list">${list.map((e, i) => empireRow(e, i, list, armyEnabled, ctx.classicUrl)).join('')}</ul></div>`;
     el.querySelectorAll('[data-attack]').forEach((b) => b.addEventListener('click', () => {
       setArmyTarget(b.dataset.attack);
-      ctx.overlays.open('army');
+      ctx.overlays.open('army', { backTo: 'rankings' });
     }));
     centerSelf(el.querySelector('.rk-scroll'), '.rk-row--self');
   });
@@ -182,6 +182,8 @@ function mountStats(el, ctx) {
       return;
     }
     const draw = () => {
+      // Sorting rebuilds the table; keep the horizontal scroll position across it.
+      const scrollX = el.querySelector('.rk-scroll')?.scrollLeft ?? 0;
       const dir = ui.sortDir === 'asc' ? 1 : -1;
       const sorted = [...list].sort((a, b) => {
         const av = a[ui.sortKey] ?? 0;
@@ -200,6 +202,8 @@ function mountStats(el, ctx) {
             ${STAT_COLS.map((c) => { const v = c.fmt(e[c.key]); return `<td class="${c.key === ui.sortKey ? 'is-active' : v === '—' ? 'is-none' : ''}">${v}</td>`; }).join('')}
           </tr>`).join('')}</tbody>
         </table></div>`;
+      const scrollEl = el.querySelector('.rk-scroll');
+      if (scrollEl) scrollEl.scrollLeft = scrollX;
       el.querySelectorAll('[data-col]').forEach((b) => b.addEventListener('click', () => {
         if (ui.sortKey === b.dataset.col) ui.sortDir = ui.sortDir === 'desc' ? 'asc' : 'desc';
         else { ui.sortKey = b.dataset.col; ui.sortDir = 'desc'; }
@@ -229,12 +233,10 @@ function mountEternal(el, ctx) {
       <div class="rk-count">${place}
         <div class="muted rk-note">Total = ${finished} finished season${finished === 1 ? '' : 's'} plus the current one · Current = season ${data.current_season}${data.current_season_title ? ` “${escHtml(data.current_season_title)}”` : ''} · Seasons = seasons scored in${bar ? ` · below ${bar} culture not listed` : ''}</div></div>
       <div class="rk-scroll"><table class="rk-table">
-        <thead><tr><th class="rk-num">#</th><th class="rk-left">Empire</th><th class="rk-num">Total</th><th class="rk-num">Current</th><th class="rk-num">Seasons</th></tr></thead>
+        <thead><tr><th class="rk-left"># Empire</th><th class="rk-num">Total (Current)</th><th class="rk-num">Seasons</th></tr></thead>
         <tbody>${ranking.map((r) => `<tr class="${r.is_self ? 'rk-row--self' : ''}">
-          <td class="rk-num muted">${r.rank}</td>
-          <td class="rk-left">${medal(r.rank)}${escHtml(r.name)}${r.is_bot ? ' 🤖' : ''}${r.is_self ? ' ★' : ''}</td>
-          <td class="rk-num rk-accent">${fmtEffort(r.total_culture)}</td>
-          <td class="rk-num muted">${fmtEffort(r.current_culture)}</td>
+          <td class="rk-left"><span class="rk-rank">${r.rank}</span> ${medal(r.rank)}${escHtml(r.name)}${r.is_bot ? ' 🤖' : ''}${r.is_self ? ' ★' : ''}</td>
+          <td class="rk-num"><span class="rk-accent">${fmtEffort(r.total_culture)}</span><span class="rk-cur">(${fmtEffort(r.current_culture)})</span></td>
           <td class="rk-num muted">${r.seasons_played}</td></tr>`).join('')}</tbody>
       </table></div>`;
     centerSelf(el.querySelector('.rk-scroll'), '.rk-row--self');

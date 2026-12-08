@@ -13,6 +13,7 @@ import { state as store } from '../../state.js';
 import { hexKey, parseKey } from '../../lib/hex.js';
 import { serializeTiles } from '../../lib/map_tiles.js';
 import { isTowerType, missingBaseMessage, placementChanges, storedSelect } from '../rules/map_rules.js';
+import { buildTarget } from '../state/build_target.js';
 
 const AUTOSAVE_MS = 800;
 const MOBILE_MAX_WIDTH = 1100; // same breakpoint as the classic defense view
@@ -91,6 +92,9 @@ export class EditorController {
 
   /** Entry point for a click on a map tile. */
   onTileClick({ q, r }) {
+    // The tapped empty tile is the target of the next Buildings-menu pick; any other tap clears it
+    const empty = !this.state.enemyAt(q, r) && this.state.getTile(q, r)?.type === 'empty';
+    buildTarget.set(empty ? { q, r } : null);
     // Enemy tiles win over the client-only void ring (classic behavior).
     if (this.state.enemyAt(q, r)) {
       this.range.hide();
@@ -126,6 +130,7 @@ export class EditorController {
     if (!changes) return false;
     const cost = this.tower(type)?.costs?.gold || 0;
     if (!this.canAfford(cost)) return false;
+    buildTarget.set(null);
     this.state.applyChanges(changes);
     if (cost && store.summary?.resources) {
       // Optimistic; the next summary from the server overwrites it.

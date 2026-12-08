@@ -16,7 +16,8 @@ import { state } from '../../../state.js';
 import { escHtml, escAttr } from '../../../lib/html.js';
 import { ERA_ROMAN, ERA_LABEL_EN } from '../../../lib/eras.js';
 import { fmtEffectsInline, fmtTowerEffects, fmtSecs, fmtStat, fmtEffort } from '../../../lib/format.js';
-import { QUEUES, queueProgress, completedAndExcluded } from '../../../lib/queue_progress.js';
+import { QUEUES, queueProgress, effortPct, completedAndExcluded } from '../../../lib/queue_progress.js';
+import { isGameFrozen } from '../../../lib/game_state.js';
 import { layoutTree, techStatus, unlocksOf, UNLOCK_TYPES } from '../../../lib/tech_layout.js';
 import { ERA_YAML_TO_KEY } from '../../../lib/eras.js';
 import { onStateEvents, apiCall } from './dock_panel.js';
@@ -52,7 +53,7 @@ const UNLOCKS = '#e8b84a';
 const NEEDS = '#a99bd6';
 
 /** Selection and lens survive closing the panel. */
-const ui = { sel: null, lens: 'all', unlock: null, detail: true };
+const ui = { sel: null, lens: 'all', unlock: null, detail: false };
 
 
 const RES_ICON = { gold: '💰', culture: '🎭', life: '❤️' };
@@ -147,11 +148,10 @@ function itemsOf(iid, catalog, unlocks) {
   return [...(bonus ? [{ type: 'x', name: bonus }] : []), ...(unlocks[iid] || [])];
 }
 
-/** Progress of the item being researched (0 for any other status). */
-function researchPct(summary, info, iid, st) {
-  if (st !== 'research') return 0;
+/** Progress of a research item: its stored remaining effort (started, active or paused). */
+function researchProgress(summary, info, iid) {
   const q = QUEUES.research;
-  return Math.round(queueProgress(summary, info, iid, q.storedKey, q.speedFn).pct);
+  return queueProgress(summary, info, iid, q.storedKey, q.speedFn);
 }
 
 /**
@@ -161,6 +161,7 @@ function researchPct(summary, info, iid, st) {
 export function mountTechTree(el) {
   let selMsg = '';
   let width = 0;
+  let live = null; // { remainSecs, multiplier, fullEffort, pct, at } of the research shown in the detail strip
 
   el.innerHTML = `
     <div class="tt-lens" role="group" aria-label="Show unlocks"></div>
@@ -197,6 +198,10 @@ export function mountTechTree(el) {
 
     const unlocks = unlocksOf(catalog);
     const status = Object.fromEntries(all.map((i) => [i, techStatus(i, summary, items, ctx)]));
+    // One clock for the active research: its tree node and the detail strip tick from the same snapshot
+    const rq = summary.research_queue;
+    const rqProg = rq && status[rq] === 'research' ? researchProgress(summary, catalog[rq], rq) : null;
+    live = rqProg ? { ...rqProg, at: performance.now() } : null;
 
     // Positions: rows centered, bands above each era
     const pos = {};
@@ -270,15 +275,17 @@ export function mountTechTree(el) {
         body = `<span class="tt-node__names">${shown.map((n) => `<span style="color:${n.c}">${escHtml(n.name)}</span>`).join('')}</span>`;
       } else body = '<span class="tt-node__empty">–</span>';
 
-      const prog = researchPct(summary, info, iid, st);
-      return `<button type="button" class="tt-node tt-node--${st} ${glow}" data-iid="${escAttr(iid)}"
+      // The frame shows progress while researching, and also for a started item that is paused
+      const rp = st === 'research' || st === 'avail' ? researchProgress(summary, info, iid) : null;
+      const frame = rp !== null && (st === 'research' || rp.wasStarted);
+      const prog = Math.round(rp?.pct ?? 0);
+      return `<button type="button" class="tt-node tt-node--${st} ${frame ? 'tt-node--frame' : ''} ${glow}" data-iid="${escAttr(iid)}"
         aria-label="${escAttr(`${info.name || iid}, ${STATUS[st].label.toLowerCase()}, ${list.length} unlocks`)}" aria-pressed="${iid === sel}"
-        style="left:${pos[iid].x - NODE_W / 2}px;top:${pos[iid].y - NODE_H / 2}px;opacity:${faded ? 0.25 : dim ? 0.5 : 1}">
-        <span class="tt-hex" style="background:${outer}"></span>
+        style="--p:${prog}%;left:${pos[iid].x - NODE_W / 2}px;top:${pos[iid].y - NODE_H / 2}px;opacity:${faded ? 0.25 : dim ? 0.5 : 1}">
+        <span class="tt-hex"${frame ? '' : ` style="background:${outer}"`}></span>
         <span class="tt-hex tt-hex--in" style="background:${STATUS[st].inner}"></span>
         <span class="tt-node__name">${escHtml(info.name || iid)}</span>
         ${body}
-        ${st === 'research' ? `<span class="tt-node__bar"><span style="width:${prog}%"></span></span>` : ''}
       </button>`;
     }).join('');
 
@@ -293,7 +300,7 @@ export function mountTechTree(el) {
       render();
     }));
 
-    renderDetail(catalog, status[sel], unlocks, researchPct(summary, catalog[sel], sel, status[sel]));
+    renderDetail(catalog, status[sel], unlocks, status[sel] === 'research' ? researchProgress(summary, catalog[sel], sel) : null);
   };
 
   const closeBtn = '<button type="button" class="tt-detail__close" data-close aria-label="Close details">&times;</button>';
@@ -322,7 +329,7 @@ export function mountTechTree(el) {
     detailEl.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => goTo(b.dataset.goto)));
   };
 
-  const renderDetail = (catalog, st, unlocks, pct) => {
+  const renderDetail = (catalog, st, unlocks, prog) => {
     detailEl.hidden = !ui.detail;
     if (!ui.detail) {
       detailEl.innerHTML = '';
@@ -333,6 +340,7 @@ export function mountTechTree(el) {
       return;
     }
     ui.unlock = null;
+    const pct = prog ? Math.round(prog.pct) : 0;
     const iid = ui.sel;
     const info = catalog[iid];
     const list = itemsOf(iid, catalog, unlocks);
@@ -345,11 +353,12 @@ export function mountTechTree(el) {
       <div class="tt-detail__head">
         <span class="tt-detail__hex" style="background:${STATUS[st].outer}"></span>
         <span class="tt-detail__name">${escHtml(info.name || iid)}</span>
-        <span class="tt-detail__state tt-detail__state--${st}">${STATUS[st].label}${st === 'research' ? ` · ${pct} %` : ''}</span>
+        <span class="tt-detail__state tt-detail__state--${st}">${STATUS[st].label}${prog ? ` · <span data-f="pct">${pct}</span> % · <span data-f="time">${fmtSecs(prog.remainSecs)}</span> left` : ''}</span>
         <span class="tt-detail__gap"></span>
         <button type="button" class="btn btn--sm${action ? ' btn--primary' : ''}" data-act ${action ? '' : 'disabled'}>${action ? action.label : STATUS[st].label}</button>
         ${closeBtn}
       </div>
+      ${prog ? `<div class="tt-detail__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span data-f="bar" style="width:${pct}%"></span></div>` : ''}
       ${infoHtml(iid, catalog, state.summary)}
       <div class="tt-detail__chips">
         ${list.length ? list.map((u) => {
@@ -408,6 +417,21 @@ export function mountTechTree(el) {
       render();
     }
   };
+  /** Live countdown of the research shown in the detail strip (same clock as the buildings/research dock). */
+  const tickLive = () => {
+    if (!live || isGameFrozen()) return;
+    const elapsed = (performance.now() - live.at) / 1000;
+    const remainSecs = Math.max(0, live.remainSecs - elapsed);
+    const pct = live.multiplier > 0 ? effortPct(live.fullEffort, remainSecs * live.multiplier) : live.pct;
+    canvasEl.querySelector('.tt-node--research')?.style.setProperty('--p', `${pct.toFixed(1)}%`);
+    const field = (f) => detailEl.querySelector(`[data-f="${f}"]`);
+    if (field('time')) {
+      field('time').textContent = fmtSecs(remainSecs);
+      field('pct').textContent = String(Math.floor(pct));
+      field('bar').style.width = `${pct.toFixed(1)}%`;
+    }
+  };
+  const timer = setInterval(tickLive, 1000);
   const ro = new ResizeObserver(measure);
   ro.observe(scrollEl);
   const off = onStateEvents(['state:summary', 'state:items'], () => {
@@ -423,5 +447,6 @@ export function mountTechTree(el) {
   return () => {
     ro.disconnect();
     off();
+    clearInterval(timer);
   };
 }

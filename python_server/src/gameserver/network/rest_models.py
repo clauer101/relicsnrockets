@@ -84,6 +84,13 @@ class MoveBuildingRequest(BaseModel):
     r: int
 
 
+class MoveTowerRequest(BaseModel):
+    from_q: int
+    from_r: int
+    q: int
+    r: int
+
+
 class BuildResponse(BaseModel):
     success: bool
     iid: str = ""
