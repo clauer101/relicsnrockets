@@ -36,6 +36,7 @@ from typing import Any, Callable, TypeVar
 from gameserver.engine.hex_pathfinding import HEX_DIRS, find_path_from_spawn_to_castle, hex_world_distance
 from gameserver.models.empire import Empire
 from gameserver.models.items import ItemDetails, ItemType
+from gameserver.models.tile_types import BUILDING_TILE, tile_kind
 
 T = TypeVar("T")
 
@@ -46,7 +47,8 @@ DIR_INDEX = {d: i for i, d in enumerate(HEX_DIRS)}
 
 # Tile types that make up the committed maze — see defense_frontier.py's
 # original docstring: a bought "empty" tile is a tower spot, never corridor.
-CORRIDOR_TILES = {"spawnpoint", "path", "castle"}
+CASTLE_KIND = "castle"
+CORRIDOR_TILES = {"spawnpoint", "path", CASTLE_KIND}
 
 SAMPLES_PER_EDGE = 4  # path interpolation density for coverage scoring
 
@@ -107,6 +109,22 @@ def _tile_type(value: Any) -> str:
     if isinstance(value, dict):
         return str(value.get("type", ""))
     return str(value)
+
+
+# The maze's castle end is the empire's era base (see tile_types.tile_kind).
+MAZE_BASE_IID = "BASE_STONE"
+
+
+def _kind(value: Any) -> str:
+    """Routing kind of a tile: an era base reads as ``castle``; missing tiles read as ``""``."""
+    return "" if value in (None, "") else tile_kind(value)
+
+
+def _tile_value(kind: str) -> Any:
+    """Tile value to write for a kind: the castle end is written as a base building."""
+    if kind == CASTLE_KIND:
+        return {"type": BUILDING_TILE, "iid": MAZE_BASE_IID, "anchor": True}
+    return kind
 
 
 def _parse_key(key: str) -> tuple[int, int]:
@@ -174,7 +192,7 @@ def corridor_from_map(tiles: Tiles) -> tuple[list[tuple[int, int]], set[tuple[in
     field here, this function *is* the server's pathfinding
     (`hex_pathfinding.find_path_from_spawn_to_castle`).
     """
-    corridor_set = {_parse_key(k) for k, v in tiles.items() if _tile_type(v) in CORRIDOR_TILES}
+    corridor_set = {_parse_key(k) for k, v in tiles.items() if _kind(v) in CORRIDOR_TILES}
     hex_path = find_path_from_spawn_to_castle(tiles)
     route = [(c.q, c.r) for c in hex_path] if hex_path else []
     return [p for p in route if p in corridor_set], corridor_set
@@ -320,7 +338,7 @@ class MazeGenerator:
 
     def _options(self, tiles: Tiles, empire: Empire) -> list[MazeAction]:
         spawns = [_parse_key(k) for k, v in tiles.items() if _tile_type(v) == "spawnpoint"]
-        castles = [_parse_key(k) for k, v in tiles.items() if _tile_type(v) == "castle"]
+        castles = [_parse_key(k) for k, v in tiles.items() if _kind(v) == CASTLE_KIND]
         if not spawns or not castles:
             return []
 
@@ -522,7 +540,7 @@ class MazeGenerator:
 
         def apply(old: tuple[int, int] = anchor, new: tuple[int, int] = new_pos, k: str = kind) -> None:
             tiles[_key(old)] = "path"
-            tiles[_key(new)] = k
+            tiles[_key(new)] = _tile_value(k)
 
         label = "castle" if kind == "castle" else "spawn"
         return MazeAction(
@@ -597,7 +615,7 @@ class MazeGenerator:
         def apply(tgt: tuple[int, int] = nxt, old: tuple[int, int] = anchor,
                   anchor_kind: str = kind) -> None:
             tiles[_key(old)] = "path"
-            tiles[_key(tgt)] = anchor_kind
+            tiles[_key(tgt)] = _tile_value(anchor_kind)
 
         return MazeAction(
             description=f"maze: grow {end} end to ({nxt[0]},{nxt[1]})" + (" [turn]" if d != heading else ""),

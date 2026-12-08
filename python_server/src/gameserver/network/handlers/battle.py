@@ -231,8 +231,7 @@ async def _send_battle_setup_to_observer(attack: "Attack", observer_uid: int) ->
         return
 
     tiles = defender_empire.hex_map
-    normalized = {k: _tile_type(v) for k, v in tiles.items()}
-    computed_path = find_path_from_spawn_to_castle(normalized)
+    computed_path = find_path_from_spawn_to_castle(tiles)
     hex_path = computed_path if computed_path else []
 
     structures_dict: dict[int, Any] = {}

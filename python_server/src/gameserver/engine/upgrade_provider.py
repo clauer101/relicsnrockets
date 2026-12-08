@@ -6,7 +6,41 @@ and requirement checking for all game items.
 
 from __future__ import annotations
 
+from typing import Mapping
+
 from gameserver.models.items import ItemDetails, ItemType
+from gameserver.util.eras import ERA_ITEM_TO_INDEX, ERA_ORDER
+
+# Item types whose completion unlocks an era (see EmpireService.get_current_era).
+_ERA_SOURCE_TYPES = (ItemType.BUILDING, ItemType.KNOWLEDGE)
+
+
+def with_implied(completed: set[str], items: Mapping[str, ItemDetails]) -> set[str]:
+    """``completed`` plus everything it implies.
+
+    - Every building its chain replaced (``builds_on``, transitively). A replaced
+      building is removed from the empire, but whatever required it stays unlocked
+      as long as its successor exists.
+    - Every era key (``STONE_AGE`` ... ``FUTURE``) up to the empire's current era.
+      The current era is the highest era of a completed building or knowledge item,
+      and never below the starting era. A requirement on an era means "reached this
+      era or a later one".
+    """
+    expanded = set(completed)
+    stack = list(completed)
+    top = 0  # index into ERA_ORDER: the starting era
+    while stack:
+        item = items.get(stack.pop())
+        if item is None:
+            continue
+        if item.item_type in _ERA_SOURCE_TYPES and item.era in ERA_ORDER:
+            top = max(top, ERA_ORDER.index(item.era))
+        for pred in item.builds_on:
+            if pred not in expanded:
+                expanded.add(pred)
+                stack.append(pred)
+    expanded.update(era for era, index in ERA_ITEM_TO_INDEX.items() if index <= top)
+    return expanded
 
 
 class UpgradeProvider:
@@ -36,17 +70,48 @@ class UpgradeProvider:
         item = self.items.get(iid)
         if item is None:
             return False
+        completed = with_implied(completed, self.items)
         return all(req in completed for req in item.requirements)
+
+    def superseded_buildings(self, buildings: Mapping[str, float]) -> set[str]:
+        """Buildings in ``buildings`` that a successor (started or completed) has replaced."""
+        return {
+            pred for iid in buildings for pred in (self.items[iid].builds_on if iid in self.items else ())
+            if pred in buildings
+        }
 
     def get_costs(self, iid: str) -> dict[str, float]:
         """Return the resource costs for an item."""
         item = self.items.get(iid)
         return dict(item.costs) if item else {}
 
+    def effect_sources(self, iid: str) -> list[tuple[str, dict[str, float]]]:
+        """``(iid, own effects)`` of an item and of every building it replaced.
+
+        A building replaces its ``builds_on`` predecessors (their effects end), so it
+        also grants their effects, transitively. Order: the item itself, then its
+        predecessors nearest first; a shared ancestor of merged chains appears once.
+        """
+        sources: list[tuple[str, dict[str, float]]] = []
+        seen: set[str] = set()
+        queue = [iid]
+        while queue:
+            current = queue.pop(0)
+            item = self.items.get(current)
+            if current in seen or item is None:
+                continue
+            seen.add(current)
+            sources.append((current, dict(item.effects or {})))
+            queue.extend(item.builds_on)
+        return sources
+
     def get_effects(self, iid: str) -> dict[str, float]:
-        """Return the passive effects granted by an item."""
-        item = self.items.get(iid)
-        return dict(item.effects) if item and item.effects else {}
+        """Return the passive effects granted by an item (see ``effect_sources``)."""
+        total: dict[str, float] = {}
+        for _src, effects in self.effect_sources(iid):
+            for key, value in effects.items():
+                total[key] = total.get(key, 0.0) + value
+        return total
 
     def _is_available(self, item: ItemDetails, completed: set[str]) -> bool:
         """Requirements met, and not mutually excluded by a completed item.
@@ -55,6 +120,7 @@ class UpgradeProvider:
         already-completed item, or if an already-completed item excludes it
         (matches the check in EmpireService.build_item).
         """
+        completed = with_implied(completed, self.items)
         if not all(req in completed for req in item.requirements):
             return False
         if any(excl in completed for excl in item.excludes):

@@ -1,6 +1,7 @@
 /**
  * Tower details (F7, F10): server-computed stats, target mode (single tower or
- * all towers of the type) and selling with the server-computed refund.
+ * all towers of the type), Move (re-enters the placement mode, free of charge) and
+ * selling with the server-computed refund.
  */
 
 import { escHtml, escAttr } from '../../../lib/html.js';
@@ -12,8 +13,9 @@ const SELECT_LABELS = { first: '▶ First', last: '◀ Last', random: '⁇ Rando
 /**
  * @param {import('../overlay_manager.js').OverlayManager} overlays
  * @param {import('../../controllers/editor.js').EditorController} editor
+ * @param {{startTower:(hex:{q:number, r:number}) => Promise<void>}} placement
  */
-export function registerTowerOverlay(overlays, editor) {
+export function registerTowerOverlay(overlays, editor, placement) {
   overlays.register('tower', {
     title: 'Tower',
     mount(body, { q, r }, ctl) {
@@ -50,6 +52,7 @@ export function registerTowerOverlay(overlays, editor) {
             `<button type="button" class="segmented__btn${v === current ? ' is-active' : ''}" data-select="${v}">${label}</button>`).join('')}
         </div>
         <label class="check"><input type="checkbox" data-apply-all /> Apply to all ${escHtml(info.name || '')}</label>
+        <button type="button" class="btn btn--block" data-action="move">Move</button>
         <button type="button" class="btn btn--danger btn--block" data-action="sell">
           🗑 Empty tile${t?.sell_refund ? ` (💰 ${fmtRes(t.sell_refund)} refund)` : ''}
         </button>`}`;
@@ -58,6 +61,10 @@ export function registerTowerOverlay(overlays, editor) {
         editor.setSelect(q, r, btn.dataset.select, body.querySelector('[data-apply-all]').checked);
         body.querySelectorAll('[data-select]').forEach((b) => b.classList.toggle('is-active', b === btn));
       }));
+      body.querySelector('[data-action="move"]')?.addEventListener('click', () => {
+        ctl.close();
+        placement.startTower({ q, r });
+      });
       body.querySelector('[data-action="sell"]')?.addEventListener('click', () => {
         editor.clear(q, r);
         ctl.close();

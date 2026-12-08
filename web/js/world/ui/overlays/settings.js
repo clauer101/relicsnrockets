@@ -1,22 +1,136 @@
 /**
- * Settings panel (ribbon gear button): the classic app and logout.
+ * Settings panel (ribbon gear button). Mirrors the classic settings page
+ * (views/logout.js): community link, empire rename, account (password, email,
+ * log out) and the legal notice.
  */
 
+import { rest } from '../../../rest.js';
 import { escAttr } from '../../../lib/html.js';
+import { renameAllowed } from '../../../lib/empire_rename.js';
+
+const DISCORD_URL = 'https://discord.gg/RUebKrsJYn';
 
 /**
  * @param {import('../overlay_manager.js').OverlayManager} overlays
- * @param {{classicUrl:string, onLogout:Function}} opts
+ * @param {{classicUrl:(hash?:string) => string, onLogout:Function, onRenamed:Function}} opts
  */
-export function registerSettingsPanel(overlays, { classicUrl, onLogout }) {
+export function registerSettingsPanel(overlays, { classicUrl, onLogout, onRenamed }) {
   overlays.register('settings', {
     title: 'Settings',
     mount(body) {
-      body.innerHTML = `
-        <a class="btn btn--block hud-link" href="${escAttr(classicUrl)}">Classic view</a>
-        <p class="muted setting-hint">Opens the classic 2D app (all features).</p>
-        <button type="button" class="btn btn--block btn--danger" data-action="logout">Log out</button>`;
-      body.querySelector('[data-action="logout"]').addEventListener('click', onLogout);
+      showMenu();
+
+      async function showMenu() {
+        let summary = null;
+        try { summary = await rest.getSummary(); } catch { /* rename stays hidden */ }
+        body.innerHTML = `
+          <section class="setting-section">
+            <h3 class="setting-title">Community</h3>
+            <a class="btn btn--block" href="${escAttr(DISCORD_URL)}" target="_blank" rel="noopener">Join our Discord</a>
+            <p class="muted setting-hint">link updated ;)</p>
+          </section>
+          ${renameAllowed(summary) ? `
+          <section class="setting-section">
+            <h3 class="setting-title">Empire</h3>
+            <button type="button" class="btn btn--block" data-go="rename">Rename Empire</button>
+          </section>` : ''}
+          <section class="setting-section">
+            <h3 class="setting-title">Account</h3>
+            <button type="button" class="btn btn--block" data-go="password">Change Password</button>
+            <button type="button" class="btn btn--block" data-go="email">Change Email</button>
+            <button type="button" class="btn btn--block btn--danger" data-action="logout">Log out</button>
+          </section>
+          <section class="setting-section">
+            <h3 class="setting-title">Other</h3>
+            <a class="setting-legal muted" href="${escAttr(classicUrl('#legal'))}">Legal / Impressum</a>
+          </section>`;
+
+        body.querySelector('[data-action="logout"]').addEventListener('click', onLogout);
+        body.querySelector('[data-go="rename"]')?.addEventListener('click', () => showRename());
+        body.querySelector('[data-go="password"]').addEventListener('click', () => showPassword());
+        body.querySelector('[data-go="email"]').addEventListener('click', () => showEmail());
+      }
+
+      /** Renders a single form with a back button; `run` returns the server response. */
+      function showForm({ title, fields, submitLabel, run }) {
+        body.innerHTML = `
+          <button type="button" class="btn btn--block" data-action="back">← Back</button>
+          <form class="login-form setting-form" autocomplete="off">
+            <h3 class="setting-title">${title}</h3>
+            ${fields}
+            <p class="login-form__error" role="status" hidden></p>
+            <button type="submit" class="btn btn--primary">${submitLabel}</button>
+          </form>`;
+        body.querySelector('[data-action="back"]').addEventListener('click', showMenu);
+        const form = body.querySelector('form');
+        const msg = body.querySelector('.login-form__error');
+        const submit = form.querySelector('button[type="submit"]');
+        const show = (text, ok) => {
+          msg.textContent = text;
+          msg.style.color = ok ? 'var(--success)' : '';
+          msg.hidden = false;
+        };
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          submit.disabled = true;
+          msg.hidden = true;
+          try {
+            const resp = await run(form);
+            if (resp.success) {
+              show('✓ Saved', true);
+              return;
+            }
+            show(resp.error || 'Failed', false);
+          } catch (err) {
+            show(err.message || 'Failed', false);
+          } finally {
+            submit.disabled = false;
+          }
+        });
+        form.querySelector('input').focus();
+      }
+
+      function showRename() {
+        showForm({
+          title: 'Rename Empire',
+          fields: `<label>New name <input name="name" maxlength="40" required /></label>`,
+          submitLabel: 'Rename',
+          run: async (form) => {
+            const name = form.name.value.trim();
+            if (name.length < 3) return { success: false, error: 'Name must be at least 3 characters' };
+            const resp = await rest.renameEmpire(name);
+            if (resp.success) setTimeout(onRenamed, 1200);
+            return resp;
+          },
+        });
+      }
+
+      function showPassword() {
+        showForm({
+          title: 'Change Password',
+          fields: `
+            <label>Current password <input name="current" type="password" autocomplete="current-password" required /></label>
+            <label>New password <input name="next" type="password" autocomplete="new-password" required /></label>
+            <label>Repeat new password <input name="next2" type="password" autocomplete="new-password" required /></label>`,
+          submitLabel: 'Change Password',
+          run: async (form) => {
+            if (form.next.value.length < 4) return { success: false, error: 'New password must be at least 4 characters' };
+            if (form.next.value !== form.next2.value) return { success: false, error: 'New passwords do not match' };
+            return rest.changePassword(form.current.value, form.next.value);
+          },
+        });
+      }
+
+      function showEmail() {
+        showForm({
+          title: 'Change Email',
+          fields: `
+            <label>New email address <input name="email" type="email" autocomplete="email" /></label>
+            <label>Current password <input name="pwd" type="password" autocomplete="current-password" required /></label>`,
+          submitLabel: 'Change Email',
+          run: async (form) => rest.changeEmail(form.pwd.value, form.email.value.trim()),
+        });
+      }
     },
   });
 }

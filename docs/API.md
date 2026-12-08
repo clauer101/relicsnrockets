@@ -279,6 +279,7 @@ The **primary polling endpoint**. Returns the full state of the authenticated em
   },
   "active_buildings": ["MARKET"],     // currently building
   "completed_buildings": ["SAWMILL"],
+  "built_over_buildings": [],   // finished buildings a successor has replaced on the map (never placed again)
   "active_research": ["BANKING"],
   "completed_research": ["IRON_WORKING"],
   "build_queue": ["MARKET"],
@@ -615,6 +616,7 @@ building's own tiles then count as free).
 - `footprint` — axial offsets from the anchor (see `models/footprints.py`); also in
   `items.buildings[iid].footprint` and `items.catalog[iid].footprint`.
 - `builds_on` — iids of the predecessors a building must be built over (also in `items.catalog[iid]`). The loader also adds them to `requirements`, so a building is neither available nor buildable until all of them are built, and clients list them under "Requires".
+- `effects` (buildings) — the effects the building grants: its own plus those of every building it replaced (`builds_on`, transitively), since a replaced building's effects end. `effect_sources` — the breakdown as `[[iid, {key: value}], …]`, the building itself first, then its predecessors nearest first (both in `items.buildings[iid]` and `items.catalog[iid]`).
 - `placement` — `tile` (footprint on the map) or `border` (walls: no tile, they stand on the empire's outline; no position on `POST /api/empire/build`, `building/spots` and `building/move` reject them).
 - `items.catalog[iid].model` — logical GLB path of a building (`assets/3d/buildings/<name>.glb`) or
   `null`; the 3D map shows it fitted into the footprint, a placeholder until it has loaded.
@@ -634,6 +636,24 @@ Move a placed building (finished or under construction) to a new anchor tile. Fr
 
 **Response:** `{ "success": true, "iid": "SAWMILL", "path": [[q, r], ...], "tiles": {...} }` or
 `{ "success": false, "error": "Cannot place building: occupied" }`
+
+---
+
+### `GET /api/empire/tower/spots?q=2&r=1`  🔐
+Valid tiles a tower standing on `(q, r)` can be moved to. The same rules as for buildings apply
+(territory, free tile, open spawn→castle path, active-battle path); the tower's own tile counts as free.
+Response has the same shape as `building/spots` (`footprint` is `[[0, 0]]`, `current` is `[q, r]`,
+`anchors`, `reasons`). Errors: `{ "success": false, "error": "No tower at 2,1" }`.
+
+---
+
+### `POST /api/empire/tower/move`  🔐
+Move a tower to another tile. Free of charge. The tower keeps its target mode (`select`).
+
+**Request body:** `{ "from_q": 2, "from_r": 1, "q": 3, "r": 1 }`
+
+**Response:** `{ "success": true, "path": [[q, r], ...], "tiles": {...} }` or
+`{ "success": false, "error": "Cannot place tower: occupied" }`
 
 ---
 

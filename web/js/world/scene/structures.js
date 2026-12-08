@@ -68,6 +68,8 @@ export class StructuresLayer {
     /** @type {Set<THREE.AnimationMixer>} */
     this._mixers = new Set();
     this._stopTicker = null;
+    /** Hex key of the tower hidden while it is moved (null = none). */
+    this._hidden = null;
     /** Ambient clips (flags, fire) loop while enabled; off = static towers, idle rendering. */
     this.ambientEnabled = ambient;
     /** Number of fire clips currently playing (keeps mixers updating). */
@@ -75,9 +77,16 @@ export class StructuresLayer {
     for (const event of events) state.on(event, () => this.sync());
   }
 
+  /** Hide one tower (while it is being moved, hex key "q,r") or show all again (null). */
+  setHidden(key) {
+    this._hidden = key;
+    this.sync();
+  }
+
   sync() {
     const seen = new Set();
     for (const [key, type] of this._source()) {
+      if (key === this._hidden) continue; // not seen: the loop below removes its copy
       seen.add(key);
       if (this._items.get(key)?.type === type && this._items.get(key).yaw === this._yaw(key, type)) continue;
       this._remove(key);

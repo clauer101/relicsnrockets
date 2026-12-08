@@ -17,7 +17,7 @@ import { rest } from '../rest.js';
 import { debug } from '../debug.js';
 import { ERA_KEYS, ERA_YAML_TO_KEY } from '../lib/eras.js';
 import { escHtml } from '../lib/html.js';
-import { fmtHoursMins } from '../lib/format.js';
+import { defenseEffectsHtml } from '../lib/effect_breakdown.js';
 
 import {
   _NON_TOWER,
@@ -148,7 +148,7 @@ function _updateDebugPanel() {
 function _updateCastleSprite(eraKey) {
   if (eraKey === _lastCastleEra) return;
   _lastCastleEra = eraKey;
-  const url = _ERA_CASTLE_SPRITES[eraKey] || '/assets/sprites/bases/base.webp';
+  const url = _ERA_CASTLE_SPRITES[eraKey] || '/assets/sprites/bases/stone/stone.webp';
   registerTileType('castle', {
     label: 'Castle (Target)',
     color: '#4a4a1a',
@@ -172,39 +172,10 @@ function _setBattleTitle(label) {
 }
 
 // ── Defense Effects Overlay ─────────────────────────────────
-function _defEffectRows(effectKey, completedBuildings, completedResearch, items, fmt, ownedArtifacts, rulerEffects) {
-  const rows = [];
-  for (const iid of completedBuildings || []) {
-    const item = items?.buildings?.[iid];
-    const val = item?.effects?.[effectKey];
-    if (val)
-      rows.push(`<div class="panel-row"><span class="label">${fmt(val)}</span><span class="value" style="color:#ccc">${item.name || iid}</span></div>`);
-  }
-  for (const iid of completedResearch || []) {
-    const item = items?.knowledge?.[iid];
-    const val = item?.effects?.[effectKey];
-    if (val)
-      rows.push(`<div class="panel-row"><span class="label">${fmt(val)}</span><span class="value" style="color:#ccc">${item.name || iid}</span></div>`);
-  }
-  for (const iid of ownedArtifacts || []) {
-    const art = items?.catalog?.[iid];
-    const val = art?.effects?.[effectKey];
-    if (val)
-      rows.push(`<div class="panel-row"><span class="label">${fmt(val)}</span><span class="value" style="color:#daa520">⚜ ${art.name || iid}</span></div>`);
-  }
-  const rulerVal = rulerEffects?.[effectKey];
-  if (rulerVal)
-    rows.push(`<div class="panel-row"><span class="label">${fmt(rulerVal)}</span><span class="value" style="color:#ffd54f">👑 Ruler</span></div>`);
-  if (!rows.length)
-    return `<div style="color:#555;font-size:0.85em;padding:2px 0">No items contribute yet</div>`;
-  return rows.join('');
-}
-
+// The sections are shared with the 3D Empire panel (lib/effect_breakdown.js).
 async function _showDefenseEffectsOverlay() {
   document.querySelector('.def-effects-overlay')?.remove();
   const summary = st.summary || {};
-  const effects = summary.effects || {};
-  const rulerName = summary.ruler?.name || '';
 
   const overlay = document.createElement('div');
   overlay.className = 'prod-overlay def-effects-overlay';
@@ -214,114 +185,18 @@ async function _showDefenseEffectsOverlay() {
   });
   document.body.appendChild(overlay);
 
-  let effectSources = {};
-  try { effectSources = await rest.getEffectSources(); } catch (_) {}
+  let sources = {};
+  try { sources = await rest.getEffectSources(); } catch (_) {}
 
-  const siegeTotal = effects.siege_offset || 0;
-  const waveTotal = effects.wave_delay_offset || 0;
-  const restoreTotal = effects.restore_life_after_loss_offset || 0;
-  const siegeModifier = effects.siege_time_modifier || 0;
-  const basePerArmy = summary.base_siege_construction_speed_per_army_modifier ?? 0.05;
-  const resilienceModifier = effects.siege_construction_speed_per_army_modifier || 0;
-  const effectivePerArmy = Math.max(0, basePerArmy - resilienceModifier);
-  const maxSiegePenalty = effects.max_siege_construction_speed_modifier || 0;
-
-  function section(icon, title, color, totalStr, rowsHtml) {
-    return `<div class="prod-overlay-section"><div class="prod-overlay-title"><span style="color:${color}">${icon} ${title}</span></div>${rowsHtml}<div class="panel-row" style="border-top:1px solid #444;margin-top:6px;padding-top:6px"><span class="label" style="color:#ddd;font-weight:bold">Total</span><span class="value" style="color:#fff;font-weight:bold">${totalStr}</span></div></div>`;
-  }
-
-  function sectionNoTotal(icon, title, color, rowsHtml) {
-    return `<div class="prod-overlay-section"><div class="prod-overlay-title"><span style="color:${color}">${icon} ${title}</span></div>${rowsHtml}</div>`;
-  }
-
-  const _items = st.items;
-  function _name(iid) {
-    return _items?.buildings?.[iid]?.name || _items?.knowledge?.[iid]?.name || _items?.catalog?.[iid]?.name || iid;
-  }
-  function sourceRows(key, fmt) {
-    const src = effectSources[key] || {};
-    let html = '';
-    for (const [iid, v] of Object.entries(src.buildings || {}))
-      if (v) html += `<div class="panel-row"><span class="label">${fmt(v)}</span><span class="value">${_name(iid)}</span></div>`;
-    for (const [iid, v] of Object.entries(src.knowledge || {}))
-      if (v) html += `<div class="panel-row"><span class="label">${fmt(v)}</span><span class="value">${_name(iid)}</span></div>`;
-    for (const [iid, v] of Object.entries(src.artifacts || {}))
-      if (v) html += `<div class="panel-row"><span class="label">${fmt(v)}</span><span class="value" style="color:#FFD700">⚜ ${_name(iid)}</span></div>`;
-    for (const [iid, v] of Object.entries(src.trophies || {}))
-      if (v) html += `<div class="panel-row"><span class="label">${fmt(v)}</span><span class="value" style="color:#cd7f32">🏆 ${_name(iid)}</span></div>`;
-    if (src.ruler && rulerName)
-      html += `<div class="panel-row"><span class="label">${fmt(src.ruler)}</span><span class="value" style="color:#FFD700">👑 ${rulerName}</span></div>`;
-    if (src.end_rally)
-      html += `<div class="panel-row"><span class="label">${fmt(src.end_rally)}</span><span class="value" style="color:#87CEEB">⚔ End Rally</span></div>`;
-    if (src.era)
-      html += `<div class="panel-row"><span class="label">${fmt(src.era)}</span><span class="value" style="color:#87CEEB">Era</span></div>`;
-    return html || `<div style="color:#555;font-size:0.85em;padding:2px 0">No items contribute yet</div>`;
-  }
-
-  let siegeRows = sourceRows('siege_offset', (v) => `${v > 0 ? '+' : ''}${fmtHoursMins(v)}`);
-  siegeRows += '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>';
-  siegeRows += sourceRows('siege_time_modifier', (v) => `-${(v * 100).toFixed(0)}%`);
-  const siegeFinal = siegeTotal * (1 - siegeModifier);
-  siegeRows += '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>';
-  siegeRows += siegeModifier > 0
-    ? `<div class="panel-row" style="color:#ffa726;font-weight:bold"><span class="label">= ${fmtHoursMins(siegeTotal)} × ${((1 - siegeModifier) * 100).toFixed(0)}%</span><span class="value">${fmtHoursMins(siegeFinal)}</span></div>`
-    : `<div class="panel-row" style="color:#ffa726;font-weight:bold"><span class="label">= ${fmtHoursMins(siegeTotal)}</span></div>`;
-
-  const waveRows = sourceRows('wave_delay_offset', (v) => `+${(v / 1000).toFixed(1)}s`);
-  const restoreRows = sourceRows('restore_life_after_loss_offset', (v) => `+${v.toFixed(1)} ❤`);
-  const battleRegenMod = effects.restore_life_during_battle_modifier || 0;
-  const battleRegenRows = sourceRows('restore_life_during_battle_modifier', (v) => `+${(v * 100).toFixed(0)}%`);
-
-  const refundBase = summary.tower_sell_refund ?? 0.3;
-  const refundModifier = effects.tower_sell_refund_modifier || 0;
-  const refundTotal = refundBase + refundModifier;
-  const refundModRows = sourceRows('tower_sell_refund_modifier', (v) => `+${(v * 100).toFixed(0)}%`);
-  const refundBaseRow = `<div class="panel-row"><span class="label">${(refundBase * 100).toFixed(0)}%</span><span class="value" style="color:#888">Base refund</span></div>`;
-  const refundRows = refundBaseRow + (refundModifier > 0 ? refundModRows.replace(/<div style="color:#555.*?<\/div>/, '') : '');
-
+  // Tower era distribution: from this view's own map (the 3D panel has no grid)
   const tiles = grid ? [...grid.tiles.values()] : [];
   const pathLen = grid?.battlePath ? grid.battlePath.length - 1 : null;
-  const eraStatsHTML = `<div class="prod-overlay-section"><div class="prod-overlay-title"><span style="color:#9B59B6">🏰 Tower Era Distribution</span></div>${_buildEraStatsHTML(tiles, pathLen, st.items?.catalog)}</div>`;
-
-  // ── Siege Construction Disruption section ──────────────────
-  let siegeConstrRows = '';
-  // Base per-army penalty row
-  siegeConstrRows += `<div class="panel-row"><span class="label">+${(basePerArmy * 100).toFixed(0)}% per army</span><span class="value" style="color:#888">Base disruption</span></div>`;
-  // Resilience contributions (reduce the per-army penalty)
-  const resilienceSrc = effectSources['siege_construction_speed_per_army_modifier'] || {};
-  for (const [iid, v] of Object.entries(resilienceSrc.buildings || {}))
-    if (v) siegeConstrRows += `<div class="panel-row"><span class="label">−${(v * 100).toFixed(0)}% per army</span><span class="value" style="color:#ccc">${_name(iid)}</span></div>`;
-  for (const [iid, v] of Object.entries(resilienceSrc.knowledge || {}))
-    if (v) siegeConstrRows += `<div class="panel-row"><span class="label">−${(v * 100).toFixed(0)}% per army</span><span class="value" style="color:#ccc">${_name(iid)}</span></div>`;
-  for (const [iid, v] of Object.entries(resilienceSrc.artifacts || {}))
-    if (v) siegeConstrRows += `<div class="panel-row"><span class="label">−${(v * 100).toFixed(0)}% per army</span><span class="value" style="color:#FFD700">⚜ ${_name(iid)}</span></div>`;
-  if (resilienceSrc.ruler && rulerName)
-    siegeConstrRows += `<div class="panel-row"><span class="label">−${(resilienceSrc.ruler * 100).toFixed(0)}% per army</span><span class="value" style="color:#FFD700">👑 ${rulerName}</span></div>`;
-  // Effective per-army result
-  siegeConstrRows += `<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"><span class="label" style="font-weight:bold">= +${(effectivePerArmy * 100).toFixed(0)}% per army</span><span class="value" style="color:#888">Effective disruption</span></div>`;
-  // Max cap contributions
-  siegeConstrRows += `<div class="panel-row" style="margin-top:10px;border-top:1px solid #333;padding-top:8px"><span class="label" style="color:#888;font-size:0.85em">Cap (max disruption)</span></div>`;
-  const maxSrc = effectSources['max_siege_construction_speed_modifier'] || {};
-  for (const [iid, v] of Object.entries(maxSrc.buildings || {}))
-    if (v) siegeConstrRows += `<div class="panel-row"><span class="label">+${(v * 100).toFixed(0)}%</span><span class="value" style="color:#ccc">${_name(iid)}</span></div>`;
-  for (const [iid, v] of Object.entries(maxSrc.knowledge || {}))
-    if (v) siegeConstrRows += `<div class="panel-row"><span class="label">+${(v * 100).toFixed(0)}%</span><span class="value" style="color:#ccc">${_name(iid)}</span></div>`;
-  if (maxSrc.era)
-    siegeConstrRows += `<div class="panel-row"><span class="label">+${(maxSrc.era * 100).toFixed(0)}%</span><span class="value" style="color:#87CEEB">Era</span></div>`;
-  if (maxSiegePenalty > 0)
-    siegeConstrRows += `<div class="panel-row" style="border-top:1px solid #555;margin:4px 0;padding-top:4px"><span class="label" style="font-weight:bold">= +${(maxSiegePenalty * 100).toFixed(0)}% max disruption</span></div>`;
+  const eraStatsHtml = `<div class="prod-overlay-section"><div class="prod-overlay-title"><span style="color:#9B59B6">🏰 Tower Era Distribution</span></div>${_buildEraStatsHTML(tiles, pathLen, st.items?.catalog)}</div>`;
 
   const box = overlay.querySelector('.prod-overlay-box');
   box.innerHTML = `
     <button class="prod-overlay-close" title="Close">✕</button>
-    <div style="font-weight:bold;font-size:1.05em;margin-bottom:12px">🛡 Defense Effects</div>
-    ${eraStatsHTML}
-    ${sectionNoTotal('⏳', 'Siege Delay', '#ffa726', siegeRows)}
-    ${sectionNoTotal('🏗', 'Siege Construction Disruption', '#ffa726', siegeConstrRows)}
-    ${section('🌊', 'Wave Delay', '#4fc3f7', `+${(waveTotal / 1000).toFixed(1)}s`, waveRows)}
-    ${section('❤', 'Restore Life after Defeat', '#e05c5c', `+${restoreTotal.toFixed(1)}`, restoreRows)}
-    ${section('❤️', 'Battle Life Regen', '#e05c5c', `+${battleRegenMod.toFixed(3)}/s extra while defending`, battleRegenRows)}
-    ${section('💰', 'Tower Sell Refund', '#81c784', `${Math.round(refundTotal * 100)}%`, refundRows)}
+    ${defenseEffectsHtml({ sources, summary, items: st.items, rulerName: summary.ruler?.name || '', eraStatsHtml })}
   `;
   box.addEventListener('click', (e) => {
     if (e.target.classList.contains('prod-overlay-close')) overlay.remove();

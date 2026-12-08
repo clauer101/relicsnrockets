@@ -36,7 +36,7 @@ export const TILE_TYPES = {
     color: '#5a2a2a',
     stroke: '#8a3a3a',
     icon: null,
-    spriteUrl: '/assets/sprites/bases/spawnpoint.webp',
+    spriteUrl: '/assets/sprites/bases/spawnpoint/spawnpoint.webp',
   },
   castle: {
     id: 'castle',
@@ -44,7 +44,7 @@ export const TILE_TYPES = {
     color: '#4a4a1a',
     stroke: '#7a7a30',
     icon: null,
-    spriteUrl: '/assets/sprites/bases/base.webp',
+    spriteUrl: '/assets/sprites/bases/stone/stone.webp',
   },
 };
 

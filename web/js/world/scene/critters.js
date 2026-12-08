@@ -3,8 +3,8 @@
  * battle path with the shared smoothing (never ahead of the server), turned
  * smoothly into the walking direction, with its embedded walk clip looping.
  *
- * Model lookup: catalog[iid].model. Rulers, CARGO and critters whose model is
- * still loading show procedural placeholders. Rigid parts (vehicles, weapons)
+ * Model lookup: catalog[iid].model for critters, rulers[id].model for rulers
+ * (matched by sprite_key). CARGO and models still loading show procedural placeholders. Rigid parts (vehicles, weapons)
  * are drawn instanced per critter type (scene/model_batches.js); skinned
  * bodies cannot be instanced and are drawn per critter. Critters cast no real
  * shadows (that would draw them twice); a blob shadow under each one is drawn
@@ -31,22 +31,29 @@ const PLACEHOLDER_HEIGHT = { critter: 0.6, ruler: 0.85, cargo: 0.55 };
 const PLACEHOLDER_SHADOW = 0.3;   // blob shadow radius of placeholders (× scale)
 const SHADOW_FOOTPRINT = 0.45;    // blob shadow radius as a share of the model's widest extent
 
+/** A battle critter is a ruler (is_ruler; recordings from before it was sent: the ruler sprite). */
+export function isRulerCritter(critter) {
+  return !!critter.is_ruler || (critter.sprite_key || '').startsWith('ruler_');
+}
+
 export class CrittersLayer {
   /**
    * @param {import('./world_scene.js').WorldScene} world
    * @param {import('../state/map_state.js').MapState} mapState
    * @param {import('../state/battle_state.js').BattleState} battle
    * @param {import('./models.js').ModelCache} models
-   * @param {{catalog:Object<string, object>, farModels?:import('./models.js').ModelCache|null}} opts
+   * @param {{catalog:Object<string, object>, rulers?:Object<string, object>, farModels?:import('./models.js').ModelCache|null}} opts
+   *   rulers: item catalog rulers (keyed by ruler id, each with model and sprite_key)
    *   farModels: cache of the far (flight level) models, none = every critter stays near
    */
-  constructor(world, mapState, battle, models, { catalog, farModels = null }) {
+  constructor(world, mapState, battle, models, { catalog, rulers = {}, farModels = null }) {
     this.world = world;
     this.mapState = mapState;
     this.battle = battle;
     this.models = models;
     this.farModels = farModels;
     this.catalog = catalog;
+    this.rulers = rulers;
     /** @type {Map<number, {group:THREE.Group, inner:THREE.Object3D, height:number, mixer:THREE.AnimationMixer|null, yaw:number|null, placeholder:boolean}>} */
     this._items = new Map();
     this._v = new THREE.Vector3();
@@ -104,6 +111,13 @@ export class CrittersLayer {
     return item.group.position.clone().setY(item.group.position.y + item.height * 0.55);
   }
 
+  /** Ground position and smoothed heading (yaw, 0 = +z) of a critter, or null. */
+  poseOf(cid) {
+    const item = this._items.get(cid);
+    if (!item) return null;
+    return { position: item.group.position, yaw: item.yaw ?? 0, height: item.height };
+  }
+
   /** World position just above a critter (health bar anchor). */
   topOf(cid) {
     const item = this._items.get(cid);
@@ -121,7 +135,7 @@ export class CrittersLayer {
   }
 
   _kindOf(critter) {
-    if ((critter.sprite_key || '').startsWith('ruler_')) return 'ruler';
+    if (isRulerCritter(critter)) return 'ruler';
     if (critter.iid === 'CARGO') return 'cargo';
     return 'critter';
   }
@@ -142,9 +156,18 @@ export class CrittersLayer {
     };
     this._items.set(cid, item);
 
-    const model = kind === 'critter' && this.catalog[critter.iid]?.model;
+    const model = this._modelOf(critter, kind);
     if (model) this._load(cid, item, model, scale);
     return item;
+  }
+
+  /** Logical model path of a battle critter; '' = placeholder only (CARGO, or no model configured). */
+  _modelOf(critter, kind) {
+    if (kind === 'cargo') return '';
+    if (kind === 'ruler') {
+      return Object.values(this.rulers).find((r) => r.sprite_key === critter.sprite_key)?.model || '';
+    }
+    return this.catalog[critter.iid]?.model || '';
   }
 
   async _load(cid, item, model, scale) {

@@ -80,14 +80,14 @@ export function mountRulerTab(el, { overlays }) {
       <div class="ruler-stage"${def?.splash ? ` style="--splash:url('${escAttr(def.splash)}')"` : ''}>
       <div class="ruler-hero">
         <div class="ruler-hero__text">
-          <div class="ruler-hero__title"><b>${escHtml(rulerName(ruler, items?.rulers))}</b><span class="muted">Lv ${ruler.level}</span></div>
+          <div class="ruler-hero__title"><span class="ruler-hero__name"><b>${escHtml(rulerName(ruler, items?.rulers))}</b>${ruler.free_points > 0 ? '<span class="ruler-hero__levelup">level up</span>' : ''}</span><span class="muted">Lv ${ruler.level}</span></div>
           <div class="bar" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(xp.pct)}"><span class="bar__fill" style="width:${xp.pct.toFixed(1)}%"></span></div>
           <div class="ruler-hero__xp muted"><span>${xp.xp} XP</span><span>${xp.atMax ? 'max level' : `${xp.target} XP`}</span></div>
           ${ruler.combat_stats ? `<div class="ruler-hero__stats">${COMBAT_LABELS.map(([k, glyph, label]) => `<span title="${label}">${glyph} ${fmtStat(ruler.combat_stats[k], k === 'health' ? 0 : 2)}</span>`).join('')}</div>
           <div class="muted ruler-hero__note">Earn XP by sending this ruler on attacks.</div>` : ''}
         </div>
       </div>
-      ${ruler.free_points > 0 ? `<p class="emp-points">${ruler.free_points} skill point${ruler.free_points !== 1 ? 's' : ''} to spend</p>` : ''}
+      <div class="ruler-bottom">
       ${aura ? `
       <button type="button" class="ruler-aura${aura.active ? ' is-set' : ''}" data-action="aura">
         <span>✨ Aura${aura.active ? `: ${escHtml(aura.active.label)}` : ''}</span><span class="muted">select ›</span>
@@ -113,6 +113,7 @@ export function mountRulerTab(el, { overlays }) {
           ? '<button type="button" class="btn btn--sm" data-action="change">Change ruler</button>'
           : '<span class="muted">Ruler locked — R skill upgraded</span>'}
         <button type="button" class="btn btn--sm" data-action="codex">${icon('info', { size: 14 })} Compare rulers</button>
+      </div>
       </div>
       </div>`;
 

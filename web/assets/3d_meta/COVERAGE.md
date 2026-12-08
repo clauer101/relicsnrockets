@@ -6,29 +6,29 @@ Mark a model as visually approved by setting `"approved": true` for it in `model
 after checking it in `/tools/hexmap-3d.html`.
 
 **Summary:** 65 of 65 towers/critters have a model.
-Castles (10), spawnpoint, rulers (7) and projectiles
+Castles (1), spawnpoint, rulers (7) and projectiles
 (10) use procedural placeholders.
 
 ## Towers (30)
 
 | IID | Era | Status | Model | MB | Tris | Mat | Tex | Clips | Approved |
 |---|---|---|---|---:|---:|---:|---:|---:|:---:|
-| BASIC_TOWER | stone | model | `basic_tower.glb` | 1.0 | 19849 | 2 | 6 | 3 | — |
-| SLING_TOWER | stone | model | `sling_tower.glb` | 1.1 | 19929 | 2 | 6 | 3 | — |
-| DOUBLE_SLING_TOWER | neolithic | model | `double_sling_tower.glb` | 1.8 | 19713 | 2 | 6 | 5 | — |
-| SPIKE_TRAP | neolithic | model | `spike_trap.glb` | 1.3 | 18239 | 1 | 3 | 2 | — |
-| ARROW_TOWER | bronze | model | `arrow_tower.glb` | 1.0 | 19679 | 1 | 3 | 2 | — |
-| BALLISTA_TOWER | bronze | model | `ballista_tower.glb` | 0.8 | 11140 | 1 | 3 | 2 | — |
-| FIRE_TOWER | bronze | model | `fire_tower.glb` | 1.4 | 19762 | 2 | 5 | 5 | — |
-| COLD_TOWER | iron | model | `cold_tower.glb` | 1.3 | 20499 | 1 | 4 | 1 | — |
-| CATAPULTS | iron | model | `catapults.glb` | 1.2 | 20079 | 2 | 5 | 4 | — |
-| ARBELESTE_TOWER | iron | model | `arbeleste_tower.glb` | 1.3 | 17790 | 2 | 4 | 4 | — |
+| BASIC_TOWER | stone | model | `basic_tower.glb` | 0.9 | 19849 | 1 | 3 | 1 | — |
+| SLING_TOWER | stone | model | `sling_tower.glb` | 0.9 | 19926 | 1 | 3 | 1 | — |
+| DOUBLE_SLING_TOWER | neolithic | model | `double_sling_tower.glb` | 1.7 | 19705 | 1 | 3 | 1 | — |
+| SPIKE_TRAP | neolithic | model | `spike_trap.glb` | 1.3 | 18132 | 1 | 3 | 2 | — |
+| ARROW_TOWER | bronze | model | `arrow_tower.glb` | 0.9 | 16631 | 1 | 3 | 2 | — |
+| BALLISTA_TOWER | bronze | model | `ballista_tower.glb` | 0.8 | 9708 | 1 | 3 | 2 | — |
+| FIRE_TOWER | bronze | model | `fire_tower.glb` | 1.4 | 19740 | 2 | 5 | 5 | — |
+| COLD_TOWER | iron | model | `cold_tower.glb` | 1.3 | 19631 | 1 | 4 | 1 | — |
+| CATAPULTS | iron | model | `catapults.glb` | 1.3 | 19738 | 2 | 5 | 4 | — |
+| ARBELESTE_TOWER | iron | model | `arbeleste_tower.glb` | 1.2 | 15352 | 2 | 4 | 4 | — |
 | CROSSBOW_TOWER | iron | model | `crossbow_tower.glb` | 1.1 | 6386 | 1 | 3 | 0 | — |
-| TAR_TOWER | medieval | model | `tar_tower.glb` | 1.4 | 19833 | 2 | 5 | 3 | — |
-| HEAVY_TOWER | medieval | model | `heavy_tower.glb` | 1.3 | 16254 | 1 | 3 | 2 | — |
+| TAR_TOWER | medieval | model | `tar_tower.glb` | 1.4 | 18341 | 2 | 5 | 3 | — |
+| HEAVY_TOWER | medieval | model | `heavy_tower.glb` | 1.3 | 16241 | 1 | 3 | 2 | — |
 | BOILING_OIL | medieval | model | `boiling_oil.glb` | 1.5 | 19856 | 2 | 5 | 3 | — |
 | CANNON_TOWER | medieval | model | `cannon_tower.glb` | 1.0 | 6464 | 1 | 3 | 2 | — |
-| RIFLE_TOWER | renaissance | model | `rifle_tower.glb` | 1.4 | 19789 | 2 | 4 | 3 | — |
+| RIFLE_TOWER | renaissance | model | `rifle_tower.glb` | 1.4 | 15949 | 2 | 4 | 3 | — |
 | BOMBARD_TOWER | renaissance | model | `bombard_tower.glb` | 1.2 | 19451 | 1 | 3 | 2 | — |
 | ICE_TOWER | renaissance | model | `ice_tower.glb` | 1.0 | 6937 | 1 | 4 | 1 | — |
 | FLAME_THROWER | industrial | model | `flame_thrower.glb` | 0.7 | 10626 | 2 | 4 | 2 | — |
@@ -36,12 +36,12 @@ Castles (10), spawnpoint, rulers (7) and projectiles
 | SHOCK_TOWER | industrial | model | `shock_tower.glb` | 0.6 | 11676 | 2 | 5 | 2 | — |
 | GATLING_TOWER | industrial | model | `gatling_tower.glb` | 1.1 | 11001 | 2 | 5 | 3 | — |
 | PARALYZNG_TOWER | modern | model | `paralyzing_tower.glb` | 0.5 | 6383 | 2 | 5 | 2 | — |
-| NAPALM_THROWER | modern | model | `napalm_tower.glb` | 0.9 | 10731 | 2 | 5 | 2 | — |
+| NAPALM_THROWER | modern | model | `napalm_tower.glb` | 0.9 | 10107 | 2 | 5 | 2 | — |
 | MG_TOWER | modern | model | `mg_bunker.glb` | 0.5 | 7254 | 1 | 4 | 1 | — |
 | RADAR_TOWER | modern | model | `radar_tower.glb` | 0.5 | 7341 | 1 | 4 | 2 | — |
 | ANTI_AIR_TOWER | modern | model | `anti_air_tower.glb` | 0.9 | 20906 | 1 | 4 | 6 | — |
 | SNIPER_TOWER | future | model | `sniper_tower.glb` | 0.6 | 5335 | 1 | 3 | 1 | — |
-| LASER_TOWER | future | model | `laser_tower.glb` | 1.1 | 12119 | 2 | 5 | 2 | — |
+| LASER_TOWER | future | model | `laser_tower.glb` | 1.0 | 12119 | 2 | 5 | 2 | — |
 | ROCKET_TOWER | future | model | `rocket_tower.glb` | 0.8 | 8057 | 1 | 4 | 2 | — |
 
 ## Critters (35)
@@ -49,39 +49,39 @@ Castles (10), spawnpoint, rulers (7) and projectiles
 | IID | Era | Status | Model | MB | Tris | Mat | Tex | Clips | Approved |
 |---|---|---|---|---:|---:|---:|---:|---:|:---:|
 | SLAVE | stone | model | `slave.glb` | 0.1 | 3968 | 3 | 3 | 1 | — |
-| CLUBMAN | stone | model | `clubman.glb` | 0.3 | 5330 | 6 | 4 | 1 | — |
+| CLUBMAN | stone | model | `clubman.glb` | 0.1 | 5330 | 6 | 4 | 1 | — |
 | SCOUT | stone | model | `scout.glb` | 0.1 | 4155 | 4 | 3 | 1 | — |
 | WARRIOR | neolithic | model | `warrior.glb` | 0.2 | 7934 | 7 | 5 | 1 | — |
-| CART | neolithic | model | `cart.glb` | 0.6 | 11452 | 17 | 5 | 1 | — |
-| BOWMAN | bronze | model | `bowman.glb` | 0.4 | 7945 | 17 | 5 | 1 | — |
+| CART | neolithic | model | `cart.glb` | 0.2 | 11452 | 7 | 4 | 1 | — |
+| BOWMAN | bronze | model | `bowman.glb` | 0.2 | 7945 | 8 | 6 | 1 | — |
 | SWORDMAN | bronze | model | `swordman.glb` | 0.1 | 4394 | 5 | 5 | 1 | — |
-| CHARIOT | bronze | model | `chariot.glb` | 0.8 | 12473 | 27 | 5 | 1 | — |
+| CHARIOT | bronze | model | `chariot.glb` | 0.3 | 12473 | 15 | 4 | 1 | — |
 | PIKENEER | iron | model | `pikeneer.glb` | 0.2 | 7946 | 7 | 5 | 1 | — |
-| HORSEMAN_SLOW | iron | model | `horseman_slow.glb` | 0.4 | 6612 | 16 | 6 | 1 | — |
-| HORSEMAN_FAST | iron | model | `horseman_fast.glb` | 0.5 | 7775 | 12 | 2 | 1 | — |
+| HORSEMAN_SLOW | iron | model | `horseman_slow.glb` | 0.2 | 6612 | 9 | 6 | 1 | — |
+| HORSEMAN_FAST | iron | model | `horseman_fast.glb` | 0.2 | 7775 | 5 | 3 | 1 | — |
 | LEGIONARY | iron | model | `legionary.glb` | 0.1 | 5122 | 8 | 7 | 1 | — |
 | LARGE_CART | iron | model | `large_cart.glb` | 0.3 | 11081 | 8 | 3 | 1 | — |
 | THE_SWORDMASTER | iron | model | `the_swordmaster.glb` | 0.1 | 5308 | 5 | 2 | 1 | — |
-| CRUSADER | medieval | model | `crusader.glb` | 0.3 | 5362 | 10 | 5 | 1 | — |
+| CRUSADER | medieval | model | `crusader.glb` | 0.1 | 5362 | 9 | 5 | 1 | — |
 | KNIGHT | medieval | model | `knight.glb` | 0.2 | 6362 | 7 | 7 | 1 | — |
 | SAMURAI | medieval | model | `samurai.glb` | 0.1 | 4447 | 6 | 2 | 1 | — |
 | SIEGE_RAM | medieval | model | `siege_ram.glb` | 0.2 | 16166 | 4 | 1 | 1 | — |
-| CONDOTTERI | medieval | model | `condotteri.glb` | 0.4 | 6220 | 10 | 6 | 1 | — |
-| HANDGUNNER | medieval | model | `handgunner.glb` | 0.4 | 7936 | 18 | 4 | 1 | — |
+| CONDOTTERI | medieval | model | `condotteri.glb` | 0.1 | 6220 | 8 | 6 | 1 | — |
+| HANDGUNNER | medieval | model | `handgunner.glb` | 0.2 | 7936 | 8 | 5 | 1 | — |
 | THE_KING | renaissance | model | `the_king.glb` | 0.1 | 4803 | 6 | 3 | 1 | — |
 | NINJA | renaissance | model | `ninja.glb` | 0.1 | 7245 | 5 | 2 | 1 | — |
 | MUSKETEER | renaissance | model | `musketeer.glb` | 0.1 | 4758 | 7 | 4 | 1 | — |
-| DRAGOONER | renaissance | model | `dragooner.glb` | 0.4 | 6922 | 16 | 4 | 1 | — |
-| CARGO | renaissance | model | `cargo.glb` | 0.6 | 8920 | 16 | 1 | 1 | — |
+| DRAGOONER | renaissance | model | `dragooner.glb` | 0.2 | 6922 | 4 | 4 | 1 | — |
+| CARGO | renaissance | model | `cargo.glb` | 0.1 | 15078 | 6 | 3 | 1 | — |
 | SOLDIER | industrial | model | `soldier.glb` | 0.2 | 7917 | 5 | 6 | 1 | — |
 | MOTORBIKE | industrial | model | `motorbike.glb` | 0.2 | 7882 | 13 | 4 | 1 | — |
 | SMALL_TANK | industrial | model | `small_tank.glb` | 0.1 | 8568 | 8 | 1 | 1 | — |
 | TRANSPORTER | industrial | model | `transporter.glb` | 0.1 | 10606 | 12 | 2 | 1 | — |
 | SIEGE_TANK | modern | model | `siege_tank.glb` | 0.1 | 11775 | 4 | 2 | 1 | — |
-| SPECOPS | modern | model | `specops.glb` | 0.2 | 7900 | 10 | 6 | 1 | — |
+| SPECOPS | modern | model | `specops.glb` | 0.2 | 8020 | 10 | 6 | 1 | — |
 | HELI | modern | model | `heli.glb` | 0.0 | 2035 | 8 | 1 | 1 | — |
 | THE_GENERAL | modern | model | `the_general.glb` | 0.1 | 4438 | 6 | 3 | 1 | — |
-| DRONE | future | model | `drone.glb` | 0.3 | 7978 | 11 | 1 | 1 | — |
+| DRONE | future | model | `drone.glb` | 0.1 | 7978 | 9 | 3 | 1 | — |
 | MECH_WARRIOR | future | model | `mech_warrior.glb` | 0.2 | 8602 | 9 | 3 | 1 | — |
 
 ## Rulers (7)
@@ -100,15 +100,6 @@ Castles (10), spawnpoint, rulers (7) and projectiles
 
 | Entity | Status |
 |---|---|
-| castle_stone | **placeholder** |
-| castle_neolithic | **placeholder** |
-| castle_bronze | **placeholder** |
-| castle_iron | **placeholder** |
-| castle_medieval | **placeholder** |
-| castle_renaissance | **placeholder** |
-| castle_industrial | **placeholder** |
-| castle_modern | **placeholder** |
-| castle_future | **placeholder** |
 | castle (fallback) | **placeholder** |
 | spawnpoint | **placeholder** |
 

@@ -22,6 +22,7 @@ from gameserver.network.rest_api import (
     _load_era_effects,
 )
 from gameserver.network.routers.diplomacy import dissolve_alliances_for_inactive
+from gameserver.models.tile_types import tile_kind
 import gameserver.network.rest_api as _rest_api
 import structlog
 
@@ -781,13 +782,11 @@ def make_router(services: "Services") -> APIRouter:
         # raising, same tolerance the old hand-rolled BFS here had.
         normalized_map: dict[str, str] = {}
         for key, tile_type in raw_map.items():
-            if isinstance(tile_type, dict):
-                tile_type = tile_type.get("type", "")
             try:
                 q, r = map(int, key.split(","))
             except Exception:
                 continue
-            normalized_map[f"{q},{r}"] = tile_type
+            normalized_map[f"{q},{r}"] = tile_kind(tile_type)
 
         path = find_path_from_spawn_to_castle(normalized_map)
         path_length: int | None = path_distance(path) if path else None
@@ -1026,10 +1025,7 @@ def make_router(services: "Services") -> APIRouter:
         def _analyze(tiles: list[dict[str, Any]], source: str, empire_name: str, uid: int, life: float = 10.0) -> dict[str, Any]:
             tile_map: dict[tuple[int, int], str] = {}
             for t in tiles:
-                tt = t["type"]
-                if isinstance(tt, dict):
-                    tt = tt.get("type", "")
-                tile_map[(t["q"], t["r"])] = tt or ""
+                tile_map[(t["q"], t["r"])] = tile_kind(t["type"]) or ""
 
             key_map = {f"{q},{r}": tt for (q, r), tt in tile_map.items()}
             found_path = find_path_from_spawn_to_castle(key_map)

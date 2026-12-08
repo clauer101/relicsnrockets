@@ -4,6 +4,10 @@
  * Uses the classic path texture (a 1:8 vertical strip) repeated along the
  * path length, so the 3D path matches the 2D look. One layer draws the own
  * path, another the enemy paths clipped to the fog-free hexes (F24).
+ *
+ * Path points on covered hexes (own buildings, also those under construction,
+ * which are see-through) are left out: the ribbon stops at the building's edge
+ * instead of showing through it.
  */
 
 import * as THREE from 'three';
@@ -19,12 +23,15 @@ const LIFT = 0.012;
 export class PathLayer {
   /**
    * @param {import('./world_scene.js').WorldScene} world
-   * @param {{segments:() => {q:number,r:number}[][], subscribe:(rebuild:() => void) => void, opacity?:number}} source
-   *   segments: the polylines to draw; subscribe: registers `rebuild` for the change events
+   * @param {{segments:() => {q:number,r:number}[][], subscribe:(rebuild:() => void) => void, opacity?:number,
+   *          covered?:(q:number, r:number) => boolean}} source
+   *   segments: the polylines to draw; subscribe: registers `rebuild` for the change events;
+   *   covered: hexes a building stands on, where the path is not drawn (none = draw everything)
    */
-  constructor(world, { segments, subscribe, opacity = 1 }) {
+  constructor(world, { segments, subscribe, opacity = 1, covered = null }) {
     this.world = world;
     this._segments = segments;
+    this._covered = covered;
     /** @type {THREE.Mesh[]} */
     this._meshes = [];
     const texture = new THREE.TextureLoader().load(TEXTURE_URL, () => world.requestRender());
@@ -48,7 +55,8 @@ export class PathLayer {
       this.world.scene.remove(mesh);
       mesh.geometry.dispose();
     }
-    this._meshes = this._segments().filter((path) => path.length >= 2).map((path) => {
+    const visible = (path) => (this._covered ? path.filter((p) => !this._covered(p.q, p.r)) : path);
+    this._meshes = this._segments().map(visible).filter((path) => path.length >= 2).map((path) => {
       const mesh = new THREE.Mesh(ribbonGeometry(path.map((p) => hexToWorld(p.q, p.r, TILE_TOP + LIFT))), this._material);
       mesh.receiveShadow = true;
       this.world.scene.add(mesh);

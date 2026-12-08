@@ -522,6 +522,21 @@ class RestClient {
     return this._post('/api/empire/building/move', { iid, q, r });
   }
 
+  /** Valid tiles a placed tower on (q, r) can move to (same shape as buildingSpots). */
+  async towerSpots(q, r) {
+    return this._get(`/api/empire/tower/spots?q=${q}&r=${r}`);
+  }
+
+  /** Valid tiles for a tower that is not placed yet. */
+  async newTowerSpots(iid) {
+    return this._get(`/api/empire/tower/spots?iid=${encodeURIComponent(iid)}`);
+  }
+
+  /** Move a tower; free of charge, keeps its target mode. */
+  async moveTower(fromQ, fromR, q, r) {
+    return this._post('/api/empire/tower/move', { from_q: fromQ, from_r: fromR, q, r });
+  }
+
   async cancelBuild() {
     return this._delete('/api/empire/build');
   }

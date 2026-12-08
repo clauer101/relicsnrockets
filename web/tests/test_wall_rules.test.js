@@ -30,8 +30,8 @@ test('currentWall: highest completed level wins, predecessors are replaced', () 
   eq(currentWall({ buildings: { EARTH_WALL: 0, PALISADE: 0, HOUSE: 0 } }, catalog), { iid: 'PALISADE', underConstruction: false });
 });
 
-test('currentWall: a level under construction does not hide the completed one', () => {
-  eq(currentWall({ buildings: { EARTH_WALL: 0, PALISADE: 40 } }, catalog), { iid: 'EARTH_WALL', underConstruction: false });
+test('currentWall: a level under construction replaces the completed one', () => {
+  eq(currentWall({ buildings: { EARTH_WALL: 0, PALISADE: 40 } }, catalog), { iid: 'PALISADE', underConstruction: true });
 });
 
 test('currentWall: the first wall is shown while it is built; none before', () => {
@@ -55,9 +55,9 @@ test('wallPieces: a single tile has six convex pieces facing outward, none needs
   eq(new Set(pieces.map((p) => p.yaw.toFixed(3))).size, 6);
 });
 
-test('wallPieces: a piece is clipped as soon as one end is not convex', () => {
+test('wallPieces: a piece is clipped as soon as one end is concave', () => {
   const pieces = wallPieces(empireOutline(cells([[0, 0], [1, 0], [2, 0], [1, -1], [0, 1], [1, 1]])));
-  eq(pieces.every((p) => p.clip === (p.minus !== 'convex' || p.plus !== 'convex')), true);
+  eq(pieces.every((p) => p.clip === (p.minus === 'concave' || p.plus === 'concave')), true);
   eq(pieces.some((p) => p.clip), true);
 });
 
@@ -81,6 +81,15 @@ test('wallPiecesFor: no wall on the spawnpoint tile, the others stay', () => {
   eq(pieces.length, 5);
   eq(pieces.some((p) => p.key === '1,0'), false);
   eq(wallPiecesFor(cells([[0, 0], [1, 0]])).length, 10);
+});
+
+test('wallPiecesFor: pieces next to the opening are open there and never clipped', () => {
+  const tiles = cells([[0, 0], [1, 0], [2, 0], [1, -1], [0, 1], [1, 1]]);
+  tiles.set('1,0', { type: 'spawnpoint' });
+  const pieces = wallPiecesFor(tiles);
+  const open = pieces.filter((p) => p.minus === 'open' || p.plus === 'open');
+  eq(open.length > 0, true);
+  eq(open.every((p) => !p.clip), true);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

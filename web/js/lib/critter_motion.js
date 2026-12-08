@@ -24,6 +24,8 @@ export function mergeCritter(existing = {}, data, now) {
     sprite_y_offset:   data.sprite_y_offset ?? existing.sprite_y_offset ?? 0,
     sprite_key:        data.sprite_key  ?? existing.sprite_key  ?? '',
     aura_radius:       data.aura_radius ?? existing.aura_radius ?? 0,
+    is_ruler:          data.is_ruler    ?? existing.is_ruler    ?? false,
+    owner_uid:         data.owner_uid   ?? existing.owner_uid   ?? 0,
     speed:             data.speed       ?? existing.speed       ?? 0,
     path_length:       data.path_length ?? existing.path_length ?? 1,
     path_progress:     data.path_progress,

@@ -11,6 +11,9 @@
  *
  * Walls (catalog `placement: 'border'`) have no tile: the outline of the empire shows
  * the wall model and "Place here" builds it. They cannot be moved.
+ *
+ * A tower is moved the same way (Tower panel, Move): a one-tile ghost, server
+ * spots from GET /api/empire/tower/spots, confirm via POST /api/empire/tower/move.
  */
 
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -19,7 +22,7 @@ import { state as store } from '../../state.js';
 import { escHtml } from '../../lib/html.js';
 import { apiCall } from '../ui/overlays/dock_panel.js';
 import { hexToWorld } from '../scene/terrain.js';
-import { parseKey } from '../../lib/hex.js';
+import { hexKey, parseKey } from '../../lib/hex.js';
 import { TILE_TOP } from '../scene/model_rules.js';
 import { createBuildingPlaceholder, disposeBuildingPlaceholder } from '../scene/placeholders.js';
 import { showBuildingModel } from '../scene/building_models.js';
@@ -31,6 +34,7 @@ import { placementBridge } from '../state/placement_bridge.js';
 import {
   parseSpots, spotCheck, footprintCells, grabOffset, anchorFromGrab, cellsCenter, reasonText, usableCells, placedBuildings,
 } from '../rules/placement_rules.js';
+import { buildTarget } from '../state/build_target.js';
 
 const GHOST_OPACITY = 0.9;
 const GHOST_OPACITY_DRAG = 0.75;
@@ -44,6 +48,11 @@ const EDGE_PX = 56;
 const EDGE_SPEED = 0.8;
 const ERROR_MS = 4000;
 
+/** Towers are placed on the tile map, buildings through the building API. */
+function isTowerIid(iid) {
+  return !!store.items?.structures?.[iid];
+}
+
 export class PlacementController {
   /**
    * @param {object} deps
@@ -51,16 +60,18 @@ export class PlacementController {
    * @param {import('../state/map_state.js').MapState} deps.state
    * @param {import('../scene/picking.js').Picker} deps.picker
    * @param {import('../scene/buildings.js').BuildingsLayer} deps.buildings
+   * @param {import('../scene/structures.js').StructuresLayer} deps.structures
    * @param {import('../ui/map_banner.js').MapBanner} deps.banner
    * @param {{locked:boolean}} deps.editor  map edits are locked while spectating
    * @param {(summary:object) => void} deps.onSummary  HUD refresh
    */
-  constructor({ world, state, models, picker, buildings, walls, banner, editor, onSummary }) {
+  constructor({ world, state, models, picker, buildings, structures, walls, banner, editor, onSummary }) {
     this.world = world;
     this.state = state;
     this.models = models;
     this.picker = picker;
     this.buildings = buildings;
+    this.structures = structures;
     this.walls = walls;
     this.banner = banner;
     this.editor = editor;
@@ -100,28 +111,89 @@ export class PlacementController {
   }
 
   /**
-   * Spawn the ghost for `iid`: a new building, or an already placed one to move.
+   * Start placing a new building or tower picked in the Buildings menu, or move a placed one.
+   * A tile tapped before the pick is the target: a single-tile item is placed on it at once,
+   * a larger footprint starts as a ghost on it. Without a target the ghost starts in the
+   * middle of the view.
    * @param {string} iid
    * @param {{moving?:boolean}} [opts]
    */
   async start(iid, { moving = false } = {}) {
     if (this.editor.locked) return;
     this.cancel();
+    const target = moving ? null : buildTarget.take();
     if (isWall(store.items?.catalog?.[iid])) {
       this._startWall(iid);
       return;
     }
+    const tower = isTowerIid(iid);
     let resp;
     try {
-      resp = await apiCall(rest.buildingSpots(iid));
+      resp = await apiCall(tower && !moving ? rest.newTowerSpots(iid) : rest.buildingSpots(iid));
     } catch (err) {
       this._flashError(err.message);
       return;
     }
     if (this._session) return; // another start() won the race while the request ran
     const spots = parseSpots(resp);
-    const anchor = (moving && spots.current) || this._viewCenterHex() || { q: 0, r: 0 };
+    if (target && spots.footprint.length === 1) {
+      const check = spotCheck(spots, target);
+      if (!check.valid) this._flashError(reasonText(check.reason, this._names(spots.buildsOn)));
+      else await this._placeAt(iid, target);
+      return;
+    }
+    const anchor = (moving && spots.current) || target || this._viewCenterHex() || { q: 0, r: 0 };
+    this._begin({ iid, moving, spots, anchor, tower: null });
+  }
 
+  /** Single tile, tapped beforehand: place it on that tile without a ghost. */
+  async _placeAt(iid, anchor) {
+    try {
+      if (isTowerIid(iid)) {
+        if (!this.editor.place(anchor.q, anchor.r, iid)) throw new Error(`Cannot place ${this._names([iid])[0]} here`);
+      } else {
+        await this._buildAt(iid, anchor);
+      }
+    } catch (err) {
+      this._flashError(err.message);
+    }
+  }
+
+  /** Start a new building on `anchor`; the server validates the spot and charges it. */
+  async _buildAt(iid, anchor) {
+    await apiCall(rest.buildItem(iid, anchor.q, anchor.r));
+    // Summary first: the building must appear as "under construction" right away
+    this.onSummary(await rest.getSummary());
+    this.state.setFromServer(await rest.loadMap());
+  }
+
+  /**
+   * Move the tower standing on `hex` (Tower panel). The ghost starts on its tile.
+   * @param {{q:number, r:number}} hex
+   */
+  async startTower(hex) {
+    if (this.editor.locked) return;
+    this.cancel();
+    const iid = this.state.getTile(hex.q, hex.r)?.type;
+    if (!iid) return;
+    let resp;
+    try {
+      resp = await apiCall(rest.towerSpots(hex.q, hex.r));
+    } catch (err) {
+      this._flashError(err.message);
+      return;
+    }
+    if (this._session) return; // another start() won the race while the request ran
+    const spots = parseSpots(resp);
+    this._begin({ iid, moving: true, spots, anchor: spots.current, tower: spots.current });
+  }
+
+  /**
+   * Create the ghost and the session for a building or tower.
+   * @param {{iid:string, moving:boolean, spots:object, anchor:{q:number,r:number}, tower:{q:number,r:number}|null}} args
+   *   tower: the tower's own tile when a tower is moved (null for buildings)
+   */
+  _begin({ iid, moving, spots, anchor, tower }) {
     const ghost = createBuildingPlaceholder(spots.footprint, { opacity: GHOST_OPACITY });
     this.world.scene.add(ghost);
     showBuildingModel(this.models, ghost, store.items?.catalog?.[iid]?.model, spots.footprint)
@@ -135,9 +207,10 @@ export class PlacementController {
     this.world.scene.add(label);
 
     this._session = {
-      iid, moving, spots, anchor, ghost, label, dragging: false, grab: null, pointer: null, busy: false, error: '',
+      iid, moving, tower, spots, anchor, ghost, label, dragging: false, grab: null, pointer: null, busy: false, error: '',
     };
-    if (moving) this.buildings.setHidden(iid);
+    if (tower) this.structures.setHidden(hexKey(tower.q, tower.r));
+    else if (moving) this.buildings.setHidden(iid);
     document.addEventListener('keydown', this._onKey);
     placementBridge.setActive({ iid, moving });
     this.overlay.showAvailable(usableCells(spots));
@@ -269,19 +342,22 @@ export class PlacementController {
     s.busy = true;
     s.error = '';
     this._render();
-    const { iid, moving, anchor } = s;
+    const { iid, moving, anchor, tower } = s;
     try {
       if (s.wall) {
         await apiCall(rest.buildItem(iid));
         this.onSummary(await rest.getSummary());
+      } else if (tower) {
+        const resp = await apiCall(rest.moveTower(tower.q, tower.r, anchor.q, anchor.r));
+        this.state.setFromServer({ tiles: resp.tiles, path: resp.path });
       } else if (moving) {
         const resp = await apiCall(rest.moveBuilding(iid, anchor.q, anchor.r));
         this.state.setFromServer({ tiles: resp.tiles, path: resp.path });
+      } else if (isTowerIid(iid)) {
+        // A new tower is saved with the tile map (gold and path are checked there)
+        if (!this.editor.place(anchor.q, anchor.r, iid)) throw new Error(`Cannot place ${this._names([iid])[0]} here`);
       } else {
-        await apiCall(rest.buildItem(iid, anchor.q, anchor.r));
-        // Summary first: the building must appear as "under construction" right away
-        this.onSummary(await rest.getSummary());
-        this.state.setFromServer(await rest.loadMap());
+        await this._buildAt(iid, anchor);
       }
     } catch (err) {
       if (this._session === s) {
@@ -313,6 +389,7 @@ export class PlacementController {
     }
     this.bar.hide();
     this.buildings.setHidden(null);
+    this.structures.setHidden(null);
     placementBridge.setActive(null);
     this.world.requestRender();
   }
@@ -401,7 +478,10 @@ export class PlacementController {
   _isUsable(c) {
     const s = this._session;
     const t = this.state.getTile(c.q, c.r);
-    return t?.type === 'empty' || this._onPredecessor(c) || (s.moving && t?.type === 'building' && t.iid === s.iid);
+    const own = s.tower
+      ? c.q === s.tower.q && c.r === s.tower.r
+      : s.moving && t?.type === 'building' && t.iid === s.iid;
+    return t?.type === 'empty' || this._onPredecessor(c) || own;
   }
 
   _labelHtml(s, check) {

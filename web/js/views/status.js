@@ -14,6 +14,7 @@ import { rulerName, xpProgress, skillView } from '../lib/ruler_model.js';
 import { escHtml } from '../lib/html.js';
 import { rest } from '../rest.js';
 import { calcBuildSpeed, calcResearchSpeed } from '../lib/speed.js';
+import { calcIncome, fmtPerHour, buildSpeedHtml, siegeSpeedHtml, researchSpeedHtml, restoreLifeHtml, resourceIncomeHtml } from '../lib/effect_breakdown.js';
 import { isGameFrozen } from '../lib/game_state.js';
 import { sortIncoming } from '../lib/attacks.js';
 /** @type {import('../api.js').ApiClient} */
@@ -193,9 +194,9 @@ function render(data) {
 
       <div class="panel">
         <div class="panel-header">Resources</div>
-        <div class="panel-row"><span class="label">💰 Gold</span><span class="value"><span data-live-res="gold">${fmt(r.gold)}</span> <span style="color:#888;font-size:0.85em">(+${fmtPerH(calcIncome('gold', data.effects, data.citizens, data.citizen_effect, data.base_gold, r.gold, data.building_gold_modifier))})</span></span></div>
-        <div class="panel-row"><span class="label">🎭 Culture</span><span class="value"><span data-live-res="culture">${fmt(r.culture)}</span> <span style="color:#888;font-size:0.85em">(+${fmtPerH(calcIncome('culture', data.effects, data.citizens, data.citizen_effect, data.base_culture))})</span></span></div>
-        <div class="panel-row"><span class="label">❤️ Life</span><span class="value">${Math.floor(r.life ?? data.life ?? 0)} / ${Math.floor(data.max_life ?? 0)} <span style="color:#888;font-size:0.85em">(+${fmtPerH(calcIncome('life', data.effects, data.citizens, data.citizen_effect, 0))})</span></span></div>
+        <div class="panel-row"><span class="label">💰 Gold</span><span class="value"><span data-live-res="gold">${fmt(r.gold)}</span> <span style="color:#888;font-size:0.85em">(+${fmtPerHour(calcIncome('gold', data.effects, data.citizens, data.citizen_effect, data.base_gold, r.gold, data.building_gold_modifier))})</span></span></div>
+        <div class="panel-row"><span class="label">🎭 Culture</span><span class="value"><span data-live-res="culture">${fmt(r.culture)}</span> <span style="color:#888;font-size:0.85em">(+${fmtPerHour(calcIncome('culture', data.effects, data.citizens, data.citizen_effect, data.base_culture))})</span></span></div>
+        <div class="panel-row"><span class="label">❤️ Life</span><span class="value">${Math.floor(r.life ?? data.life ?? 0)} / ${Math.floor(data.max_life ?? 0)} <span style="color:#888;font-size:0.85em">(+${fmtPerHour(calcIncome('life', data.effects, data.citizens, data.citizen_effect, 0))})</span></span></div>
         <div style="border-top:1px solid var(--border-color);margin:8px 0 4px"></div>
         <div class="panel-header" style="margin-bottom:4px">Citizens</div>
         ${citizenSliderHtml(data.citizens)}
@@ -491,14 +492,25 @@ async function _showProductionOverlay(data) {
     return `<div class="prod-overlay-section"><div class="prod-overlay-title">${title}</div>${html}</div>`;
   }
 
-  const rallyActive = data.end_rally?.active;
-  const goldHtml = renderResourceIncome('gold', effectSources, effects, citizens, citizenEffect, data.base_gold, rulerName, rallyActive, data.resources?.gold, data.building_gold_modifier, (data.completed_buildings || []).length);
-  const cultureHtml = renderResourceIncome('culture', effectSources, effects, citizens, citizenEffect, data.base_culture, rulerName, rallyActive);
-  const lifeHtml = renderResourceIncome('life', effectSources, effects, citizens, citizenEffect, 0, rulerName, rallyActive);
+  const items = st.items;
+  const goldHtml = resourceIncomeHtml('gold', {
+    sources: effectSources, effects, citizens, citizenEffect, baseAmount: data.base_gold, rulerName, items,
+    currentGold: data.resources?.gold, buildingGoldMod: data.building_gold_modifier, buildingCount: (data.completed_buildings || []).length,
+  });
+  const cultureHtml = resourceIncomeHtml('culture', { sources: effectSources, effects, citizens, citizenEffect, baseAmount: data.base_culture, rulerName, items });
+  const lifeHtml = resourceIncomeHtml('life', { sources: effectSources, effects, citizens, citizenEffect, baseAmount: 0, rulerName, items });
   const siegeArmyCount = (data.attacks_incoming || []).filter(a => a.phase === 'in_siege').length;
-  const buildHtml = renderBuildSpeed(effectSources, effects, data.base_build_speed, rulerName, siegeArmyCount, data.base_siege_construction_speed_per_army_modifier);
-  const researchHtml = renderResearchSpeed(effectSources, effects, citizens, citizenEffect, data.base_research_speed, rulerName);
-  const restoreHtml = renderRestoreLife(effectSources, effects, data.base_restore_life ?? 1, rulerName);
+  const buildHtml = buildSpeedHtml({
+    sources: effectSources, effects, baseBuildSpeed: data.base_build_speed, rulerName, items, siegeArmyCount,
+  });
+  const siegeBuildHtml = siegeSpeedHtml({
+    effects, baseBuildSpeed: data.base_build_speed, siegeArmyCount,
+    baseSiegePerArmy: data.base_siege_construction_speed_per_army_modifier,
+  });
+  const researchHtml = researchSpeedHtml({
+    sources: effectSources, effects, citizens, citizenEffect, baseResearchSpeed: data.base_research_speed, rulerName, items,
+  });
+  const restoreHtml = restoreLifeHtml({ sources: effectSources, effects, baseRestore: data.base_restore_life ?? 1, rulerName, items });
 
   const box = overlay.querySelector('.prod-overlay-box');
   box.innerHTML = `
@@ -508,6 +520,7 @@ async function _showProductionOverlay(data) {
     ${section('<span style="color:#ffa726">● Culture Income</span>', cultureHtml)}
     ${section('<span style="color:#90ee90">● Life Regen</span>', lifeHtml)}
     ${section('<span style="color:#4fc3f7">● Construction Speed</span>', buildHtml)}
+    ${siegeBuildHtml ? section('<span style="color:#ef5350">● Siege Construction Disruption</span>', siegeBuildHtml) : ''}
     ${section('<span style="color:#ffa726">● Research Speed</span>', researchHtml)}
   `;
   box.addEventListener('click', (e) => {
@@ -835,8 +848,8 @@ function _showSiegeBuildOverlay(data) {
 
       <div style="border-top:1px solid #c62828;margin:10px 0 8px"></div>
       <div style="font-weight:600;font-size:0.78em;color:#888;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Effect on Build Speed</div>
-      <div class="panel-row"><span class="label" style="color:#aaa">Without siege:</span><span class="value" style="color:#4fc3f7"><s>${_fmtSpeedH(unpenalizedSpeed)}</s></span></div>
-      <div class="panel-row"><span class="label" style="color:#ef5350;font-weight:700">Effective now:</span><span class="value" style="color:#ef5350;font-weight:700">${_fmtSpeedH(penalizedSpeed)}</span></div>
+      <div class="panel-row"><span class="label" style="color:#aaa">Without siege:</span><span class="value" style="color:#4fc3f7"><s>${fmtPerHour(unpenalizedSpeed)}</s></span></div>
+      <div class="panel-row"><span class="label" style="color:#ef5350;font-weight:700">Effective now:</span><span class="value" style="color:#ef5350;font-weight:700">${fmtPerHour(penalizedSpeed)}</span></div>
 
       <div style="border-top:1px solid #444;margin:10px 0 8px"></div>
       <div style="font-size:0.82em;color:#888;line-height:1.5">
@@ -922,281 +935,6 @@ function renderProduction(label, items) {
   }
   const [iid, remaining] = entries[0];
   return `<div class="panel-row"><span class="label">${iid}</span><span class="value">${fmt(remaining)} left</span></div>`;
-}
-
-// Colour constants for source labels
-const _SRC_COLOR_ARTIFACT = '#FFD700';   // gold
-const _SRC_COLOR_RULER    = '#FFD700';   // gold
-const _SRC_COLOR_RALLY    = '#87CEEB';   // light blue
-const _SRC_COLOR_ERA      = '#87CEEB';   // light blue
-const _SRC_COLOR_TROPHY   = '#cd7f32';   // bronze
-const _SRC_COLOR_ALLIANCE = '#4fc3f7';   // accent blue
-
-function _resolveName(iid, items) {
-  return items?.buildings?.[iid]?.name
-    || items?.knowledge?.[iid]?.name
-    || items?.catalog?.[iid]?.name
-    || iid;
-}
-
-// Render source breakdown rows for an offset effect key (additive).
-// fmtVal(v) formats a single numeric value (e.g. "+1.23" or "+1.23k").
-// items: st.items for name resolution (optional).
-function _renderOffsetSourceRows(effectSources, key, fmtVal, rulerName, items) {
-  const src = effectSources?.[key] || {};
-  let html = '';
-  for (const [iid, v] of Object.entries(src.buildings || {}))
-    if (v > 0.0005) html += `<div class="panel-row"><span class="label">${fmtVal(v)}</span><span class="value">${_resolveName(iid, items)}</span></div>`;
-  for (const [iid, v] of Object.entries(src.knowledge || {}))
-    if (v > 0.0005) html += `<div class="panel-row"><span class="label">${fmtVal(v)}</span><span class="value">${_resolveName(iid, items)}</span></div>`;
-  for (const [iid, v] of Object.entries(src.artifacts || {}))
-    if (v > 0.0005) html += `<div class="panel-row"><span class="label">${fmtVal(v)}</span><span class="value" style="color:${_SRC_COLOR_ARTIFACT}">⚜ ${_resolveName(iid, items)}</span></div>`;
-  for (const [iid, v] of Object.entries(src.trophies || {}))
-    if (v > 0.0005) html += `<div class="panel-row"><span class="label">${fmtVal(v)}</span><span class="value" style="color:${_SRC_COLOR_TROPHY}">🏆 ${_resolveName(iid, items)}</span></div>`;
-  if (src.ruler > 0.0005 && rulerName)
-    html += `<div class="panel-row"><span class="label">${fmtVal(src.ruler)}</span><span class="value" style="color:${_SRC_COLOR_RULER}">👑 ${rulerName}</span></div>`;
-  if (src.alliance > 0.0005)
-    html += `<div class="panel-row"><span class="label">${fmtVal(src.alliance)}</span><span class="value" style="color:${_SRC_COLOR_ALLIANCE}">🤝 Alliance</span></div>`;
-  if (src.end_rally > 0.0005)
-    html += `<div class="panel-row"><span class="label">${fmtVal(src.end_rally)}</span><span class="value" style="color:${_SRC_COLOR_RALLY}">⚔ End Rally</span></div>`;
-  if (src.era > 0.0005)
-    html += `<div class="panel-row"><span class="label">${fmtVal(src.era)}</span><span class="value" style="color:${_SRC_COLOR_ERA}">Era</span></div>`;
-  return html;
-}
-
-// Render source breakdown rows for a modifier effect key (percentage).
-// skipCategories: source category names already rendered separately (e.g. ['citizens']).
-function _renderModifierSourceRows(effectSources, key, rulerName, skipCategories = [], items) {
-  if (!key) return '';
-  const src = effectSources?.[key] || {};
-  let html = '';
-  for (const [iid, v] of Object.entries(src.buildings || {}))
-    if (v > 0.0005) html += `<div class="panel-row"><span class="label">+${(v * 100).toFixed(0)}%</span><span class="value">${_resolveName(iid, items)}</span></div>`;
-  for (const [iid, v] of Object.entries(src.knowledge || {}))
-    if (v > 0.0005) html += `<div class="panel-row"><span class="label">+${(v * 100).toFixed(0)}%</span><span class="value">${_resolveName(iid, items)}</span></div>`;
-  for (const [iid, v] of Object.entries(src.artifacts || {}))
-    if (v > 0.0005) html += `<div class="panel-row"><span class="label">+${(v * 100).toFixed(0)}%</span><span class="value" style="color:${_SRC_COLOR_ARTIFACT}">⚜ ${_resolveName(iid, items)}</span></div>`;
-  for (const [iid, v] of Object.entries(src.trophies || {}))
-    if (v > 0.0005) html += `<div class="panel-row"><span class="label">+${(v * 100).toFixed(0)}%</span><span class="value" style="color:${_SRC_COLOR_TROPHY}">🏆 ${_resolveName(iid, items)}</span></div>`;
-  if (src.ruler > 0.0005 && rulerName)
-    html += `<div class="panel-row"><span class="label">+${(src.ruler * 100).toFixed(0)}%</span><span class="value" style="color:${_SRC_COLOR_RULER}">👑 ${rulerName}</span></div>`;
-  if (src.alliance > 0.0005)
-    html += `<div class="panel-row"><span class="label">+${(src.alliance * 100).toFixed(0)}%</span><span class="value" style="color:${_SRC_COLOR_ALLIANCE}">🤝 Alliance</span></div>`;
-  if (src.end_rally > 0.0005)
-    html += `<div class="panel-row"><span class="label">+${(src.end_rally * 100).toFixed(0)}%</span><span class="value" style="color:${_SRC_COLOR_RALLY}">⚔ End Rally</span></div>`;
-  if (src.era > 0.0005)
-    html += `<div class="panel-row"><span class="label">+${(src.era * 100).toFixed(0)}%</span><span class="value" style="color:${_SRC_COLOR_ERA}">Era</span></div>`;
-  return html;
-}
-
-function _fmtSpeedH(perSec) {
-  const h = perSec * 3600;
-  if (Math.abs(h) >= 1e6) return +(h / 1e6).toPrecision(3) + 'M/h';
-  if (Math.abs(h) >= 1e3) return +(h / 1e3).toPrecision(3) + 'k/h';
-  return +h.toPrecision(3) + '/h';
-}
-
-function renderBuildSpeed(effectSources, effects, baseBuildSpeed, rulerName, siegeArmyCount, baseSiegePerArmy) {
-  baseBuildSpeed = baseBuildSpeed ?? 1.0;
-  const buildOffset = effects?.build_speed_offset || 0;
-  const buildModifier = effects?.build_speed_modifier || 0;
-  const effective = calcBuildSpeed({ base_build_speed: baseBuildSpeed, effects });
-
-  const items = st.items;
-  let html = `<div class="panel-row"><span class="label">+${_fmtSpeedH(baseBuildSpeed)}</span><span class="value">(base)</span></div>`;
-  html += _renderOffsetSourceRows(effectSources, 'build_speed_offset', (v) => `+${_fmtSpeedH(v)}`, rulerName, items);
-  html += '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>';
-  html += _renderModifierSourceRows(effectSources, 'build_speed_modifier', rulerName, [], items);
-  const totalOffset = baseBuildSpeed + buildOffset;
-  const multiplier = 1 + buildModifier;
-  html += '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>';
-  const effectiveStr = siegeArmyCount > 0
-    ? `<s style="color:#555">${_fmtSpeedH(effective)}</s>`
-    : _fmtSpeedH(effective);
-  html += `<div class="panel-row" style="color:#4fc3f7;font-weight:bold"><span class="label">= ${_fmtSpeedH(totalOffset)} × ${multiplier.toFixed(2)}</span><span class="value">${effectiveStr}</span></div>`;
-
-  // ── Siege penalty (shown when under siege) ──
-  if (siegeArmyCount > 0) {
-    const resilienceModifier = effects?.siege_construction_speed_per_army_modifier || 0;
-    const effectivePerArmy = Math.max(0, (baseSiegePerArmy ?? 0.05) - resilienceModifier);
-    const maxCap = effects?.max_siege_construction_speed_modifier || 0;
-    const rawPenalty = siegeArmyCount * effectivePerArmy;
-    const isCapped = maxCap > 0 && rawPenalty > maxCap;
-    const penalty = isCapped ? maxCap : rawPenalty;
-    const penaltySpeed = effective * (1 - penalty);
-    const armyLabel = `${siegeArmyCount} arm${siegeArmyCount > 1 ? 'ies' : 'y'}`;
-    html += `<div class="panel-row" style="border-top:1px solid #c62828;margin:6px 0 0;padding-top:6px">`;
-    html += `<span class="label" style="color:#ef5350;font-weight:bold">⚔ Siege (${armyLabel})</span>`;
-    html += `<span class="value" style="color:#ef5350"></span></div>`;
-    // per-army penalty row
-    const resLabel = resilienceModifier > 0
-      ? ` − ${(resilienceModifier * 100).toFixed(0)}% resilience`
-      : '';
-    html += `<div class="panel-row"><span class="label" style="color:#ef9a9a">−${(effectivePerArmy * 100).toFixed(0)}%/army</span><span class="value" style="color:#888;font-size:10px">(base${resLabel})</span></div>`;
-    // total raw penalty
-    if (isCapped) {
-      html += `<div class="panel-row"><span class="label" style="color:#ef9a9a">−${(rawPenalty * 100).toFixed(0)}% raw</span><span class="value" style="color:#888;font-size:10px">${siegeArmyCount} × ${(effectivePerArmy * 100).toFixed(0)}%</span></div>`;
-      html += `<div class="panel-row"><span class="label" style="color:#ef5350">−${(maxCap * 100).toFixed(0)}% (capped)</span><span class="value" style="color:#888;font-size:10px">max cap</span></div>`;
-    } else {
-      html += `<div class="panel-row"><span class="label" style="color:#ef5350">−${(penalty * 100).toFixed(0)}%</span><span class="value" style="color:#888;font-size:10px">${siegeArmyCount} × ${(effectivePerArmy * 100).toFixed(0)}%</span></div>`;
-    }
-    html += `<div class="panel-row" style="border-top:1px solid #c62828;margin:4px 0 0;padding-top:4px"><span class="label" style="color:#ef5350;font-weight:bold">= ${_fmtSpeedH(penaltySpeed)}</span><span class="value" style="color:#ef5350;font-weight:bold">effective</span></div>`;
-  }
-
-  return html;
-}
-
-function renderResearchSpeed(effectSources, effects, citizens, citizenEffect, baseResearchSpeed, rulerName) {
-  baseResearchSpeed = baseResearchSpeed ?? 1.0;
-  const researchOffset = effects?.research_speed_offset || 0;
-  const researchModifier = effects?.research_speed_modifier || 0;
-  const scientistCount = citizens?.scientist || 0;
-  const scientistCitizenBonus = 1 + (effects?.scientist_citizen_bonus || 0);
-  const scientistBonus = scientistCount * citizenEffect * scientistCitizenBonus;
-  const totalOffset = baseResearchSpeed + researchOffset;
-  const multiplier = 1 + researchModifier + scientistBonus;
-  const effective = calcResearchSpeed({ base_research_speed: baseResearchSpeed, effects, citizens, citizen_effect: citizenEffect });
-
-  const items = st.items;
-  let html = `<div class="panel-row"><span class="label">+${_fmtSpeedH(baseResearchSpeed)}</span><span class="value">(base)</span></div>`;
-  html += _renderOffsetSourceRows(effectSources, 'research_speed_offset', (v) => `+${_fmtSpeedH(v)}`, rulerName, items);
-  html += '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>';
-  const bonusLabel = scientistCitizenBonus > 1
-    ? `(${scientistCount} 🔭 × ${citizenEffect} × <span style="color:#ffd54f">👑${scientistCitizenBonus.toFixed(1)}</span>)`
-    : `(${scientistCount} 🔭 × ${citizenEffect})`;
-  html += `<div class="panel-row"><span class="label">+${(scientistBonus * 100).toFixed(0)}%</span><span class="value">${bonusLabel}</span></div>`;
-  html += _renderModifierSourceRows(effectSources, 'research_speed_modifier', rulerName, ['citizens'], items);
-  html += '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>';
-  html += `<div class="panel-row" style="color:#ffa726;font-weight:bold"><span class="label">= ${_fmtSpeedH(totalOffset)} × ${multiplier.toFixed(2)}</span><span class="value">${_fmtSpeedH(effective)}</span></div>`;
-  return html;
-}
-
-function renderRestoreLife(effectSources, effects, baseRestore, rulerName) {
-  const key = 'restore_life_after_loss_offset';
-  const sources = effectSources[key] || {};
-  const hasAnySources = Object.values(sources).some((v) => {
-    if (typeof v === 'object') return Object.values(v).some((x) => x > 0.05);
-    return v > 0.05;
-  });
-  if (!hasAnySources && !(effects?.[key] > 0.05)) return '';
-
-  const html = _renderOffsetSourceRows(effectSources, key, (v) => `+${Math.round(v)}`, rulerName, st.items);
-  const totalBonus = Math.round(effects?.[key] || 0);
-  const base = Math.round(baseRestore ?? 1);
-  return html + '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>'
-    + `<div class="panel-row" style="color:#ef9a9a;font-weight:bold"><span class="label">= ${base + totalBonus} (${base} +${totalBonus})</span></div>`;
-}
-
-function fmtPerH(perSecond) {
-  const h = perSecond * 3600;
-  if (Math.abs(h) >= 1e6) return +(h / 1e6).toPrecision(3) + 'M/h';
-  if (Math.abs(h) >= 1e3) return +(h / 1e3).toPrecision(3) + 'k/h';
-  return +h.toPrecision(3) + '/h';
-}
-
-// effects[key] from the backend is already the full aggregated sum of all
-// building + knowledge contributions (see empire_service.recalculate_effects).
-// Do NOT iterate completedBuildings here — that would double-count.
-function calcIncome(resourceType, effects, citizens, citizenEffect, baseAmount, currentGold, buildingGoldMod) {
-  baseAmount = baseAmount ?? 0;
-  if (resourceType === 'life') {
-    return baseAmount + (effects?.life_regen_modifier || 0);
-  }
-  const effCe = citizenEffect || 0; // backend already sends effective_citizen_effect (includes citizen_effect_modifier)
-  if (resourceType === 'gold') {
-    const offset = baseAmount + (effects?.gold_offset || 0);
-    const modifier =
-      (citizens?.merchant || 0) * effCe
-      + ((citizens?.artist || 0) + (citizens?.scientist || 0)) * (effects?.other_citizen_gold_modifier || 0)
-      + (effects?.gold_modifier || 0)
-      + (buildingGoldMod || 0); // backend-computed: completed buildings × gold_modifier_per_building
-    // gold_interest is a %/hour rate — divide by 3600 to get the per-second contribution.
-    const interest = (effects?.gold_interest || 0) * (currentGold || 0) / 3600;
-    return offset * (1 + modifier) + interest;
-  }
-  // culture
-  const offset = baseAmount + (effects?.culture_offset || 0);
-  const modifier =
-    (citizens?.artist || 0) * effCe + (effects?.culture_modifier || 0);
-  return offset * (1 + modifier);
-}
-
-function renderResourceIncome(resourceType, effectSources, effects, citizens, citizenEffect, baseAmount, rulerName, rallyActive, currentGold, buildingGoldMod, buildingCount) {
-  let effectOffsetKey, effectModifierKey, citizenType, citizenCount;
-  if (resourceType === 'gold') {
-    citizenType = 'merchant'; effectOffsetKey = 'gold_offset'; effectModifierKey = 'gold_modifier';
-    citizenCount = citizens?.merchant || 0;
-  } else if (resourceType === 'culture') {
-    citizenType = 'artist'; effectOffsetKey = 'culture_offset'; effectModifierKey = 'culture_modifier';
-    citizenCount = citizens?.artist || 0;
-  } else {
-    citizenType = null; effectOffsetKey = 'life_regen_modifier'; effectModifierKey = null; citizenCount = 0;
-  }
-
-  baseAmount = baseAmount ?? 0;
-  const fmtH = (v) => {
-    const h = v * 3600;
-    if (Math.abs(h) >= 1e6) return +(h / 1e6).toPrecision(3) + 'M/h';
-    if (Math.abs(h) >= 1e3) return +(h / 1e3).toPrecision(3) + 'k/h';
-    return +h.toPrecision(3) + '/h';
-  };
-
-  let html = '';
-  if (baseAmount > 0)
-    html += `<div class="panel-row"><span class="label">+${fmtH(baseAmount)}</span><span class="value">(base)</span></div>`;
-
-  html += _renderOffsetSourceRows(effectSources, effectOffsetKey, (v) => `+${fmtH(v)}`, rulerName, st.items);
-
-  const totalOffset = baseAmount + (effects[effectOffsetKey] || 0);
-
-  if (resourceType === 'life') {
-    html += '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>';
-    html += `<div class="panel-row" style="color:#90ee90;font-weight:bold"><span class="label">= ${fmtH(totalOffset)}/h</span></div>`;
-    return html;
-  }
-
-  html += '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>';
-  const effCe = citizenEffect || 0; // backend already sends effective_citizen_effect (includes citizen_effect_modifier)
-  const citizenBonus = citizenCount * effCe;
-  const citizenIcon = resourceType === 'gold' ? '🫂' : '🎨';
-  html += `<div class="panel-row"><span class="label">+${(citizenBonus * 100).toFixed(0)}%</span><span class="value">(${citizenCount} ${citizenIcon} × ${effCe.toFixed ? Number(effCe.toFixed(4)) : effCe})</span></div>`;
-  if ((effects?.citizen_effect_modifier || 0) > 0)
-    html += `<div class="panel-row"><span class="label" style="color:#aaa">+${(effects.citizen_effect_modifier * 100).toFixed(0)}% efficiency</span><span class="value" style="color:#888">citizen bonus</span></div>`;
-  const otherMod = effects?.other_citizen_gold_modifier || 0;
-  if (resourceType === 'gold' && otherMod > 0) {
-    const otherCount = (citizens?.artist || 0) + (citizens?.scientist || 0);
-    html += `<div class="panel-row"><span class="label">+${(otherCount * otherMod * 100).toFixed(0)}%</span><span class="value">(${otherCount} 🎨/🔬 × ${(otherMod * 100).toFixed(1)}%)</span></div>`;
-  }
-  const perBuildingMod = effects?.gold_modifier_per_building || 0;
-  const buildingGoldBonus = resourceType === 'gold' ? (buildingGoldMod || 0) : 0;
-  if (resourceType === 'gold' && perBuildingMod > 0)
-    html += `<div class="panel-row"><span class="label">+${(buildingGoldBonus * 100).toFixed(0)}%</span><span class="value">(${buildingCount || 0} 🏗 × ${(perBuildingMod * 100).toFixed(1)}%)</span></div>`;
-  html += _renderModifierSourceRows(effectSources, effectModifierKey, rulerName, ['citizens'], st.items);
-
-  const otherGoldBonus = resourceType === 'gold'
-    ? ((citizens?.artist || 0) + (citizens?.scientist || 0)) * otherMod
-    : 0;
-  const totalModifier = citizenBonus + otherGoldBonus + buildingGoldBonus + (effects[effectModifierKey] || 0);
-  const multiplier = 1 + totalModifier;
-  const flowTotal = totalOffset * multiplier;
-  const color = resourceType === 'gold' ? '#4fc3f7' : '#ffa726';
-  html += '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>';
-  html += `<div class="panel-row" style="color:${color};font-weight:bold"><span class="label">= ${fmtH(totalOffset)} × ${multiplier.toFixed(2)}</span><span class="value">${fmtH(flowTotal)}/h</span></div>`;
-
-  const interestRate = resourceType === 'gold' ? (effects?.gold_interest || 0) : 0;
-  if (interestRate > 0) {
-    html += '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>';
-    html += `<div style="font-size:0.82em;color:#9999a8;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em">Interest</div>`;
-    html += _renderModifierSourceRows(effectSources, 'gold_interest', rulerName, [], st.items);
-    // interestRate is %/hour; fmtH() expects a per-second value (it multiplies by 3600 for display).
-    const interestGain = (interestRate * (currentGold || 0)) / 3600;
-    html += `<div class="panel-row"><span class="label">${(interestRate * 100).toFixed(1)}% of ${Math.round(currentGold || 0).toLocaleString('de-DE')} 💰</span><span class="value">+${fmtH(interestGain)}</span></div>`;
-    const total = flowTotal + interestGain;
-    html += '<div class="panel-row" style="border-top:1px solid #555;margin:6px 0;padding-top:6px"></div>';
-    html += `<div class="panel-row" style="color:${color};font-weight:bold"><span class="label">= ${fmtH(flowTotal)} + ${fmtH(interestGain)}</span><span class="value">${fmtH(total)}/h</span></div>`;
-    return html;
-  }
-  return html;
 }
 
 // ── Attacks status bar ───────────────────────────────────

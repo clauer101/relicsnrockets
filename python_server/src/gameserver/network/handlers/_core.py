@@ -121,8 +121,7 @@ def _has_path_from_spawn_to_castle(tiles: Any) -> bool:
         True if at least one path exists, False otherwise.
     """
     from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
-    normalized = {k: _tile_type(v) for k, v in tiles.items()}
-    return find_path_from_spawn_to_castle(normalized) is not None
+    return find_path_from_spawn_to_castle(tiles) is not None
 
 
 # ===================================================================

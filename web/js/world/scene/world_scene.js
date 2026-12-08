@@ -65,6 +65,8 @@ export class WorldScene {
     /** @type {Set<() => void>} called right before each rendered frame (after the tickers) */
     this._preRender = new Set();
     this._clock = new THREE.Clock();
+    /** @type {((dt:number) => void)|null} drives the camera instead of the map controls (ruler mode) */
+    this._cameraDriver = null;
 
     this._resizeObserver = new ResizeObserver(() => this._resize());
     this._resizeObserver.observe(container);
@@ -188,6 +190,32 @@ export class WorldScene {
     this._dirty = true;
   }
 
+  /**
+   * Hand the camera to a per-frame driver (ruler mode): pan/zoom are off, the
+   * driver places the camera each frame and keeps `controls.target` on its
+   * look-at point (LOD reads it). null hands the camera back to the controls.
+   * @param {((dt:number) => void)|null} fn
+   */
+  setCameraDriver(fn) {
+    this._cameraDriver = fn;
+    this.controls.enabled = !fn;
+    this.requestRender();
+  }
+
+  /** Camera position and target (to return to later with restoreView). */
+  saveView() {
+    return { position: this.camera.position.clone(), target: this.controls.target.clone() };
+  }
+
+  /** @param {{position:THREE.Vector3, target:THREE.Vector3}} view */
+  restoreView(view) {
+    this.camera.position.copy(view.position);
+    this.controls.target.copy(view.target);
+    this.camera.lookAt(view.target);
+    this.controls.update();
+    this.requestRender();
+  }
+
   /** Register a callback that runs right before each rendered frame (does not keep the loop running). */
   addPreRender(fn) {
     this._preRender.add(fn);
@@ -216,8 +244,10 @@ export class WorldScene {
   _frame() {
     const dt = Math.min(this._clock.getDelta(), 0.1);
     // controls.update() returns true while damping still moves the camera
-    const moving = this.controls.update();
+    const moving = this._cameraDriver ? true : this.controls.update();
     for (const fn of this._tickers) fn(dt);
+    // After the tickers: the critters have moved this frame
+    this._cameraDriver?.(dt);
     // Rendered frames per wall-clock second (0 while idle — rendering is on demand)
     const now = performance.now();
     if (now - this._fpsT0 >= 1000) {

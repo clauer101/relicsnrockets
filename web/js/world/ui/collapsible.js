@@ -43,6 +43,14 @@ export function makeCollapsible(card, { anySize = false, startCollapsed = true, 
     collapsed = true;
     apply();
   });
+  // An expanded card also collapses on a tap on its head (title or the empty space
+  // around it); the toggle button is handled above.
+  const head = card.querySelector(':scope > .hud-card__head');
+  head?.addEventListener('click', (e) => {
+    if (collapsed || toggle?.contains(e.target)) return;
+    collapsed = true;
+    apply();
+  });
   apply();
   return {
     collapse() {

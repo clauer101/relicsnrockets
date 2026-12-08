@@ -12,6 +12,7 @@ from gameserver.engine.building_placement import (
     building_anchor,
     building_cells,
     check_placement,
+    tower_spots,
     placement_spots,
     reconcile_building_tiles,
 )
@@ -24,6 +25,8 @@ from gameserver.models.messages import MapSaveRequest
 from gameserver.models.tile_types import NON_TOWER_TILE_TYPES
 from gameserver.network.handlers import (
     handle_building_move,
+    handle_tower_move,
+    handle_tower_spots,
     handle_building_spots,
     handle_map_save_request,
     handle_new_item,
@@ -67,6 +70,8 @@ def _items() -> list[ItemDetails]:
         b("HALL", "3-triangle"),
         b("MANOR", "2-strip", builds_on=["HUT"]),
         b("KEEP", "3-triangle", builds_on=["HUT", "LONGHOUSE"]),
+        ItemDetails(iid="ARROW", name="Arrow", item_type=ItemType.STRUCTURE, effort=0,
+                    costs={"gold": 5.0}, requirements=[], effects={}),
     ]
 
 
@@ -260,6 +265,10 @@ async def test_spots_endpoint(svc):
 async def test_map_save_cannot_change_building_tiles(svc):
     await handle_new_item(_msg(iid="LONGHOUSE", q=2, r=1), 7)
     empire = _empire(svc)
+    # A saved map needs an era base: it takes the castle's place
+    for key, value in list(empire.hex_map.items()):
+        if value == "castle":
+            empire.hex_map[key] = {"type": "building", "iid": "BASE_STONE", "anchor": True}
     # Client sends the building tiles as plain "building" strings.
     tiles = {k: (v["type"] if isinstance(v, dict) else v) for k, v in empire.hex_map.items()}
     ok = await handle_map_save_request(MapSaveRequest(type="map_save_request", tiles=dict(tiles)), 7)
@@ -397,7 +406,8 @@ async def test_building_over_a_predecessor_removes_it_from_the_map(svc):
     assert building_cells(empire.hex_map, "LONGHOUSE") == []  # built over, also its (5,1) tile
     assert empire.hex_map["5,1"] == "empty"
     assert building_anchor(empire.hex_map, "HUT") == (2, 1)  # not covered: stays
-    assert empire.buildings["LONGHOUSE"] == 0.0  # still completed
+    assert "LONGHOUSE" in empire.buildings  # built over: still a finished building, only gone from the map
+    assert "KEEP" in empire.buildings and "HUT" in empire.buildings
 
 
 @pytest.mark.asyncio
@@ -422,3 +432,94 @@ async def test_rejected_chain_placement_costs_nothing(svc):
     resp = await handle_new_item(_msg(iid="MANOR", q=4, r=1), 7)
     assert resp["success"] is False and "predecessor_required" in resp["error"]
     assert "MANOR" not in empire.buildings
+
+
+def test_built_over_lists_started_successors_predecessors():
+    from gameserver.engine.building_placement import built_over
+    items = {i.iid: i for i in _items()}
+    assert built_over({"INIT": 0.0, "HUT": 0.0}, items) == set()
+    assert built_over({"HUT": 0.0, "MANOR": 5.0}, items) == {"HUT"}  # a started successor is enough
+    assert built_over({"HUT": 0.0, "LONGHOUSE": 0.0, "KEEP": 0.0}, items) == {"HUT", "LONGHOUSE"}
+
+
+@pytest.mark.asyncio
+async def test_built_over_building_cannot_be_placed_again(svc):
+    from gameserver.network.handlers import handle_building_spots
+    empire = _empire(svc)
+    empire.buildings.update({"HUT": 0.0, "MANOR": 0.0})  # HUT was built over and is gone from the map
+    resp = await handle_building_move(_msg(iid="HUT", q=2, r=1), 7)
+    assert resp["success"] is False and "built over" in resp["error"]
+    assert building_anchor(empire.hex_map, "HUT") is None
+    spots = await handle_building_spots(_msg(iid="HUT"), 7)
+    assert spots["success"] is False
+
+
+# -- towers -----------------------------------------------------------------
+
+def test_tower_spots_keep_the_path_open():
+    # Corridor: the only lane runs through (1,0)..(3,0), so every tile on it is
+    # off limits for a tower — including the tile the tower stands on now.
+    tiles = _corridor_map()
+    tiles["2,0"] = "ARROW"
+    spots = tower_spots(tiles, 2, 0)
+    assert spots["anchors"] == []
+    assert spots["reasons"]["1,0"] == REASON_PATH_BLOCKED
+    assert spots["reasons"]["2,0"] == REASON_PATH_BLOCKED
+
+
+def test_tower_may_move_to_a_free_tile_next_to_the_battle_path():
+    tiles = _two_lane_map()
+    tiles["2,1"] = "ARROW"
+    spots = tower_spots(tiles, 2, 1, {(2, 0)})
+    assert [2, 2] in spots["anchors"]
+    assert spots["reasons"]["2,0"] == REASON_BATTLE_PATH
+
+
+@pytest.mark.asyncio
+async def test_move_tower_keeps_its_target_mode(svc):
+    empire = _empire(svc)
+    empire.hex_map["2,1"] = {"type": "ARROW", "select": "last"}
+    resp = await handle_tower_move(_msg(from_q=2, from_r=1, q=3, r=1), 7)
+    assert resp["success"] is True
+    assert empire.hex_map["2,1"] == "empty"
+    assert empire.hex_map["3,1"] == {"type": "ARROW", "select": "last"}
+    assert empire.resources["gold"] == 100.0  # free of charge
+
+
+@pytest.mark.asyncio
+async def test_move_tower_rejects_invalid_targets(svc):
+    empire = _empire(svc)
+    empire.hex_map["2,1"] = "ARROW"
+    resp = await handle_tower_move(_msg(from_q=2, from_r=1, q=7, r=1), 7)  # void tile
+    assert resp["success"] is False
+    assert "outside_territory" in resp["error"]
+    resp = await handle_tower_move(_msg(from_q=2, from_r=1, q=0, r=0), 7)  # spawnpoint
+    assert resp["success"] is False
+    resp = await handle_tower_move(_msg(from_q=2, from_r=0, q=3, r=0), 7)  # no tower there
+    assert resp["success"] is False
+    assert empire.hex_map["2,1"] == "ARROW"
+
+
+@pytest.mark.asyncio
+async def test_new_tower_spots_list_every_free_tile(svc):
+    empire = _empire(svc)
+    resp = await handle_tower_spots(_msg(iid="ARROW"), 7)
+    assert resp["success"] is True
+    assert resp["current"] is None
+    assert [2, 1] in resp["anchors"]
+    assert resp["reasons"]["0,0"] == REASON_OCCUPIED  # the spawnpoint
+    resp = await handle_tower_spots(_msg(iid="HUT"), 7)  # a building is no tower
+    assert resp["success"] is False
+    assert empire.hex_map["2,1"] == "empty"
+
+
+@pytest.mark.asyncio
+async def test_tower_spots_reject_tiles_without_a_tower(svc):
+    resp = await handle_tower_spots(_msg(q=2, r=1), 7)
+    assert resp["success"] is False
+    empire = _empire(svc)
+    empire.hex_map["2,1"] = "ARROW"
+    resp = await handle_tower_spots(_msg(q=2, r=1), 7)
+    assert resp["success"] is True
+    assert resp["current"] == [2, 1]
+    assert [2, 1] in resp["anchors"]

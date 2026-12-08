@@ -159,6 +159,17 @@ BULLETIN_BOARD:
     culture_offset: 0.05
     enable_messages: 1  # only true or false
 
+BASE_STONE:
+  era: stone
+  footprint: single
+  image: assets/sprites/bases/stone
+  model: assets/3d/bases/stone.glb
+  name: "Stone Age Base"
+  description: "Era base of the Stone Age."
+  effort: 20
+  costs: {gold: 5}
+  requirements: []
+
 # ============================================================
 #   NEOLITHIC  (Effort 200 – 1.500)
 # ============================================================
@@ -314,6 +325,18 @@ WARRIORS_LODGE :
   requirements: [WARFARE]
   effects:
     enable_army: 1
+
+BASE_NEOLITHIC:
+  era: neolithic
+  footprint: single
+  image: assets/sprites/bases/neolithic
+  model: assets/3d/bases/neolithic.glb
+  name: "Neolithic Base"
+  description: "Era base of the Neolithic. Can be built once the empire reaches this era."
+  effort: 200
+  costs: {gold: 20}
+  requirements: [NEOLITHIC]
+  builds_on: BASE_STONE
 
 # ============================================================
 #   BRONZE_AGE  (Effort 1.500 – 8.000)
@@ -502,6 +525,18 @@ TOOL_SHOP:
   effects:
     build_speed_offset: 0.25
     max_siege_construction_speed_modifier: -0.03
+
+BASE_BRONZE:
+  era: bronze
+  footprint: single
+  image: assets/sprites/bases/bronze
+  model: assets/3d/bases/bronze.glb
+  name: "Bronze Age Base"
+  description: "Era base of the Bronze Age. Can be built once the empire reaches this era."
+  effort: 1500
+  costs: {gold: 100}
+  requirements: [BRONZE_AGE]
+  builds_on: BASE_NEOLITHIC
 
 # ============================================================
 #   IRON_AGE  (Effort 8.000 – 30.000)
@@ -703,6 +738,18 @@ QUARTERMASTER:
     wave_cost_modifier: 0.2
     wave_era_cost_modifier: 0.2
     wave_slot_cost_modifier: 0.15
+
+BASE_IRON:
+  era: iron
+  footprint: single
+  image: assets/sprites/bases/iron
+  model: assets/3d/bases/iron.glb
+  name: "Iron Age Base"
+  description: "Era base of the Iron Age. Can be built once the empire reaches this era."
+  effort: 8000
+  costs: {gold: 400}
+  requirements: [IRON_AGE]
+  builds_on: BASE_BRONZE
 
 # ============================================================
 #   MEDIEVAL  (Effort 30.000 – 130.000)
@@ -960,6 +1007,18 @@ COLONIAL_OFFICE:
     tile_cost_modifier: 0.33
     building_cost_modifier: 0.33
 
+BASE_MEDIEVAL:
+  era: medieval
+  footprint: single
+  image: assets/sprites/bases/medieval
+  model: assets/3d/bases/medieval.glb
+  name: "Medieval Base"
+  description: "Era base of the Medieval. Can be built once the empire reaches this era."
+  effort: 30000
+  costs: {gold: 1500}
+  requirements: [MEDIEVAL]
+  builds_on: BASE_IRON
+
 # ============================================================
 #   RENAISSANCE  (Effort 130.000 – 500.000)
 # ============================================================
@@ -1130,6 +1189,18 @@ MEDICS_CORPS:
   effects:
     restore_life_during_battle_modifier: 0.03
     max_life_modifier: 20
+
+BASE_RENAISSANCE:
+  era: renaissance
+  footprint: single
+  image: assets/sprites/bases/renaissance
+  model: assets/3d/bases/renaissance.glb
+  name: "Renaissance Base"
+  description: "Era base of the Renaissance. Can be built once the empire reaches this era."
+  effort: 130000
+  costs: {gold: 6000}
+  requirements: [RENAISSANCE]
+  builds_on: BASE_MEDIEVAL
 
 # ============================================================
 #   INDUSTRIAL  (Effort 500.000 – 2.000.000)
@@ -1381,6 +1452,18 @@ BROADCASTING_STATION:
     citizen_effect_modifier: 0.015
     culture_modifier: 0.3
     culture_offset: 2.5
+
+BASE_INDUSTRIAL:
+  era: industrial
+  footprint: single
+  image: assets/sprites/bases/industrial
+  model: assets/3d/bases/industrial.glb
+  name: "Industrial Base"
+  description: "Era base of the Industrial. Can be built once the empire reaches this era."
+  effort: 500000
+  costs: {gold: 25000}
+  requirements: [INDUSTRIAL]
+  builds_on: BASE_RENAISSANCE
 
 # ============================================================
 #   MODERN  (Effort 2.000.000 – 5.300.000)
@@ -1636,9 +1719,33 @@ ELITE_ACADEMY:
 #   effects:
 #     culture_offset: 0.4
 
+BASE_MODERN:
+  era: modern
+  footprint: single
+  image: assets/sprites/bases/modern
+  model: assets/3d/bases/modern.glb
+  name: "Modern Base"
+  description: "Era base of the Modern. Can be built once the empire reaches this era."
+  effort: 2000000
+  costs: {gold: 100000}
+  requirements: [MODERN]
+  builds_on: BASE_INDUSTRIAL
+
 # ============================================================
 #   FUTURE  (Effort 40.000.000 – 80.000.000)
 # ============================================================
+
+BASE_FUTURE:
+  era: future
+  footprint: single
+  image: assets/sprites/bases/future
+  model: assets/3d/bases/future.glb
+  name: "Future Base"
+  description: "Era base of the Future. Can be built once the empire reaches this era."
+  effort: 40000000
+  costs: {gold: 400000}
+  requirements: [FUTURE]
+  builds_on: BASE_MODERN
 
 MECH_WARRIOR_LAB:
   era: future

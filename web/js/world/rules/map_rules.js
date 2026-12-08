@@ -12,14 +12,23 @@ export function isTowerType(type) {
   return !!type && !NON_TOWER_TYPES.has(type);
 }
 
+/** Era bases are buildings with an iid BASE_<ERA> (server: tile_types.is_era_base_tile). */
+const ERA_BASE_PREFIX = 'BASE_';
+
+/** The castle: a plain castle tile, or an era base building that takes its place. */
+export function isCastleTile(tile) {
+  if (tile?.type === 'castle') return true;
+  return tile?.type === 'building' && String(tile.iid || '').startsWith(ERA_BASE_PREFIX);
+}
+
 /**
  * Warning to show instead of saving, or null when the map has both bases.
- * @param {Map<string, {type:string}>} tiles
+ * @param {Map<string, {type:string, iid?:string}>} tiles
  */
 export function missingBaseMessage(tiles) {
-  const types = new Set([...tiles.values()].map((t) => t.type));
-  if (!types.has('castle')) return '⚠️ No castle placed';
-  if (!types.has('spawnpoint')) return '⚠️ No spawnpoint placed';
+  const list = [...tiles.values()];
+  if (!list.some(isCastleTile)) return '⚠️ No castle placed';
+  if (!list.some((t) => t.type === 'spawnpoint')) return '⚠️ No spawnpoint placed';
   return null;
 }
 

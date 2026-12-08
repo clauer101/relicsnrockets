@@ -55,7 +55,10 @@ Rückgabe: `None` = Erfolg, `str` = Fehlermeldung.
 ```python
 check_placement(hex_map, iid, footprint, q, r, battle_path=None, predecessors=None) -> str | None  # reason code or None
 placement_spots(hex_map, iid, footprint, battle_path=None, predecessors=None) -> {"anchors", "reasons"}
+tower_spots(hex_map, q, r, battle_path=None) -> {"anchors", "reasons"}   # one-tile tower moves (own tile counts as free)
+map_without_tower(hex_map, q, r) -> HexMap              # copy with the tower on (q, r) turned into "empty"
 placed_predecessors(hex_map, builds_on, buildings) -> set[str]  # completed + placed: must be built over
+built_over(buildings, items) -> set[str]  # predecessors replaced by a started successor: finished, but gone from the map for good
 place_building(hex_map, iid, cells, anchor, predecessors=()) -> None   # writes tiles; covered predecessors are removed
 remove_building(hex_map, iid) -> None                 # tiles back to "empty"
 reconcile_building_tiles(old_map, new_tiles) -> str | None  # PUT /api/map must not change building tiles
@@ -104,7 +107,8 @@ get(iid) -> ItemDetails | None
 get_by_type(item_type) -> list[ItemDetails]
 check_requirements(iid, completed) -> bool
 get_costs(iid) -> dict[str, float]
-get_effects(iid) -> dict[str, float]
+effect_sources(iid) -> list[(iid, own effects)]  # item first, then all replaced (builds_on, transitive) predecessors
+get_effects(iid) -> dict[str, float]  # buildings: own + effects of all replaced (builds_on, transitive) predecessors
 available_critters(completed) -> list[ItemDetails]
 ```
 

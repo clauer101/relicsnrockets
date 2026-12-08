@@ -23,7 +23,6 @@ const COLORS = {
   own: WHITE.clone().lerp(new THREE.Color(40 / 255, 200 / 255, 70 / 255), 0.5),
   // Instance colors multiply the grass texture, so the overlays need more weight than on the classic map.
   enemy: WHITE.clone().lerp(new THREE.Color(230 / 255, 50 / 255, 50 / 255), 0.5),
-  path: new THREE.Color(0xc89a62),
 };
 const FOG_COLOR = new THREE.Color(15 / 255, 15 / 255, 25 / 255);
 const FOG_ALPHA = 0.72;
@@ -60,7 +59,6 @@ export class TerrainLayer {
       if (o.isMesh) this._parts.push({ geometry: o.geometry.clone().applyMatrix4(o.matrixWorld), material: o.material });
     });
     this.state.on('tiles', () => this.rebuild());
-    this.state.on('path', () => this.rebuild());
     this.state.on('fog', () => this.rebuild());
     this.rebuild();
   }
@@ -95,7 +93,6 @@ export class TerrainLayer {
   /** Every hex to draw with its tint; enemy tiles win over the client-only void ring. */
   _hexes() {
     const { tiles, neighbors, fog } = this.state;
-    const pathKeys = this.state.pathKeys();
     const keys = new Set([...tiles.keys(), ...fog.inner, ...fog.ring]);
     for (const [key, n] of neighbors) if (n.uid != null) keys.add(key);
     return [...keys].map((key) => {
@@ -105,7 +102,6 @@ export class TerrainLayer {
       if (enemy) color = COLORS.enemy;
       else if (!tile) color = COLORS.neutral;
       else if (tile.type === 'void') color = COLORS.neutral;
-      else if (tile.type === 'path' || pathKeys.has(key)) color = COLORS.path;
       else color = COLORS.own;
       if (fog.ring.has(key)) color = color.clone().lerp(FOG_COLOR, FOG_ALPHA);
       return { key, color };

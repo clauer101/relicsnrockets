@@ -10,14 +10,15 @@ import { _ERA_COLORS } from '../views/defense/era_data.js';
 import { WorldScene } from './scene/world_scene.js';
 import { TerrainLayer } from './scene/terrain.js';
 import { PathLayer } from './scene/path_layer.js';
-import { BorderLayer } from './scene/border_layer.js';
 import { WallLayer } from './scene/walls.js';
+import { OutlineHighlight } from './scene/outline_highlight.js';
 import { FogController } from './controllers/fog.js';
 import { clipPaths, enemyStructures } from '../lib/fog_geometry.js';
 import { StructuresLayer } from './scene/structures.js';
 import { BuildingsLayer } from './scene/buildings.js';
 import { placementBridge } from './state/placement_bridge.js';
 import { placedBuildings } from './rules/placement_rules.js';
+import { isCastleTile } from './rules/map_rules.js';
 import { ModelCache } from './scene/models.js';
 import { QUALITY } from './quality.js';
 import { lodMode } from './scene/lod.js';
@@ -39,9 +40,10 @@ import { BattleHud } from './scene/battle_hud.js';
 import { FlyingIcons } from './ui/flying_icons.js';
 import { BattleStatus } from './ui/battle_status.js';
 import { BattleController } from './controllers/battle.js';
+import { RulerCamController } from './controllers/ruler_cam.js';
 import { registerBattleSummaryOverlay } from './ui/overlays/battle_summary.js';
 import { ReplayController } from './controllers/replay.js';
-import { ReplayPanel } from './ui/replay_panel.js';
+import { ReplayBanner, feedBannerFromBattleMessage } from './ui/replay_banner.js';
 import { fmtBytes } from '../lib/format.js';
 
 /**
@@ -72,7 +74,12 @@ export async function startWorld({
   const farModels = lodMode() === 'near' ? null : new ModelCache({ quality: 'far' });
 
   const terrain = new TerrainLayer(world, state);
-  new PathLayer(world, { segments: () => [state.path], subscribe: (fn) => state.on('path', fn) });
+  new PathLayer(world, {
+    segments: () => [state.path],
+    subscribe: (fn) => { state.on('path', fn); state.on('tiles', fn); },
+    // The era base is the path's end point: only other buildings hide the path
+    covered: (q, r) => { const tile = state.getTile(q, r); return tile?.type === 'building' && !isCastleTile(tile); },
+  });
   const structures = new StructuresLayer(world, state, models, {
     catalog,
     eraColor: _ERA_COLORS[summary.current_era] || _ERA_COLORS.stone,
@@ -80,12 +87,14 @@ export async function startWorld({
     farModels,
   });
 
-  const buildings = new BuildingsLayer(world, state, models);
+  // Replays and spectated battles show another empire's map: its buildings are not ours to build or to progress
+  const buildings = new BuildingsLayer(world, state, models, { foreign: !!replay || !!spectate });
   const walls = new WallLayer(world, state, models);
+  const outline = new OutlineHighlight(world, state);
+  let outlineToken = null; // the latest wall panel; an older one closing must not hide the outline
   state.on('tiles', () => placementBridge.setPlaced(new Set(placedBuildings(state.tiles).keys())));
 
-  // Fog of war & neighbors (F23–F24): borders, enemy paths and towers
-  const borders = new BorderLayer(world, state);
+  // Fog of war & neighbors (F23–F24): enemy paths and towers
   const enemyPaths = new PathLayer(world, {
     segments: () => clipPaths(state.enemyPaths.values(), state.clearKeys()),
     subscribe: (fn) => state.on('fog', fn),
@@ -114,10 +123,10 @@ export async function startWorld({
   const editor = new EditorController({ state, overlays, range, banner, onSummary });
   editor.onTileSelected = (hex) => terrain.setSelected(hex);
   registerPlaceOverlay(overlays, editor, { classicUrl });
-  registerTowerOverlay(overlays, editor);
   registerTileActionOverlays(overlays, editor);
-  const placement = new PlacementController({ world, state, models, picker, buildings, walls, banner, editor, onSummary });
+  const placement = new PlacementController({ world, state, models, picker, buildings, structures, walls, banner, editor, onSummary });
   registerBuildingOverlay(overlays, editor, placement);
+  registerTowerOverlay(overlays, editor, placement);
 
   /** Recent tile clicks — read by the contract tests. */
   const clicks = [];
@@ -129,21 +138,43 @@ export async function startWorld({
       else editor.onTileClick(hex);
     },
     onTileHover: (hex) => terrain.setHover(hex),
+    onObjectClick: (x, y) => {
+      if (placement.active) return false;
+      const iid = walls.pickAt(picker, x, y);
+      if (iid) {
+        // The wall's building panel is open: the empire outline it stands on is highlighted
+        const token = (outlineToken = {});
+        outline.setVisible(true);
+        overlays.open('building', { iid }).then(() => token === outlineToken && outline.setVisible(false));
+      }
+      return !!iid;
+    },
   });
 
   // Live battle
   const battle = new BattleState();
-  const critters = new CrittersLayer(world, state, battle, models, { catalog, farModels });
+  const critters = new CrittersLayer(world, state, battle, models, { catalog, rulers: items.rulers || {}, farModels });
   const shots = new ShotsLayer(world, battle, critters, structures);
   const hud = new BattleHud(world, battle, state, critters, structures);
   const flying = new FlyingIcons(document.getElementById('world-stage'));
   let battleCtl = null;
   const status = new BattleStatus(document.getElementById('hud-battle'), { onFightNow: (attackId) => battleCtl.fightNow(attackId) });
   registerBattleSummaryOverlay(overlays);
+  const rulerCam = new RulerCamController({
+    world, battle, critters, root: document.getElementById('overlay-root'), anyRuler: !!replay,
+  });
+  // Watching another empire's battle: the replay banner without the playback controls, fed by the battle socket
+  const liveBanner = spectate
+    ? new ReplayBanner(document.getElementById('overlay-root'), { live: true, closeUrl: window.location.pathname + window.location.search })
+    : null;
   battleCtl = new BattleController({
-    world, mapState: state, battle, critters, shots, hud, structures, editor, overlays, picker, flying, status, banner,
+    world, mapState: state, battle, critters, shots, hud, rulerCam, structures, editor, overlays, picker, flying, status, banner,
     onHudSummary: onSummary, spectateUid: spectate?.uid ?? null, attackId: spectate?.attackId ?? null,
     replay: !!replay,
+    onBattleMessage: liveBanner && ((msg) => {
+      feedBannerFromBattleMessage(liveBanner, msg, undefined);
+      if (msg.time_since_start_s != null) liveBanner.setTime(msg.time_since_start_s * 1000, null);
+    }),
   });
 
   const fixture = harness ? await loadFixture(harness) : null;
@@ -169,7 +200,7 @@ export async function startWorld({
   let replayCtl = null;
   if (replay) {
     let ctl = null;
-    const panel = new ReplayPanel(document.getElementById('hud-left'), {
+    const panel = new ReplayBanner(document.getElementById('overlay-root'), {
       onToggle: () => ctl.toggle(),
       onSpeed: (speed) => ctl.setSpeed(speed),
       closeUrl: window.location.pathname + window.location.search,
@@ -180,9 +211,9 @@ export async function startWorld({
   }
 
   return {
-    world, state, picker, terrain, structures, buildings, walls, placement, models, input, clicks, editor, range, banner,
-    borders, enemyPaths, enemyStructures: enemyStructuresLayer, fog,
-    battle, critters, shots, hud, flying, status, battleCtl, replay: replayCtl,
+    world, state, picker, terrain, structures, buildings, walls, outline, placement, models, input, clicks, editor, range, banner,
+    enemyPaths, enemyStructures: enemyStructuresLayer, fog,
+    battle, critters, shots, hud, flying, status, battleCtl, rulerCam, replay: replayCtl,
   };
 }
 

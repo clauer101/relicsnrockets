@@ -29,7 +29,7 @@ RULER_CFG = {
     "value_min": 10.0,
     "value_max": 500.0,
     "animation": "assets/sprites/ruler/maja",
-    "scale_base": 1.0,
+    "scale_min": 1.0, "scale_max": 2.0,
     "aura_min": 2.0,
     "aura_max": 6.0,
     "aura_effects": {

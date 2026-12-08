@@ -33,7 +33,7 @@ MAJA_CFG = {
     "value_min": 10,
     "value_max": 1000,
     "animation": "assets/sprites/ruler/maja",
-    "scale_base": 1.0,
+    "scale_min": 1.0, "scale_max": 2.0,
     "ally_effects": {"research_speed_modifier": 0.3},
     "q": [{"research_speed_offset": 0.1}, {"research_speed_offset": 0.2},
           {"research_speed_offset": 0.4}, {"research_speed_offset": 0.8},
@@ -55,7 +55,7 @@ NANDI_CFG = {
     "value_min": 10,
     "value_max": 1000,
     "animation": "assets/sprites/ruler/nandi",
-    "scale_base": 1.0,
+    "scale_min": 1.0, "scale_max": 2.0,
     "ally_effects": {"tile_cost_modifier": 0.05},
     "q": [],
     "w": [],
@@ -134,7 +134,7 @@ ALL_RULER_CFGS = {
         "damage_min": 1.0, "damage_max": 30.0,
         "value_min": 10, "value_max": 1200,
         "animation": "assets/sprites/ruler/borin",
-        "scale_base": 1.0, "q": [], "w": [], "e": [], "r": [],
+        "scale_min": 1.0, "scale_max": 2.0, "q": [], "w": [], "e": [], "r": [],
     },
     "NANDI": {
         "speed_min": 0.8, "speed_max": 1.2,
@@ -143,7 +143,7 @@ ALL_RULER_CFGS = {
         "damage_min": 1.0, "damage_max": 30.0,
         "value_min": 10, "value_max": 1000,
         "animation": "assets/sprites/ruler/nandi",
-        "scale_base": 1.0, "q": [], "w": [], "e": [], "r": [],
+        "scale_min": 1.0, "scale_max": 2.0, "q": [], "w": [], "e": [], "r": [],
     },
     "LUCIEN": {
         "speed_min": 0.6, "speed_max": 1.1,
@@ -152,7 +152,7 @@ ALL_RULER_CFGS = {
         "damage_min": 1.0, "damage_max": 30.0,
         "value_min": 10, "value_max": 1200,
         "animation": "assets/sprites/ruler/lucien",
-        "scale_base": 1.0, "q": [], "w": [], "e": [], "r": [],
+        "scale_min": 1.0, "scale_max": 2.0, "q": [], "w": [], "e": [], "r": [],
     },
     "ALRIC": {
         "speed_min": 0.5, "speed_max": 1.0,
@@ -161,7 +161,7 @@ ALL_RULER_CFGS = {
         "damage_min": 1.0, "damage_max": 30.0,
         "value_min": 10, "value_max": 1200,
         "animation": "assets/sprites/ruler/alric",
-        "scale_base": 1.0, "q": [], "w": [], "e": [], "r": [],
+        "scale_min": 1.0, "scale_max": 2.0, "q": [], "w": [], "e": [], "r": [],
     },
 }
 

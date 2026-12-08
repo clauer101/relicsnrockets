@@ -22,6 +22,14 @@ def _reset_season_freeze():
     set_season_reset_triggered(False)
 
 
+BASE = {"type": "building", "iid": "BASE_STONE", "anchor": True}
+
+
+def _store_bases(mock_services, *keys):
+    """Empire 42 already owns these base tiles (building tiles are server-owned)."""
+    mock_services.empire_service.get(42).hex_map = {key: dict(BASE) for key in keys}
+
+
 @pytest.fixture
 def mock_services():
     """Create minimal mock services."""
@@ -53,12 +61,13 @@ async def test_map_save_valid_simple(mock_services):
     import gameserver.network.handlers
     gameserver.network.handlers._services = mock_services
     
+    _store_bases(mock_services, "2,0")
     message = MapSaveRequest(
         type="map_save_request",
         tiles={
             "0,0": "spawnpoint",
             "1,0": "path",
-            "2,0": "castle",
+            "2,0": dict(BASE),
         }
     )
     
@@ -93,8 +102,8 @@ async def test_map_save_rejected_while_season_frozen(mock_services):
 
 
 @pytest.mark.asyncio
-async def test_map_save_invalid_no_castle(mock_services):
-    """Map without castle is rejected."""
+async def test_map_save_invalid_no_base(mock_services):
+    """Map without an era base (BASE_*) is rejected."""
     import gameserver.network.handlers
     gameserver.network.handlers._services = mock_services
     
@@ -108,27 +117,27 @@ async def test_map_save_invalid_no_castle(mock_services):
     
     response = await handle_map_save_request(message, sender_uid=42)
     assert response["success"] is False
-    assert "Kein Castle" in response["error"]
+    assert "era base" in response["error"]
 
 
 @pytest.mark.asyncio
-async def test_map_save_invalid_multiple_castles(mock_services):
-    """Map with multiple castles is rejected."""
+async def test_map_save_accepts_several_bases(mock_services):
+    """A map needs at least one era base; more than one is not rejected."""
     import gameserver.network.handlers
     gameserver.network.handlers._services = mock_services
-    
+
+    _store_bases(mock_services, "1,0", "2,0")
     message = MapSaveRequest(
         type="map_save_request",
         tiles={
             "0,0": "spawnpoint",
-            "1,0": "castle",
-            "2,0": "castle",
+            "1,0": dict(BASE),
+            "2,0": dict(BASE),
         }
     )
-    
+
     response = await handle_map_save_request(message, sender_uid=42)
-    assert response["success"] is False
-    assert "at most 1 castle" in response["error"]
+    assert response["success"] is True
 
 
 @pytest.mark.asyncio
@@ -137,12 +146,13 @@ async def test_map_save_invalid_no_path(mock_services):
     import gameserver.network.handlers
     gameserver.network.handlers._services = mock_services
     
+    _store_bases(mock_services, "10,10")
     message = MapSaveRequest(
         type="map_save_request",
         tiles={
             "0,0": "spawnpoint",
             "5,0": "path",
-            "10,10": "castle",
+            "10,10": dict(BASE),
         }
     )
     
@@ -166,13 +176,14 @@ async def test_map_save_rejects_tile_owned_by_another_empire(mock_services):
 
     neighbor = Empire(uid=43, name="Neighbor", hex_map={"5,0": "empty"})
     mock_services.empire_service.register(neighbor)
+    _store_bases(mock_services, "2,0")
 
     message = MapSaveRequest(
         type="map_save_request",
         tiles={
             "0,0": "spawnpoint",
             "1,0": "path",
-            "2,0": "castle",
+            "2,0": dict(BASE),
             "5,0": "empty",  # already owned by uid=43
         },
     )
@@ -202,13 +213,14 @@ async def test_map_save_during_battle_returns_frozen_path_not_recomputed(mock_se
     battle = BattleState(bid=1, defender=empire, critter_path=frozen_path)
     _core._active_battles[42] = battle
 
+    _store_bases(mock_services, "2,0")
     try:
         message = MapSaveRequest(
             type="map_save_request",
             tiles={
                 "0,0": "spawnpoint",
                 "1,0": "path",
-                "2,0": "castle",
+                "2,0": dict(BASE),
             },
         )
         response = await handle_map_save_request(message, sender_uid=42)

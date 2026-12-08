@@ -587,6 +587,131 @@
         ]
       }
     },
+    "/api/empire/tower/spots": {
+      "get": {
+        "summary": "Tower Spots",
+        "description": "Spots of a placed tower (q, r) to move it, or of a new tower (iid).",
+        "operationId": "tower_spots_api_empire_tower_spots_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "r",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "R"
+            }
+          },
+          {
+            "name": "iid",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Iid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Tower Spots Api Empire Tower Spots Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/empire/tower/move": {
+      "post": {
+        "summary": "Move Tower",
+        "operationId": "move_tower_api_empire_tower_move_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveTowerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Move Tower Api Empire Tower Move Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/empire/research": {
       "delete": {
         "summary": "Cancel Research",
@@ -4176,6 +4301,34 @@
           "r"
         ],
         "title": "MoveBuildingRequest"
+      },
+      "MoveTowerRequest": {
+        "properties": {
+          "from_q": {
+            "type": "integer",
+            "title": "From Q"
+          },
+          "from_r": {
+            "type": "integer",
+            "title": "From R"
+          },
+          "q": {
+            "type": "integer",
+            "title": "Q"
+          },
+          "r": {
+            "type": "integer",
+            "title": "R"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_q",
+          "from_r",
+          "q",
+          "r"
+        ],
+        "title": "MoveTowerRequest"
       },
       "PushSubscribeRequest": {
         "properties": {

@@ -16,6 +16,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { state as store } from '../../state.js';
 import { eventBus } from '../../events.js';
 import { QUEUES, queueProgress, effortPct } from '../../lib/queue_progress.js';
+import { fmtSecs } from '../../lib/format.js';
 import { icon } from '../ui/icons.js';
 import { applyLabelScale } from './label_scale.js';
 import { placedBuildings, footprintCells, cellsCenter } from '../rules/placement_rules.js';
@@ -33,11 +34,13 @@ export class BuildingsLayer {
    * @param {import('./world_scene.js').WorldScene} world
    * @param {import('../state/map_state.js').MapState} state
    * @param {import('./models.js').ModelCache} models  loads the GLB of a building (placeholder until then)
+   * @param {{foreign?: boolean}} [opts]  foreign: another empire's map (replay, spectate) — no build progress from our summary
    */
-  constructor(world, state, models) {
+  constructor(world, state, models, { foreign = false } = {}) {
     this.world = world;
     this.state = state;
     this.models = models;
+    this._foreign = foreign;
     /** @type {Map<string, {signature:string, object:THREE.Group, label:CSS2DObject, underConstruction:boolean}>} */
     this._items = new Map();
     /** Building hidden while the player moves it. */
@@ -75,10 +78,15 @@ export class BuildingsLayer {
     return this._items.get(iid)?.underConstruction ?? null;
   }
 
+  /** Our own summary drives the build progress; a foreign map has none. */
+  get _summary() {
+    return this._foreign ? null : store.summary;
+  }
+
   sync() {
     const wanted = placedBuildings(this.state.tiles);
     if (this._hidden) wanted.delete(this._hidden);
-    const summary = store.summary;
+    const summary = this._summary;
     for (const iid of [...this._items.keys()]) {
       if (!wanted.has(iid)) this._remove(iid);
     }
@@ -106,8 +114,10 @@ export class BuildingsLayer {
     const labelEl = document.createElement('div');
     labelEl.className = 'building-label';
     labelEl.innerHTML = '<div class="building-label__box">'
+      + '<span class="building-label__text"></span>'
+      + '<div class="building-label__row">'
       + `<span class="building-label__pause">${icon('pause', { size: 14 })}</span>`
-      + '<span class="bar bar--buildings"><span class="bar__fill"></span></span></div>';
+      + '<span class="bar bar--buildings"><span class="bar__fill"></span></span></div></div>';
     const label = new CSS2DObject(labelEl);
     const center = cellsCenter(footprintCells(anchor, footprint));
     label.position.set(center.x, TILE_TOP + LABEL_HEIGHT, center.z);
@@ -117,6 +127,7 @@ export class BuildingsLayer {
     this._items.set(iid, {
       signature, object, label, underConstruction,
       pause: labelEl.querySelector('.building-label__pause'),
+      text: labelEl.querySelector('.building-label__text'),
       fill: labelEl.querySelector('.bar__fill'),
     });
     this._setConstruction(iid, underConstruction, true);
@@ -135,10 +146,12 @@ export class BuildingsLayer {
 
   /** Paused: pause symbol next to the frozen progress of the stored effort. */
   _showPaused(iid, item) {
-    const { summary, items } = store;
+    const summary = this._summary;
+    const items = store.items;
     const q = QUEUES.buildings;
     const { pct } = queueProgress(summary, items?.buildings?.[iid], iid, q.storedKey, q.speedFn);
     item.pause.hidden = false;
+    item.text.textContent = 'paused';
     item.fill.style.width = `${pct}%`;
   }
 
@@ -154,7 +167,8 @@ export class BuildingsLayer {
 
   /** Countdown source: the active build of the latest summary. */
   _updateActive() {
-    const { summary, items } = store;
+    const summary = this._summary;
+    const items = store.items;
     const iid = summary?.[QUEUES.buildings.queueKey];
     if (!iid || !items?.buildings?.[iid]) {
       this._active = null;
@@ -177,6 +191,7 @@ export class BuildingsLayer {
     const remain = Math.max(0, active.remainSecs - (performance.now() - active.at) / 1000);
     const width = `${effortPct(active.fullEffort, remain * active.multiplier).toFixed(1)}%`;
     item.pause.hidden = true;
+    item.text.textContent = fmtSecs(Math.ceil(remain));
     if (item.fill.style.width !== width) {
       item.fill.style.width = width;
       this.world.requestRender();

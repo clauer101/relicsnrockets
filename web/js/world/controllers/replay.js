@@ -10,13 +10,16 @@
 
 import { ReplayClock } from '../../lib/replay_clock.js';
 import { fetchReplay } from '../../lib/replay_fetch.js';
+import { parseReplayKey } from '../../lib/battle_reports.js';
+import { state } from '../../state.js';
+import { feedBannerFromBattleMessage } from '../ui/replay_banner.js';
 
 export class ReplayController {
   /**
    * @param {object} d
    * @param {string} d.key  replay key
    * @param {import('./battle.js').BattleController} d.battleCtl  in replay mode
-   * @param {import('../ui/replay_panel.js').ReplayPanel} d.panel
+   * @param {import('../ui/replay_banner.js').ReplayBanner} d.panel
    * @param {import('../scene/world_scene.js').WorldScene} d.world
    */
   constructor({ key, battleCtl, panel, world }) {
@@ -45,6 +48,7 @@ export class ReplayController {
     this.clock = new ReplayClock(data.events);
     this._dispatch(this.clock.due(performance.now())); // battle_setup: the map appears right away
     this.panel.setTime(0, this.clock.totalMs);
+    this.panel.setRecordedAt(parseReplayKey(this.key)?.recordedAt ?? null);
     this.panel.setStatus('Ready — press Play');
     this.panel.setButton('play');
     return true;
@@ -91,14 +95,7 @@ export class ReplayController {
   _dispatch(events) {
     for (const evt of events) {
       this.battleCtl.handleMessage(evt);
-      if (evt.type === 'battle_setup' || evt.type === 'battle_status') {
-        const army = evt.attacker_army_name || evt.attacker_name;
-        this.panel.setNames({
-          defender: evt.defender_name,
-          attacker: army && evt.attacker_username ? `${army} (${evt.attacker_username})` : army,
-        });
-      }
-      if (evt.type === 'battle_update') this.panel.setWave(evt.wave_info);
+      feedBannerFromBattleMessage(this.panel, evt, state.auth?.uid);
     }
   }
 

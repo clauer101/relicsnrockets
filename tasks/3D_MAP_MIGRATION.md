@@ -71,7 +71,7 @@ H = harness contract test, E = E2E, M = manual check.
 | F22 | Spectating another defender: editing locked | `#spectate=<uid>` | P4 | E | done (deep link + lock; full flow manual — see notes) |
 | F23 | Fog: BFS vision rings (`visionRadius - 1` clear, one 72 % fog ring), borders green (own) and red (per enemy) | shared helper `fog_geometry.js`, fog material, lines | P5 | U, H, M | done (visual check pending) |
 | F24 | Neighbors: `GET /api/map/neighbors` on pan (250 ms debounce), enemy towers (alpha 0.75), enemy paths (clipped) | same, viewport bounds via raycast | P5 | H, E | done |
-| F25 | Replay: download with progress, events by `t`, speed scales interpolation | replay overlay `#replay=<key>` | P6 | H, E | done |
+| F25 | Replay: download with progress, events by `t`, speed scales interpolation | replay banner `#replay=<key>` under the ribbon (old map owner, play/pause, speed, close); opened from the messages panel; buildings of the recorded map without own build progress | P6 | H, E | done |
 | F26 | Camera: pan, wheel/pinch zoom to cursor, clamping, auto-fit until first interaction, camera kept after auto-save | `MapControls` without rotation, fixed pitch | P2 | H, M | done |
 | F27 | Coordinate labels at high zoom | CSS2D, dev overlay only | P2 | M | done |
 
@@ -417,7 +417,7 @@ in the classic app. On dev: `/` new app, `/classic` classic. **No `./deploy.sh p
   `GET /api/map/neighbors` 250 ms after the camera settles and when the own hex set
   changes (stale responses dropped; spectating passes `spectating=1&defender_uid`).
   The terrain draws the vision rings and enemy tiles with the classic tints (own green,
-  enemy red, fog ring 72 % dark); `scene/border_layer.js` draws inset border strips;
+  enemy red, fog ring 72 % dark);
   enemy paths reuse `PathLayer` and enemy towers/bases reuse `StructuresLayer`
   (`source`/`events`/`opacity` options, 75 % see-through material copies). Clicking an
   enemy tile opens the "Enemy Territory" overlay (owner name from `/api/empires`).

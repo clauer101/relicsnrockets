@@ -11,10 +11,14 @@ if TYPE_CHECKING:
     from gameserver.main import Services
 
 from gameserver.models.messages import GameMessage
+from gameserver.models.tile_types import BUILDING_TILE, CASTLE_TILE_TYPE, tile_kind
 import gameserver.engine.global_state as _gs
 from gameserver.settings import settings as _settings
 
 log = logging.getLogger(__name__)
+
+# The base every new empire starts with. It stands on the map where the castle used to be.
+START_BASE_IID = "BASE_STONE"
 
 # mypy strict requires explicit __all__ for underscore-prefixed re-exports
 __all__ = [
@@ -40,8 +44,8 @@ def _world_castle_centers(empire_service: Any) -> set[tuple[int, int]]:
 
     centers: set[tuple[int, int]] = set()
     for empire in empire_service.all_empires.values():
-        for key, tile_type in empire.hex_map.items():
-            if tile_type != "castle":
+        for key, tile in empire.hex_map.items():
+            if tile_kind(tile) != CASTLE_TILE_TYPE:
                 continue
             try:
                 q, r = (int(v) for v in key.split(","))
@@ -195,6 +199,11 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
         iid for iid, remaining in empire.buildings.items()
         if remaining <= 0
     ]
+
+    from gameserver.engine.building_placement import built_over
+    replaced_buildings = sorted(built_over(
+        empire.buildings, svc.upgrade_provider.items if svc.upgrade_provider else {},
+    ))
 
     # Active research: knowledge with remaining effort > 0
     active_research = {
@@ -351,6 +360,7 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
         "knowledge": dict(empire.knowledge),  # iid -> remaining effort
         "active_buildings": active_buildings,
         "completed_buildings": completed_buildings,
+        "built_over_buildings": replaced_buildings,  # finished, but replaced on the map by a successor
         "active_research": active_research,
         "completed_research": completed_research,
         "build_queue": empire.build_queue,
@@ -534,11 +544,11 @@ async def _create_empire_for_new_user(uid: int, username: str, empire_name: str)
     empire = Empire(
         uid=uid,
         name=empire_name or f"{username}'s Empire",
-        buildings={"INIT": 0.0},
+        buildings={"INIT": 0.0, START_BASE_IID: 0.0},
         resources=starting_res,
         max_life=starting_max_life,
         hex_map={
-            f"{oq},{or_}": "castle",
+            f"{oq},{or_}": {"type": BUILDING_TILE, "iid": START_BASE_IID, "anchor": True},
             f"{oq},{or_ + 1}": "spawnpoint",
             f"{oq + 1},{or_}": "empty",
         },

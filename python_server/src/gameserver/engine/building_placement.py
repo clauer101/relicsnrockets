@@ -86,6 +86,21 @@ def placed_predecessors(hex_map: HexMap, builds_on: Iterable[str], buildings: di
     }
 
 
+def built_over(buildings: dict[str, float], items: dict[str, Any]) -> set[str]:
+    """Buildings that a started successor has replaced for good (``builds_on``).
+
+    A built-over building stays in the list of finished buildings (its effects and
+    requirements count), but it is gone from the map and can never be placed again.
+    """
+    return {
+        pred
+        for iid in buildings
+        if (item := items.get(iid)) is not None
+        for pred in item.builds_on
+        if pred in buildings
+    }
+
+
 def remove_building(hex_map: HexMap, iid: str) -> None:
     """Turn every tile of building ``iid`` back into an empty tile."""
     for q, r in building_cells(hex_map, iid):
@@ -97,7 +112,8 @@ def place_building(
 ) -> None:
     """Write the building tiles. The caller has validated the placement.
 
-    Predecessors whose tiles are covered are removed first (built over).
+    Predecessors whose tiles are covered are removed from the map first (built
+    over). They stay in the empire's buildings.
     """
     cells = list(cells)
     for iid_below in _covered_predecessors(hex_map, cells, set(predecessors)):
@@ -120,7 +136,7 @@ def _covered_predecessors(hex_map: HexMap, cells: Iterable[Cell], predecessors: 
 
 
 def _path_cells(hex_map: HexMap) -> Optional[set[Cell]]:
-    path = find_path_from_spawn_to_castle({k: _type(v) for k, v in hex_map.items()})
+    path = find_path_from_spawn_to_castle(hex_map)
     if path is None:
         return None
     return {(c.q, c.r) for c in path}
@@ -136,9 +152,10 @@ class PlacementChecker:
 
     def __init__(
         self, hex_map: HexMap, footprint: str, battle_path: Optional[set[Cell]] = None,
-        predecessors: Optional[set[str]] = None,
+        predecessors: Optional[set[str]] = None, iid: str = "",
     ):
         self._map = hex_map
+        self._iid = iid
         self._footprint = footprint
         # None: no chain, nothing is required. A set (possibly empty): the footprint must cover one of them.
         self._predecessors = predecessors
@@ -167,7 +184,7 @@ class PlacementChecker:
             for iid_below in covered:
                 remove_building(trial, iid_below)
             for cq, cr in cells:
-                trial[_key(cq, cr)] = BUILDING_TILE
+                trial[_key(cq, cr)] = {"type": BUILDING_TILE, "iid": self._iid} if self._iid else BUILDING_TILE
             if _path_cells(trial) is None:
                 return REASON_PATH_BLOCKED
         return None
@@ -202,8 +219,15 @@ def check_placement(
     placed (move); otherwise :func:`placed_predecessors` — an empty set means
     there is nothing to build on, so no spot is valid.
     """
-    checker = PlacementChecker(map_without_building(hex_map, iid), footprint, battle_path, predecessors)
+    checker = PlacementChecker(map_without_building(hex_map, iid), footprint, battle_path, predecessors, iid)
     return checker.reason(q, r)
+
+
+def map_without_tower(hex_map: HexMap, q: int, r: int) -> HexMap:
+    """Copy of ``hex_map`` with the tower on ``(q, r)`` turned into an empty tile."""
+    stripped = dict(hex_map)
+    stripped[_key(q, r)] = "empty"
+    return stripped
 
 
 def placement_spots(
@@ -215,7 +239,25 @@ def placement_spots(
     Anchors that are not listed in either collection touch no own tile at all
     (outside the territory).
     """
-    checker = PlacementChecker(map_without_building(hex_map, iid), footprint, battle_path, predecessors)
+    checker = PlacementChecker(map_without_building(hex_map, iid), footprint, battle_path, predecessors, iid)
+    return _spots_of(checker)
+
+
+def tower_spots(hex_map: HexMap, q: int, r: int, battle_path: Optional[set[Cell]] = None) -> dict[str, Any]:
+    """Like :func:`placement_spots` for a one-tile tower standing on ``(q, r)``.
+
+    The tower itself is taken off the map first, so its own tile counts as free.
+    """
+    checker = PlacementChecker(map_without_tower(hex_map, q, r), "single", battle_path)
+    return _spots_of(checker)
+
+
+def new_tower_spots(hex_map: HexMap, battle_path: Optional[set[Cell]] = None) -> dict[str, Any]:
+    """Valid tiles for a tower that is not placed yet (the map is used as it is)."""
+    return _spots_of(PlacementChecker(hex_map, "single", battle_path))
+
+
+def _spots_of(checker: PlacementChecker) -> dict[str, Any]:
     anchors: list[list[int]] = []
     reasons: dict[str, str] = {}
     for q, r in checker.candidates():

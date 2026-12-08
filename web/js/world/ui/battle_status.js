@@ -1,17 +1,15 @@
 /**
- * Battle status widget (F21): phase, opponents, elapsed time, next-wave
- * countdown and the "Fight now" button (skip the siege) — the alert card in
- * the HUD overview column (#hud-left), next to the progress card.
- *
- * Clock and countdown come from lib/battle_time.js (shared with the classic view).
+ * Battle status widget (F21): the phase, a timeline and the list of all attacks —
+ * the alert card in the HUD overview column (#hud-left), next to the progress card.
+ * The list is the only detail view: attacker, defender, clock, next wave and
+ * "Fight now" are shown per army there, not in a separate block above it.
  *
  * Phones: the card only shows while the empire is attacked (an army traveling,
  * in siege or in battle) and starts collapsed: icon, the next army as
  * "army (empire)" on the progress bar and "n incoming armies" below it.
  * Expanded it lists every incoming army with its own bar, sorted like the
  * classic dashboard (lib/attacks.js sortIncoming); an army in siege has its own
- * chevron that opens its wave count, first wave and — in siege — "Fight now" (the
- * battle time and next-wave lines are for wider screens).
+ * chevron that opens its wave count, first wave and "Fight now".
  * The incoming armies come from the summary (`setAttacks`); wider screens keep
  * the plain card.
  *
@@ -22,7 +20,6 @@
  */
 
 import { escHtml, escAttr } from '../../lib/html.js';
-import { formatBattleClock, nextWaveText } from '../../lib/battle_time.js';
 import { fmtSecs } from '../../lib/format.js';
 import { pickWatchedAttack, sortIncoming } from '../../lib/attacks.js';
 import { effortPct } from '../../lib/queue_progress.js';
@@ -106,13 +103,6 @@ export class BattleStatus {
         <span class="battle-status__next" data-f="next-wrap">next in <b data-f="next-in"></b></span>
       </div>
       <div class="battle-status__timeline" data-f="timeline" aria-hidden="true"></div>
-      <div class="hud-card__details">
-        <div class="battle-status__row" data-row="attacker"><span class="muted">Attacker</span> <span data-f="attacker"></span></div>
-        <div class="battle-status__row" data-row="defender"><span class="muted">Defender</span> <span data-f="defender"></span></div>
-        <div class="battle-status__row" data-row="clock"><span class="muted">Time</span> <span data-f="clock"></span></div>
-        <div class="battle-status__wave" data-f="wave"></div>
-        <button type="button" class="btn btn--primary btn--block" data-action="fight" hidden>Fight now</button>
-      </div>
       <ul class="battle-status__armies" data-f="armies"></ul>`;
     root.appendChild(this.el);
     // One "Fight now" per army in siege (phones); wider screens keep the single button
@@ -125,8 +115,6 @@ export class BattleStatus {
         btn.disabled = false;
       }
     };
-    const fightBtn = this.el.querySelector('[data-action="fight"]');
-    fightBtn.addEventListener('click', () => withDisabled(fightBtn)());
     this.el.querySelector('[data-f="armies"]').addEventListener('click', (e) => {
       const fight = e.target.closest('[data-action="fight-army"]');
       if (fight) withDisabled(fight, Number(fight.dataset.attackId))();
@@ -152,16 +140,11 @@ export class BattleStatus {
   }
 
   /**
-   * @param {{phase:string, attackerLabel:string, defenderName:string|null, elapsedMs:number,
-   *   elapsedAt:number, timeSinceStartS:number, waveSnapshot:{wave_info:object, receivedAt:number}|null,
-   *   canFightNow:boolean, foreign:boolean}} s  foreign: someone else's battle (spectating)
+   * @param {{phase:string, foreign:boolean}} s  foreign: someone else's battle (spectating)
    */
   show(s) {
     this.s = s;
     this._battleShown = true;
-    this.el.querySelector('[data-f="defender"]').textContent = s.defenderName || '';
-    this.el.querySelector('[data-row="defender"]').hidden = !s.defenderName;
-    this.el.querySelector('[data-action="fight"]').hidden = !s.canFightNow;
     this._renderHead();
     this._syncVisibility();
     this._tick();
@@ -236,6 +219,8 @@ export class BattleStatus {
       const waves = wavesText(a);
       const label = entryLabel(a, dir);
       const siege = a.phase === 'in_siege' && dir === 'in'; // only our own siege can be ended by us
+      // Own army at a defender's walls or in battle: open the defender's map (classic: same phases)
+      const observe = dir === 'out' && (a.phase === 'in_siege' || a.phase === 'in_battle');
       return `
       <li class="battle-status__army" data-attack="${a.attack_id}" data-phase="${a.phase}" data-dir="${dir}"${this._openArmies.has(a.attack_id) ? ' data-open' : ''}>
         <div class="battle-status__army-line">
@@ -243,6 +228,7 @@ export class BattleStatus {
           <span class="battle-status__army-name">${escHtml(label)}</span>
           <span class="battle-status__army-phase">${STAGE_TEXT[a.phase]}</span>
           <span class="battle-status__army-time" data-f="army-time"></span>
+          ${observe ? `<a class="battle-status__observe" href="#spectate=${Number(a.defender_uid)}&amp;attack=${Number(a.attack_id)}">Observe</a>` : ''}
           ${waves || siege ? `<button type="button" class="battle-status__army-toggle" data-action="toggle-army" data-attack-id="${a.attack_id}" aria-expanded="${this._openArmies.has(a.attack_id)}" aria-label="Details of ${escAttr(label)}">${icon('chevron', { size: 16 })}</button>` : ''}
         </div>
         <span class="battle-status__army-bar"><span data-f="army-bar"></span></span>
@@ -287,15 +273,12 @@ export class BattleStatus {
     const title = this.el.querySelector('.battle-status__phase');
     if (!s) {
       // No battle socket state (own attacks, or an army still on its way): name what the summary says
-      this.el.querySelector('[data-row="defender"]').hidden = true;
       title.textContent = this.watched ? PHASE_LABELS[this.watched.phase] : this.outgoing.length ? 'Your attacks' : '';
       return;
     }
     // The socket reports "waiting" while the army still travels: name the summary's phase.
     const phase = s.phase === 'waiting' && this.watched ? this.watched.phase : s.phase;
     title.textContent = PHASE_LABELS[phase] || phase;
-    const attacker = s.attackerLabel || this.watched?.army_name || '–';
-    this.el.querySelector('[data-f="attacker"]').innerHTML = escHtml(attacker);
   }
 
   /** Count pill of the head (incoming armies). */
@@ -354,11 +337,5 @@ export class BattleStatus {
       li.querySelector('[data-f="army-time"]').textContent = secs == null ? '' : fmtSecs(secs);
       li.querySelector('[data-f="army-bar"]').style.width = `${stagePct(a, secs).toFixed(1)}%`;
     }
-
-    const s = this.s;
-    if (!s) return;
-    const elapsed = s.phase === 'in_battle' || s.phase === 'in_siege' ? s.elapsedMs + (now - s.elapsedAt) : s.elapsedMs;
-    this.el.querySelector('[data-f="clock"]').textContent = formatBattleClock(elapsed);
-    this.el.querySelector('[data-f="wave"]').textContent = nextWaveText(s.phase, s.waveSnapshot, s.timeSinceStartS, now);
   }
 }

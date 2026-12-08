@@ -42,7 +42,7 @@ export function setArmyTarget(name) {
 
 /** @param {import('../overlay_manager.js').OverlayManager} overlays */
 export function registerArmyPanel(overlays) {
-  registerDockPanel(overlays, 'army', { title: 'Army', mount: (body) => mountArmyPanel(body, overlays) });
+  registerDockPanel(overlays, 'army', { title: 'Army', mount: (body, params) => mountArmyPanel(body, overlays, params) });
   overlays.register('critter-picker', {
     title: 'Choose critter',
     placement: 'center',
@@ -72,7 +72,7 @@ const refresh = () => Promise.all([rest.getSummary(), rest.getMilitary()]);
 const countdownHtml = ({ prefix, seconds }) =>
   `<span data-end="${Date.now() + seconds * 1000}" data-prefix="${prefix}">${prefix} ${fmtTravelTime(seconds)}</span>`;
 
-function mountArmyPanel(body, overlays) {
+function mountArmyPanel(body, overlays, { backTo } = {}) {
   /** Army being renamed: {aid, value} */
   let renaming = null;
   /** Per-army error line: aid → text */
@@ -81,7 +81,11 @@ function mountArmyPanel(body, overlays) {
   let refetching = false;
 
   body.classList.add('panel-stack');
+  // Opened from another panel (rankings ⚔ button): arrow back to it
   body.innerHTML = `
+    ${backTo ? `<button type="button" class="ws-back" data-action="back" aria-label="Back to ${escAttr(backTo)}">
+      ${icon('back', { size: 18 })}<span>${escHtml(backTo[0].toUpperCase() + backTo.slice(1))}</span>
+    </button>` : ''}
     <div class="army-target">
       ${icon('search', { size: 16 })}
       <label for="army-target" class="sr-only">Target empire</label>
@@ -90,6 +94,8 @@ function mountArmyPanel(body, overlays) {
       <div class="empire-ac-dropdown army-ac" hidden></div>
     </div>
     <div data-list></div>`;
+
+  body.querySelector('[data-action="back"]')?.addEventListener('click', () => overlays.open(backTo));
 
   const input = body.querySelector('#army-target');
   input.addEventListener('input', () => { target = input.value; });
@@ -315,7 +321,7 @@ function spyCardHtml(armies, outgoing, travel, msg) {
       <span class="army-spy__icon">${icon('eye', { size: 20 })}</span>
       <div class="army-spy__text">
         <span class="army-spy__title">Spy</span>
-        <span class="muted">${disguise}Reveals enemy defences.</span>
+        <span class="muted">${disguise}Reveals enemy details.</span>
         ${msgHtml(msg.text, { error: msg.kind === 'error' })}
       </div>
       ${spy

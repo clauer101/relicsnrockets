@@ -10,7 +10,7 @@ import { state as store } from '../../../state.js';
 import { rest } from '../../../rest.js';
 import { escHtml, escAttr } from '../../../lib/html.js';
 import { ERA_ROMAN, ERA_YAML_TO_KEY } from '../../../lib/eras.js';
-import { fmtRes, fmtSecs, fmtEffectRow } from '../../../lib/format.js';
+import { fmtRes, fmtSecs, fmtEffectRow, fmtEffectValue } from '../../../lib/format.js';
 import { QUEUES, queueProgress, goldDiscount, discountedCost } from '../../../lib/queue_progress.js';
 import { icon } from '../icons.js';
 import { apiCall, onStateEvents } from './dock_panel.js';
@@ -20,6 +20,18 @@ const RES_ICON = { gold: 'gold', culture: 'culture', life: 'life' };
 /** Catalog entry of the building; the item list carries the same fields plus the live ones. */
 function infoOf(iid) {
   return { ...store.items?.catalog?.[iid], ...store.items?.buildings?.[iid] };
+}
+
+/**
+ * Small line under a summed effect: what each building contributes to it — the
+ * building itself and the buildings it replaced (server `effect_sources`).
+ * Empty when the building alone grants the effect.
+ */
+function effectSourcesHtml(sources, key) {
+  const parts = (sources || []).filter(([, fx]) => key in fx);
+  if (parts.length < 2) return '';
+  const text = parts.map(([src, fx]) => `${escHtml(nameOf(src))} ${escHtml(fmtEffectValue(key, fx[key]))}`).join(' · ');
+  return `<div class="building-effect-sources">${text}</div>`;
 }
 
 function nameOf(iid) {
@@ -59,8 +71,8 @@ function costsHtml(info, wasStarted) {
 export function registerBuildingOverlay(overlays, editor, placement) {
   overlays.register('building', {
     title: 'Building',
-    mount(body, { q, r }, ctl) {
-      const iid = editor.state.getTile(q, r)?.iid;
+    mount(body, { q, r, iid: given }, ctl) {
+      const iid = given ?? editor.state.getTile(q, r)?.iid;
       if (!iid) return undefined;
       ctl.setTitle(nameOf(iid));
       const era = ERA_ROMAN[ERA_YAML_TO_KEY[infoOf(iid).era]];
@@ -76,7 +88,7 @@ export function registerBuildingOverlay(overlays, editor, placement) {
         const state = constructionOf(iid);
         const prog = progressOf(iid, info);
         const pct = state.done ? 100 : Math.floor(prog.pct);
-        const effects = Object.entries(info.effects || {}).map(([k, v]) => fmtEffectRow(k, v)).join('');
+        const effects = Object.entries(info.effects || {}).map(([k, v]) => fmtEffectRow(k, v) + effectSourcesHtml(info.effect_sources, k)).join('');
         const costs = costsHtml(info, prog.wasStarted && !state.done);
         let action = '';
         if (!state.done && !state.active) action = '<button type="button" class="btn btn--primary btn--block" data-action="build">Build</button>';
@@ -95,7 +107,7 @@ export function registerBuildingOverlay(overlays, editor, placement) {
           ${effects ? `<div class="building-effects"><div class="building-props">${effects}</div></div>` : ''}
           <p class="overlay-msg" data-msg></p>
           ${action}
-          ${editor.locked ? '' : '<button type="button" class="btn btn--block" data-action="move">Move</button>'}`;
+          ${editor.locked || given ? '' : '<button type="button" class="btn btn--block" data-action="move">Move</button>'}`;
 
         body.querySelector('[data-action="move"]')?.addEventListener('click', () => {
           ctl.close();
