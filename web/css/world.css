@@ -353,7 +353,6 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .setting-section .btn--block { margin-top: 0; }
 .setting-title { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .setting-section .setting-hint { margin: 0; }
-.setting-legal { font-size: 12px; text-align: center; }
 .setting-form { margin-top: 12px; }
 
 /* ── Map banner (invalid path etc.) ──────────────────────── */
