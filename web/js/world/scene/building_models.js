@@ -12,7 +12,7 @@ import { assembleBase, gateEdges, isModularBase, MODULE_TILE_R } from './base_as
 
 /** Playback speed of the 12 fps flipbook clips (as scene/structures.js). */
 const FIRE_TIME_SCALE = 0.5;
-const SMOKE_TIME_SCALE = 0.35;
+const SMOKE_TIME_SCALE = 0.05;
 
 /**
  * Load the model of a building and show it in `group`.
@@ -54,7 +54,16 @@ export async function showBuildingModel(models, group, model, footprint, { ancho
     }
     return true;
   }
-  const { object } = models.instantiate(entry);
+  const { object, mixer, actions } = models.instantiate(entry);
   attachBuildingModel(group, object, cellsCenter(footprint.map(({ dq, dr }) => ({ q: dq, r: dr }))));
+  if (mixer) {
+    // Flipbooks (flames, smoke) of a plain building: play them as the modular bases do.
+    for (const [name, action] of Object.entries(actions)) {
+      action.setEffectiveTimeScale(/smoke/i.test(name) ? SMOKE_TIME_SCALE : /flicker/.test(name) ? FIRE_TIME_SCALE : 1);
+      action.time = Math.random() * action.getClip().duration;
+      action.play();
+    }
+    group.userData.mixer = mixer;
+  }
   return true;
 }

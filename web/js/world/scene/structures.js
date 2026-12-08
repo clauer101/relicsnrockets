@@ -28,7 +28,7 @@ const PLACEHOLDER_TOWER_HEIGHT = 0.9;
 
 /** Playback speed of the 12 fps flipbook clips (docs/web_integration_fire.md §4). */
 const FIRE_TIME_SCALE = 0.5;
-const SMOKE_TIME_SCALE = 0.35;
+const SMOKE_TIME_SCALE = 0.05;
 
 export class StructuresLayer {
   /**

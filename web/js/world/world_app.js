@@ -19,8 +19,6 @@ import { BuildingsLayer } from './scene/buildings.js';
 import { placementBridge } from './state/placement_bridge.js';
 import { placedBuildings } from './rules/placement_rules.js';
 import { isCastleTile } from './rules/map_rules.js';
-import { state as store } from '../state.js';
-import { eventBus } from '../events.js';
 import { ModelCache } from './scene/models.js';
 import { QUALITY } from './quality.js';
 import { lodMode } from './scene/lod.js';
@@ -76,19 +74,11 @@ export async function startWorld({
   const farModels = lodMode() === 'near' ? null : new ModelCache({ quality: 'far' });
 
   const terrain = new TerrainLayer(world, state);
-  // Replays and spectated battles show another empire's map: its build progress is not ours to read
-  const ownSummary = () => (replay || spectate ? null : store.summary);
   new PathLayer(world, {
     segments: () => [state.path],
-    subscribe: (fn) => { state.on('path', fn); state.on('tiles', fn); eventBus.on('state:summary', fn); },
-    // A finished era base is the path's end point, so the path runs up to it. Other buildings, and an era
-    // base still under construction, hide the path beneath them.
-    covered: (q, r) => {
-      const tile = state.getTile(q, r);
-      if (tile?.type !== 'building') return false;
-      if (!isCastleTile(tile)) return true;
-      return (ownSummary()?.buildings?.[tile.iid] ?? 0) > 0;
-    },
+    subscribe: (fn) => { state.on('path', fn); state.on('tiles', fn); },
+    // The era base is the path's end point: only other buildings hide the path
+    covered: (q, r) => { const tile = state.getTile(q, r); return tile?.type === 'building' && !isCastleTile(tile); },
   });
   const structures = new StructuresLayer(world, state, models, {
     catalog,

@@ -145,10 +145,18 @@ export function createBuildingPlaceholder(offsets, { opacity = 1 } = {}) {
 export function setBuildingOpacity(group, opacity) {
   group.userData.opacity = opacity;
   const solid = opacity >= 1;
+  const kept = group.userData.modelMaterials; // GLB materials: their own blending (smoke, flames) comes back
   for (const m of group.userData.materials) {
-    m.transparent = !solid;
-    m.opacity = opacity;
-    m.depthWrite = solid;
+    const own = kept?.get(m);
+    if (own) {
+      m.transparent = solid ? own.transparent : true;
+      m.depthWrite = solid ? own.depthWrite : false;
+      m.opacity = solid ? own.opacity : own.opacity * opacity;
+    } else {
+      m.transparent = !solid;
+      m.opacity = opacity;
+      m.depthWrite = solid;
+    }
     m.needsUpdate = true;
   }
   group.traverse((o) => {
@@ -182,10 +190,14 @@ function isInside(obj, ancestor) {
 export function attachBuildingModel(group, model, center) {
   for (const child of [...group.children]) child.visible = false;
   model.position.set(center.x, 0, center.z);
+  group.userData.modelMaterials ??= new Map();
   model.traverse((o) => {
     if (!o.isMesh) return;
     o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
-    group.userData.materials.push(...[o.material].flat());
+    for (const m of [o.material].flat()) {
+      group.userData.materials.push(m);
+      group.userData.modelMaterials.set(m, { transparent: m.transparent, depthWrite: m.depthWrite, opacity: m.opacity });
+    }
   });
   group.userData.model = model;
   group.add(model);
