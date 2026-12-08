@@ -123,4 +123,11 @@ Castles (1), spawnpoint, rulers (7) and projectiles
 - orphan model file: assets/3d_high/towers/bunker.glb
 - orphan model file: assets/3d_high/towers/rapid_mg_tower.glb
 - orphan model file: assets/3d_high/towers/torch_tower.glb
+- orphan model file: assets/3d_high/critters/ruler_alric.glb
+- orphan model file: assets/3d_high/critters/ruler_borin.glb
+- orphan model file: assets/3d_high/critters/ruler_lucien.glb
+- orphan model file: assets/3d_high/critters/ruler_magnus.glb
+- orphan model file: assets/3d_high/critters/ruler_maja.glb
+- orphan model file: assets/3d_high/critters/ruler_nandi.glb
+- orphan model file: assets/3d_high/critters/ruler_silas.glb
 - CROSSBOW_TOWER: hi tower model has no *_turret_rotate clip

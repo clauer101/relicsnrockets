@@ -58,6 +58,8 @@ export class PathLayer {
     const visible = (path) => (this._covered ? path.filter((p) => !this._covered(p.q, p.r)) : path);
     this._meshes = this._segments().map(visible).filter((path) => path.length >= 2).map((path) => {
       const mesh = new THREE.Mesh(ribbonGeometry(path.map((p) => hexToWorld(p.q, p.r, TILE_TOP + LIFT))), this._material);
+      // Drawn before the see-through buildings, so a building under construction lies over the path ending at it
+      mesh.renderOrder = -1;
       mesh.receiveShadow = true;
       this.world.scene.add(mesh);
       return mesh;

@@ -117,6 +117,7 @@ export class BuildingsLayer {
     showBuildingModel(this.models, object, store.items?.catalog?.[iid]?.model, footprint, { anchor, path: this.state.path })
       .then((shown) => {
         if (!shown) return;
+        if (this._reassembleIfGateMoved(iid)) return; // built without the path that arrived meanwhile
         const mixer = object.userData.mixer;
         if (mixer) this._addMixer(mixer);
         this.world.requestRender();
@@ -173,13 +174,22 @@ export class BuildingsLayer {
 
   /** The critter path changed: modular era bases move their gate to the new entry edge. */
   _onPath() {
-    for (const [iid, item] of [...this._items]) {
-      if (!item.object.userData.modular || item.gates === this._gateKey(item.anchor, item.footprint)) continue;
-      const { anchor, footprint, signature, underConstruction } = item;
-      this._remove(iid);
-      this._add(iid, anchor, footprint, signature, underConstruction);
-    }
+    for (const iid of [...this._items.keys()]) this._reassembleIfGateMoved(iid);
     this.world.requestRender();
+  }
+
+  /**
+   * A loaded modular base whose gate no longer matches the path is built again. On a page load the tiles arrive
+   * before the path, and a model still loading when the path arrives is skipped by _onPath: it checks here instead.
+   * @returns {boolean} whether the base was built again
+   */
+  _reassembleIfGateMoved(iid) {
+    const item = this._items.get(iid);
+    if (!item?.object.userData.modular || item.gates === this._gateKey(item.anchor, item.footprint)) return false;
+    const { anchor, footprint, signature, underConstruction } = item;
+    this._remove(iid);
+    this._add(iid, anchor, footprint, signature, underConstruction);
+    return true;
   }
 
   _addMixer(mixer) {

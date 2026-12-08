@@ -264,6 +264,7 @@ BOW_MAKER:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/bow_maker
+  model: assets/3d/buildings/bow_maker.glb
   name: "Bow Maker"
   description: "Weapon workshop for ranged combat. Requires fletching knowledge."
   effort: 3351
@@ -347,6 +348,7 @@ WATCH_TOWER:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/watch_tower
+  model: assets/3d/buildings/watch_tower.glb
   name: "Watch Tower"
   description: "Advanced defensive tower. Requires bronze metallurgy."
   effort: 7388
@@ -361,6 +363,7 @@ SCRIBAL_SCHOOL:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/scribal_school
+  model: assets/3d/buildings/scribal_school.glb
   name: "Scribal School"
   description: "A formal school trains scribes and preserves administrative knowledge."
   effort: 9500
@@ -374,6 +377,7 @@ BRONZE_FOUNDRY:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/bronze_foundry
+  model: assets/3d/buildings/bronze_foundry.glb
   name: "Bronze Foundry"
   description: "A foundry casts the tools and fittings needed for larger construction projects."
   effort: 10500
@@ -398,6 +402,7 @@ PHYSICIANS_HOUSE:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/physicians_house
+  model: assets/3d/buildings/physicians_house.glb
   name: "Physician's House"
   description: "A center for early medical practice and the care of the community."
   effort: 12500
@@ -411,6 +416,7 @@ HARBOR:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/harbor
+  model: assets/3d/buildings/harbor.glb
   name: "Harbor"
   description: "Coastal trade hub for maritime commerce. Requires sailing."
   effort: 8865
@@ -435,6 +441,7 @@ MARKET_PLACE:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/market_place
+  model: assets/3d/buildings/market_place.glb
   name: "Market Place"
   description: "Major trade hub doubling gold generation with currency."
   effort: 17730
@@ -447,6 +454,7 @@ BOOT_CAMP:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/boot_camp
+  model: assets/3d/buildings/boot_camp.glb
   name: "Boot Camp"
   description: "Military training facility. Requires weapon training."
   effort: 17017
@@ -462,6 +470,7 @@ CHAPEL:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/chapel
+  model: assets/3d/buildings/chapel.glb
   name: "Chapel"
   description: "Religious building boosting culture. Requires organized religion."
   effort: 22162
@@ -475,6 +484,7 @@ TOWN_GUARD:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/town_guard
+  model: assets/3d/buildings/town_guard.glb
   name: "Town Guard"
   description: "Local militia defending settlements. Requires military training."
   effort: 23639
@@ -490,6 +500,7 @@ CHURCH:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/church
+  model: assets/3d/buildings/church.glb
   name: "Church"
   description: "Major religious institution. Requires organized faith."
   effort: 27439
@@ -502,6 +513,7 @@ SANCTUARY:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/sanctuary
+  model: assets/3d/buildings/sanctuary.glb
   name: "Sanctuary"
   description: "Consecrated ground staffed by an ordained priesthood. Deepens the cultural devotion of the populace."
   effort: 21501
@@ -516,6 +528,7 @@ TOOL_SHOP:
   era: bronze
   footprint: single
   image: assets/sprites/buildings/tool_shop
+  model: assets/3d/buildings/tool_shop.glb
   name: "Tool Shop"
   description: "General manufacturing hub. Requires bronze working."
   effort: 15000
@@ -546,6 +559,7 @@ LIBRARY:
   era: iron
   footprint: single
   image: assets/sprites/buildings/library
+  model: assets/3d/buildings/library.glb
   name: "Library"
   description: "Accelerates research progress. Requires writing knowledge."
   effort: 26528
@@ -561,6 +575,7 @@ LORE_COLLECTION:
   era: iron
   footprint: single
   image: assets/sprites/buildings/lore_collection
+  model: assets/3d/buildings/lore_collection.glb
   name: "Lore Collection"
   description: "Archive of cultural knowledge. Requires arts and libraries."
   effort: 29477
@@ -575,6 +590,7 @@ FORGE:
   era: iron
   footprint: 2-strip
   image: assets/sprites/buildings/forge
+  model: assets/3d/buildings/forge.glb
   name: "Forge"
   description: "Iron working facility. Greatly increases construction speed."
   effort: 32422
@@ -589,6 +605,7 @@ TREASURE_CHAMBER:
   era: iron
   footprint: single
   image: assets/sprites/buildings/treasure_chamber
+  model: assets/3d/buildings/treasure_chamber.glb
   name: "Treasure Chamber"
   description: "Vault storing wealth. Boosts steady gold income."
   effort: 36843
@@ -605,6 +622,7 @@ CARTOGRAPHER:
   era: iron
   footprint: single
   image: assets/sprites/buildings/cartographer
+  model: assets/3d/buildings/cartographer.glb
   name: "Cartographer"
   description: "Maps territories for exploration and navigation."
   effort: 44211
@@ -640,6 +658,7 @@ THEATER:
   era: iron
   footprint: 2-strip
   image: assets/sprites/buildings/theater
+  model: assets/3d/buildings/theater.glb
   name: "Theater"
   description: "Cultural venue. Significantly boosts culture generation."
   effort: 58951
@@ -652,6 +671,7 @@ TREADWHEEL_CRANE:
   era: iron
   footprint: 2-strip
   image: assets/sprites/buildings/treadwheel_crane
+  model: assets/3d/buildings/treadwheel_crane.glb
   name: "Treadwheel Crane"
   description: "Medieval lifting machine. Assists construction work."
   effort: 73688
@@ -664,6 +684,7 @@ TEMPLE:
   era: iron
   footprint: 2-strip
   image: assets/sprites/buildings/temple
+  model: assets/3d/buildings/temple.glb
   name: "Temple"
   description: "Grand religious structure. Requires architectural mastery."
   effort: 80854
@@ -677,6 +698,7 @@ ARTISANS_WORKSHOP:
   era: iron
   footprint: 2-strip
   image: assets/sprites/buildings/artisans_workshop
+  model: assets/3d/buildings/artisans_workshop.glb
   name: "Artisans' Workshop"
   description: "Workshop of skilled craftsmen producing fine artworks. Requires painting technique."
   effort: 97571
@@ -700,6 +722,7 @@ OBSERVATORY:
   era: iron
   footprint: single
   image: assets/sprites/buildings/observatory
+  model: assets/3d/buildings/observatory.glb
   name: "Observatory"
   description: "Astronomical research tower. Greatly accelerates scientific discovery."
   effort: 66687
@@ -714,6 +737,7 @@ AQUEDUCT:
   era: iron
   footprint: 2-strip
   image: assets/sprites/buildings/aqueduct
+  model: assets/3d/buildings/aqueduct.glb
   name: "Aqueduct"
   description: "A concrete waterworks improves public health and the resilience of the population."
   effort: 85000
@@ -728,6 +752,7 @@ QUARTERMASTER:
   era: iron
   footprint: single
   image: assets/sprites/buildings/quartermaster
+  model: assets/3d/buildings/quartermaster.glb
   name: "Quartermaster"
   description: "Central supply depot reducing army deployment costs."
   effort: 66687
