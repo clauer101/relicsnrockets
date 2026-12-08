@@ -98,7 +98,7 @@ const html = `<!DOCTYPE html>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <script type="application/ld+json">
 ${JSON.stringify({
@@ -115,18 +115,21 @@ ${JSON.stringify({
   </script>
 
   <style>
-    /* Matches web/css/_base.css — same palette as the game/login page */
+    /* Burgfried palette — matches web/css/world.css (the 3D app) */
     :root {
-      --bg: #0d0d14;
-      --bg-2: #14141f;
-      --bg-3: #1a1a28;
-      --fg: #e0e0e6;
-      --fg-dim: #9999a8;
-      --fg-faint: #888;
-      --accent: #4fc3f7;
-      --accent-2: #ffb74d;
-      --border: #2a2a3a;
-      --code-bg: #0a0a10;
+      --bg: #120d08;
+      --bg-2: #1a140d;
+      --bg-3: #221a10;
+      --fg: #efe4cc;
+      --fg-dim: #b8a582;
+      --fg-faint: #8c7d62;
+      --accent: #c8a165;
+      --link: #e2c48a;
+      --accent-2: #e8b84a;
+      --border: #5a4428;
+      --frame: #8a6a3a;
+      --code-bg: #0c0905;
+      --font-display: 'Cinzel', Georgia, serif;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -134,12 +137,13 @@ ${JSON.stringify({
       padding: 0;
       background: var(--bg);
       color: var(--fg);
-      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
       font-size: 15px;
-      line-height: 1.6;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
     }
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    a { color: var(--link); text-decoration: none; }
+    a:hover { color: var(--accent); text-decoration: underline; }
     code, pre, kbd, samp {
       font-family: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
       font-size: 13.5px;
@@ -161,16 +165,26 @@ ${JSON.stringify({
     pre code { background: transparent; padding: 0; color: var(--fg); }
 
     header.top {
-      border-bottom: 1px solid var(--border);
-      padding: 20px 24px;
+      background: linear-gradient(#2a1f15, #1b140d);
+      border-bottom: 2px solid var(--frame);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+      padding: 18px 24px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
       flex-wrap: wrap;
     }
-    header.top h1 { font-size: 20px; margin: 0; }
+    header.top h1 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin: 0;
+    }
     header.top .back { color: var(--fg-dim); font-size: 14px; }
+    header.top .back:hover { color: var(--fg); text-decoration: none; }
 
     .content {
       max-width: 780px;
@@ -178,18 +192,28 @@ ${JSON.stringify({
       padding: 32px 24px 64px;
     }
     .content h1 {
+      font-family: var(--font-display);
       font-size: 26px;
       margin: 0 0 24px;
       padding-bottom: 10px;
-      border-bottom: 2px solid var(--border);
+      border-bottom: 2px solid var(--frame);
     }
     .content h2 {
+      font-family: var(--font-display);
       font-size: 20px;
+      letter-spacing: 0.03em;
       margin: 36px 0 14px;
+      padding: 12px 16px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent-2);
+      border-radius: 6px;
       color: var(--accent-2);
     }
     .content h3 {
+      font-family: var(--font-display);
       font-size: 16px;
+      letter-spacing: 0.03em;
       margin: 24px 0 8px;
       color: var(--accent);
     }
@@ -226,12 +250,13 @@ ${JSON.stringify({
 
     footer {
       border-top: 1px solid var(--border);
-      padding: 32px 24px;
+      padding: 28px 24px;
       text-align: center;
       color: var(--fg-faint);
       font-size: 13px;
     }
     footer a { color: var(--fg-dim); margin: 0 10px; }
+    footer a:hover { color: var(--fg); text-decoration: none; }
   </style>
 </head>
 <body>
@@ -249,7 +274,7 @@ ${bodyHtml}
   <a href="/">← Back to the Game</a>
   <a href="/fairplay.html">Fair Play</a>
   <a href="/api.html">API for AI devs</a>
-  <a href="/dsgvo.html">Privacy / GDPR</a>
+  <a href="/legal.html">Legal</a>
 </footer>
 
 </body>

@@ -1,7 +1,6 @@
 /**
- * Settings panel (ribbon gear button). Mirrors the classic settings page
- * (views/logout.js): community link, empire rename, account (password, email,
- * log out) and the legal notice.
+ * Settings panel (ribbon gear button): community link, empire rename, account
+ * (password, email, log out), and the devlog and legal pages.
  */
 
 import { rest } from '../../../rest.js';
@@ -12,9 +11,9 @@ const DISCORD_URL = 'https://discord.gg/RUebKrsJYn';
 
 /**
  * @param {import('../overlay_manager.js').OverlayManager} overlays
- * @param {{classicUrl:(hash?:string) => string, onLogout:Function, onRenamed:Function}} opts
+ * @param {{onLogout:Function, onRenamed:Function}} opts
  */
-export function registerSettingsPanel(overlays, { classicUrl, onLogout, onRenamed }) {
+export function registerSettingsPanel(overlays, { onLogout, onRenamed }) {
   overlays.register('settings', {
     title: 'Settings',
     mount(body) {
@@ -42,7 +41,8 @@ export function registerSettingsPanel(overlays, { classicUrl, onLogout, onRename
           </section>
           <section class="setting-section">
             <h3 class="setting-title">Other</h3>
-            <a class="setting-legal muted" href="${escAttr(classicUrl('#legal'))}">Legal / Impressum</a>
+            <a class="btn btn--block" href="/devlog.html" target="_blank" rel="noopener">📜 Devlog</a>
+            <a class="btn btn--block" href="/legal.html" target="_blank" rel="noopener">Legal / Impressum</a>
           </section>`;
 
         body.querySelector('[data-action="logout"]').addEventListener('click', onLogout);

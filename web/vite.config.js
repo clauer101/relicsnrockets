@@ -17,6 +17,7 @@ export default defineConfig({
         api: resolve(__dirname, 'api.html'),
         devlog: resolve(__dirname, 'devlog.html'),
         fairplay: resolve(__dirname, 'fairplay.html'),
+        legal: resolve(__dirname, 'legal.html'),
         towerCritterChanges: resolve(__dirname, 'tower-critter-changes.html'),
         // New 3D app — served only when the webserver runs with APP_SHELL=world (dev)
         world: resolve(__dirname, 'world.html'),

@@ -93,7 +93,6 @@ async function boot() {
   registerArmyPanel(overlays);
   registerEmpirePanel(overlays);
   registerSettingsPanel(overlays, {
-    classicUrl,
     onLogout: () => {
       rest.logout();
       window.location.reload();
