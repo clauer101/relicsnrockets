@@ -528,7 +528,7 @@ TOOL_SHOP:
 
 BASE_BRONZE:
   era: bronze
-  footprint: single
+  footprint: 2-strip
   image: assets/sprites/bases/bronze
   model: assets/3d/bases/bronze.glb
   name: "Bronze Age Base"
@@ -741,7 +741,7 @@ QUARTERMASTER:
 
 BASE_IRON:
   era: iron
-  footprint: single
+  footprint: 2-strip
   image: assets/sprites/bases/iron
   model: assets/3d/bases/iron.glb
   name: "Iron Age Base"
@@ -1009,7 +1009,7 @@ COLONIAL_OFFICE:
 
 BASE_MEDIEVAL:
   era: medieval
-  footprint: single
+  footprint: 3-triangle
   image: assets/sprites/bases/medieval
   model: assets/3d/bases/medieval.glb
   name: "Medieval Base"
@@ -1192,7 +1192,7 @@ MEDICS_CORPS:
 
 BASE_RENAISSANCE:
   era: renaissance
-  footprint: single
+  footprint: 3-triangle
   image: assets/sprites/bases/renaissance
   model: assets/3d/bases/renaissance.glb
   name: "Renaissance Base"
@@ -1454,8 +1454,8 @@ BROADCASTING_STATION:
     culture_offset: 2.5
 
 BASE_INDUSTRIAL:
-  era: industrial
-  footprint: single
+  era: modern
+  footprint: 4-square
   image: assets/sprites/bases/industrial
   model: assets/3d/bases/industrial.glb
   name: "Industrial Base"
@@ -1721,7 +1721,7 @@ ELITE_ACADEMY:
 
 BASE_MODERN:
   era: modern
-  footprint: single
+  footprint: 4-block
   image: assets/sprites/bases/modern
   model: assets/3d/bases/modern.glb
   name: "Modern Base"
@@ -1737,7 +1737,7 @@ BASE_MODERN:
 
 BASE_FUTURE:
   era: future
-  footprint: single
+  footprint: 5-triangle
   image: assets/sprites/bases/future
   model: assets/3d/bases/future.glb
   name: "Future Base"
