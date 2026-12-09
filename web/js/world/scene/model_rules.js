@@ -39,15 +39,6 @@ const REST_CLIP = /_weight_hang$/;
 const AIM_CLIP = /_turret_rotate$/;
 
 /**
- * Material of a building's ground plate: `M_<model>_ground_<era>` (e.g. M_main_house_ground_stone).
- * Other names that contain "ground" (M_parade_ground_atlas) are the building itself.
- * @param {string} name
- */
-export function isGroundPlateMaterial(name) {
-  return /_ground_(stone|neolithic|bronze|iron|medieval|renaissance|industrial|modern|future)$/i.test(name || '');
-}
-
-/**
  * Compute the placement transform for a model.
  *
  * @param {'structure'|'critter'|'base'|'portal'|'building'} kind
