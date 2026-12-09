@@ -9,7 +9,6 @@ import { hexKey } from '../lib/hex.js';
 import { _ERA_COLORS } from '../views/defense/era_data.js';
 import { WorldScene } from './scene/world_scene.js';
 import { TerrainLayer } from './scene/terrain.js';
-import { GroundCoverLayer } from './scene/ground_cover.js';
 import { PathLayer } from './scene/path_layer.js';
 import { WallLayer } from './scene/walls.js';
 import { OutlineHighlight } from './scene/outline_highlight.js';
@@ -75,7 +74,6 @@ export async function startWorld({
   const farModels = lodMode() === 'near' ? null : new ModelCache({ quality: 'far' });
 
   const terrain = new TerrainLayer(world, state);
-  new GroundCoverLayer(world, state, catalog);
   new PathLayer(world, {
     segments: () => [state.path],
     subscribe: (fn) => { state.on('path', fn); state.on('tiles', fn); },

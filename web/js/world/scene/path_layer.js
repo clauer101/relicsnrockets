@@ -15,7 +15,9 @@ import { hexToWorld } from './terrain.js';
 import { TILE_TOP } from './model_rules.js';
 
 const TEXTURE_URL = '/assets/sprites/maps/path1.webp';
-const WIDTH = 0.38;            // same relative width as the 2D path (0.38 × hex radius)
+const WIDTH = 1.04;            // wider than the 2D path (0.38 × hex radius), so the soft edges have room
+/** Share of the width at each side over which the path fades out (alpha 0 at the edge, 1 inside). */
+const EDGE_FADE = 0.4;
 const TEXTURE_ASPECT = 8.3;    // path1.webp is 123 × 1024
 const SAMPLES_PER_SEGMENT = 12;
 const LIFT = 0.012;
@@ -40,6 +42,7 @@ export class PathLayer {
     texture.anisotropy = 4;
     this._material = new THREE.MeshStandardMaterial({
       map: texture,
+      vertexColors: true,            // RGBA: the alpha is the side fade of the ribbon
       transparent: true,
       opacity,
       side: THREE.DoubleSide,
@@ -73,12 +76,22 @@ export class PathLayer {
   }
 }
 
-/** Flat ribbon along a smoothed polyline (in the XZ plane). */
+function smoothstep(e0, e1, x) {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Flat ribbon along a smoothed polyline (in the XZ plane). Four columns across the width: the two outer ones carry
+ * alpha 0, the two inner ones (EDGE_FADE in from each side) alpha 1, so the alpha ramps up over the edge zone.
+ */
 function ribbonGeometry(points) {
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal', 0.2);
   const samples = curve.getSpacedPoints((points.length - 1) * SAMPLES_PER_SEGMENT);
+  const columns = [0, EDGE_FADE, 1 - EDGE_FADE, 1];   // across the width, 0 = left edge, 1 = right edge
   const positions = [];
   const uvs = [];
+  const colors = [];
   const indices = [];
   const side = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
@@ -89,16 +102,24 @@ function ribbonGeometry(points) {
     side.subVectors(next, prev).setY(0).normalize().cross(up).multiplyScalar(WIDTH / 2);
     if (i > 0) length += p.distanceTo(prev);
     const v = length / (WIDTH * TEXTURE_ASPECT);
-    positions.push(p.x - side.x, p.y, p.z - side.z, p.x + side.x, p.y, p.z + side.z);
-    uvs.push(0, v, 1, v);
+    for (const t of columns) {
+      const k = 2 * t - 1;                              // -1 left .. +1 right
+      positions.push(p.x + side.x * k, p.y, p.z + side.z * k);
+      uvs.push(t, v);
+      colors.push(1, 1, 1, smoothstep(0, EDGE_FADE, t) * smoothstep(0, EDGE_FADE, 1 - t));
+    }
     if (i > 0) {
-      const a = (i - 1) * 2;
-      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      for (let c = 0; c < columns.length - 1; c++) {
+        const a = (i - 1) * columns.length + c;         // previous sample, this strip's left column
+        const b = i * columns.length + c;               // this sample, same column
+        indices.push(a, a + 1, b, a + 1, b + 1, b);
+      }
     }
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;

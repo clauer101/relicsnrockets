@@ -143,8 +143,9 @@ export function createBuildingPlaceholder(offsets, { opacity = 1 } = {}) {
 }
 
 /**
- * Fade a building placeholder (opacity < 1: see-through, no shadow). Solid again restores each material's and mesh's
- * own settings: alpha-blended effects (smoke) must stay transparent without depth write, effect cards cast no shadow.
+ * Fade a building placeholder (opacity < 1: see-through, no shadow). The building keeps writing depth while faded:
+ * overlays drawn later (hover, placement wash) are then hidden behind it, as behind a finished building. Alpha-blended
+ * effects (smoke) keep their own depth setting, effect cards cast no shadow.
  */
 export function setBuildingOpacity(group, opacity) {
   group.userData.opacity = opacity;
@@ -154,12 +155,12 @@ export function setBuildingOpacity(group, opacity) {
     const own = kept?.get(m);
     if (own) {
       m.transparent = solid ? own.transparent : true;
-      m.depthWrite = solid ? own.depthWrite : false;
+      m.depthWrite = own.depthWrite;
       m.opacity = solid ? own.opacity : own.opacity * opacity;
     } else {
       m.transparent = !solid;
       m.opacity = opacity;
-      m.depthWrite = solid;
+      m.depthWrite = true;
     }
     m.needsUpdate = true;
   }
