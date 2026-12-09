@@ -451,6 +451,8 @@ class BattleService:
         defender = battle.defender
         su = self._gc.structure_upgrades if self._gc else None
         item_upgrades = defender.item_upgrades if defender else {}
+        # Critter positions do not change while towers fire, so one snapshot serves all towers.
+        candidates = self._target_candidates(battle)
 
         for sid, structure in battle.structures.items():
             # Per-IID upgrade levels for this tower
@@ -470,7 +472,7 @@ class BattleService:
             # Check if tower is ready to fire
             if structure.reload_remaining_ms <= 0:
                 effective_range = structure.range * range_mult
-                target = self._find_target(battle, structure, range_override=effective_range)
+                target = self._find_target(structure, candidates, range_override=effective_range)
 
                 if target:
                     cq, cr = critter_hex_pos(target.path, target.path_progress)
@@ -502,7 +504,20 @@ class BattleService:
                     log.debug("[SHOT] Tower sid=%d fired at critter cid=%d (distance=%.1f, flight_time=%.0fms)",
                              sid, target.cid, distance, flight_time_ms)
     
-    def _find_target(self, battle: BattleState, structure: Structure,
+    def _target_candidates(self, battle: BattleState) -> list[tuple[Critter, float, float]]:
+        """Critters that can be targeted, each with its interpolated hex position.
+
+        Build once per tick with the positions the critters have at that moment;
+        _find_target reads this snapshot instead of recomputing positions per tower.
+        """
+        return [
+            (critter, *critter_hex_pos(critter.path, critter.path_progress))
+            for critter in battle.critters.values()
+            if critter.path and not critter.reached_goal
+        ]
+
+    def _find_target(self, structure: Structure,
+                     candidates: list[tuple[Critter, float, float]],
                      range_override: float | None = None) -> Critter | None:
         """Find a critter within range using the structure's targeting strategy.
 
@@ -512,6 +527,7 @@ class BattleService:
           random — random critter among those in range
 
         Args:
+            candidates: Snapshot from _target_candidates for the current tick.
             range_override: If set, use this range instead of structure.range
                             (used when range_modifier effect is active).
         """
@@ -520,13 +536,7 @@ class BattleService:
         tq, tr = float(structure.position.q), float(structure.position.r)
         effective_range = range_override if range_override is not None else structure.range
 
-        for critter in battle.critters.values():
-            if not critter.path or critter.reached_goal:
-                continue
-
-            # Interpolated critter position (between two hex centers)
-            cq, cr = critter_hex_pos(critter.path, critter.path_progress)
-
+        for critter, cq, cr in candidates:
             # Check if in range (continuous hex-world distance)
             distance = hex_world_distance(tq, tr, cq, cr)
             if distance <= effective_range:

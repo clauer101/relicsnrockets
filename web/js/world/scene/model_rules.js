@@ -21,8 +21,9 @@ export const PORTAL_HALF_WIDTH = 0.8;
 /** Towers are scaled so their footprint fits inside the hex inner radius. */
 export const TOWER_FOOTPRINT = 0.85;
 
-/** Space a building model leaves free around the centers of its footprint tiles (tile inner radius ≈ 0.85). */
-export const BUILDING_MARGIN = 0.8;
+/** Half extents of one hex tile's top face (flat-top: corners on ±x, flat sides at ±z = radius·√3/2). */
+export const HEX_HALF_X = TILE_RADIUS;
+export const HEX_HALF_Z = (TILE_RADIUS * Math.sqrt(3)) / 2;
 
 /** Infantry-like critters are scaled to this height. */
 export const CRITTER_HEIGHT = 0.9;
@@ -71,7 +72,7 @@ export function normalizeTransform(kind, box, override = {}) {
   if (kind === 'building') {
     // Buildings are fitted into the bounding box of their footprint (override.fit, see
     // rules/placement_rules.js buildingFit), centered on it, bottom on the tile surface.
-    const fit = override.fit ?? { width: 2 * BUILDING_MARGIN, depth: 2 * BUILDING_MARGIN };
+    const fit = override.fit ?? { width: 2 * HEX_HALF_X, depth: 2 * HEX_HALF_Z };
     const s = Math.min(fit.width / Math.max(maxX - minX, 1e-6), fit.depth / Math.max(maxZ - minZ, 1e-6)) * (override.scale ?? 1);
     return {
       scale: s,

@@ -6,7 +6,7 @@
  */
 
 import { hexKey, hexToPixel } from '../../lib/hex.js';
-import { BUILDING_MARGIN } from '../scene/model_rules.js';
+import { HEX_HALF_X, HEX_HALF_Z } from '../scene/model_rules.js';
 
 const REASON_TEXT = {
   outside_territory: 'Outside your territory',
@@ -65,7 +65,7 @@ export function footprintCells(anchor, footprint) {
 export function buildingFit(footprint) {
   const pts = footprint.map(({ dq, dr }) => hexToPixel(dq, dr, 1));
   const span = (key) => Math.max(...pts.map((p) => p[key])) - Math.min(...pts.map((p) => p[key]));
-  return { width: span('x') + 2 * BUILDING_MARGIN, depth: span('y') + 2 * BUILDING_MARGIN };
+  return { width: span('x') + 2 * HEX_HALF_X, depth: span('y') + 2 * HEX_HALF_Z };
 }
 
 /** Footprint offset of `hex` relative to `anchor`, or null if the hex is not part of the footprint. */

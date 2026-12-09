@@ -22,11 +22,11 @@ const SHADOW_MARGIN = 4;
 export class WorldScene {
   /**
    * @param {HTMLElement} container
-   * @param {{shadows?:boolean, maxPixelRatio?:number, lod?:object, effects?:{on:number, off:number}}} [quality]  see world/quality.js
+   * @param {{shadows?:boolean, antialias?:boolean, maxPixelRatio?:number, lod?:object, effects?:{on:number, off:number}}} [quality]  see world/quality.js
    */
-  constructor(container, { shadows = true, maxPixelRatio = 2, lod = {}, effects } = {}) {
+  constructor(container, { shadows = true, antialias = true, maxPixelRatio = 2, lod = {}, effects } = {}) {
     this.container = container;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

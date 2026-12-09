@@ -24,6 +24,7 @@ from gameserver.engine.empire_service import EmpireService
 from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
 from gameserver.engine.maze_generator import (
     MazeGenerator,
+    _tile_type,
     era_filtered_structures,
     target_maze_length,
     target_maze_towers,
@@ -116,7 +117,7 @@ def generate_random_maze(
     if not path:
         raise RuntimeError(f"generate_random_maze({era!r}, seed={seed}) produced no spawn->castle path")
 
-    tower_count = sum(1 for v in hex_map.values() if v in structures)
+    tower_count = sum(1 for v in hex_map.values() if _tile_type(v) in structures)
     resolved_life = life if life is not None else float(getattr(game_config, "starting_max_life", 10.0))
 
     return Maze(
