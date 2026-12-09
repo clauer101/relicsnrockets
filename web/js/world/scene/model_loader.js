@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { isSharedTexture, loadGltf } from './gltf_loader.js';
-import { classifyClips, normalizeTransform } from './model_rules.js';
+import { classifyClips, isGroundPlateMaterial, normalizeTransform } from './model_rules.js';
 
 /** Default cap for texture edge length; HD towers ship many 2k textures. */
 export const DEFAULT_MAX_TEXTURE_SIZE = 1024;
@@ -204,7 +204,11 @@ export async function loadModel(url, kind, opts = {}) {
   hardSwitchFlipbooks(gltf.animations);
   scene.updateMatrixWorld(true);
   if (kind === 'building' && !BUILDING_GROUND_PLATES) removeGroundPlates(scene);
-  const box = new THREE.Box3().setFromObject(scene, true);
+  // The fit measures the building only. The ground plate reaches over the neighbour tiles, so it would shrink the
+  // building; it stays in the scene and gets the same transform.
+  const box = new THREE.Box3();
+  scene.traverse((obj) => { if (obj.isMesh && !isGroundPlate(obj)) box.expandByObject(obj, true); });
+  if (box.isEmpty()) box.setFromObject(scene, true);
   const rawBox = { min: box.min.toArray(), max: box.max.toArray() };
   return {
     scene,
@@ -224,11 +228,9 @@ export async function loadModel(url, kind, opts = {}) {
 /** Draw the ground plates of buildings and walls again (off: they are removed at load). */
 export const BUILDING_GROUND_PLATES = true;
 const GROUND_NODE = /ground(_\d+)?$/i;
-const GROUND_MATERIAL = /(^|_)ground(_|$)/i;
-
 function isGroundPlate(mesh) {
   const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-  if (mats.some((m) => m && GROUND_MATERIAL.test(m.name || ''))) return true;
+  if (mats.some((m) => m && isGroundPlateMaterial(m.name))) return true;
   for (let o = mesh; o; o = o.parent) if (GROUND_NODE.test(o.name || '')) return true;
   return false;
 }

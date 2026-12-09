@@ -4,7 +4,7 @@
  */
 
 import {
-  normalizeTransform, classifyClips, modelUrl, baseModel, TILE_RADIUS, PORTAL_HALF_WIDTH, TOWER_FOOTPRINT, CRITTER_HEIGHT, VEHICLE_LENGTH, BUILDING_MARGIN,
+  normalizeTransform, classifyClips, modelUrl, baseModel, isGroundPlateMaterial, TILE_RADIUS, PORTAL_HALF_WIDTH, TOWER_FOOTPRINT, CRITTER_HEIGHT, VEHICLE_LENGTH, BUILDING_MARGIN,
 } from '../js/world/scene/model_rules.js';
 
 let passed = 0, failed = 0;
@@ -111,6 +111,15 @@ test('building: fitted into the footprint box, centered, bottom on the tile surf
 });
 test('building: without a fit it fills a single tile', () => {
   near(normalizeTransform('building', { min: [-1, 0, -1], max: [1, 1, 1] }).scale, BUILDING_MARGIN);
+});
+test('ground plate material: M_<model>_ground_<era> only, not other names containing "ground"', () => {
+  eq(isGroundPlateMaterial('M_main_house_ground_stone'), true);
+  eq(isGroundPlateMaterial('M_forge_ground_iron'), true);
+  eq(isGroundPlateMaterial('M_parade_ground_atlas'), false);
+  eq(isGroundPlateMaterial('M_parade_ground_flame_fx'), false);
+  eq(isGroundPlateMaterial('M_main_house_atlas'), false);
+  eq(isGroundPlateMaterial(''), false);
+  eq(isGroundPlateMaterial(undefined), false);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
