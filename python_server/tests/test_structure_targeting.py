@@ -58,7 +58,7 @@ class TestRangeOne:
         """Critter sitting exactly at a neighbor tile center (dist=1.0) is targeted."""
         tower = _tower(0, 0, range_=1)
         critter = _critter(1, _path((1, 0)))
-        assert _bs()._find_target(_battle({1: critter}), tower) is critter
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({1: critter}))) is critter
 
     def test_all_six_neighbors_are_in_range(self):
         """Every one of the six hex neighbors is exactly 1.0 unit away → in range=1."""
@@ -66,19 +66,19 @@ class TestRangeOne:
         for dq, dr in dirs:
             tower = _tower(0, 0, range_=1)
             critter = _critter(1, _path((dq, dr)))
-            result = _bs()._find_target(_battle({1: critter}), tower)
+            result = _bs()._find_target(tower, _bs()._target_candidates(_battle({1: critter})))
             assert result is critter, f"neighbor ({dq},{dr}) should be in range=1"
 
     def test_critter_on_same_tile_is_in_range(self):
         """Distance=0 is trivially within range=1."""
         tower = _tower(3, -1, range_=1)
         critter = _critter(1, _path((3, -1)))
-        assert _bs()._find_target(_battle({1: critter}), tower) is critter
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({1: critter}))) is critter
 
     def test_critter_two_tiles_away_is_not_in_range(self):
         tower = _tower(0, 0, range_=1)
         critter = _critter(1, _path((2, 0)))
-        assert _bs()._find_target(_battle({1: critter}), tower) is None
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({1: critter}))) is None
 
 
 # ── Float range (e.g. 1.5) must not be truncated ────────────────────────────
@@ -95,14 +95,14 @@ class TestFloatRange:
         # path (1,0)→(2,0), progress=0.4 → q=1.4, dist=1.4
         tower = _tower(0, 0, range_=1.5)
         critter = _critter(1, _path((1, 0), (2, 0)), progress=0.4)
-        assert _bs()._find_target(_battle({1: critter}), tower) is critter
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({1: critter}))) is critter
 
     def test_critter_at_1_6_units_is_not_in_range_1_5(self):
         """Critter at dist≈1.6 is outside range=1.5."""
         # progress=0.6 → q=1.6, dist=1.6
         tower = _tower(0, 0, range_=1.5)
         critter = _critter(1, _path((1, 0), (2, 0)), progress=0.6)
-        assert _bs()._find_target(_battle({1: critter}), tower) is None
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({1: critter}))) is None
 
     def test_range_1_5_reaches_further_than_range_1(self):
         """A critter at dist≈1.3 is in range=1.5 but NOT in range=1.0."""
@@ -110,8 +110,8 @@ class TestFloatRange:
         critter = _critter(1, _path((1, 0), (2, 0)), progress=0.3)
         battle = _battle({1: critter})
 
-        assert _bs()._find_target(battle, _tower(0, 0, range_=1.5)) is critter
-        assert _bs()._find_target(battle, _tower(0, 0, range_=1.0)) is None
+        assert _bs()._find_target(_tower(0, 0, range_=1.5), _bs()._target_candidates(battle)) is critter
+        assert _bs()._find_target(_tower(0, 0, range_=1.0), _bs()._target_candidates(battle)) is None
 
 
 # ── Critter position is interpolated, not snapped to tile ───────────────────
@@ -123,14 +123,14 @@ class TestInterpolatedPosition:
         # path (0,0)→(1,0)→(2,0), progress=0.5 → floatIdx=1.0 → q=1.0
         tower = _tower(0, 0, range_=1)
         critter = _critter(1, _path((0, 0), (1, 0), (2, 0)), progress=0.5)
-        assert _bs()._find_target(_battle({1: critter}), tower) is critter
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({1: critter}))) is critter
 
     def test_critter_just_past_boundary_not_in_range(self):
         """Critter at q=1.1 (10 % past the neighbor) is NOT in range=1."""
         # progress=0.55 → floatIdx=1.1 → q=1.1, dist=1.1
         tower = _tower(0, 0, range_=1)
         critter = _critter(1, _path((0, 0), (1, 0), (2, 0)), progress=0.55)
-        assert _bs()._find_target(_battle({1: critter}), tower) is None
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({1: critter}))) is None
 
     def test_critter_approaching_transitions_in_to_out(self):
         """Same critter: in range when at q=0.8, out of range when at q=1.2."""
@@ -139,11 +139,11 @@ class TestInterpolatedPosition:
 
         # progress=0.4 → floatIdx=0.8 → q=0.8, dist=0.8 → in range
         c_in = _critter(1, path, progress=0.4)
-        assert _bs()._find_target(_battle({1: c_in}), tower) is c_in
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({1: c_in}))) is c_in
 
         # progress=0.6 → floatIdx=1.2 → q=1.2, dist=1.2 → out of range
         c_out = _critter(1, path, progress=0.6)
-        assert _bs()._find_target(_battle({1: c_out}), tower) is None
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({1: c_out}))) is None
 
 
 # ── Targeting strategies ─────────────────────────────────────────────────────
@@ -162,22 +162,22 @@ class TestTargetingStrategy:
 
     def test_first_selects_most_advanced(self):
         battle, tower, ca, cb = self._two_critters("first")
-        assert _bs()._find_target(battle, tower) is cb
+        assert _bs()._find_target(tower, _bs()._target_candidates(battle)) is cb
 
     def test_last_selects_least_advanced(self):
         battle, tower, ca, cb = self._two_critters("last")
-        assert _bs()._find_target(battle, tower) is ca
+        assert _bs()._find_target(tower, _bs()._target_candidates(battle)) is ca
 
     def test_no_critters_returns_none(self):
         tower = _tower(0, 0, range_=3)
-        assert _bs()._find_target(_battle({}), tower) is None
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({}))) is None
 
     def test_critter_without_path_is_skipped(self):
         tower = _tower(0, 0, range_=5)
         critter = _critter(1, [], progress=0.0)
-        assert _bs()._find_target(_battle({1: critter}), tower) is None
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({1: critter}))) is None
 
     def test_only_out_of_range_critters_returns_none(self):
         tower = _tower(0, 0, range_=1)
         critter = _critter(1, _path((5, 0)))  # dist=5 >> range=1
-        assert _bs()._find_target(_battle({1: critter}), tower) is None
+        assert _bs()._find_target(tower, _bs()._target_candidates(_battle({1: critter}))) is None

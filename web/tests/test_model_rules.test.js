@@ -4,7 +4,7 @@
  */
 
 import {
-  normalizeTransform, classifyClips, modelUrl, baseModel, TILE_RADIUS, PORTAL_HALF_WIDTH, TOWER_FOOTPRINT, CRITTER_HEIGHT, VEHICLE_LENGTH, BUILDING_MARGIN,
+  normalizeTransform, classifyClips, modelUrl, baseModel, TILE_RADIUS, PORTAL_HALF_WIDTH, TOWER_FOOTPRINT, CRITTER_HEIGHT, VEHICLE_LENGTH, HEX_HALF_Z,
 } from '../js/world/scene/model_rules.js';
 
 let passed = 0, failed = 0;
@@ -109,8 +109,8 @@ test('building: fitted into the footprint box, centered, bottom on the tile surf
   near(t.offset[2], 0.5);
   eq(t.hover, 0);
 });
-test('building: without a fit it fills a single tile', () => {
-  near(normalizeTransform('building', { min: [-1, 0, -1], max: [1, 1, 1] }).scale, BUILDING_MARGIN);
+test('building: without a fit it fills a single hex tile', () => {
+  near(normalizeTransform('building', { min: [-1, 0, -1], max: [1, 1, 1] }).scale, HEX_HALF_Z);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

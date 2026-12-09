@@ -64,6 +64,7 @@ export async function startWorld({
   const state = new MapState();
   const picker = new Picker(world);
   const models = new ModelCache({
+    simpleMaterials: QUALITY.simpleMaterials,
     onProgress: (loaded, total) => onLoading(loaded < total
       ? `Loading models… ${fmtBytes(loaded)} / ${fmtBytes(total)}`
       : ''),

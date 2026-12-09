@@ -19,11 +19,13 @@ import { modelUrl } from './model_rules.js';
 
 export class ModelCache {
   /**
-   * @param {{quality?:'hi'|'far', onProgress?:(loadedBytes:number, totalBytes:number) => void}} [opts]
+   * @param {{quality?:'hi'|'far', simpleMaterials?:boolean, onProgress?:(loadedBytes:number, totalBytes:number) => void}} [opts]
    *   quality: model detail variant to load (see world/quality.js); 'far' = the flight-level models (scene/lod.js)
+   *   simpleMaterials: cheaper materials for weak GPUs, see simplifyMaterials()
    */
-  constructor({ quality = 'hi', onProgress } = {}) {
+  constructor({ quality = 'hi', simpleMaterials = false, onProgress } = {}) {
     this.quality = quality;
+    this.simpleMaterials = simpleMaterials;
     /** @type {Map<string, Promise<object>>} */
     this._entries = new Map();
     this._overrides = loadModelOverrides();
@@ -57,6 +59,7 @@ export class ModelCache {
       override,
       onProgress: (bytes, total) => this._reportProgress(url, bytes, total),
     });
+    if (this.simpleMaterials) simplifyMaterials(loaded.scene);
     unifyColorMaterials(loaded.scene);
     mergeByAnimatedGroup(loaded.scene, loaded.animations);
     if (kind === 'critter') mergeSkinnedByMaterial(loaded.scene);
@@ -96,6 +99,42 @@ export class ModelCache {
     }
     return { object, root, mixer, actions };
   }
+}
+
+/**
+ * Cheaper materials for weak GPUs (the mobile quality profile): a physical material becomes a standard one
+ * (the glTF specular extension is not worth its shader), and the normal, ambient-occlusion and emissive maps are
+ * dropped — a dropped map is never uploaded, which saves GPU memory and texture reads. Transparent materials
+ * (flags, fire, smoke) keep every map: their look sits in the emissive map. Where an emissive map goes, the
+ * emissive color goes with it (without the map it would light the whole mesh). Materials stay shared: one
+ * simplified material per original, so the later merges still find equal materials.
+ * @param {THREE.Object3D} root
+ */
+export function simplifyMaterials(root) {
+  const done = new Map();
+  const simple = (m) => {
+    if (!done.has(m)) {
+      let out = m;
+      if (m.isMeshPhysicalMaterial) {
+        out = new THREE.MeshStandardMaterial();
+        out.copy(m);
+      }
+      if (!m.transparent) {
+        out.normalMap = null;
+        out.aoMap = null;
+        if (out.emissiveMap) {
+          out.emissiveMap = null;
+          out.emissive.setHex(0x000000);
+        }
+      }
+      done.set(m, out);
+    }
+    return done.get(m);
+  };
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map(simple) : simple(o.material);
+  });
 }
 
 const MATERIAL_TEXTURES = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap'];
