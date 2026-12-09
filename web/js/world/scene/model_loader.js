@@ -203,6 +203,7 @@ export async function loadModel(url, kind, opts = {}) {
   });
   hardSwitchFlipbooks(gltf.animations);
   scene.updateMatrixWorld(true);
+  if (kind === 'building' && !BUILDING_GROUND_PLATES) removeGroundPlates(scene);
   const box = new THREE.Box3().setFromObject(scene, true);
   const rawBox = { min: box.min.toArray(), max: box.max.toArray() };
   return {
@@ -213,6 +214,30 @@ export async function loadModel(url, kind, opts = {}) {
     rawBox,
     bytes,
   };
+}
+
+/**
+ * Ground plates of buildings and walls are not drawn: they are the large brown ground of the model, which runs
+ * beyond the footprint. Detected by the node name (ends in `ground`, e.g. `base_camp.ground`; three.js drops the dots,
+ * so `base_campground`, duplicates `_N`) or by the material name (`M_<model>_ground_<era>`).
+ */
+/** Draw the ground plates of buildings and walls again (off: they are removed at load). */
+export const BUILDING_GROUND_PLATES = true;
+const GROUND_NODE = /ground(_\d+)?$/i;
+const GROUND_MATERIAL = /(^|_)ground(_|$)/i;
+
+function isGroundPlate(mesh) {
+  const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  if (mats.some((m) => m && GROUND_MATERIAL.test(m.name || ''))) return true;
+  for (let o = mesh; o; o = o.parent) if (GROUND_NODE.test(o.name || '')) return true;
+  return false;
+}
+
+/** Remove the ground plate meshes from a building model scene (before it is cloned or measured). */
+function removeGroundPlates(scene) {
+  const plates = [];
+  scene.traverse((obj) => { if (obj.isMesh && isGroundPlate(obj)) plates.push(obj); });
+  for (const mesh of plates) mesh.removeFromParent();
 }
 
 /**
