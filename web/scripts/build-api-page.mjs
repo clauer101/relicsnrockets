@@ -12,7 +12,8 @@
  * stays in sync with the markdown source.
  */
 
-import { readFile, writeFile } from 'fs/promises';
+import { readFile } from 'fs/promises';
+import { writeIfChanged } from './write-if-changed.mjs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { marked } from 'marked';
@@ -463,5 +464,4 @@ ${bodyHtml}
 </html>
 `;
 
-await writeFile(OUT_PATH, html, 'utf-8');
-console.log(`wrote ${OUT_PATH} (${html.length.toLocaleString()} bytes)`);
+await writeIfChanged(OUT_PATH, html);
