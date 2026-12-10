@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { animatedNodes, loadModel, loadModelOverrides, placeNormalized } from './model_loader.js';
+import { atlasSkinnedMaterials } from './atlas.js';
 import { modelUrl } from './model_rules.js';
 
 export class ModelCache {
@@ -60,6 +61,7 @@ export class ModelCache {
       onProgress: (bytes, total) => this._reportProgress(url, bytes, total),
     });
     if (this.simpleMaterials) simplifyMaterials(loaded.scene);
+    if (kind === 'critter') atlasSkinnedMaterials(loaded.scene);
     unifyColorMaterials(loaded.scene);
     mergeByAnimatedGroup(loaded.scene, loaded.animations);
     if (kind === 'critter') mergeSkinnedByMaterial(loaded.scene);
@@ -209,9 +211,10 @@ export function shareSkeletons(root) {
 }
 
 /**
- * Merge skinned meshes that share skeleton (same bones and inverses), bind
- * matrix, world transform and material — one draw call per material instead
- * of one per body part. Meshes that differ in any of these stay separate.
+ * Merge skinned meshes that share bind matrix and material — one draw call per material instead
+ * of one per body part. Meshes of different skeletons (rider and horse, draft animal and cart) are merged onto
+ * one combined skeleton (the union of their bones), as long as no bone has two different bind poses; otherwise
+ * only meshes of the same skeleton are merged. Meshes that differ in any other way stay separate.
  * @param {THREE.Object3D} root
  */
 export function mergeSkinnedByMaterial(root) {
@@ -220,35 +223,99 @@ export function mergeSkinnedByMaterial(root) {
   root.traverse((o) => {
     if (o.isSkinnedMesh && !Object.keys(o.geometry.morphAttributes).length) skinned.push(o);
   });
+  for (const mesh of skinned) widenSkinIndex(mesh.geometry);
   const buckets = new Map();
   for (const mesh of skinned) {
-    const bones = mesh.skeleton.bones.map((b) => b.uuid).join(',');
-    const inverses = mesh.skeleton.boneInverses.map((m) => m.elements.join(',')).join(';');
-    const key = [bones, inverses, mesh.bindMatrix.elements.join(','), mesh.matrixWorld.elements.join(','),
-      mesh.material.uuid, layoutSignature(mesh.geometry)].join('|');
+    // The mesh's own world matrix is no part of the key: an attached skinned mesh applies its inverse before it
+    // applies itself, so vertex positions do not depend on it (only the bind matrix counts).
+    const key = [mesh.bindMode, mesh.bindMatrix.elements.join(','), mesh.material.uuid,
+      layoutSignature(mesh.geometry)].join('|');
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(mesh);
   }
   for (const meshes of buckets.values()) {
-    if (meshes.length < 2) continue;
-    const merged = mergeGeometries(meshes.map((m) => m.geometry), false);
-    if (!merged) continue;
-    const [first] = meshes;
-    const mesh = new THREE.SkinnedMesh(merged, first.material);
-    mesh.name = first.name;
-    mesh.position.copy(first.position);
-    mesh.quaternion.copy(first.quaternion);
-    mesh.scale.copy(first.scale);
-    mesh.castShadow = first.castShadow;
-    mesh.receiveShadow = first.receiveShadow;
-    mesh.frustumCulled = false;
-    first.parent.add(mesh);
-    mesh.updateMatrixWorld(true);
-    mesh.bind(first.skeleton, first.bindMatrix);
-    for (const m of meshes) {
-      m.parent.remove(m);
-      m.geometry.dispose();
+    const union = combineSkeletons(meshes);
+    if (union) mergeSkinnedMeshes(meshes, union);
+    else {
+      // Conflicting bind poses: merge per skeleton only.
+      const perSkeleton = new Map();
+      for (const mesh of meshes) {
+        const key = skeletonKey(mesh.skeleton);
+        if (!perSkeleton.has(key)) perSkeleton.set(key, []);
+        perSkeleton.get(key).push(mesh);
+      }
+      for (const group of perSkeleton.values()) mergeSkinnedMeshes(group, combineSkeletons(group));
     }
+  }
+}
+
+function skeletonKey(skeleton) {
+  return skeleton.bones.map((b) => b.uuid).join(',') + '|' + skeleton.boneInverses.map((m) => m.elements.join(',')).join(';');
+}
+
+/** Bone indices as 16 bit, whatever the file used, so geometries of different skeletons share one layout. */
+function widenSkinIndex(geometry) {
+  const index = geometry.attributes.skinIndex;
+  if (!index || index.array instanceof Uint16Array) return;
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(Uint16Array.from(index.array), index.itemSize));
+}
+
+/**
+ * One skeleton holding the bones of all meshes' skeletons.
+ * @returns {{skeleton:THREE.Skeleton, remaps:number[][]}|null}  remaps[i][k] = index in the union of bone k of mesh
+ *   i; null when a bone has different inverse bind matrices in two skeletons
+ */
+function combineSkeletons(meshes) {
+  const bones = [];
+  const inverses = [];
+  const index = new Map();
+  const remaps = [];
+  for (const mesh of meshes) {
+    const { bones: own, boneInverses } = mesh.skeleton;
+    const remap = [];
+    for (let k = 0; k < own.length; k++) {
+      if (!index.has(own[k])) {
+        index.set(own[k], bones.length);
+        bones.push(own[k]);
+        inverses.push(boneInverses[k]);
+      } else if (!inverses[index.get(own[k])].equals(boneInverses[k])) return null;
+      remap.push(index.get(own[k]));
+    }
+    remaps.push(remap);
+  }
+  const single = new Set(meshes.map((m) => m.skeleton)).size === 1;
+  return { skeleton: single ? meshes[0].skeleton : new THREE.Skeleton(bones, inverses), remaps };
+}
+
+function mergeSkinnedMeshes(meshes, { skeleton, remaps }) {
+  if (meshes.length < 2) return;
+  const geometries = meshes.map((mesh, i) => {
+    if (mesh.skeleton === skeleton) return mesh.geometry;
+    const geometry = mesh.geometry.clone();
+    const own = geometry.attributes.skinIndex;
+    const mapped = new Uint16Array(own.count * own.itemSize);
+    for (let k = 0; k < mapped.length; k++) mapped[k] = remaps[i][own.array[k]];
+    geometry.setAttribute('skinIndex', new THREE.BufferAttribute(mapped, own.itemSize));
+    return geometry;
+  });
+  const merged = mergeGeometries(geometries, false);
+  geometries.forEach((g, i) => { if (g !== meshes[i].geometry) g.dispose(); });
+  if (!merged) return;
+  const [first] = meshes;
+  const mesh = new THREE.SkinnedMesh(merged, first.material);
+  mesh.name = first.name;
+  mesh.position.copy(first.position);
+  mesh.quaternion.copy(first.quaternion);
+  mesh.scale.copy(first.scale);
+  mesh.castShadow = first.castShadow;
+  mesh.receiveShadow = first.receiveShadow;
+  mesh.frustumCulled = false;
+  first.parent.add(mesh);
+  mesh.updateMatrixWorld(true);
+  mesh.bind(skeleton, first.bindMatrix);
+  for (const m of meshes) {
+    m.parent.remove(m);
+    m.geometry.dispose();
   }
 }
 
