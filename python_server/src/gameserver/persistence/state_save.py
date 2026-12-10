@@ -166,6 +166,7 @@ def _serialize_empire(empire: Empire) -> dict[str, Any]:
             for iid in empire.artifacts
         ],
         "max_life": empire.max_life,
+        "rewarded_eras": list(empire.rewarded_eras),
         "structures": {
             sid: _serialize_structure(s)
             for sid, s in empire.structures.items()

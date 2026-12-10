@@ -13,9 +13,11 @@ EMPIRE_EFFECT_KEYS: list[tuple[str, str, str, str]] = [
     ("gold_interest",                           "💰", "Gold interest",                   "Increases gold income by a percentage of current gold per hour"),
     ("culture_offset",                          "🎭", "Culture income",                  "Increases culture production by a fixed amount"),
     ("culture_modifier",                        "🎭", "Culture bonus",                   "Increases culture production by a multiplier"),
+    ("culture_interest",                        "🎭", "Culture interest",                "Increases culture income by a percentage of current culture per hour"),
     ("life_regen_modifier",                     "❤️", "Life regen",                      "Increases life energy regeneration"),
     ("max_life_modifier",                       "❤️", "Max life",                        "Increases maximum life"),
     ("restore_life_after_loss_offset",          "❤️", "Life restore",                    "Restores life after a lost battle"),
+    ("restore_life_after_win_offset",           "❤️", "Life restore (victory)",          "Restores life after successfully defending"),
     # Building & Research
     ("build_speed_modifier",                    "🏗",  "Build speed",                    "Accelerates building construction by a multiplier"),
     ("build_speed_offset",                      "🏗",  "Build speed",                    "Accelerates building construction by a fixed amount"),
@@ -24,6 +26,8 @@ EMPIRE_EFFECT_KEYS: list[tuple[str, str, str, str]] = [
     ("research_effort_modifier",                "🔬", "Research effort",                 "Reduces the required effort of each research"),
     ("scientist_citizen_bonus",                 "🔭", "Scientist bonus",                 "Increases the research speed bonus per scientist citizen"),
     ("gold_lump_sum_after_research",            "💰", "Research reward",                 "Grants a one-time gold bonus each time a research is completed"),
+    ("gold_lump_sum_on_era_entry",              "💰", "New era gold reward",             "Grants a one-time gold bonus when your empire enters a new era"),
+    ("culture_lump_sum_on_era_entry",           "🎭", "New era culture reward",          "Grants a one-time culture bonus when your empire enters a new era"),
     # Workshop
     ("workshop_cost_modifier",                  "🔧", "Workshop discount",               "Reduces the gold cost of workshop item upgrades"),
     # Travel & Siege
@@ -48,6 +52,7 @@ EMPIRE_EFFECT_KEYS: list[tuple[str, str, str, str]] = [
     ("tower_sell_refund_modifier",              "💰", "Tower refund",                    "Increases tower sell refund"),
     # Citizens
     ("citizen_effect_modifier",                 "🫂", "Citizen efficiency",              "Adds to the productivity bonus of each citizen"),
+    ("free_citizens_offset",                    "🫂", "Free citizens",                   "Lowers the citizen count the citizen price is based on, so citizens are cheaper"),
     ("other_citizen_gold_modifier",             "💰", "Artist/Scientist gold",           "Artists and scientists also contribute to gold income"),
     ("critter_gold_modifier",                   "🐜", "Critter gold bonus",              "Grants bonus gold when critters are defeated, proportional to gold earned this battle"),
     # Misc

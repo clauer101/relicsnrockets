@@ -218,6 +218,7 @@ def _deserialize_empire(d: dict[str, Any]) -> Empire:
         },
         trophies={},
         max_life=d.get("max_life", 10.0),
+        rewarded_eras=list(d.get("rewarded_eras", [])),
         structures=structures,
         armies=armies,
         spies=spies,

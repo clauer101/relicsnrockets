@@ -52,6 +52,7 @@ class Empire:
         bosses: Boss critters {iid: Critter}.
         max_life: Maximum life points.
         allied_uids: Mutually-allied partner uids (DB-derived, not persisted).
+        rewarded_eras: Era keys whose one-time entry reward was already handled.
     """
 
     uid: int
@@ -83,6 +84,7 @@ class Empire:
     bosses: dict[str, Critter] = field(default_factory=dict)
     hex_map: dict[str, Any] = field(default_factory=dict)  # Composer hex tiles
     max_life: float = 10.0
+    rewarded_eras: list[str] = field(default_factory=list)
     ruler: Ruler = field(default_factory=Ruler)
     is_bot: bool = False
     # Mutually-allied partner uids — cached from alliance_declarations (DB is
