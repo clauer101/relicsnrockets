@@ -79,5 +79,41 @@ test('skinned parts with one skeleton and material merge into one mesh', () => {
   eq(meshes.some((o) => o.geometry.attributes.position.count === 48), true);
 });
 
+function skinnedOn(root, skeleton, boneIndex, m) {
+  const geo = new THREE.BoxGeometry();
+  const n = geo.attributes.position.count;
+  geo.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(new Array(n * 4).fill(boneIndex), 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Array(n * 4).fill(0).map((_, i) => (i % 4 ? 0 : 1)), 4));
+  const mesh = new THREE.SkinnedMesh(geo, m);
+  root.add(mesh);
+  mesh.bind(skeleton, new THREE.Matrix4()); // with a bind matrix the given inverses are kept
+  return mesh;
+}
+test('skinned parts of different skeletons merge onto one skeleton with remapped bone indices', () => {
+  const root = new THREE.Group();
+  const horse = [new THREE.Bone(), new THREE.Bone()];
+  const rider = [new THREE.Bone(), new THREE.Bone(), new THREE.Bone()];
+  root.add(...horse, ...rider);
+  const m = mat(0xffffff);
+  skinnedOn(root, new THREE.Skeleton(horse), 1, m);
+  skinnedOn(root, new THREE.Skeleton(rider), 2, m);
+  mergeSkinnedByMaterial(root);
+  const [merged, ...rest] = root.children.filter((o) => o.isSkinnedMesh);
+  eq(rest.length, 0);
+  eq(merged.skeleton.bones, [...horse, ...rider]);
+  const index = merged.geometry.attributes.skinIndex;
+  eq([index.getX(0), index.getX(24)], [1, 2 + horse.length]);
+});
+test('skinned parts keep separate skeletons when a bone has two different bind poses', () => {
+  const root = new THREE.Group();
+  const shared = new THREE.Bone();
+  root.add(shared);
+  const m = mat(0xffffff);
+  skinnedOn(root, new THREE.Skeleton([shared], [new THREE.Matrix4()]), 0, m);
+  skinnedOn(root, new THREE.Skeleton([shared], [new THREE.Matrix4().makeTranslation(1, 0, 0)]), 0, m);
+  mergeSkinnedByMaterial(root);
+  eq(root.children.filter((o) => o.isSkinnedMesh).length, 2);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
