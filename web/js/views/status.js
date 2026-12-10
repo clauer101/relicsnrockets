@@ -195,7 +195,7 @@ function render(data) {
       <div class="panel">
         <div class="panel-header">Resources</div>
         <div class="panel-row"><span class="label">💰 Gold</span><span class="value"><span data-live-res="gold">${fmt(r.gold)}</span> <span style="color:#888;font-size:0.85em">(+${fmtPerHour(calcIncome('gold', data.effects, data.citizens, data.citizen_effect, data.base_gold, r.gold, data.building_gold_modifier))})</span></span></div>
-        <div class="panel-row"><span class="label">🎭 Culture</span><span class="value"><span data-live-res="culture">${fmt(r.culture)}</span> <span style="color:#888;font-size:0.85em">(+${fmtPerHour(calcIncome('culture', data.effects, data.citizens, data.citizen_effect, data.base_culture))})</span></span></div>
+        <div class="panel-row"><span class="label">🎭 Culture</span><span class="value"><span data-live-res="culture">${fmt(r.culture)}</span> <span style="color:#888;font-size:0.85em">(+${fmtPerHour(calcIncome('culture', data.effects, data.citizens, data.citizen_effect, data.base_culture, r.culture))})</span></span></div>
         <div class="panel-row"><span class="label">❤️ Life</span><span class="value">${Math.floor(r.life ?? data.life ?? 0)} / ${Math.floor(data.max_life ?? 0)} <span style="color:#888;font-size:0.85em">(+${fmtPerHour(calcIncome('life', data.effects, data.citizens, data.citizen_effect, 0))})</span></span></div>
         <div style="border-top:1px solid var(--border-color);margin:8px 0 4px"></div>
         <div class="panel-header" style="margin-bottom:4px">Citizens</div>
@@ -387,7 +387,8 @@ function render(data) {
     data.effects,
     data.citizens,
     data.citizen_effect,
-    data.base_culture
+    data.base_culture,
+    r2.culture
   );
   _startLiveCounter();
 
@@ -497,7 +498,7 @@ async function _showProductionOverlay(data) {
     sources: effectSources, effects, citizens, citizenEffect, baseAmount: data.base_gold, rulerName, items,
     currentGold: data.resources?.gold, buildingGoldMod: data.building_gold_modifier, buildingCount: (data.completed_buildings || []).length,
   });
-  const cultureHtml = resourceIncomeHtml('culture', { sources: effectSources, effects, citizens, citizenEffect, baseAmount: data.base_culture, rulerName, items });
+  const cultureHtml = resourceIncomeHtml('culture', { sources: effectSources, effects, citizens, citizenEffect, baseAmount: data.base_culture, rulerName, items, currentStock: data.resources?.culture });
   const lifeHtml = resourceIncomeHtml('life', { sources: effectSources, effects, citizens, citizenEffect, baseAmount: 0, rulerName, items });
   const siegeArmyCount = (data.attacks_incoming || []).filter(a => a.phase === 'in_siege').length;
   const buildHtml = buildSpeedHtml({

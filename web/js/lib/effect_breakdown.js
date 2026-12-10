@@ -160,22 +160,33 @@ export function researchSpeedHtml({ sources, effects, citizens, citizenEffect, b
   return html;
 }
 
-/** Life restored after a defeat: base plus the sources of the offset. */
+/** Life restored after a defeat (base plus loss offsets) and after a won defense (win offsets). */
 export function restoreLifeHtml({ sources, effects, baseRestore, rulerName, items }) {
-  const key = 'restore_life_after_loss_offset';
-  const rows = sourceRows(sources, key, (v) => `+${Math.round(v)}`, { rulerName, items });
-  const total = Math.round(effects?.[key] || 0);
-  if (!rows && total <= MIN) return '';
-  const base = Math.round(baseRestore ?? 1);
-  return orNone(rows) + RULE
-    + `<div class="panel-row" style="color:#ef9a9a;font-weight:bold"><span class="label">= ${base + total} (${base} +${total})</span></div>`;
+  const opts = { rulerName, items };
+  const lossKey = 'restore_life_after_loss_offset';
+  const winKey = 'restore_life_after_win_offset';
+  let html = '';
+  const lossRows = sourceRows(sources, lossKey, (v) => `+${Math.round(v)}`, opts);
+  const lossTotal = Math.round(effects?.[lossKey] || 0);
+  if (lossRows || lossTotal > MIN) {
+    const base = Math.round(baseRestore ?? 1);
+    html += orNone(lossRows) + RULE
+      + `<div class="panel-row" style="color:#ef9a9a;font-weight:bold"><span class="label">After defeat: = ${base + lossTotal} (${base} +${lossTotal})</span></div>`;
+  }
+  const winRows = sourceRows(sources, winKey, (v) => `+${Math.round(v)}`, opts);
+  const winTotal = Math.round(effects?.[winKey] || 0);
+  if (winRows || winTotal > MIN) {
+    html += (html ? RULE : '') + orNone(winRows) + RULE
+      + `<div class="panel-row" style="color:#90ee90;font-weight:bold"><span class="label">After victory: = ${winTotal}</span></div>`;
+  }
+  return html;
 }
 
 /**
  * Income of a resource (life has no citizens or modifiers). The backend sends the
  * aggregated effects, so nothing is summed over the buildings here.
  */
-export function calcIncome(resourceType, effects, citizens, citizenEffect, baseAmount, currentGold, buildingGoldMod) {
+export function calcIncome(resourceType, effects, citizens, citizenEffect, baseAmount, currentStock, buildingGoldMod) {
   baseAmount = baseAmount ?? 0;
   if (resourceType === 'life') {
     return baseAmount + (effects?.life_regen_modifier || 0);
@@ -189,13 +200,15 @@ export function calcIncome(resourceType, effects, citizens, citizenEffect, baseA
       + (effects?.gold_modifier || 0)
       + (buildingGoldMod || 0); // backend: completed buildings × gold_modifier_per_building
     // gold_interest is a %/hour rate — divide by 3600 to get the per-second contribution.
-    const interest = (effects?.gold_interest || 0) * (currentGold || 0) / 3600;
+    const interest = (effects?.gold_interest || 0) * (currentStock || 0) / 3600;
     return offset * (1 + modifier) + interest;
   }
   // culture
   const offset = baseAmount + (effects?.culture_offset || 0);
   const modifier = (citizens?.artist || 0) * effCe + (effects?.culture_modifier || 0);
-  return offset * (1 + modifier);
+  // culture_interest is a %/hour rate on the current culture, like gold_interest.
+  const interest = (effects?.culture_interest || 0) * (currentStock || 0) / 3600;
+  return offset * (1 + modifier) + interest;
 }
 
 /**
@@ -204,7 +217,7 @@ export function calcIncome(resourceType, effects, citizens, citizenEffect, baseA
  * @param {'gold'|'culture'|'life'} resourceType
  */
 export function resourceIncomeHtml(resourceType, {
-  sources, effects, citizens, citizenEffect, baseAmount, rulerName, items, currentGold, buildingGoldMod, buildingCount,
+  sources, effects, citizens, citizenEffect, baseAmount, rulerName, items, currentGold, currentStock, buildingGoldMod, buildingCount,
 }) {
   let offsetKey, modifierKey, citizenCount;
   if (resourceType === 'gold') {
@@ -257,13 +270,16 @@ export function resourceIncomeHtml(resourceType, {
   html += RULE;
   html += `<div class="panel-row" style="color:${color};font-weight:bold"><span class="label">= ${fmtPerHour(totalOffset)} × ${multiplier.toFixed(2)}</span><span class="value">${fmtPerHour(flowTotal)}</span></div>`;
 
-  const interestRate = resourceType === 'gold' ? (effects?.gold_interest || 0) : 0;
+  const interestKey = resourceType === 'gold' ? 'gold_interest' : resourceType === 'culture' ? 'culture_interest' : null;
+  const interestRate = interestKey ? (effects?.[interestKey] || 0) : 0;
   if (interestRate > 0) {
-    const interestGain = (interestRate * (currentGold || 0)) / 3600;
+    const stock = resourceType === 'gold' ? currentGold : currentStock;
+    const stockIcon = resourceType === 'gold' ? '💰' : '🎭';
+    const interestGain = (interestRate * (stock || 0)) / 3600;
     html += RULE;
     html += '<div style="font-size:0.82em;color:#9999a8;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em">Interest</div>';
-    html += sourceRows(sources, 'gold_interest', pctFmt, opts);
-    html += `<div class="panel-row"><span class="label">${(interestRate * 100).toFixed(1)}% of ${Math.round(currentGold || 0).toLocaleString('de-DE')} 💰</span><span class="value">+${fmtPerHour(interestGain)}</span></div>`;
+    html += sourceRows(sources, interestKey, pctFmt, opts);
+    html += `<div class="panel-row"><span class="label">${(interestRate * 100).toFixed(1)}% of ${Math.round(stock || 0).toLocaleString('de-DE')} ${stockIcon}</span><span class="value">+${fmtPerHour(interestGain)}</span></div>`;
     html += RULE;
     html += `<div class="panel-row" style="color:${color};font-weight:bold"><span class="label">= ${fmtPerHour(flowTotal)} + ${fmtPerHour(interestGain)}</span><span class="value">${fmtPerHour(flowTotal + interestGain)}</span></div>`;
   }

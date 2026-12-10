@@ -289,7 +289,9 @@ class EmpireService:
         culture_modifier = artist_count * eff_citizen_effect
         culture_modifier += empire.get_effect("culture_modifier", 0.0)
         culture_offset = empire.get_effect("culture_offset", 0.0)
-        empire.resources["culture"] += ((self._base_culture + culture_offset) * (1 + culture_modifier)) * dt
+        # culture_interest works like gold_interest: %/hour of the current balance.
+        culture_interest_gain = empire.resources["culture"] * empire.get_effect("culture_interest", 0.0) / 3600.0
+        empire.resources["culture"] += ((self._base_culture + culture_offset) * (1 + culture_modifier) + culture_interest_gain) * dt
 
         life_regen_modifier = empire.get_effect("life_regen_modifier", 0.0)
         if life_regen_modifier > 0:
@@ -430,6 +432,7 @@ class EmpireService:
         self.recalculate_effects(empire)
         _era_after = self.get_current_era(empire)
         if _era_after != _era_before:
+            self._pay_era_entry_reward(empire, _era_after)
             from gameserver.engine.global_state import try_claim_first_era
             if try_claim_first_era(_era_after):
                 import asyncio as _asyncio
@@ -462,6 +465,22 @@ class EmpireService:
                 # Recalculate effects for ALL empires to apply rally effects immediately
                 for emp in self._empires.values():
                     self.recalculate_effects(emp)
+
+    def _pay_era_entry_reward(self, empire: Empire, era: str) -> None:
+        """Pay the one-time gold/culture reward for entering `era`.
+
+        The amounts are the empire's current `*_lump_sum_on_era_entry` effects.
+        The era is recorded even if both are zero, so a bonus gained later is
+        never paid retroactively.
+        """
+        if era in empire.rewarded_eras:
+            return
+        empire.rewarded_eras.append(era)
+        for resource in ("gold", "culture"):
+            lump = empire.get_effect(f"{resource}_lump_sum_on_era_entry", 0.0)
+            if lump > 0:
+                empire.resources[resource] = empire.resources.get(resource, 0.0) + lump
+                log.info("Empire %d: era %s entry reward +%g %s", empire.uid, era, lump, resource)
 
     async def _maybe_grant_artifact_for_era3(self, empire: "Empire") -> None:
         """If the artifact ratio requires more artifacts in the world, grant one to this empire."""
@@ -767,9 +786,15 @@ class EmpireService:
         return float(p.u + (i * p.y) * (i + p.z) ** p.v)
 
     def citizen_price_for(self, empire: Empire, i: int) -> float:
-        """Citizen price with empire's citizen_cost_modifier applied."""
+        """Citizen price with empire's citizen_cost_modifier and free_citizens_offset applied.
+
+        free_citizens_offset (N) reduces the citizen count the price is based on:
+        the i-th citizen costs what the (i - N)-th would. Never below the first citizen.
+        """
+        free = empire.get_effect("free_citizens_offset", 0.0)
+        index = max(1, i - int(free))
         discount = empire.get_effect("citizen_cost_modifier", 0.0)
-        return self._citizen_price(i) * max(0.0, 1.0 - discount)
+        return self._citizen_price(index) * max(0.0, 1.0 - discount)
 
     def tile_price_for(self, empire: Empire, i: int) -> float:
         """Tile price with empire's tile_cost_modifier applied."""

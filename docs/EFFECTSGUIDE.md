@@ -80,6 +80,7 @@ Empire-Effects werden durch abgeschlossene Knowledge-Items freigeschaltet und vi
 | `gold_modifier_per_building` | float | Percentage gold bonus per completed building: all sources are summed and multiplied by the number of completed buildings, `gold_modifier += completed_buildings × v` (stacks additively with the other gold modifiers, see `EmpireService.building_gold_modifier`) |
 | `gold_interest` | float (0.0–1.0) | Zinssatz **pro Stunde** auf das aktuelle Gold: alle `gold_interest`-Effects werden aufaddiert zum Gesamtzinssatz. `0.01` = +1% mehr Gold-Ertrag pro Stunde. Intern wird pro Sekunden-Tick `aktuelles_gold × zinssatz / 3600` addiert (siehe `EmpireService._generate_resources`) |
 | `culture_offset` | float | Kulturertrag pro Sekunde (additiv) |
+| `culture_interest` | float (0.0–1.0) | Zinssatz **pro Stunde** auf die aktuelle Kultur: `aktuelle_culture × zinssatz / 3600` pro Sekunde (analog zu `gold_interest`). `0.01` = +1% pro Stunde |
 | `life_regen_modifier` | float | Life-Regen pro Sekunde (additiv) |
 | `life_modifier` | float (0.0–1.0+) | Multiplikator auf `life_regen_modifier`: `regen = life_regen_modifier × (1 + life_modifier)` |
 
@@ -89,6 +90,7 @@ Empire-Effects werden durch abgeschlossene Knowledge-Items freigeschaltet und vi
 |---|---|---|
 | `citizen_cost_modifier` | float 0–1 | Bürgerpreis in Kultur reduziert: `preis × (1 − v)` |
 | `citizen_effect_modifier` | float ≥0 | Addiert auf `citizen_effect`: `base + v` — erhöht alle Bürger-Boni |
+| `free_citizens_offset` | float ≥0 | Senkt die Anzahl der Citizen, auf der der **Citizen-Preis** basiert, um N: der n-te Citizen kostet wie der (n − N)-te, mindestens der erste. N Citizen sind also praktisch geschenkt. Wirkt nur auf den Preis, nicht auf Einkommen oder Forschung |
 | `other_citizen_gold_modifier` | float | Artists und Scientists tragen zusätzlich zu Gold bei: `gold_modifier += (artists + scientists) × v` |
 | `critter_gold_modifier` | float | Bonus-Gold am Kampfende: Verteidiger erhält zusätzlich `defender_gold_earned × v` Gold (analog zum PvP-Gold-Bonus, siehe `_apply_critter_gold_bonus` in `battle_task.py`) |
 
@@ -100,6 +102,15 @@ Empire-Effects werden durch abgeschlossene Knowledge-Items freigeschaltet und vi
 | `building_cost_modifier` | float 0–1 | Goldkosten für Gebäude: `gold_cost × (1 − v)` (nur bei Gebäuden, nicht Knowledge) |
 | `wave_cost_modifier` | float 0–1 | Goldkosten für neue Wellen: `preis × (1 − v)` |
 | `wave_era_cost_modifier` | float 0–1 | Goldkosten für Wave-Era-Upgrades: `preis × (1 − v)` |
+
+### One-time era entry rewards
+
+Paid once per era when an empire enters that era (see `EmpireService._pay_era_entry_reward`). The amount is the empire's effect value at that moment, including the item that caused the era change. Each era is recorded in `Empire.rewarded_eras`, so the reward is never paid twice, even if the item is later lost and completed again. Gains made after entering an era are not paid retroactively. Jumping several eras at once pays once.
+
+| Effect-Key | Typ | Beschreibung |
+|---|---|---|
+| `gold_lump_sum_on_era_entry` | float | Einmaliger Gold-Bonus beim Eintritt in eine neue Era |
+| `culture_lump_sum_on_era_entry` | float | Einmaliger Kultur-Bonus beim Eintritt in eine neue Era |
 
 ### Einmalige Ruler-Skill-Boni (One-Shot)
 
@@ -135,6 +146,7 @@ q:
 | Effect-Key | Typ | Beschreibung |
 |---|---|---|
 | `restore_life_during_battle_modifier` | float ≥0 | Addiert Life-Regen während aktiver Verteidigung (Battle-Phase): `regen = life_regen_modifier + v` |
+| `restore_life_after_win_offset` | float | Stellt nach einer **gewonnenen** Verteidigung Leben wieder her (Gegenstück zu `restore_life_after_loss_offset`). Gilt für jeden Kampfausgang, ist nach oben durch `max_life` begrenzt. Die Basis aus `game.yaml` gilt nur nach einer Niederlage |
 | `enemy_siege_time_modifier` | float 0–1 | **Angreifer-Effekt**: reduziert die Belagerungszeit eigener Angriffe: `siege × (1 − v)` |
 | `gold_steal_ratio` | float 0–1 | **Attacker effect**: on a won attack, each human winner additionally steals `defender_gold × v / n_winners` gold (on top of culture). No steal on a lost attack. See `_compute_and_apply_loot` in `battle_task.py` |
 

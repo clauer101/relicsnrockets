@@ -125,7 +125,7 @@ function economyHtml(summary, items, sources) {
       ...common, baseAmount: summary.base_gold, currentGold: summary.resources?.gold,
       buildingGoldMod: summary.building_gold_modifier, buildingCount: (summary.completed_buildings || []).length,
     })),
-    section('<span style="color:#ffa726">● Culture Income</span>', resourceIncomeHtml('culture', { ...common, baseAmount: summary.base_culture })),
+    section('<span style="color:#ffa726">● Culture Income</span>', resourceIncomeHtml('culture', { ...common, baseAmount: summary.base_culture, currentStock: summary.resources?.culture })),
     section('<span style="color:#90ee90">● Life Regen</span>', resourceIncomeHtml('life', { ...common, baseAmount: 0 })),
     constructionGroupHtml(
       section('<span style="color:#4fc3f7">● Construction Speed</span>', buildSpeedHtml({

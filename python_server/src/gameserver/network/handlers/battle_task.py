@@ -310,6 +310,11 @@ async def _run_battle_task(
             loot = _compute_and_apply_loot(battle, svc, penalized_uids=penalized_uids, attacker_won=True)
         elif battle.critters_reached > 0:
             loot = _compute_and_apply_loot(battle, svc, penalized_uids=penalized_uids, attacker_won=False)
+        if not attacker_won and battle.critters_reached <= 0:
+            # _compute_and_apply_loot did not run (clean defense), so restore life here.
+            life_restored = _apply_life_restore(battle, svc)
+            if life_restored > 0:
+                loot["life_restored"] = round(life_restored, 2)
         stolen_artifacts, steal_chances, army_multipliers = _apply_artifact_steal(battle, svc, attacker_won)
         if stolen_artifacts:
             loot["artifacts"] = [{"iid": iid, "winner_uid": uid} for iid, uid in stolen_artifacts]
@@ -824,6 +829,37 @@ def _apply_artifact_steal(
 
 
 
+def _apply_life_restore(battle: "BattleState", svc: Any) -> float:
+    """Restore the defender's life after a battle and return the amount restored.
+
+    Runs for every outcome, because `_compute_and_apply_loot` is skipped when the
+    defender wins cleanly. The base restore from game.yaml applies only after a
+    defeat. Effects add on top: restore_life_after_loss_offset after a defeat,
+    restore_life_after_win_offset after a successful defense. Capped at max_life.
+    """
+    from gameserver.util.effects import RESTORE_LIFE_AFTER_LOSS_OFFSET, RESTORE_LIFE_AFTER_WIN_OFFSET
+    defender = battle.defender
+    if defender is None or battle.defender_won is None:
+        return 0.0
+    cfg = svc.game_config
+    if battle.defender_won:
+        base_restore = 0.0
+        effect_key = RESTORE_LIFE_AFTER_WIN_OFFSET
+    else:
+        base_restore = getattr(cfg, "restore_life_after_loss_offset", 1.0) if cfg else 1.0
+        effect_key = RESTORE_LIFE_AFTER_LOSS_OFFSET
+    effect_restore = defender.effects.get(effect_key, 0.0)
+    total_restore = base_restore + effect_restore
+    current_life = defender.resources.get("life", 0.0)
+    max_life = getattr(defender, "max_life", 10.0)
+    life_restored = min(total_restore, max(0.0, max_life - current_life))
+    if life_restored > 0:
+        defender.resources["life"] = current_life + life_restored
+        log.info("[LOOT] Life restored to uid=%d: %.2f (base=%.1f + effect=%.1f)",
+                 defender.uid, life_restored, base_restore, effect_restore)
+    return life_restored
+
+
 def _compute_and_apply_loot(
     battle: "BattleState", svc: Any, penalized_uids: "set[int] | None" = None,
     attacker_won: bool = True,
@@ -1064,21 +1100,9 @@ def _compute_and_apply_loot(
             log.info("[LOOT] Gold stolen from uid=%d: %.1f (pool=%.1f, %d winners)",
                      defender.uid, gold_total, gold_pool, n_winners)
 
-    # --- Life restore (only on defender defeat) ---
-    if battle.defender_won is False:
-        from gameserver.util.effects import RESTORE_LIFE_AFTER_LOSS_OFFSET
-        base_restore = getattr(cfg, "restore_life_after_loss_offset", 1.0) if cfg else 1.0
-        effect_restore = defender.effects.get(RESTORE_LIFE_AFTER_LOSS_OFFSET, 0.0)
-        total_restore = base_restore + effect_restore
-        current_life = defender.resources.get("life", 0.0)
-        max_life = getattr(defender, "max_life", 10.0)
-        life_restored = min(total_restore, max(0.0, max_life - current_life))
-        if life_restored > 0:
-            defender.resources["life"] = current_life + life_restored
-            loot["life_restored"] = round(life_restored, 2)
-            log.info("[LOOT] Life restored to uid=%d: %.2f (base=%.1f + effect=%.1f)",
-                     defender.uid, life_restored, base_restore, effect_restore)
-
+    life_restored = _apply_life_restore(battle, svc)
+    if life_restored > 0:
+        loot["life_restored"] = round(life_restored, 2)
     return loot
 
 
