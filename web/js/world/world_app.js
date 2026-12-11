@@ -49,7 +49,7 @@ import { fmtBytes } from '../lib/format.js';
 /**
  * @param {{summary:object, items:object, overlays:import('./ui/overlay_manager.js').OverlayManager,
  *          onLoading:(text:string) => void, onSummary:(summary:object) => void,
- *          classicUrl:(hash:string) => string, harness?:string|null,
+ *          harness?:string|null,
  *          spectate?:{uid:number, attackId:number|null}|null}} ctx
  *   `harness`: name of a map fixture in /tools/fixtures/maps/ shown instead of the
  *   own map (dev contract tests and visual checks only — see main.js).
@@ -57,7 +57,7 @@ import { fmtBytes } from '../lib/format.js';
  *   `replay`: replay key — play back a recorded battle (map from its battle_setup).
  */
 export async function startWorld({
-  summary, items, overlays, onLoading, onSummary, classicUrl, harness = null, spectate = null, replay = null,
+  summary, items, overlays, onLoading, onSummary, harness = null, spectate = null, replay = null,
 }) {
   const catalog = items.catalog || {};
   const world = new WorldScene(document.getElementById('world-stage'), QUALITY);
@@ -123,7 +123,7 @@ export async function startWorld({
   const banner = new MapBanner(document.getElementById('overlay-root'));
   const editor = new EditorController({ state, overlays, range, banner, onSummary });
   editor.onTileSelected = (hex) => terrain.setSelected(hex);
-  registerPlaceOverlay(overlays, editor, { classicUrl });
+  registerPlaceOverlay(overlays, editor);
   registerTileActionOverlays(overlays, editor);
   const placement = new PlacementController({ world, state, models, picker, buildings, structures, walls, banner, editor, onSummary });
   registerBuildingOverlay(overlays, editor, placement);

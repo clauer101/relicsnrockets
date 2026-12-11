@@ -129,7 +129,7 @@ Current status per model: `web/assets/3d_meta/COVERAGE.md` (generated).
     `dist/world.html`.
   - nginx needs no change.
 - Login: same token (`e3_jwt_token`). A login overlay uses the existing `rest.js` auth;
-  signup/password reset link to `/classic`.
+  signup is rendered in the login overlay (`ui/overlays/signup_form.js`); password reset links to `/classic`.
 - HUD bar (v1): empire name, gold, era, battle status, link "Classic view" for features
   not migrated yet.
 - Deep links: `#replay=<key>`, `#spectate=<uid>`.

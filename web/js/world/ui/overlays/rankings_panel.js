@@ -27,14 +27,14 @@ const ui = { tab: TABS[0].id, sortKey: 'critters_killed', sortDir: 'desc' };
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
 
 /** @param {import('../overlay_manager.js').OverlayManager} overlays */
-export function registerRankingsPanel(overlays, { classicUrl }) {
+export function registerRankingsPanel(overlays) {
   registerDockPanel(overlays, 'rankings', {
     title: 'Rankings',
-    mount: (body) => mountRankings(body, overlays, classicUrl),
+    mount: (body) => mountRankings(body, overlays),
   });
 }
 
-function mountRankings(body, overlays, classicUrl) {
+function mountRankings(body, overlays) {
   body.innerHTML = `
     <div class="segmented" role="tablist" aria-label="Rankings">
       ${TABS.map((t) => `<button type="button" role="tab" class="segmented__btn" data-tab="${t.id}">${t.label}</button>`).join('')}
@@ -47,7 +47,7 @@ function mountRankings(body, overlays, classicUrl) {
   let empires = null; // one /api/empires fetch shared by Empires and Stats
 
   const loadEmpires = () => (empires ||= rest.getEmpires().then((r) => r.empires || []));
-  const ctx = { overlays, classicUrl, loadEmpires, isAlive: () => alive };
+  const ctx = { overlays, loadEmpires, isAlive: () => alive };
 
   const show = (id) => {
     cleanup?.();
@@ -103,7 +103,7 @@ function artifacts(e) {
   return `<span class="rk-art" title="${total} artifacts, ${safe} protected">${'<span class="rk-art--safe">⚜</span>'.repeat(safe)}${'⚜'.repeat(total - safe)}</span>`;
 }
 
-function empireRow(e, i, list, armyEnabled, classicUrl) {
+function empireRow(e, i, list, armyEnabled) {
   const gid = e.alliance_group_id;
   const ally = gid == null ? ''
     : ` rk-row--ally${list[i - 1]?.alliance_group_id !== gid ? ' rk-row--ally-top' : ''}${list[i + 1]?.alliance_group_id !== gid ? ' rk-row--ally-bottom' : ''}`;
@@ -111,8 +111,8 @@ function empireRow(e, i, list, armyEnabled, classicUrl) {
   const attack = armyEnabled && e.can_attack
     ? `<button type="button" class="rk-act rk-act--attack" data-attack="${escAttr(e.name)}" aria-label="Attack ${escAttr(e.name)}" title="Attack">⚔</button>` : '';
   const detail = e.is_self ? ''
-    : `<a class="rk-act${e.alliance_status === 'pending_received' ? ' rk-act--alert' : ''}" href="${escAttr(classicUrl(`#empire/${e.uid}`))}"
-        aria-label="${escAttr(e.name)} details" title="${e.alliance_status === 'pending_received' ? 'Alliance request received' : 'Details'}">🏰</a>`;
+    : `<button type="button" class="rk-act${e.alliance_status === 'pending_received' ? ' rk-act--alert' : ''}" data-empire="${Number(e.uid)}"
+        aria-label="${escAttr(e.name)} details" title="${e.alliance_status === 'pending_received' ? 'Alliance request received' : 'Details'}">🏰</button>`;
   return `<li class="rk-row${e.is_self ? ' rk-row--self' : ''}${ally}">
     <span class="rk-rank">${i + 1}</span>
     <span class="rk-dot${e.online ? ' rk-dot--on' : ''}" title="${e.online ? 'Online' : 'Offline'}"></span>
@@ -135,10 +135,13 @@ function mountEmpires(el, ctx) {
     const armyEnabled = (state.summary?.effects?.enable_army ?? 0) > 0;
     el.innerHTML = `
       <div class="rk-count muted">${list.length} empires · ranked by culture${list.some((e) => e.alliance_group_id != null) ? ' · allied blocks outlined, pooled culture in brackets' : ''}</div>
-      <div class="rk-scroll"><ul class="rk-list">${list.map((e, i) => empireRow(e, i, list, armyEnabled, ctx.classicUrl)).join('')}</ul></div>`;
+      <div class="rk-scroll"><ul class="rk-list">${list.map((e, i) => empireRow(e, i, list, armyEnabled)).join('')}</ul></div>`;
     el.querySelectorAll('[data-attack]').forEach((b) => b.addEventListener('click', () => {
       setArmyTarget(b.dataset.attack);
       ctx.overlays.open('army', { backTo: 'rankings' });
+    }));
+    el.querySelectorAll('[data-empire]').forEach((b) => b.addEventListener('click', () => {
+      ctx.overlays.open('empire-details', { uid: Number(b.dataset.empire) });
     }));
     centerSelf(el.querySelector('.rk-scroll'), '.rk-row--self');
   });

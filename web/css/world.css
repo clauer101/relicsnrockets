@@ -222,6 +222,24 @@ body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .login-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .login-form__error { margin: 0; color: var(--danger); font-size: 13px; }
 .login-form__links { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.login-form__notice { margin: 0; color: var(--success); font-size: 13px; }
+.login-form__hint, .login-form__legal { margin: 0; color: var(--muted); font-size: 12px; }
+.login-form__optional { color: var(--muted); }
+.login-form__legal { margin-top: 12px; }
+
+/* ── Empire details overlay ──────────────────────────────── */
+.ed { display: flex; flex-direction: column; gap: 12px; }
+.ed-head { display: flex; gap: 10px; align-items: center; }
+.ed-name { font-weight: 700; font-size: 1.1em; }
+.ed-name--self { color: var(--accent); }
+.ed-era { color: #c9a84c; font-size: 0.7em; }
+.ed-points { color: #ffa726; font-size: 0.95em; }
+.ed-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.ed-note, .ed-status { margin: 0; color: var(--muted); font-size: 13px; }
+.ed-status { min-height: 14px; font-size: 12px; }
+.ed-section { display: flex; flex-direction: column; gap: 6px; }
+.ed-title { margin: 0; color: var(--muted); font-size: 13px; letter-spacing: 1px; text-transform: uppercase; }
+.ed-row { font-size: 13px; }
 
 /* ── Boot status / dev ───────────────────────────────────── */
 #boot-status {
