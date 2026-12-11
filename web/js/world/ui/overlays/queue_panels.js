@@ -21,7 +21,7 @@ import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML } from './dock_panel.js';
 import { mountTechTree } from './techtree_view.js';
 import { placementBridge } from '../../state/placement_bridge.js';
-import { towerCardsHtml, bindTowerCards } from './place_menu.js';
+import { towerCardsHtml, bindTowerCards, bindOpenLinks } from './place_menu.js';
 import { buildSwitchHtml, wireBuildSwitch } from './build_switch.js';
 
 const PANELS = {
@@ -73,6 +73,7 @@ function mountTowerChoice(body, overlays) {
       overlays.close('buildings');
       placementBridge.start(iid);
     });
+    bindOpenLinks(body, overlays);
   };
   render();
   return onStateEvents(['state:summary', 'state:items'], render);

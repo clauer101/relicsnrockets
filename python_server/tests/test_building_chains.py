@@ -28,6 +28,17 @@ def test_builds_on_references_existing_earlier_era_building() -> None:
             )
 
 
+def test_each_predecessor_has_exactly_one_successor() -> None:
+    """A predecessor is replaced by one building only; two successors would make one of them unplaceable."""
+    b = _buildings()
+    successors: dict[str, list[str]] = {}
+    for iid, attrs in b.items():
+        for prev in _parents(attrs):
+            successors.setdefault(prev, []).append(iid)
+    shared = {prev: sorted(iids) for prev, iids in successors.items() if len(iids) > 1}
+    assert not shared, f"predecessor shared by several buildings (builds_on must be unique): {shared}"
+
+
 def test_exclusive_buildings_are_in_no_chain() -> None:
     b = _buildings()
     in_chain = {iid for iid, a in b.items() if _parents(a)}

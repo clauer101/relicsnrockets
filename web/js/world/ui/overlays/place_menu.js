@@ -23,14 +23,12 @@ function buildableTowers() {
 
 /**
  * Tower cards of the empire (server values). Shared by the tile menu and the
- * Buildings panel; bind the clicks with bindTowerCards.
- * @param {((hash:string) => string)|null} classicUrl  classic page link builder, or null
+ * Buildings panel; bind the clicks with bindTowerCards and the links with bindOpenLinks.
  */
-export function towerCardsHtml(classicUrl = null) {
+export function towerCardsHtml() {
   const towers = buildableTowers();
   if (!towers.length) {
-    const hunting = classicUrl ? `<a href="${escAttr(classicUrl('#research'))}">Hunting</a>` : 'Hunting';
-    return `<p class="muted">No towers available — research ${hunting} first.</p>`;
+    return '<p class="muted">No towers available — research <a href="#" data-open="research">Hunting</a> first.</p>';
   }
   return `<div class="card-grid">${towers.map((iid) => towerCard(iid)).join('')}</div>`;
 }
@@ -42,12 +40,21 @@ export function bindTowerCards(root, onPick) {
   });
 }
 
+/** Links with `data-open="<overlay>"` open that overlay (e.g. the research panel). */
+export function bindOpenLinks(root, overlays) {
+  root.querySelectorAll('[data-open]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      overlays.open(link.dataset.open);
+    });
+  });
+}
+
 /**
  * @param {import('../overlay_manager.js').OverlayManager} overlays
  * @param {import('../../controllers/editor.js').EditorController} editor
- * @param {{classicUrl:(hash:string) => string}} opts
  */
-export function registerPlaceOverlay(overlays, editor, { classicUrl }) {
+export function registerPlaceOverlay(overlays, editor) {
   overlays.register('place', {
     title: 'Build',
     className: DOCK_PANEL_CLASS,
@@ -67,12 +74,13 @@ export function registerPlaceOverlay(overlays, editor, { classicUrl }) {
             </button>`).join('')}
         </div>`}
         <div class="menu-section">Towers</div>
-        ${towerCardsHtml(classicUrl)}`;
+        ${towerCardsHtml()}`;
 
       wireBuildSwitch(body, (id) => {
         if (id === 'buildings') overlays.open('buildings');
       });
       bindTowerCards(body, (type) => editor.place(q, r, type));
+      bindOpenLinks(body, overlays);
     },
   });
 }

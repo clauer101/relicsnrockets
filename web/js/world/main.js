@@ -18,6 +18,7 @@ import { Dock } from './ui/dock.js';
 import { Overview } from './ui/overview.js';
 import { registerQueuePanels } from './ui/overlays/queue_panels.js';
 import { registerRankingsPanel } from './ui/overlays/rankings_panel.js';
+import { registerEmpireDetailsOverlay } from './ui/overlays/empire_details.js';
 import { registerMessagesPanel } from './ui/overlays/messages_panel.js';
 import { startEmpireBadges } from './ui/empire_badges.js';
 import { startViewportDebug } from './ui/viewport_debug.js';
@@ -34,11 +35,6 @@ const SUMMARY_REFRESH_MS = 10000; // also how fast a starting attack is noticed
 const params = new URLSearchParams(window.location.search);
 const restParam = params.get('rest');
 rest.init(restParam || window.location.origin);
-
-/** URL of the classic app, keeping the ?rest= override for direct-to-server setups. */
-function classicUrl(hash = '') {
-  return `/classic${restParam ? `?rest=${encodeURIComponent(restParam)}` : ''}${hash}`;
-}
 
 /** `#spectate=<uid>[&attack=<id>]` → watch another empire's battle. */
 function spectateFromHash() {
@@ -78,7 +74,7 @@ async function ensureLoggedIn(overlays) {
 
 async function boot() {
   const overlays = new OverlayManager(document.getElementById('overlay-root'));
-  registerLoginOverlay(overlays, { classicUrl });
+  registerLoginOverlay(overlays);
 
   await ensureLoggedIn(overlays);
   setBootStatus('Loading empire…');
@@ -87,7 +83,8 @@ async function boot() {
 
   registerQueuePanels(overlays);
   registerWorkshopPanel(overlays);
-  registerRankingsPanel(overlays, { classicUrl });
+  registerRankingsPanel(overlays);
+  registerEmpireDetailsOverlay(overlays);
   registerMessagesPanel(overlays);
   rest.getWorkshop().catch(() => {}); // prefetch: the panel opens with its data already in place
   registerArmyPanel(overlays);
@@ -120,7 +117,7 @@ async function boot() {
     if (replayFromHash() !== replay || spectateKey(spectateFromHash()) !== spectateKey(spectate)) window.location.reload();
   });
   const app = await startWorld({
-    summary, items, overlays, harness, classicUrl, replay,
+    summary, items, overlays, harness, replay,
     spectate,
     onLoading: setLoadingStatus,
     onSummary: (s) => { hud.update(s); dock.update(s); },
@@ -158,3 +155,37 @@ boot().catch((err) => {
   console.error('[world] boot failed:', err);
   setBootStatus(`Failed to start: ${err.message}`, true);
 });
+
+// ── Mobile resume ───────────────────────────────────────────
+// Phones suspend a backgrounded page and drop its sockets and WebGL context, so
+// a long-hidden app can come back half-dead. A fresh load is the reliable recovery.
+const RELOAD_AFTER_HIDDEN_MS = 20_000;
+const BOOT_WATCHDOG_MS = 25_000;
+let hiddenSince = null;
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    hiddenSince = Date.now();
+    return;
+  }
+  const wasHiddenLong = hiddenSince !== null && Date.now() - hiddenSince >= RELOAD_AFTER_HIDDEN_MS;
+  hiddenSince = null;
+  if (wasHiddenLong) window.location.reload();
+});
+
+// Back/forward cache restore: the page is a stale snapshot, reload it.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) window.location.reload();
+});
+
+// iOS/Android drop the WebGL context when backgrounded; the scene cannot recover it.
+document.addEventListener('webglcontextlost', () => window.location.reload(), true);
+
+// Safety net: if boot is still running after the watchdog, offer a tap-to-reload instead of a stuck "Loading…".
+setTimeout(() => {
+  const el = document.getElementById('boot-status');
+  if (!el || el.hidden) return;
+  setBootStatus('Loading stalled. Tap to reload.', true);
+  el.style.cursor = 'pointer';
+  el.addEventListener('click', () => window.location.reload());
+}, BOOT_WATCHDOG_MS);

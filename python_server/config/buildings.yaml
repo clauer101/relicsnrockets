@@ -1479,7 +1479,7 @@ BROADCASTING_STATION:
     culture_offset: 2.5
 
 BASE_INDUSTRIAL:
-  era: modern
+  era: industrial
   footprint: 4-block
   image: assets/sprites/bases/industrial
   model: assets/3d/bases/industrial.glb
