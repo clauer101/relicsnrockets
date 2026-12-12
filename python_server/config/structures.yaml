@@ -433,7 +433,7 @@ FLAME_THROWER:
   reload_time: 3000
   shot_speed: 3
   shot_sprite: "assets/sprites/hud/fireball.webp"
-  shot: fireball
+  shot: flame
   projectile_y_offset: 0.3
   upgrade_costs: {}
   max_level: 1
@@ -544,7 +544,7 @@ NAPALM_THROWER:
   reload_time: 3000
   shot_speed: 3
   shot_sprite: "assets/sprites/hud/fireball.webp"
-  shot: fireball
+  shot: flame
   shot_scale: 1.3
   projectile_y_offset: 0.3
   upgrade_costs: {}

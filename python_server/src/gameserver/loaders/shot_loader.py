@@ -12,7 +12,7 @@ from typing import Any
 
 import yaml
 
-MOTIONS = ("flight", "beam", "wave")
+MOTIONS = ("flight", "beam", "wave", "spray")
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
