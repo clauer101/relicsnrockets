@@ -534,7 +534,6 @@ TOOL_SHOP:
   effort: 15000
   costs: {gold: 2500}
   requirements: [COPPER_BRONZE]
-  builds_on: KILN
   effects:
     build_speed_offset: 0.25
     max_siege_construction_speed_modifier: -0.03
@@ -596,7 +595,6 @@ FORGE:
   effort: 32422
   costs: {gold: 4400}
   requirements: [IRON]
-  builds_on: [TOOL_SHOP, BRONZE_FOUNDRY]
   builds_on: [TOOL_SHOP, BRONZE_FOUNDRY]
   effects:
     build_speed_offset: 0.2

@@ -8,12 +8,6 @@
  * into the instance slots — once for static parts, again whenever the copy is
  * marked dirty (animation, aiming). Meshes that cannot be instanced (skinned,
  * morph targets — flags, fire) stay visible in the copy.
- *
- * Level of detail (scene/lod.js): a copy can be taken out of its slots and put
- * back (`setActive`) — the near model and the far model of one placed copy are
- * two handles of which exactly one is active. Far critters pass `morphs: true`:
- * their poses are morph targets, the weights of every copy live in the instanced
- * mesh's morph texture (one row per copy, `setMorph`).
  */
 
 import * as THREE from 'three';
@@ -77,8 +71,7 @@ export class ModelBatches {
    *   staticMorphs: morph animations are off (low quality) — batch morph meshes
    *   in their rest pose too, except those in `keep`;
    *   morphs: batch morph meshes WITH their targets, the weights are per copy (`setMorph`);
-   *   meshRoot: the subtree the meshes are taken from (default `object`) — near and far model of one copy share an
-   *   `object` (a critter's group) but not a `meshRoot`
+   *   meshRoot: the subtree the meshes are taken from (default `object`)
    * @returns {object} handle for setActive/setMorph/markDirty/remove
    */
   add(typeKey, object, animatedNodes, { moving = false, staticMorphs = false, keep = new Set(), morphs = false, meshRoot = object } = {}) {

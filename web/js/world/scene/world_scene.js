@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { initGltfLoader } from './gltf_loader.js';
-import { LodView, lodMode } from './lod.js';
+import { LodView } from './lod.js';
 
 const PITCH_DEG = 55;
 const FOV_DEG = 40;
@@ -22,9 +22,9 @@ const SHADOW_MARGIN = 4;
 export class WorldScene {
   /**
    * @param {HTMLElement} container
-   * @param {{shadows?:boolean, antialias?:boolean, maxPixelRatio?:number, lod?:object, effects?:{on:number, off:number}}} [quality]  see world/quality.js
+   * @param {{shadows?:boolean, antialias?:boolean, maxPixelRatio?:number, effects?:{on:number, off:number}}} [quality]  see world/quality.js
    */
-  constructor(container, { shadows = true, antialias = true, maxPixelRatio = 2, lod = {}, effects } = {}) {
+  constructor(container, { shadows = true, antialias = true, maxPixelRatio = 2, effects } = {}) {
     this.container = container;
     this.renderer = new THREE.WebGLRenderer({ antialias });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
@@ -45,8 +45,8 @@ export class WorldScene {
     this.scene.fog = new THREE.Fog(0x1b2430, 40, 90);
 
     this.camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.1, 300);
-    /** Near/far decision of placed models (scene/lod.js); prepared once per rendered frame. */
-    this.lodView = new LodView(this.camera, this.renderer, { mode: lodMode(), target: () => this.controls.target, effects, ...lod });
+    /** Zoom state for the ambient effects (scene/lod.js); prepared once per rendered frame. */
+    this.lodView = new LodView(this.camera, this.renderer, { target: () => this.controls.target, effects });
     this.controls = this._createControls();
     this._setupLights();
     this._setupGround();

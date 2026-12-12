@@ -44,8 +44,10 @@ test('mobile profile: no shadows, no MSAA, lower pixel ratio, simple materials',
   const { desktop, mobile } = PROFILES;
   eq([mobile.shadows, mobile.antialias, mobile.simpleMaterials, mobile.maxPixelRatio], [false, false, true, 1.5]);
   eq([desktop.shadows, desktop.antialias, desktop.simpleMaterials, desktop.maxPixelRatio], [true, true, false, 2]);
+  // phones load the low models (assets/3d_low), desktop the high ones (assets/3d_high)
+  eq([mobile.models, desktop.models], ['low', 'hi']);
   // everything else is shared with desktop
-  eq([mobile.ambient, mobile.lod, mobile.effects], [desktop.ambient, desktop.lod, desktop.effects]);
+  eq([mobile.ambient, mobile.effects], [desktop.ambient, desktop.effects]);
 });
 
 const tex = () => new THREE.Texture();

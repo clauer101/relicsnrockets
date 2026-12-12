@@ -142,8 +142,20 @@ export class PlacementController {
       else await this._placeAt(iid, target);
       return;
     }
-    const anchor = (moving && spots.current) || target || this._viewCenterHex() || { q: 0, r: 0 };
+    const anchor = (moving && spots.current) || target || this._predecessorHex(spots) || this._viewCenterHex() || { q: 0, r: 0 };
     this._begin({ iid, moving, spots, anchor, tower: null });
+  }
+
+  /**
+   * A building that must be built on a placed predecessor starts its ghost on that
+   * predecessor (on its anchor tile when the server accepts it there), not in the view center.
+   * @returns {{q:number,r:number}|null}
+   */
+  _predecessorHex(spots) {
+    if (!spots.onTopOf.length) return null;
+    const placed = placedBuildings(this.state.tiles);
+    const hexes = spots.onTopOf.filter((i) => placed.has(i)).map((i) => placed.get(i).anchor);
+    return hexes.find((h) => spotCheck(spots, h).valid) || hexes[0] || null;
   }
 
   /** Single tile, tapped beforehand: place it on that tile without a ghost. */

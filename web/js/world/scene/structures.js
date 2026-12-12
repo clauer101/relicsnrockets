@@ -8,9 +8,6 @@
  * (flags, fire, sparks) loop; aiming and fire clips are driven by the battle
  * controller (P4).
  *
- * Level of detail (scene/lod.js): with far models every copy is drawn either
- * near (as above) or far (assets/3d_far: one instanced body plus the turret),
- * by its size on screen; only near copies run clips. Both turrets are aimed.
  */
 
 import * as THREE from 'three';
@@ -36,18 +33,16 @@ export class StructuresLayer {
    * @param {import('../state/map_state.js').MapState} state
    * @param {import('./models.js').ModelCache} models
    * @param {{catalog:Object<string, object>, eraColor:string, era?:string|null, source?:() => Iterable<[string, string]>,
-   *          events?:string[], opacity?:number, ambient?:boolean, farModels?:import('./models.js').ModelCache|null}} opts
+   *          events?:string[], opacity?:number, ambient?:boolean}} opts
    *   era: era key of the castle base model (none = placeholder castle);
    *   source: [hex key, structure type] pairs to show (default: the own tiles);
    *   events: MapState events that trigger a sync; opacity < 1 draws see-through
    *   copies (enemy towers, F24); ambient: loop the ambient clips;
-   *   farModels: cache of the far (flight level) models, none = every copy stays near.
    */
-  constructor(world, state, models, { catalog, eraColor, era = null, source = null, events = ['tiles', 'path'], opacity = 1, ambient = true, farModels = null }) {
+  constructor(world, state, models, { catalog, eraColor, era = null, source = null, events = ['tiles', 'path'], opacity = 1, ambient = true }) {
     this.world = world;
     this.state = state;
     this.models = models;
-    this.farModels = farModels;
     this.catalog = catalog;
     this.eraColor = eraColor;
     this.era = era;
@@ -61,7 +56,7 @@ export class StructuresLayer {
     /** Flags/fire/smoke currently drawn (zoom level, see _updateEffects). */
     this._fx = true;
     world.addPreRender(() => {
-      this._updateLod();
+      this._updateZoom();
       this._batches.flush();
     });
     /** @type {Map<string, {type:string, object:THREE.Object3D, instance:object|null}>} */
@@ -129,7 +124,7 @@ export class StructuresLayer {
 
   _add(key, type) {
     const { q, r } = parseKey(key);
-    const item = { type, object: null, instance: null, yaw: this._yaw(key, type), near: true, firing: 0, far: null };
+    const item = { type, object: null, instance: null, yaw: this._yaw(key, type), firing: 0 };
     if (type === 'castle') item.object = createCastle(this.eraColor);
     else if (type === 'spawnpoint') item.object = createSpawnpoint();
     else item.object = createTowerPlaceholder();
@@ -153,13 +148,8 @@ export class StructuresLayer {
 
   async _loadModel(key, item, model, kind, scaleFactor = 1) {
     let entry;
-    let farEntry = null;
     try {
-      // near and far together: both are placed with the near transform, which needs the near box
-      [entry, farEntry] = await Promise.all([
-        this.models.get(model, kind, scaleFactor),
-        this.farModels ? this.farModels.get(model, kind, scaleFactor).catch(() => null) : null,
-      ]);
+      entry = await this.models.get(model, kind, scaleFactor);
     } catch (err) {
       console.warn(`[structures] ${model} failed to load, keeping placeholder:`, err.message);
       return;
@@ -198,7 +188,6 @@ export class StructuresLayer {
       if (o.isMesh && o.visible && Object.keys(o.geometry.morphAttributes).length) item.fxMeshes.push(o);
     });
     this._lodDirty = true;
-    if (farEntry) this._addFar(item, entry, farEntry, aimClip);
     if (instance.mixer) {
       for (const name of entry.clips.ambient) {
         const action = instance.actions[name];
@@ -223,40 +212,12 @@ export class StructuresLayer {
     this.world.requestRender();
   }
 
-  /**
-   * The far model of a placed copy: placed like the near one (same transform), its turret aimed in parallel. Starts
-   * detached; the level is decided in _updateLod() on the next frame.
-   */
-  _addFar(item, entry, farEntry, aimClip) {
-    const far = this.farModels.instantiate(farEntry, entry.transform);
-    far.object.position.copy(item.object.position);
-    far.object.rotation.y = item.yaw;
-    this._fade(far.object);
-    this.world.scene.add(far.object);
-    const farAim = aimClip ? farEntry.animations.find((c) => c.name === aimClip.name) : null;
-    const aimNode = farAim ? clipTargetNode(far.root, farAim) : null;
-    item.far = {
-      object: far.object,
-      aimNode,
-      restQuat: aimNode?.quaternion.clone() ?? null,
-      batch: this._batches.add(farEntry, far.object, animatedNodes(far.root, farEntry.animations)),
-    };
-    this._batches.setActive(item.far.batch, false);
-    item.near = true;
-    this._lodDirty = true;
-  }
-
-  /** Re-decide near/far of every copy (camera moved or copies were added). Runs right before the batches flush. */
-  _updateLod() {
+  /** Re-decide the zoom effects when the camera moved or copies were added. Runs right before the batches flush. */
+  _updateZoom() {
     const view = this.world.lodView;
     if (!view.changed && !this._lodDirty) return;
     this._lodDirty = false;
     this._updateEffects(view);
-    for (const item of this._items.values()) {
-      if (!item.far) continue;
-      const near = view.wantsNear(item.near, 'tower', item.size, item.center);
-      if (near !== item.near) this._setNear(item, near);
-    }
   }
 
   /** Zoomed out: do not draw (or animate) flags, fire and smoke — each is a draw call of its own. */
@@ -272,14 +233,6 @@ export class StructuresLayer {
     if (!item.fxMeshes?.length) return;
     for (const mesh of item.fxMeshes) mesh.visible = on;
     for (const name of item.entry.clips.ambient) item.instance.actions[name].paused = !on || !this.ambientEnabled;
-  }
-
-  _setNear(item, near) {
-    item.near = near;
-    this._batches.setActive(item.batch, near);
-    this._batches.setActive(item.far.batch, !near);
-    item.object.visible = near; // what the near copy draws itself (flags, fire)
-    this._updateTicker();
   }
 
   /** See-through layers swap in translucent material copies (shared per original). */
@@ -305,10 +258,6 @@ export class StructuresLayer {
     const item = this._items.get(key);
     if (!item) return;
     this.world.scene.remove(item.object);
-    if (item.far) {
-      this.world.scene.remove(item.far.object);
-      this._batches.remove(item.far.batch);
-    }
     if (item.instance) {
       // Geometry/materials are shared with the cached model — only stop the mixer.
       this._batches.remove(item.batch);
@@ -360,22 +309,15 @@ export class StructuresLayer {
   /** Turn the tower's turret toward a world position (no-op without a turret clip). */
   aim(key, target) {
     const item = this._items.get(key);
-    if (!item?.aimNode && !item?.far?.aimNode) return;
-    const offset = THREE.MathUtils.degToRad(item.entry.override.aim_yaw_offset ?? 0);
-    if (item.aimNode) {
-      aimAt(item.aimNode, item.restQuat, target, offset);
-      this._batches.markDirty(item.batch);
-    }
-    if (item.far?.aimNode) {
-      aimAt(item.far.aimNode, item.far.restQuat, target, offset);
-      this._batches.markDirty(item.far.batch);
-    }
+    if (!item?.aimNode) return;
+    aimAt(item.aimNode, item.restQuat, target, THREE.MathUtils.degToRad(item.entry.override.aim_yaw_offset ?? 0));
+    this._batches.markDirty(item.batch);
   }
 
   /** Play the tower's fire clips once (a shot left this tower). */
   fire(key) {
     const item = this._items.get(key);
-    if (!item?.instance?.mixer || !item.near) return; // far copies have no fire clips
+    if (!item?.instance?.mixer) return;
     for (const name of item.entry.clips.fire) {
       const action = item.instance.actions[name];
       if (!action.isRunning()) {
@@ -387,9 +329,9 @@ export class StructuresLayer {
     this._updateTicker();
   }
 
-  /** Does any copy run clips: near ones, and far ones until their fire clip has finished. */
+  /** Does any copy run clips? */
   _animating() {
-    for (const item of this._items.values()) if (item.instance?.mixer && (item.near || item.firing > 0)) return true;
+    for (const item of this._items.values()) if (item.instance?.mixer) return true;
     return false;
   }
 
@@ -399,7 +341,7 @@ export class StructuresLayer {
       this._stopTicker = this.world.addTicker((dt) => {
         for (const item of this._items.values()) {
           const mixer = item.instance?.mixer;
-          if (!mixer || !(item.near || item.firing > 0)) continue;
+          if (!mixer) continue;
           mixer.update(dt);
           this._batches.markDirty(item.batch);
         }
@@ -416,9 +358,7 @@ export class StructuresLayer {
     for (const item of this._items.values()) {
       if (!item.instance && item.type !== 'castle' && item.type !== 'spawnpoint') placeholders++;
     }
-    let far = 0;
-    for (const item of this._items.values()) if (item.far && !item.near) far++;
-    return { structures: this._items.size, placeholders, batched: this._batches.stats(), far };
+    return { structures: this._items.size, placeholders, batched: this._batches.stats() };
   }
 }
 
