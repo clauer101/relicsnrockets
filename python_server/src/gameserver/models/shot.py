@@ -33,3 +33,4 @@ class Shot:
     origin: HexCoord | None = None  # For visual purposes, set by battle_service on shot creation
     path_progress: float = 0.0  # For visual purposes between 0 and 1, updated by battle_service during flight
     _total_flight_ms: float = 0.0  # Set on first tick to track total flight duration for path_progress
+    reported: bool = False  # True once a battle_update has carried the shot (visual only)
