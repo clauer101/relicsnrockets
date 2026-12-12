@@ -1,32 +1,25 @@
 /**
  * Unread badges of the Empire panel: a red dot on the Citizens tab while a new
- * citizen can be bought (Grow Settlement), and on the Ruler tab after a ruler
- * level-up. The ruler dot also shows on the empire name in the HUD bar (the
- * citizen dot does not). Dots disappear once the tab was visited ("read"),
- * like an unread-message marker. Ruler XP alone never lights a dot.
+ * citizen can be bought (Grow Settlement), and on the Ruler tab while the ruler
+ * has an unspent level-up. The ruler dot also shows on the empire name in the
+ * HUD bar (the citizen dot does not). The ruler dot stays until the level-up
+ * points are spent. Ruler XP alone never lights a dot.
  *
  *  - Citizens: pending while the culture covers the next citizen; read when the
  *    tab is visited; it re-arms when the empire can no longer afford one.
- *  - Ruler: pending while the ruler's level is above the last level seen on the
- *    Ruler tab (remembered across reloads). The first ever look sets the baseline.
+ *  - Ruler: pending while `summary.ruler.free_points` > 0 (server value).
  *
- * The decision data (price, level) are server values from the summary.
+ * The decision data (price, free points) are server values from the summary.
  */
 
 import { eventBus } from '../../events.js';
 import { state } from '../../state.js';
 
-const STORAGE_PREFIX = 'e3_ruler_seen_';
-
 export class EmpireBadges {
-  /** @param {{getItem:Function, setItem:Function}} [storage] */
-  constructor(storage = globalThis.localStorage) {
-    this._storage = storage;
+  constructor() {
     this._listeners = new Set();
     this._citizensSeen = false;
-    this._rulerSeen = null; // last seen ruler level
     this._viewing = null;
-    this._key = null;
     this.pending = { citizens: false, ruler: false };
   }
 
@@ -44,26 +37,15 @@ export class EmpireBadges {
 
   /** @param {object} summary  /api/empire/summary response */
   update(summary) {
-    const key = `${STORAGE_PREFIX}${state.auth?.uid ?? 'me'}`;
-    if (key !== this._key) {
-      this._key = key;
-      const stored = Number(this._storage?.getItem(key));
-      this._rulerSeen = Number.isFinite(stored) && stored > 0 ? stored : null;
-    }
-
     const affordable = (summary.resources?.culture ?? 0) >= (summary.citizen_price ?? Infinity);
     if (!affordable) this._citizensSeen = false;
     else if (this._viewing === 'citizens') this._citizensSeen = true;
 
-    const level = summary.ruler?.level ?? 0;
-    if (level > 0) {
-      if (this._rulerSeen == null || this._viewing === 'ruler' || level < this._rulerSeen) {
-        this._rulerSeen = level; // baseline, visited, or ruler reset
-        this._storage?.setItem(this._key, String(level));
-      }
-    }
-
-    const next = { citizens: affordable && !this._citizensSeen, ruler: level > 0 && level > this._rulerSeen };
+    // Stays lit while the ruler has unspent level-up points, whether or not the tab was visited.
+    const next = {
+      citizens: affordable && !this._citizensSeen,
+      ruler: (summary.ruler?.free_points ?? 0) > 0,
+    };
     if (next.citizens !== this.pending.citizens || next.ruler !== this.pending.ruler) {
       this.pending = next;
       for (const fn of this._listeners) fn(next);

@@ -86,8 +86,9 @@ export class Overview {
     overlays.onChange((panel) => {
       if (panel && isPhone()) collapsible.collapse();
     });
-    // The battle section asks for a collapse via 'hud:collapse' (Fight now)
-    this.el.addEventListener('hud:collapse', () => collapsible.collapse());
+    // The battle section asks for a collapse via 'hud:collapse' (Fight now). Phones only:
+    // on desktop the overview stays open while the battle starts.
+    this.el.addEventListener('hud:collapse', () => { if (isPhone()) collapsible.collapse(); });
     this.el.addEventListener('hud:attack-summary', (e) => this._setAttacks(e.detail));
     window.matchMedia?.('(max-width: 640px)').addEventListener('change', () => this._onCollapsed(this.el.dataset.collapsed === 'true'));
 

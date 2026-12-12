@@ -181,6 +181,12 @@ window.addEventListener('pageshow', (event) => {
 // iOS/Android drop the WebGL context when backgrounded; the scene cannot recover it.
 document.addEventListener('webglcontextlost', () => window.location.reload(), true);
 
+// iOS Safari fires its own gesture events for pinch-zoom, which ignore touch-action and the viewport meta.
+// Blocking them keeps the page at 1:1 so the HUD stays pinned to the visible area.
+for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+}
+
 // Safety net: if boot is still running after the watchdog, offer a tap-to-reload instead of a stuck "Loading…".
 setTimeout(() => {
   const el = document.getElementById('boot-status');

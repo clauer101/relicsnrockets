@@ -13,9 +13,11 @@ import * as THREE from 'three';
 import { loadGltf } from './gltf_loader.js';
 import { hexToPixel, hexCorners, parseKey } from '../../lib/hex.js';
 import { capTextureSize, DEFAULT_MAX_TEXTURE_SIZE } from './model_loader.js';
-import { TILE_TOP } from './model_rules.js';
+import { TILE_TOP, modelUrl } from './model_rules.js';
+import { QUALITY } from '../quality.js';
 
-const TILE_URL = '/assets/3d_high/tiles/hex_tile.glb';
+/** The tile follows the model variant of the device: assets/3d_high on desktop, assets/3d_low on phones. */
+const TILE_URL = modelUrl('assets/3d/tiles/hex_tile.glb', QUALITY.models);
 
 const WHITE = new THREE.Color(0xffffff);
 const COLORS = {

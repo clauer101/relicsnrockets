@@ -21,7 +21,6 @@ import { placedBuildings } from './rules/placement_rules.js';
 import { isCastleTile } from './rules/map_rules.js';
 import { ModelCache } from './scene/models.js';
 import { QUALITY } from './quality.js';
-import { lodMode } from './scene/lod.js';
 import { Picker } from './scene/picking.js';
 import { MapState } from './state/map_state.js';
 import { InputController } from './controllers/input.js';
@@ -64,15 +63,12 @@ export async function startWorld({
   const state = new MapState();
   const picker = new Picker(world);
   const models = new ModelCache({
+    quality: QUALITY.models,
     simpleMaterials: QUALITY.simpleMaterials,
     onProgress: (loaded, total) => onLoading(loaded < total
       ? `Loading models… ${fmtBytes(loaded)} / ${fmtBytes(total)}`
       : ''),
   });
-
-  // Flight-level models (assets/3d_far): LOD switching is off by default (scene/lod.js DEFAULT_LOD_MODE), so
-  // they are only loaded with ?lod=auto|far; without them every copy stays near
-  const farModels = lodMode() === 'near' ? null : new ModelCache({ quality: 'far' });
 
   const terrain = new TerrainLayer(world, state);
   new PathLayer(world, {
@@ -85,7 +81,6 @@ export async function startWorld({
     catalog,
     eraColor: _ERA_COLORS[summary.current_era] || _ERA_COLORS.stone,
     era: _ERA_COLORS[summary.current_era] ? summary.current_era : 'stone',
-    farModels,
   });
 
   // Replays and spectated battles show another empire's map: its buildings are not ours to build or to progress
@@ -107,7 +102,6 @@ export async function startWorld({
     source: () => enemyStructures(state.neighbors).map(({ key, iid }) => [key, iid]),
     events: ['fog'],
     opacity: ENEMY_OPACITY,
-    farModels,
   });
   await terrain.init();
 
@@ -154,7 +148,7 @@ export async function startWorld({
 
   // Live battle
   const battle = new BattleState();
-  const critters = new CrittersLayer(world, state, battle, models, { catalog, rulers: items.rulers || {}, farModels });
+  const critters = new CrittersLayer(world, state, battle, models, { catalog, rulers: items.rulers || {} });
   const shots = new ShotsLayer(world, battle, critters, structures);
   const hud = new BattleHud(world, battle, state, critters, structures);
   const flying = new FlyingIcons(document.getElementById('world-stage'));

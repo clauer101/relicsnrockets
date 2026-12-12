@@ -56,8 +56,10 @@ a { color: var(--link); }
 /* Components below set `display`, which would otherwise override the hidden attribute */
 [hidden] { display: none !important; }
 
-/* Touch: no double-tap zoom on controls; no long-press menu or text selection on the map */
-body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* Touch: no pinch zoom, no double-tap zoom, no long-press menu or text selection. The app is pinned to the
+ * visual viewport (viewport_fit.js), so a browser page zoom would push the HUD off screen. pan-x pan-y keeps
+ * scrolling inside panels but excludes pinch-zoom. The map (#world-stage) handles its own gestures. */
+body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
 /* Safari (iOS 26) tints its bottom bar with the fixed element touching the bottom edge; without this
  * the tan dock frame colors the whole strip behind the toolbar. A real element: Safari skips
  * pseudo-elements and pointer-events:none layers when sampling. */

@@ -55,7 +55,7 @@ Castles (1), spawnpoint, rulers (7) and projectiles
 | CART | neolithic | model | `cart.glb` | 0.4 | 11452 | 1 | 1 | 1 | — |
 | BOWMAN | bronze | model | `bowman.glb` | 0.1 | 7945 | 1 | 1 | 1 | — |
 | SWORDMAN | bronze | model | `swordman.glb` | 0.3 | 4394 | 1 | 1 | 1 | — |
-| CHARIOT | bronze | model | `chariot.glb` | 0.4 | 12473 | 1 | 1 | 1 | — |
+| CHARIOT | bronze | model | `chariot.glb` | 0.3 | 12465 | 6 | 5 | 1 | — |
 | PIKENEER | iron | model | `pikeneer.glb` | 0.1 | 7946 | 1 | 1 | 1 | — |
 | HORSEMAN_SLOW | iron | model | `horseman_slow.glb` | 0.4 | 7476 | 1 | 1 | 1 | — |
 | HORSEMAN_FAST | iron | model | `horseman_fast.glb` | 0.4 | 7891 | 1 | 1 | 1 | — |

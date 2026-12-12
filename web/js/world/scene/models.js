@@ -20,8 +20,8 @@ import { modelUrl } from './model_rules.js';
 
 export class ModelCache {
   /**
-   * @param {{quality?:'hi'|'far', simpleMaterials?:boolean, onProgress?:(loadedBytes:number, totalBytes:number) => void}} [opts]
-   *   quality: model detail variant to load (see world/quality.js); 'far' = the flight-level models (scene/lod.js)
+   * @param {{quality?:'hi'|'low', simpleMaterials?:boolean, onProgress?:(loadedBytes:number, totalBytes:number) => void}} [opts]
+   *   quality: model detail variant to load (QUALITY.models in world/quality.js: 'hi' desktop, 'low' phones)
    *   simpleMaterials: cheaper materials for weak GPUs, see simplifyMaterials()
    */
   constructor({ quality = 'hi', simpleMaterials = false, onProgress } = {}) {
@@ -82,8 +82,7 @@ export class ModelCache {
   /**
    * Create a placed instance of a prepared model.
    * @param {object} entry  from get()
-   * @param {object} [transform]  normalization to place it with (default: its own). The far model of a placed copy is
-   *   placed with the near model's transform, so the two coincide whatever their bounding boxes.
+   * @param {object} [transform]  normalization to place it with (default: its own)
    * @returns {{object:THREE.Object3D, root:THREE.Object3D, mixer:THREE.AnimationMixer|null,
    *   actions:Object<string, THREE.AnimationAction>}}
    */
