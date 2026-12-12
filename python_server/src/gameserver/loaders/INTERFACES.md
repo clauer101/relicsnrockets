@@ -11,6 +11,7 @@ loaders/
 ├── item_loader.py    → models/items.py (ItemDetails, ItemType)
 ├── map_loader.py     → models/hex.py (HexCoord), models/map.py (HexMap, Direction)
 ├── ai_loader.py      → (keine Model-Abhängigkeit, gibt raw dict zurück)
+├── shot_loader.py    → (keine Model-Abhängigkeit, gibt raw dict zurück)
 └── string_loader.py  → (keine Model-Abhängigkeit, gibt raw dict zurück)
 ```
 
@@ -41,6 +42,12 @@ load_map(path) -> HexMap
 ```python
 load_ai_templates(path="config/ai_templates.yaml") -> dict
 ```
+
+### shot_loader
+```python
+load_shots(path="config/shots.yaml") -> dict[str, dict]
+```
+Projectile catalog for the 3D world. Validated on load (motion, parts, explosion). Sent to the client as `shots` in `battle_setup`.
 
 ### string_loader
 ```python

@@ -1,12 +1,12 @@
 /**
- * Projectiles of the 3D world: tower → model, movement between battle_updates, instanced layer.
+ * Projectiles of the 3D world: shot kind → model and explosion, movement between battle_updates, instanced layer.
+ * The catalog is a copy of the entries the tests use from python_server/config/shots.yaml.
  * Run with: node tests/test_projectiles.test.js
  */
 
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import {
-  KINDS, TOWER_PROJECTILES, projectileFor, newFlight, sameShot, feedFlight, endFlight, advanceFlight, flightPoint,
+  projectileFor, newFlight, sameShot, feedFlight, endFlight, advanceFlight, flightPoint,
 } from '../js/lib/projectiles.js';
 import { shotFromUpdate } from '../js/lib/critter_motion.js';
 import { ShotsLayer } from '../js/world/scene/shots.js';
@@ -21,24 +21,40 @@ function eq(a, b) {
 }
 function near(a, b, eps = 1e-6) { if (Math.abs(a - b) > eps) throw new Error(`Expected ${b}, got ${a}`); }
 
-await test('every shooting tower of structures.yaml has a projectile', () => {
-  const yaml = readFileSync(new URL('../../python_server/config/structures.yaml', import.meta.url), 'utf-8');
-  const blocks = yaml.split(/^(?=[A-Z0-9_]+:)/m).filter((b) => /^\s+shot_sprite:/m.test(b));
-  const missing = blocks.map((b) => b.split(':')[0]).filter((iid) => !TOWER_PROJECTILES[iid]);
-  eq(missing, []);
-  for (const { kind } of Object.values(TOWER_PROJECTILES)) if (!KINDS[kind]) throw new Error(`unknown kind ${kind}`);
+const CATALOG = {
+  stone: { parts: ['stone'], motion: 'flight', arc: 0.25, tumble: 9 },
+  arrow: { parts: ['arrow'], motion: 'flight', arc: 0.12, explosion: { duration_ms: 150, scale: 0.3, color: '#ffe9a0' } },
+  bolt: { parts: ['bolt'], motion: 'flight', arc: 0.03 },
+  cannonball: { parts: ['cannonball'], motion: 'flight', arc: 0.18, explosion: { duration_ms: 400, scale: 1.6, color: '#ffb347' } },
+  bullet: { parts: ['bullet'], motion: 'flight', arc: 0, explosion: { duration_ms: 100, scale: 0.25, color: '#fff2b0' } },
+  fireball: { parts: ['fireball', 'fireball_glow'], motion: 'flight', arc: 0.08, roll: 7, pulse: 0.12,
+    explosion: { duration_ms: 500, scale: 1.5, color: '#ff6a1a' } },
+  steam: { parts: ['steam'], motion: 'flight', arc: 0.05, roll: 2, grow: 2.2 },
+  lightning: { parts: ['lightning'], motion: 'beam', explosion: { duration_ms: 200, scale: 0.6, color: '#bfe6ff' } },
+  laser: { parts: ['laser'], motion: 'beam' },
+  radiowave: { parts: ['radiowave'], motion: 'wave' },
+};
+
+await test('projectileFor: the tower names its kind, unknown names fall back to the stone', () => {
+  eq(projectileFor({ shot: 'bolt' }, CATALOG).kind, 'bolt');
+  eq(projectileFor({ shot: 'nope' }, CATALOG).kind, 'stone');
+  eq(projectileFor({}, CATALOG).kind, 'stone');
+  eq(projectileFor({ shot: 'bolt' }, {}).spec, null); // catalog not received yet: nothing to draw
 });
 
-await test('projectileFor: tower type first, sprite for unknown towers, beams keep their thickness', () => {
-  eq(projectileFor({ iid: 'CROSSBOW_TOWER', shot_sprite_scale: 0.5 }).scale, 0.65);
-  eq(projectileFor({ iid: 'LASER_TOWER', shot_sprite_scale: 0.3 }), { kind: 'laser', scale: 1, arc: 0 });
-  eq(projectileFor({ shot_sprite: 'assets/sprites/hud/radio.webp' }).kind, 'radiowave');
-  eq(projectileFor({}).kind, 'stone');
+await test('projectileFor: tower tuning scales and arcs, beams keep their thickness', () => {
+  eq(projectileFor({ shot: 'bolt', shot_sprite_scale: 0.5 }, CATALOG).scale, 0.65);
+  eq(projectileFor({ shot: 'cannonball', shot_scale: 1.3 }, CATALOG).scale, 1.3);
+  eq(projectileFor({ shot: 'cannonball', shot_arc: 0.45 }, CATALOG).arc, 0.45);
+  eq(projectileFor({ shot: 'cannonball' }, CATALOG).arc, 0.18);
+  eq(projectileFor({ shot: 'laser', shot_sprite_scale: 0.3, shot_scale: 2 }, CATALOG).scale, 1);
 });
 
-await test('shotFromUpdate carries tower type and the instant mark', () => {
-  const s = shotFromUpdate({ source_sid: 1, target_cid: 2, path_progress: 0.99, instant: true }, { iid: 'MG_TOWER', q: 0, r: 0 });
-  eq([s.iid, s.instant], ['MG_TOWER', true]);
+await test('shotFromUpdate carries the tower\'s shot and its tuning', () => {
+  const s = shotFromUpdate({ source_sid: 1, target_cid: 2, path_progress: 0.99, instant: true },
+    { iid: 'BOMBARD_TOWER', shot: 'cannonball', shot_scale: 1.3, shot_arc: 0.4, q: 0, r: 0 });
+  eq([s.shot, s.shot_scale, s.shot_arc, s.instant], ['cannonball', 1.3, 0.4, true]);
+  eq(shotFromUpdate({ source_sid: 1, target_cid: 2, path_progress: 0.5 }).shot, '');
 });
 
 await test('flight moves on between updates and takes its speed from them', () => {
@@ -77,7 +93,7 @@ await test('flightPoint: ends on origin and target, apex in the middle', () => {
 
 function fakeGlb() {
   const root = new THREE.Group();
-  for (const name of new Set(Object.values(KINDS).flatMap((k) => k.parts))) {
+  for (const name of new Set(Object.values(CATALOG).flatMap((k) => k.parts))) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshBasicMaterial());
     mesh.name = name;
     mesh.material.name = 'solid';
@@ -89,7 +105,7 @@ function fakeGlb() {
 
 function setup() {
   const scene = new THREE.Scene();
-  const battle = { shots: new Map(), playbackSpeed: 1 };
+  const battle = { shots: new Map(), playbackSpeed: 1, shotCatalog: CATALOG };
   const targets = new Map([[5, new THREE.Vector3(3, 0.5, 0)]]);
   const layer = new ShotsLayer({ scene }, battle,
     { centerOf: (cid) => targets.get(cid)?.clone() ?? null },
@@ -99,12 +115,14 @@ function setup() {
   return { scene, battle, targets, layer, batch };
 }
 
-const shot = (iid, extra = {}) => ({ source_sid: 1, target_cid: 5, path_progress: 0.3, origin_q: 0, origin_r: 0, iid, ...extra });
+const shot = (kind, extra = {}) => ({
+  source_sid: 1, target_cid: 5, path_progress: 0.3, origin_q: 0, origin_r: 0, shot: kind, shot_scale: 1, shot_sprite_scale: 1, ...extra,
+});
 
 await test('layer: one instanced mesh per part, node transform baked into the geometry', async () => {
   const { battle, layer, batch } = setup();
   await layer.ready;
-  battle.shots.set('1_5', shot('FIRE_TOWER'));
+  battle.shots.set('1_5', shot('fireball'));
   layer.update(0);
   eq([batch('fireball').count, batch('fireball_glow').count, batch('arrow').count], [1, 1, 0]);
   batch('fireball').geometry.computeBoundingBox();
@@ -114,14 +132,14 @@ await test('layer: one instanced mesh per part, node transform baked into the ge
 await test('layer: beam spans tower to target, wave draws several coloured arcs', async () => {
   const { battle, layer, batch } = setup();
   await layer.ready;
-  battle.shots.set('1_5', shot('LASER_TOWER'));
+  battle.shots.set('1_5', shot('laser'));
   layer.update(0);
   const m = new THREE.Matrix4();
   batch('laser').getMatrixAt(0, m);
   const end = new THREE.Vector3(0, 0, 1).applyMatrix4(m);
   near(end.distanceTo(new THREE.Vector3(3, 0.5, 0)), 0, 1e-4);
   layer.clear();
-  battle.shots.set('1_5', shot('RADAR_TOWER', { path_progress: 0.6 }));
+  battle.shots.set('1_5', shot('radiowave', { path_progress: 0.6 }));
   layer.update(10);
   eq(batch('radiowave').count > 1, true);
   eq(!!batch('radiowave').instanceColor, true);
@@ -130,20 +148,53 @@ await test('layer: beam spans tower to target, wave draws several coloured arcs'
 await test('layer: a shot that killed its target still flies to where it stood', async () => {
   const { battle, targets, layer, batch } = setup();
   await layer.ready;
-  battle.shots.set('1_5', shot('MG_TOWER', { instant: true, path_progress: 0.99 }));
+  battle.shots.set('1_5', shot('bullet', { instant: true, path_progress: 0.99 }));
   layer.sync(0);
   targets.delete(5);
   battle.shots.clear();
   layer.update(100);
-  eq([batch('bullet').count, layer.count], [1, 1]);
-  layer.update(500);
+  eq([batch('bullet').count, layer._flights.size], [1, 1]);
+  layer.update(500); // arrived: the burst of the bullet starts (100 ms)
+  eq([batch('bullet').count, layer.count], [0, 1]);
+  layer.update(700);
   eq([batch('bullet').count, layer.count], [0, 0]);
+});
+
+await test('layer: an arriving shot bursts at its target, the burst fades out', async () => {
+  const { scene, battle, layer } = setup();
+  await layer.ready;
+  const boom = scene.children.find((c) => c.name === 'shot:explosion');
+  battle.shots.set('1_5', shot('fireball', { instant: true, path_progress: 0.99 }));
+  layer.sync(0);
+  battle.shots.clear();
+  layer.update(100); // the instant flight (220 ms) is still on its way
+  eq([layer._booms.length, boom.count], [0, 0]);
+  layer.update(300); // arrived: burst
+  eq([layer._booms.length, boom.count, boom.visible], [1, 1, true]);
+  near(layer._booms[0].origin.distanceTo(new THREE.Vector3(3, 0.5, 0)), 0, 1e-6);
+  layer.update(900); // 500 ms burst is over
+  eq([layer._booms.length, boom.count, layer.count], [0, 0, 0]);
+});
+
+await test('layer: a kind without explosion or a beam with one burst the right way', async () => {
+  const { battle, layer } = setup();
+  await layer.ready;
+  battle.shots.set('1_5', shot('steam', { instant: true, path_progress: 0.99 }));
+  layer.sync(0);
+  battle.shots.clear();
+  layer.update(300);
+  eq(layer._booms.length, 0); // steam has no explosion
+  battle.shots.set('2_5', shot('lightning', { instant: true, path_progress: 0.99, source_sid: 2 }));
+  layer.sync(400);
+  battle.shots.clear();
+  layer.update(700);
+  eq(layer._booms.length, 1); // lightning does, after its beam
 });
 
 await test('layer: batches grow past their first capacity', async () => {
   const { battle, layer, batch } = setup();
   await layer.ready;
-  for (let sid = 0; sid < 40; sid++) battle.shots.set(`${sid}_5`, shot('ARROW_TOWER', { source_sid: sid }));
+  for (let sid = 0; sid < 40; sid++) battle.shots.set(`${sid}_5`, shot('arrow', { source_sid: sid }));
   layer.update(0);
   eq(batch('arrow').count, 40);
 });

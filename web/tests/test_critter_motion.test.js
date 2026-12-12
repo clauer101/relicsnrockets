@@ -69,6 +69,7 @@ test('shotFromUpdate: visuals from the tower, arrived shots are dropped', () => 
   eq(shotFromUpdate({ source_sid: 4, target_cid: 9, path_progress: 0.4 }, tower), {
     source_sid: 4, target_cid: 9, shot_type: 2, shot_sprite: 'assets/sprites/hud/fireball.webp', shot_sprite_scale: 1.5,
     path_progress: 0.4, origin_q: 2, origin_r: -1, projectile_y_offset: 0.3,
+    shot: '', shot_scale: 1, shot_arc: null,
   });
   eq(shotFromUpdate({ source_sid: 4, target_cid: 9, path_progress: 1 }, tower), null);
   eq(shotKey({ source_sid: 4, target_cid: 9 }), '4_9');

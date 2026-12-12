@@ -1608,7 +1608,6 @@ EXECUTIVE_CARPOOL:
   effort: 553602
   costs: {gold: 1918100}
   requirements: [SATELLITE_SYSTEMS, KNO_ARMOUR]
-  builds_on: FEDERAL_RESERVE
   effects:
     gold_offset: 6
 
@@ -1805,7 +1804,6 @@ QUANTUM_COMPUTING_CENTER:
   effort: 1850000
   costs: {gold: 3500000}
   requirements: [QUANTUM_COMPUTING]
-  builds_on: LABORATORY
   effects:
     wave_cost_modifier: 0.2
     wave_era_cost_modifier: 0.2

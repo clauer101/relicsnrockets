@@ -848,6 +848,7 @@ def _sync_active_battle(svc: Any, battle: Any, tiles: dict[str, Any], label: str
                 "damage": s.damage,
                 "range": s.range,
                 "select": s.select,
+                "shot": s.shot, "shot_scale": s.shot_scale, "shot_arc": s.shot_arc,
             }
             for s in battle.structures.values()
         ],

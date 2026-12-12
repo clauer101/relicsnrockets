@@ -256,6 +256,9 @@ def _deserialize_structure(d: dict[str, Any]) -> Structure:
         shot_sprite=d.get("shot_sprite", ""),
         shot_sprite_scale=d.get("shot_sprite_scale", 1.0),
         projectile_y_offset=d.get("projectile_y_offset", 0.0),
+        shot=d.get("shot", ""),
+        shot_scale=d.get("shot_scale", 1.0),
+        shot_arc=d.get("shot_arc"),
         effects=dict(d.get("effects", {})),
     )
 

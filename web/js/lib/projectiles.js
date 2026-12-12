@@ -1,88 +1,31 @@
 /**
- * Projectiles of the 3D world, pure logic (no three.js): which tower shoots
- * what, how each kind flies, and how a shot moves between two battle_updates.
- * The meshes come from assets/3d_high/projectiles/projectiles.glb (built in
- * rnr_artwork, one node per part) and are drawn by world/scene/shots.js.
+ * Projectiles of the 3D world, pure logic (no three.js): how a shot's kind
+ * flies and how it moves between two battle_updates.
+ *
+ * The kinds come from the server's config/shots.yaml (battle_setup.shots); a
+ * tower names its kind with `shot:` in structures.yaml. The meshes come from
+ * assets/3d_high/projectiles/projectiles.glb and are drawn by world/scene/shots.js.
  */
+
+/** Kind used by a tower that names no (or an unknown) shot: the stone. */
+export const DEFAULT_SHOT = 'stone';
 
 /**
- * kind → look and motion.
- * parts: GLB node names drawn together; motion: 'flight' (moves origin → target),
- * 'beam' (spans origin → target) or 'wave' (arcs growing from the tower);
- * arc: apex height per world unit of distance; tumble/roll: rad/s;
- * pulse: flicker of the size; grow: size at arrival relative to the start.
+ * Look of one shot: its catalog entry plus the tower's own tuning.
+ * @param {{shot?:string, shot_scale?:number, shot_arc?:number|null, shot_sprite_scale?:number}} shot
+ *   shot of the battle state (tower fields merged in by shotFromUpdate)
+ * @param {Record<string, object>} catalog  shot key → entry, from battle_setup.shots
+ * @returns {{kind:string, spec:object|null, scale:number, arc:number}}  spec null: nothing to draw
  */
-export const KINDS = {
-  stone:      { parts: ['stone'], motion: 'flight', arc: 0.25, tumble: 9 },
-  arrow:      { parts: ['arrow'], motion: 'flight', arc: 0.12 },
-  bolt:       { parts: ['bolt'], motion: 'flight', arc: 0.03 },
-  cannonball: { parts: ['cannonball'], motion: 'flight', arc: 0.18, tumble: 6 },
-  bullet:     { parts: ['bullet'], motion: 'flight', arc: 0 },
-  rocket:     { parts: ['rocket', 'rocket_flame'], motion: 'flight', arc: 0.2, roll: 5 },
-  tar:        { parts: ['tar'], motion: 'flight', arc: 0.3, tumble: 4 },
-  fireball:   { parts: ['fireball', 'fireball_glow'], motion: 'flight', arc: 0.08, roll: 7, pulse: 0.12 },
-  iceball:    { parts: ['iceball', 'iceball_glow'], motion: 'flight', arc: 0.05, roll: 5 },
-  steam:      { parts: ['steam'], motion: 'flight', arc: 0.05, roll: 2, grow: 2.2 },
-  lightning:  { parts: ['lightning'], motion: 'beam' },
-  laser:      { parts: ['laser'], motion: 'beam' },
-  radiowave:  { parts: ['radiowave'], motion: 'wave' },
-};
-
-/** Tower type → kind (`scale` on top of the tower's shot_sprite_scale). */
-export const TOWER_PROJECTILES = {
-  BASIC_TOWER: { kind: 'stone' },
-  SLING_TOWER: { kind: 'stone' },
-  DOUBLE_SLING_TOWER: { kind: 'stone' },
-  CATAPULTS: { kind: 'stone', scale: 1.7, arc: 0.45 },
-  SPIKE_TRAP: { kind: 'arrow', scale: 0.7 },
-  ARROW_TOWER: { kind: 'arrow' },
-  BALLISTA_TOWER: { kind: 'bolt' },
-  ARBELESTE_TOWER: { kind: 'bolt' },
-  CROSSBOW_TOWER: { kind: 'bolt' },
-  FIRE_TOWER: { kind: 'fireball' },
-  BOILING_OIL: { kind: 'fireball' },
-  FLAME_THROWER: { kind: 'fireball' },
-  NAPALM_THROWER: { kind: 'fireball', scale: 1.3 },
-  TAR_TOWER: { kind: 'tar' },
-  HEAVY_TOWER: { kind: 'cannonball' },
-  CANNON_TOWER: { kind: 'cannonball' },
-  BOMBARD_TOWER: { kind: 'cannonball', scale: 1.3, arc: 0.4 },
-  RIFLE_TOWER: { kind: 'bullet' },
-  GATLING_TOWER: { kind: 'bullet' },
-  MG_TOWER: { kind: 'bullet' },
-  SNIPER_TOWER: { kind: 'bullet', scale: 1.3 },
-  ANTI_AIR_TOWER: { kind: 'bullet', scale: 1.5 },
-  COLD_TOWER: { kind: 'iceball' },
-  ICE_TOWER: { kind: 'iceball' },
-  STEAM_CANNON: { kind: 'steam' },
-  SHOCK_TOWER: { kind: 'lightning' },
-  PARALYZNG_TOWER: { kind: 'lightning' },
-  RADAR_TOWER: { kind: 'radiowave' },
-  LASER_TOWER: { kind: 'laser' },
-  ROCKET_TOWER: { kind: 'rocket' },
-};
-
-/** For towers missing above and old replays: the 2D sprite name says enough. */
-const BY_SPRITE = {
-  arrow: 'arrow', bolt: 'bolt', fireball: 'fireball', iceball: 'iceball', radio: 'radiowave',
-  red_laser: 'laser', rocket: 'rocket', steam: 'steam', tarball: 'tar', shot: 'stone',
-};
-
-/**
- * Look of one shot.
- * @param {{iid?:string, shot_sprite?:string, shot_sprite_scale?:number}} shot
- * @returns {{kind:string, scale:number, arc:number}}
- */
-export function projectileFor(shot) {
-  const tower = TOWER_PROJECTILES[shot.iid];
-  const sprite = shot.shot_sprite?.split('/').pop().replace(/\.\w+$/, '');
-  const kind = tower?.kind ?? BY_SPRITE[sprite] ?? 'stone';
-  const spec = KINDS[kind];
+export function projectileFor(shot, catalog = {}) {
+  const kind = catalog[shot.shot] ? shot.shot : DEFAULT_SHOT;
+  const spec = catalog[kind] ?? null;
+  if (!spec) return { kind, spec: null, scale: 1, arc: 0 };
   // shot_sprite_scale was tuned for flat sprites: keep it in a range that stays readable in 3D
   const spriteScale = Math.min(1.5, Math.max(0.65, shot.shot_sprite_scale || 1));
   // beams keep their thickness (the sprite scales of the laser and shock tower meant something else)
-  const scale = spec.motion === 'flight' ? spriteScale * (tower?.scale ?? 1) : 1;
-  return { kind, scale, arc: tower?.arc ?? spec.arc ?? 0 };
+  const scale = spec.motion === 'flight' ? spriteScale * (shot.shot_scale ?? 1) : 1;
+  return { kind, spec, scale, arc: shot.shot_arc ?? spec.arc ?? 0 };
 }
 
 // ── Motion between updates ───────────────────────────────────
