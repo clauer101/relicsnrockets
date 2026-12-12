@@ -78,7 +78,7 @@ export class BattleState {
           this.shots.delete(key);
           continue;
         }
-        if (!this.shots.has(key)) newShots.push(shot);
+        if (!this.shots.has(key) || shot.instant) newShots.push(shot);
         this.shots.set(key, shot);
         active.add(key);
       }

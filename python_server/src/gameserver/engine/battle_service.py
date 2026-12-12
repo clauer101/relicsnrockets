@@ -281,6 +281,8 @@ class BattleService:
             if shot.flight_remaining_ms <= 0:
                 self._apply_shot_damage(battle, shot)
                 shots_to_remove.append(shot)
+                if not shot.reported:
+                    battle.unreported_shots.append(shot)
         
         # Remove resolved shots
         for shot in shots_to_remove:
@@ -1029,8 +1031,15 @@ class BattleService:
             battle.seen_cids.discard(rc["cid"])
 
         # Opt 3: shots carry only mutable fields; static fields come from battle_setup
-        shot_updates: list[dict[str, Any]] = []
+        # Shots that were fired and arrived between two broadcasts are sent once as "instant" (the client plays them
+        # as a short flight). They come first: a newer pending shot of the same tower/target pair wins on the client.
+        shot_updates: list[dict[str, Any]] = [
+            {"source_sid": shot.source_sid, "target_cid": shot.target_cid, "path_progress": 0.99, "instant": True}
+            for shot in battle.unreported_shots
+        ]
+        battle.unreported_shots = []
         for shot in battle.pending_shots:
+            shot.reported = True
             shot_updates.append({
                 "source_sid": shot.source_sid,
                 "target_cid": shot.target_cid,
