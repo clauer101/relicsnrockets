@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import {
-  projectileFor, newFlight, sameShot, feedFlight, endFlight, advanceFlight, flightPoint,
+  projectileFor, newFlight, sameShot, feedFlight, endFlight, advanceFlight, flightPoint, releasedProgress,
 } from '../js/lib/projectiles.js';
 import { shotFromUpdate } from '../js/lib/critter_motion.js';
 import { ShotsLayer } from '../js/world/scene/shots.js';
@@ -22,6 +22,7 @@ function eq(a, b) {
 function near(a, b, eps = 1e-6) { if (Math.abs(a - b) > eps) throw new Error(`Expected ${b}, got ${a}`); }
 
 const CATALOG = {
+  flame: { parts: ['flame'], motion: 'spray' },
   stone: { parts: ['stone'], motion: 'flight', arc: 0.25, tumble: 9 },
   arrow: { parts: ['arrow'], motion: 'flight', arc: 0.12, explosion: { duration_ms: 150, scale: 0.3, color: '#ffe9a0' } },
   bolt: { parts: ['bolt'], motion: 'flight', arc: 0.03 },
@@ -48,6 +49,20 @@ await test('projectileFor: tower tuning scales and arcs, beams keep their thickn
   eq(projectileFor({ shot: 'cannonball', shot_arc: 0.45 }, CATALOG).arc, 0.45);
   eq(projectileFor({ shot: 'cannonball' }, CATALOG).arc, 0.18);
   eq(projectileFor({ shot: 'laser', shot_sprite_scale: 0.3, shot_scale: 2 }, CATALOG).scale, 1);
+});
+
+await test('releasedProgress: the catapult holds the stone while its arm swings, then it still arrives on time', () => {
+  const f = newFlight({ path_progress: 0.1, iid: 'CATAPULTS' }, 1000);
+  f.shown = 0.2;
+  eq(releasedProgress(f, 1100), null);
+  f.shown = 0.3;
+  near(releasedProgress(f, 1330), 0);
+  f.shown = 0.65;
+  near(releasedProgress(f, 1800), 0.5);
+  f.shown = 1;
+  near(releasedProgress(f, 2400), 1);
+  const arrow = newFlight({ path_progress: 0.4, iid: 'ARROW_TOWER' }, 1000);
+  near(releasedProgress(arrow, 1000), 0.4);
 });
 
 await test('shotFromUpdate carries the tower\'s shot and its tuning', () => {
@@ -145,10 +160,24 @@ await test('layer: beam spans tower to target, wave draws several coloured arcs'
   eq(!!batch('radiowave').instanceColor, true);
 });
 
+await test('layer: a flame thrower sprays two churning cones from the tower, width from shot_scale', async () => {
+  const { battle, layer, batch } = setup();
+  await layer.ready;
+  battle.shots.set('1_5', shot('flame', { shot_scale: 1.3 }));
+  layer.update(0);
+  layer.update(200);
+  eq(batch('flame').count, 2);
+  const m = new THREE.Matrix4();
+  batch('flame').getMatrixAt(0, m);
+  near(new THREE.Vector3().setFromMatrixPosition(m).y, 1);
+  const width = new THREE.Vector3().setFromMatrixScale(m).x;
+  eq(width > 1.1 && width < 1.5, true);
+});
+
 await test('layer: a shot that killed its target still flies to where it stood', async () => {
   const { battle, targets, layer, batch } = setup();
   await layer.ready;
-  battle.shots.set('1_5', shot('bullet', { instant: true, path_progress: 0.99 }));
+  battle.shots.set('1_5', shot('bullet', { instant: true, path_progress: 0.99, shot_type: 3 }));
   layer.sync(0);
   targets.delete(5);
   battle.shots.clear();
@@ -164,7 +193,7 @@ await test('layer: an arriving shot bursts at its target, the burst fades out', 
   const { scene, battle, layer } = setup();
   await layer.ready;
   const boom = scene.children.find((c) => c.name === 'shot:explosion');
-  battle.shots.set('1_5', shot('fireball', { instant: true, path_progress: 0.99 }));
+  battle.shots.set('1_5', shot('fireball', { instant: true, path_progress: 0.99, shot_type: 3 }));
   layer.sync(0);
   battle.shots.clear();
   layer.update(100); // the instant flight (220 ms) is still on its way
@@ -176,15 +205,25 @@ await test('layer: an arriving shot bursts at its target, the burst fades out', 
   eq([layer._booms.length, boom.count, layer.count], [0, 0, 0]);
 });
 
+await test('layer: only splash towers explode', async () => {
+  const { battle, layer } = setup();
+  await layer.ready;
+  battle.shots.set('1_5', shot('cannonball', { instant: true, path_progress: 0.99, shot_type: 0 }));
+  layer.sync(0);
+  battle.shots.clear();
+  layer.update(300);
+  eq([layer._booms.length, layer.count], [0, 0]);
+});
+
 await test('layer: a kind without explosion or a beam with one burst the right way', async () => {
   const { battle, layer } = setup();
   await layer.ready;
-  battle.shots.set('1_5', shot('steam', { instant: true, path_progress: 0.99 }));
+  battle.shots.set('1_5', shot('steam', { instant: true, path_progress: 0.99, shot_type: 3 }));
   layer.sync(0);
   battle.shots.clear();
   layer.update(300);
   eq(layer._booms.length, 0); // steam has no explosion
-  battle.shots.set('2_5', shot('lightning', { instant: true, path_progress: 0.99, source_sid: 2 }));
+  battle.shots.set('2_5', shot('lightning', { instant: true, path_progress: 0.99, source_sid: 2, shot_type: 3 }));
   layer.sync(400);
   battle.shots.clear();
   layer.update(700);

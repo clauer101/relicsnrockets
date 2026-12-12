@@ -24,7 +24,9 @@ export function projectileFor(shot, catalog = {}) {
   // shot_sprite_scale was tuned for flat sprites: keep it in a range that stays readable in 3D
   const spriteScale = Math.min(1.5, Math.max(0.65, shot.shot_sprite_scale || 1));
   // beams keep their thickness (the sprite scales of the laser and shock tower meant something else)
-  const scale = spec.motion === 'flight' ? spriteScale * (shot.shot_scale ?? 1) : 1;
+  // a spray (flame thrower) takes the tower's shot_scale as the width of its cone
+  const scale = spec.motion === 'flight' ? spriteScale * (shot.shot_scale ?? 1)
+    : spec.motion === 'spray' ? shot.shot_scale ?? 1 : 1;
   return { kind, spec, scale, arc: shot.shot_arc ?? spec.arc ?? 0 };
 }
 
@@ -36,8 +38,12 @@ const INSTANT_MS = 220; // shot fired and resolved between two updates
 const MAX_AHEAD_MS = 300; // never run further ahead of the server than this (paused replay, lag)
 const FINISH_MS = 300; // a shot the server dropped arrives within this time
 export const BEAM_MIN_MS = 180; // beams and waves stay visible at least this long
+export const SPRAY_MIN_MS = 500; // a flame burst lasts at least this long
 
-/** @param {{path_progress:number, instant?:boolean}} data  shot of the battle state */
+/** Towers whose fire clip swings before it lets go: ms from the start of the clip to the release. */
+export const RELEASE_MS = { CATAPULTS: 330 };
+
+/** @param {{path_progress:number, instant?:boolean, iid?:string}} data  shot of the battle state */
 export function newFlight(data, now, playbackSpeed = 1) {
   const p = data.instant ? 0 : data.path_progress;
   // first sample: the shot left within the last interval, on average 125 ms ago
@@ -45,7 +51,20 @@ export function newFlight(data, now, playbackSpeed = 1) {
   return {
     instantMs: data.instant ? INSTANT_MS / Math.max(playbackSpeed, 0.1) : 0,
     born: now, last: now, at: now, server: p, shown: p, rate: perMs, ending: false,
+    // the fire clip starts with the flight; it always runs in real time, also in a fast replay
+    releaseAt: now + (data.instant ? 0 : RELEASE_MS[data.iid] ?? 0), releasedFrom: null,
   };
+}
+
+/**
+ * Progress (0..1) to draw, or null while the tower still holds the projectile. The server's flight time stays:
+ * after the release the projectile covers the whole way in the rest of it, so it arrives as before.
+ */
+export function releasedProgress(flight, now) {
+  // a shot that arrives before the release is shown anyway
+  if (now < flight.releaseAt && !flight.ending) return null;
+  flight.releasedFrom ??= Math.min(flight.releaseAt > flight.born ? flight.shown : 0, 0.8);
+  return Math.max(0, (flight.shown - flight.releasedFrom) / (1 - flight.releasedFrom));
 }
 
 /** True when `data` belongs to the same shot as the flight (and not to the next one of this tower/target pair). */

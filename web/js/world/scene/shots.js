@@ -8,15 +8,15 @@
  * The material name in the GLB picks the look: solid (lit), glow (additive),
  * soft (half transparent).
  *
- * A kind with an `explosion` in config/shots.yaml bursts where its shot arrives:
+ * A splash tower's shot of a kind with an `explosion` in config/shots.yaml bursts where it arrives:
  * one procedural glow per burst, growing and fading over its duration.
  */
 
 import * as THREE from 'three';
 import { hexKey } from '../../lib/hex.js';
 import {
-  BEAM_MIN_MS, projectileFor, newFlight, sameShot, feedFlight, endFlight, advanceFlight,
-  flightPoint, flightDirection,
+  BEAM_MIN_MS, SPRAY_MIN_MS, projectileFor, newFlight, sameShot, feedFlight, endFlight, advanceFlight,
+  flightPoint, flightDirection, releasedProgress,
 } from '../../lib/projectiles.js';
 
 export const PROJECTILES_URL = '/assets/3d_high/projectiles/projectiles.glb';
@@ -26,7 +26,10 @@ const BOOM_CAPACITY = 128; // explosions on screen at once; further ones are not
 const WAVE_ARCS = 3;
 const WAVE_GAP = 0.18; // flight progress between two arcs
 const FLICKER_MS = 50;
+const SPRAY_REACH_S = 0.15; // a flame cone needs this long from the nozzle to the target
+const MIN_VISIBLE_MS = { flight: 0, beam: BEAM_MIN_MS, wave: BEAM_MIN_MS, spray: SPRAY_MIN_MS };
 const BOOM_START = 0.3; // explosion size at birth, relative to its peak
+const SPLASH_SHOT = 3; // shot_type of a tower with splash damage (battle_setup)
 
 const _UP = new THREE.Vector3(0, 1, 0);
 const _ZERO = new THREE.Vector3();
@@ -137,8 +140,7 @@ export class ShotsLayer {
     this.sync(now);
     for (const mesh of this._batches.values()) mesh.count = 0;
     for (const flight of this._flights) {
-      const moving = flight.look.spec.motion === 'flight';
-      if (!advanceFlight(flight.motion, now, moving ? 0 : BEAM_MIN_MS)) {
+      if (!advanceFlight(flight.motion, now, MIN_VISIBLE_MS[flight.look.spec.motion])) {
         this._flights.delete(flight);
         this._explode(flight, now);
         continue;
@@ -181,7 +183,8 @@ export class ShotsLayer {
     const { look, origin, target, motion } = flight;
     const spec = look.spec;
     if (this._live.get(`${flight.data.source_sid}_${flight.data.target_cid}`) === flight) this._locate(flight);
-    const t = motion.shown;
+    const t = releasedProgress(motion, now);
+    if (t === null) return;
     const age = (now - motion.born) / 1000;
     const distance = origin.distanceTo(target);
 
@@ -197,6 +200,21 @@ export class ShotsLayer {
       }
       _matrix.compose(origin, _quat, _scale.set(width, width, distance));
       this._push(spec.parts, _matrix);
+      return;
+    }
+
+    if (spec.motion === 'spray') {
+      const reach = Math.min(1, age / SPRAY_REACH_S);
+      const fade = 1 - 0.6 * Math.max(0, t - 0.7) / 0.3; // dies down as the shot arrives
+      // two copies rolling against each other make the fire churn
+      for (let i = 0; i < 2; i++) {
+        facing(_dir.subVectors(target, origin), _quat);
+        _quat.multiply(_spin.setFromAxisAngle(_axisZ, (i ? -13 : 9) * age + flight.id + i));
+        const flicker = 1 + 0.08 * Math.sin(age * (i ? 37 : 29) + flight.id);
+        const width = look.scale * (0.5 + 0.5 * reach) * flicker;
+        _matrix.compose(origin, _quat, _scale.set(width, width, distance * reach * flicker * (i ? 0.8 : 1)));
+        this._push(spec.parts, _matrix, _color.setScalar(fade));
+      }
       return;
     }
 
@@ -226,10 +244,10 @@ export class ShotsLayer {
     this._push(spec.parts, _matrix);
   }
 
-  /** A shot that reached its target bursts there, if its kind has an explosion. */
+  /** A splash shot that reached its target bursts there, if its kind has an explosion. */
   _explode(flight, now) {
     const boom = flight.look.spec.explosion;
-    if (!boom || !flight.target) return;
+    if (!boom || !flight.target || flight.data.shot_type !== SPLASH_SHOT) return;
     this._booms.push({ origin: flight.target.clone(), born: now, spec: boom, color: new THREE.Color(boom.color) });
   }
 
