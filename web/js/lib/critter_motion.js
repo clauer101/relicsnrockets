@@ -80,7 +80,10 @@ export function shotFromUpdate(data, struct = {}) {
     origin_q:            data.origin_q            ?? struct.q                   ?? 0,
     origin_r:            data.origin_r            ?? struct.r                   ?? 0,
     projectile_y_offset: data.projectile_y_offset ?? struct.projectile_y_offset ?? 0.0,
-    iid:                 struct.iid, // tower type: picks the projectile model
+    iid:                 struct.iid, // tower type
+    shot:                struct.shot ?? '',  // shot key in shots.yaml (battle_setup.shots)
+    shot_scale:          struct.shot_scale ?? 1.0,
+    shot_arc:            struct.shot_arc ?? null,
     ...(data.instant ? { instant: true } : {}), // fired and arrived between two updates
   };
 }

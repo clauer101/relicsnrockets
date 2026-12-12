@@ -1377,9 +1377,11 @@ def _create_battle_start_handler() -> Callable[..., Any]:
                     "tiles": tiles,
                     "structures": [
                         {"sid": s.sid, "iid": s.iid, "q": s.position.q, "r": s.position.r,
-                         "damage": s.damage, "range": s.range, "select": s.select}
+                         "damage": s.damage, "range": s.range, "select": s.select,
+                         "shot": s.shot, "shot_scale": s.shot_scale, "shot_arc": s.shot_arc}
                         for s in existing.structures.values()
                     ],
+                    "shots": svc.shot_catalog,
                     "path": [{"q": h.q, "r": h.r} for h in existing.critter_path],
                 }
                 if svc.server:
@@ -1516,9 +1518,11 @@ def _create_battle_start_handler() -> Callable[..., Any]:
                      "damage": s.damage, "range": s.range, "select": s.select,
                      "shot_type": _shot_visual_type(s.effects),
                      "shot_sprite": s.shot_sprite, "shot_sprite_scale": s.shot_sprite_scale,
-                     "projectile_y_offset": s.projectile_y_offset}
+                     "projectile_y_offset": s.projectile_y_offset,
+                     "shot": s.shot, "shot_scale": s.shot_scale, "shot_arc": s.shot_arc}
                     for s in structures_dict.values()
                 ],
+                "shots": svc.shot_catalog,
                 "path": [{"q": h.q, "r": h.r} for h in critter_path],
             }
 

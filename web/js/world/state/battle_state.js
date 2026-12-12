@@ -33,6 +33,8 @@ export class BattleState {
     this.waveSnapshot = null;
     /** Playback speed multiplier for critter smoothing (replay; live = 1). */
     this.playbackSpeed = 1;
+    /** @type {Record<string, object>} shot key → projectile entry (battle_setup.shots) */
+    this.shotCatalog = {};
   }
 
   /** Critters/shots only — keeps towers, phase and life (end of a battle). */
@@ -50,6 +52,11 @@ export class BattleState {
   /** @param {object[]} structures  battle_setup / structure_update `structures` */
   setStructures(structures) {
     this.structures = new Map(structures.map((s) => [s.sid, s]));
+  }
+
+  /** Projectile catalog from battle_setup (config/shots.yaml). */
+  setShotCatalog(catalog) {
+    this.shotCatalog = catalog || {};
   }
 
   /**

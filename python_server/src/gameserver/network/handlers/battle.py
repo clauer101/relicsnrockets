@@ -205,9 +205,11 @@ async def _send_battle_setup_to_observer(attack: "Attack", observer_uid: int) ->
                  "damage": s.damage, "range": s.range, "select": s.select,
                  "shot_type": _shot_visual_type(s.effects),
                  "shot_sprite": s.shot_sprite, "shot_sprite_scale": s.shot_sprite_scale,
-                 "projectile_y_offset": s.projectile_y_offset}
+                 "projectile_y_offset": s.projectile_y_offset,
+                 "shot": s.shot, "shot_scale": s.shot_scale, "shot_arc": s.shot_arc}
                 for s in battle.structures.values()
             ],
+            "shots": svc.shot_catalog,
             "path": [{"q": h.q, "r": h.r} for h in battle.critter_path],
         }
         if svc.server:
@@ -268,9 +270,11 @@ async def _send_battle_setup_to_observer(attack: "Attack", observer_uid: int) ->
              "damage": s.damage, "range": s.range, "select": s.select,
              "shot_type": _shot_visual_type(s.effects),
              "shot_sprite": s.shot_sprite, "shot_sprite_scale": s.shot_sprite_scale,
-             "projectile_y_offset": s.projectile_y_offset}
+             "projectile_y_offset": s.projectile_y_offset,
+             "shot": s.shot, "shot_scale": s.shot_scale, "shot_arc": s.shot_arc}
             for s in structures_dict.values()
         ],
+        "shots": svc.shot_catalog,
         "path": [{"q": h.q, "r": h.r} for h in hex_path],
     }
 

@@ -7,21 +7,26 @@
  * critter's visual center; if the target is gone it finishes at its last place.
  * The material name in the GLB picks the look: solid (lit), glow (additive),
  * soft (half transparent).
+ *
+ * A kind with an `explosion` in config/shots.yaml bursts where its shot arrives:
+ * one procedural glow per burst, growing and fading over its duration.
  */
 
 import * as THREE from 'three';
 import { hexKey } from '../../lib/hex.js';
 import {
-  KINDS, BEAM_MIN_MS, projectileFor, newFlight, sameShot, feedFlight, endFlight, advanceFlight,
+  BEAM_MIN_MS, projectileFor, newFlight, sameShot, feedFlight, endFlight, advanceFlight,
   flightPoint, flightDirection,
 } from '../../lib/projectiles.js';
 
 export const PROJECTILES_URL = '/assets/3d_high/projectiles/projectiles.glb';
 
 const MIN_CAPACITY = 16;
+const BOOM_CAPACITY = 128; // explosions on screen at once; further ones are not drawn
 const WAVE_ARCS = 3;
 const WAVE_GAP = 0.18; // flight progress between two arcs
 const FLICKER_MS = 50;
+const BOOM_START = 0.3; // explosion size at birth, relative to its peak
 
 const _UP = new THREE.Vector3(0, 1, 0);
 const _ZERO = new THREE.Vector3();
@@ -35,6 +40,7 @@ const _axisZ = new THREE.Vector3(0, 0, 1);
 const _look = new THREE.Matrix4();
 const _matrix = new THREE.Matrix4();
 const _color = new THREE.Color();
+const _WHITE = new THREE.Color(1, 1, 1);
 
 function materialFor(name) {
   if (name === 'solid') return new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -78,6 +84,9 @@ export class ShotsLayer {
     this._live = new Map();
     /** @type {Set<object>} live flights and those still finishing */
     this._flights = new Set();
+    /** @type {Array<{origin:THREE.Vector3, born:number, spec:object, color:THREE.Color}>} explosions */
+    this._booms = [];
+    this._boomMesh = this._createBoomMesh();
     this._nextId = 0;
     this.ready = load(PROJECTILES_URL)
       .then((root) => this._createBatches(root))
@@ -105,7 +114,8 @@ export class ShotsLayer {
         }
       }
       if (!flight) {
-        const look = projectileFor(data);
+        const look = projectileFor(data, this.battle.shotCatalog);
+        if (!look.spec) continue; // no entry for this tower: nothing to draw
         flight = {
           id: this._nextId++, look, motion: newFlight(data, now, this.battle.playbackSpeed || 1),
           origin: new THREE.Vector3(), target: null,
@@ -127,9 +137,10 @@ export class ShotsLayer {
     this.sync(now);
     for (const mesh of this._batches.values()) mesh.count = 0;
     for (const flight of this._flights) {
-      const moving = KINDS[flight.look.kind].motion === 'flight';
+      const moving = flight.look.spec.motion === 'flight';
       if (!advanceFlight(flight.motion, now, moving ? 0 : BEAM_MIN_MS)) {
         this._flights.delete(flight);
+        this._explode(flight, now);
         continue;
       }
       if (flight.target) this._draw(flight, now);
@@ -137,22 +148,26 @@ export class ShotsLayer {
     for (const mesh of this._batches.values()) {
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
     }
+    this._drawBooms(now);
   }
 
   clear() {
     this._live.clear();
     this._flights.clear();
+    this._booms = [];
     for (const mesh of this._batches.values()) {
       mesh.count = 0;
       mesh.visible = false;
     }
+    this._boomMesh.count = 0;
+    this._boomMesh.visible = false;
   }
 
-  /** Shots on screen or about to be (the ticker keeps running while > 0). */
+  /** Shots and explosions on screen or about to be (the ticker keeps running while > 0). */
   get count() {
-    return this._flights.size;
+    return this._flights.size + this._booms.length;
   }
 
   _locate(flight) {
@@ -164,7 +179,7 @@ export class ShotsLayer {
 
   _draw(flight, now) {
     const { look, origin, target, motion } = flight;
-    const spec = KINDS[look.kind];
+    const spec = look.spec;
     if (this._live.get(`${flight.data.source_sid}_${flight.data.target_cid}`) === flight) this._locate(flight);
     const t = motion.shown;
     const age = (now - motion.born) / 1000;
@@ -173,7 +188,7 @@ export class ShotsLayer {
     if (spec.motion === 'beam') {
       facing(_dir.subVectors(target, origin), _quat);
       let width = 1;
-      if (look.kind === 'lightning') {
+      if (flight.look.kind === 'lightning') {
         // a new roll every few frames makes the jagged bolt flicker
         const step = Math.floor(now / FLICKER_MS) + flight.id;
         _quat.multiply(_spin.setFromAxisAngle(_axisZ, (step * 2.39996) % (Math.PI * 2)));
@@ -211,34 +226,61 @@ export class ShotsLayer {
     this._push(spec.parts, _matrix);
   }
 
-  _push(parts, matrix, color) {
+  /** A shot that reached its target bursts there, if its kind has an explosion. */
+  _explode(flight, now) {
+    const boom = flight.look.spec.explosion;
+    if (!boom || !flight.target) return;
+    this._booms.push({ origin: flight.target.clone(), born: now, spec: boom, color: new THREE.Color(boom.color) });
+  }
+
+  _drawBooms(now) {
+    this._booms = this._booms.filter((b) => now - b.born < b.spec.duration_ms);
+    const mesh = this._boomMesh;
+    let n = 0;
+    for (const b of this._booms) {
+      if (n >= mesh.instanceMatrix.count) break;
+      const age = (now - b.born) / b.spec.duration_ms; // 0 → 1
+      const grown = 1 - (1 - age) ** 3; // fast start, slow end
+      _scale.setScalar(b.spec.scale * (BOOM_START + (1 - BOOM_START) * grown));
+      _matrix.compose(b.origin, _quat.identity(), _scale);
+      mesh.setMatrixAt(n, _matrix);
+      // additive: fading = darkening the tint
+      mesh.setColorAt(n, _color.copy(b.color).multiplyScalar(1 - age));
+      n += 1;
+    }
+    mesh.count = n;
+    mesh.visible = n > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
+  }
+
+  _push(parts, matrix, color = _WHITE) {
     for (const name of parts) {
       let mesh = this._batches.get(name);
       if (!mesh) continue; // still loading
       if (mesh.count >= mesh.instanceMatrix.count) mesh = this._grow(name, mesh);
       mesh.setMatrixAt(mesh.count, matrix);
-      if (color) mesh.setColorAt(mesh.count, color);
+      mesh.setColorAt(mesh.count, color);
       mesh.count += 1;
     }
   }
 
   _createBatches(root) {
-    const waveParts = new Set(Object.values(KINDS).filter((k) => k.motion === 'wave').flatMap((k) => k.parts));
     root.updateMatrixWorld(true);
     root.traverse((node) => {
       if (!node.isMesh) return;
       // the node transform of the compressed file belongs into the vertices: instances replace it
       const geometry = node.geometry.clone().applyMatrix4(node.matrixWorld);
       const material = materialFor(node.material.name);
-      this._batches.set(node.name, this._createMesh(node.name, geometry, material, MIN_CAPACITY, waveParts.has(node.name)));
+      this._batches.set(node.name, this._createMesh(node.name, geometry, material, MIN_CAPACITY));
     });
   }
 
-  _createMesh(name, geometry, material, capacity, coloured) {
+  _createMesh(name, geometry, material, capacity) {
     const mesh = new THREE.InstancedMesh(geometry, material, capacity);
     mesh.name = `shot:${name}`;
     // per-instance colours must exist before the first render, or the shader is built without them
-    if (coloured) mesh.setColorAt(0, _color.setScalar(1));
+    mesh.setColorAt(0, _WHITE);
     mesh.count = 0;
     mesh.visible = false;
     mesh.frustumCulled = false; // instances spread over the whole map
@@ -246,10 +288,24 @@ export class ShotsLayer {
     return mesh;
   }
 
+  _createBoomMesh() {
+    const material = new THREE.MeshBasicMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), material, BOOM_CAPACITY);
+    mesh.name = 'shot:explosion';
+    mesh.setColorAt(0, _WHITE);
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    this.world.scene.add(mesh);
+    return mesh;
+  }
+
   _grow(name, mesh) {
-    const bigger = this._createMesh(name, mesh.geometry, mesh.material, mesh.instanceMatrix.count * 2, !!mesh.instanceColor);
+    const bigger = this._createMesh(name, mesh.geometry, mesh.material, mesh.instanceMatrix.count * 2);
     bigger.instanceMatrix.array.set(mesh.instanceMatrix.array);
-    if (mesh.instanceColor) bigger.instanceColor.array.set(mesh.instanceColor.array);
+    bigger.instanceColor.array.set(mesh.instanceColor.array);
     bigger.count = mesh.count;
     this.world.scene.remove(mesh);
     mesh.dispose(); // instance buffers only; geometry and material move on

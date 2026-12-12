@@ -155,6 +155,7 @@ export class BattleController {
     if (msg.tiles && !this.editor.busy) this.mapState.setFromServer({ tiles: msg.tiles, path: msg.path });
     else if (msg.path) this.mapState.setPath(msg.path);
     this.battle.setStructures(msg.structures || []);
+    this.battle.setShotCatalog(msg.shots);
     if (!this.editor.busy) this._applyStructureSelects(msg.structures || []);
     if (msg.defender_max_life != null) this.battle.defenderMaxLife = msg.defender_max_life;
     this._setPhase(this.battle.phase);

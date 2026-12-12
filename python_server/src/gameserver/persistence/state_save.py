@@ -206,6 +206,9 @@ def _serialize_structure(s: Structure) -> dict[str, Any]:
         "shot_sprite": s.shot_sprite,
         "shot_sprite_scale": s.shot_sprite_scale,
         "projectile_y_offset": s.projectile_y_offset,
+        "shot": s.shot,
+        "shot_scale": s.shot_scale,
+        "shot_arc": s.shot_arc,
         "effects": dict(s.effects),
         # Transient battle state — not persisted in empire context:
         # focus_cid, reload_remaining_ms are battle-only

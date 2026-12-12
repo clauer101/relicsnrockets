@@ -41,6 +41,9 @@ class Structure:
     shot_sprite: str = ""  # Sprite URL for the projectile visual
     shot_sprite_scale: float = 1.0  # Size multiplier for the projectile sprite (2.0 = double size)
     projectile_y_offset: float = 0.0  # Vertical origin offset as fraction of tower sprite height
+    shot: str = ""  # Key of the projectile in config/shots.yaml (3D world)
+    shot_scale: float = 1.0  # 3D projectile size on top of shot_sprite_scale
+    shot_arc: float | None = None  # 3D arc height override (None = the shot's own)
     select: str = "first"  # Targeting strategy: first | last | random
     effects: dict[str, float] = field(default_factory=dict)
 
@@ -82,6 +85,9 @@ def structure_from_item(
         shot_sprite=getattr(item, "shot_sprite", ""),
         shot_sprite_scale=getattr(item, "shot_sprite_scale", 1.0),
         projectile_y_offset=getattr(item, "projectile_y_offset", 0.0),
+        shot=getattr(item, "shot", ""),
+        shot_scale=getattr(item, "shot_scale", 1.0),
+        shot_arc=getattr(item, "shot_arc", None),
         select=select,
         effects=getattr(item, "effects", {}),
     )

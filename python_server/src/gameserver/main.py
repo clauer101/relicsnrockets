@@ -39,6 +39,7 @@ from gameserver.engine.upgrade_provider import UpgradeProvider
 from gameserver.engine.trophy_service import TrophyService
 from gameserver.loaders.ai_loader import load_ai_waves
 from gameserver.loaders.item_loader import load_items
+from gameserver.loaders.shot_loader import load_shots
 from gameserver.loaders.map_loader import load_map
 from gameserver.models.map import HexMap
 from gameserver.engine.bot_detection import BotDetector
@@ -82,6 +83,8 @@ class Configuration:
     item_era_index: dict[str, int] = field(default_factory=dict)
     # rulers: iid → {name, type, q/w/e/r: [effects_dict, ...]}
     rulers: dict[str, Any] = field(default_factory=dict)
+    # shots: shot key → projectile entry (config/shots.yaml), sent to the 3D client
+    shots: dict[str, Any] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -109,6 +112,8 @@ class Services:
     database: Optional[Database] = None
     bot_detector: Optional[BotDetector] = None
     trophy_service: Optional[TrophyService] = None
+    # shot key → projectile entry (config/shots.yaml); battle_setup sends it
+    shot_catalog: dict[str, Any] = field(default_factory=dict)
     # Set during start_network — present after startup
     _rest_server: Optional[object] = None
     _rest_task: Optional[asyncio.Task[None]] = None
@@ -256,12 +261,15 @@ def load_configuration(
     rulers = _load_rulers(Path(config_dir) / "rulers.yaml")
     log.info("  rulers:       %d loaded", len(rulers))
 
+    shots = load_shots(Path(config_dir) / "shots.yaml")
+    log.info("  shots:        %d loaded", len(shots))
+
     return Configuration(items=items, hex_map=hex_map,
                          ai_waves=ai_waves, game=game_cfg,
                          knowledge_era_groups=knowledge_era_groups,
                          building_era_groups=building_era_groups,
                          item_era_index=item_era_index,
-                         rulers=rulers)
+                         rulers=rulers, shots=shots)
 
 
 # ===================================================================
@@ -388,6 +396,7 @@ def create_services(config: Configuration, database: Database, state_file: str =
         database=database,
         bot_detector=bot_detector,
         trophy_service=trophy_service,
+        shot_catalog=config.shots,
     )
 
     return svc

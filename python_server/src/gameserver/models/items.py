@@ -82,6 +82,9 @@ class ItemDetails:
     shot_sprite: str = ""  # Sprite URL for the projectile visual
     shot_sprite_scale: float = 1.0  # Size multiplier for the projectile sprite (2.0 = double size)
     projectile_y_offset: float = 0.0  # Vertical origin offset as fraction of tower sprite height
+    shot: str = ""  # Key of the projectile in config/shots.yaml (3D world)
+    shot_scale: float = 1.0  # 3D projectile size on top of shot_sprite_scale
+    shot_arc: float | None = None  # 3D arc height override (None = the shot's own)
     select: str = "first"  # Targeting strategy: first | last | random
     sprite: str | None = None
     model: str | None = None  # 3D model path (GLB) relative to the web root
