@@ -547,10 +547,14 @@ async def _create_empire_for_new_user(uid: int, username: str, empire_name: str)
         buildings={"INIT": 0.0, START_BASE_IID: 0.0},
         resources=starting_res,
         max_life=starting_max_life,
+        # Five tiles: base and spawnpoint with one free tile between them, plus
+        # two free tiles beside that line as room for a first detour.
         hex_map={
             f"{oq},{or_}": {"type": BUILDING_TILE, "iid": START_BASE_IID, "anchor": True},
-            f"{oq},{or_ + 1}": "spawnpoint",
+            f"{oq},{or_ + 1}": "empty",
+            f"{oq},{or_ + 2}": "spawnpoint",
             f"{oq + 1},{or_}": "empty",
+            f"{oq + 1},{or_ + 1}": "empty",
         },
     )
     svc.empire_service.register(empire)
