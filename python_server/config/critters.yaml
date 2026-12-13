@@ -745,9 +745,9 @@ MECH_WARRIOR:
   description: "A two-slot combat mech with heavy armor that releases Special Ops on destruction. The pinnacle of future warfare."
   speed: 0.5
   health: 1200
-  value: 5000
+  value: 12500
   damage: 4
-  armour: 29
+  armour: 40
   slots: 4
   time_between: 4000
   is_boss: false
