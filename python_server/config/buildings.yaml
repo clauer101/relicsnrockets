@@ -129,17 +129,6 @@ BULLETIN_BOARD:
     culture_offset: 0.05
     enable_messages: 1  # only true or false
 
-BASE_STONE:
-  era: stone
-  footprint: single
-  image: assets/sprites/bases/stone
-  model: assets/3d/bases/stone.glb
-  name: "Stone Age Base"
-  description: "Era base of the Stone Age."
-  effort: 20
-  costs: {gold: 200}
-  requirements: []
-
 # ============================================================
 #   NEOLITHIC  (Effort 200 – 1.500)
 # ============================================================
@@ -267,19 +256,6 @@ WARRIORS_LODGE :
   requirements: [WARFARE]
   effects:
     enable_army: 1
-
-BASE_NEOLITHIC:
-  era: neolithic
-  footprint: single
-  image: assets/sprites/bases/neolithic
-  model: assets/3d/bases/neolithic.glb
-  name: "Neolithic Base"
-  description: "Era base of the Neolithic. Can be built once the empire reaches this era."
-  effort: 200
-  costs: {gold: 900}
-  effects: {gold_offset: 0.1}
-  requirements: [NEOLITHIC]
-  builds_on: BASE_STONE
 
 # ============================================================
 #   BRONZE_AGE  (Effort 1.500 – 8.000)
@@ -435,34 +411,6 @@ SANCTUARY:
   requirements: [PRIESTHOOD]
   effects:
     culture_offset: 0.25
-
-
-TOOL_SHOP:
-  era: bronze
-  footprint: single
-  image: assets/sprites/buildings/tool_shop
-  model: assets/3d/buildings/tool_shop.glb
-  name: "Tool Shop"
-  description: "General manufacturing hub. Requires bronze working."
-  effort: 15000
-  costs: {gold: 2500}
-  requirements: [COPPER_BRONZE]
-  effects:
-    build_speed_offset: 0.25
-    max_siege_construction_speed_modifier: -0.03
-
-BASE_BRONZE:
-  era: bronze
-  footprint: 2-strip
-  image: assets/sprites/bases/bronze
-  model: assets/3d/bases/bronze.glb
-  name: "Bronze Age Base"
-  description: "Era base of the Bronze Age. Can be built once the empire reaches this era."
-  effort: 1500
-  costs: {gold: 2500}
-  effects: {gold_offset: 0.2}
-  requirements: [BRONZE_AGE]
-  builds_on: BASE_NEOLITHIC
 
 # ============================================================
 #   IRON_AGE  (Effort 8.000 – 30.000)
@@ -654,19 +602,6 @@ QUARTERMASTER:
     wave_era_cost_modifier: 0.2
     wave_slot_cost_modifier: 0.15
 
-BASE_IRON:
-  era: iron
-  footprint: 2-strip
-  image: assets/sprites/bases/iron
-  model: assets/3d/bases/iron.glb
-  name: "Iron Age Base"
-  description: "Era base of the Iron Age. Can be built once the empire reaches this era."
-  effort: 8000
-  costs: {gold: 18000}
-  effects: {gold_offset: 0.4}
-  requirements: [IRON_AGE]
-  builds_on: BASE_BRONZE
-
 # ============================================================
 #   MEDIEVAL  (Effort 30.000 – 130.000)
 # ============================================================
@@ -677,7 +612,7 @@ GUILD:
   name: "Guild"
   description: "Craftsmen association. Requires advanced economy."
   effort: 93807
-  costs: {gold: 51000}
+  costs: {gold: 34000}
   requirements: [ECONOMY]
   effects:
     build_speed_modifier: 0.3
@@ -689,7 +624,7 @@ SOVEREIGN_GUARD:
   name: "Sovereign Guard"
   description: "Elite military facility. Requires advanced command structure."
   effort: 100507
-  costs: {gold: 52500}
+  costs: {gold: 35000}
   requirements: [COMMAND_CHAIN]
   effects:
     siege_offset: 900
@@ -702,7 +637,7 @@ MONASTERY:
   name: "Monastery"
   description: "Cloistered religious community center."
   effort: 107208
-  costs: {gold: 54000}
+  costs: {gold: 36000}
   requirements: [RELIGION, ECONOMY]
   effects:
     culture_offset: 0.1
@@ -714,7 +649,7 @@ MANOR:
   name: "Manor"
   description: "Noble residence. Requires feudal hierarchy."
   effort: 113909
-  costs: {gold: 55500}
+  costs: {gold: 37000}
   requirements: [FEUDALISM]
   effects: 
     gold_offset: 0.5
@@ -725,7 +660,7 @@ BANK:
   name: "Bank"
   description: "Financial institution. Massively boosts gold generation."
   effort: 120608
-  costs: {gold: 57000}
+  costs: {gold: 38000}
   requirements: [ECONOMY]
   effects:
     gold_offset: 1.2
@@ -736,7 +671,7 @@ ACADEMY:
   name: "Academy"
   description: "Higher learning institution. Accelerates research significantly."
   effort: 134010
-  costs: {gold: 90000}
+  costs: {gold: 60000}
   requirements: [SCIENCE, FEUDALISM]
   effects:
     research_speed_offset: 0.6
@@ -747,7 +682,7 @@ CITY_WALLS:
   name: "City Walls"
   description: "Massive defensive structure. Requires architecture and iron."
   effort: 147411
-  costs: {gold: 93000}
+  costs: {gold: 62000}
   requirements: [ARCHITECTURE, TACTICS]
   effects: 
     siege_offset: 1800
@@ -759,7 +694,7 @@ CASTLE:
   name: "Castle"
   description: "Imperial stronghold symbol of power and rule."
   effort: 160812
-  costs: {gold: 126000}
+  costs: {gold: 84000}
   requirements: [MONARCHY]
   effects:
     culture_offset: 0.6
@@ -771,7 +706,7 @@ MUSEUM:
   name: "Museum"
   description: "Artifact showcase. Boosts culture significantly."
   effort: 174213
-  costs: {gold: 129000}
+  costs: {gold: 86000}
   requirements: [ARTS, ECONOMY]
   effects:
     culture_offset: 1.2
@@ -782,7 +717,7 @@ THE_KINGS_LAIR:
   name: "The King's Lair"
   description: "Royal residence and power center. Requires monarchy."
   effort: 174213
-  costs: {gold: 144000}
+  costs: {gold: 96000}
   requirements: [MONARCHY]
   effects:
     culture_offset: 0.6
@@ -794,7 +729,7 @@ LABORATORY:
   name: "Laboratory"
   description: "Scientific research center. Further boosts research speed."
   effort: 201014
-  costs: {gold: 240000}
+  costs: {gold: 160000}
   requirements: [SCIENCE]
   effects:
     research_speed_offset: 1
@@ -805,7 +740,7 @@ TRIUMPHAL_ARC:
   name: "Triumphal Arc"
   description: "Monument to victory and imperial power."
   effort: 227816
-  costs: {gold: 321000}
+  costs: {gold: 214000}
   requirements: [MONARCHY]
   effects:
     culture_offset: 0.8
@@ -816,7 +751,7 @@ COURTHOUSE:
   name: "Courthouse"
   description: "Legal center administering justice and law."
   effort: 241219
-  costs: {gold: 324000}
+  costs: {gold: 216000}
   requirements: [LAWS, FEUDALISM]
   effects: 
     artifact_steal_victory_modifier: 0.1
@@ -829,7 +764,7 @@ PARADE_GROUND:
   name: "Parade Ground"
   description: "Military display grounds. Requires advanced command."
   effort: 254618
-  costs: {gold: 372000}
+  costs: {gold: 248000}
   requirements: [COMMAND_CHAIN]
   effects: 
     tower_sell_refund_modifier: 0.1
@@ -841,7 +776,7 @@ GUNSMITH:
   name: "Gunsmith"
   description: "Firearms manufacturer. Requires gunpowder technology."
   effort: 268019
-  costs: {gold: 347236}
+  costs: {gold: 231491}
   requirements: [GUNPOWDER]
   effects: {}
 
@@ -851,7 +786,7 @@ BOTANIC_GARDENS:
   name: "Botanic Gardens"
   description: "Plant research and cultivation. Scientific approach to botany."
   effort: 294822
-  costs: {gold: 336000}
+  costs: {gold: 224000}
   requirements: [HERBOLOGY, SCIENCE]
   effects: 
     max_life_modifier: 7
@@ -872,7 +807,7 @@ MERCHANT_GUILD:
   name: "Merchant Guild"
   description: "Powerful trading association. Massively boosts gold income."
   effort: 214415
-  costs: {gold: 135000}
+  costs: {gold: 90000}
   requirements: [ECONOMY, FEUDALISM]
   excludes: [COLONIAL_OFFICE]
   effects:
@@ -884,25 +819,12 @@ COLONIAL_OFFICE:
   name: "Colonial Office"
   description: "Expansion authority reducing the cost of settling new territories."
   effort: 214415
-  costs: {gold: 135000}
+  costs: {gold: 90000}
   requirements: [MONARCHY, FEUDALISM]
   excludes: [MERCHANT_GUILD]
   effects:
     tile_cost_modifier: 0.33
     building_cost_modifier: 0.33
-
-BASE_MEDIEVAL:
-  era: medieval
-  footprint: 3-triangle
-  image: assets/sprites/bases/medieval
-  model: assets/3d/bases/medieval.glb
-  name: "Medieval Base"
-  description: "Era base of the Medieval. Can be built once the empire reaches this era."
-  effort: 30000
-  costs: {gold: 132000}
-  effects: {gold_offset: 1.2}
-  requirements: [MEDIEVAL]
-  builds_on: BASE_IRON
 
 # ============================================================
 #   RENAISSANCE  (Effort 130.000 – 500.000)
@@ -914,7 +836,7 @@ CATHEDRAL:
   name: "Cathedral"
   description: "Architectural masterpiece and religious center combined."
   effort: 352007
-  costs: {gold: 264600}
+  costs: {gold: 176400}
   requirements: [ARCHITECTURE, THEOLOGY]
   effects:
     culture_offset: 1.2
@@ -925,7 +847,7 @@ ARCHIVES:
   name: "Archives"
   description: "Document repository. Requires printing technology."
   effort: 246974
-  costs: {gold: 255150}
+  costs: {gold: 170100}
   requirements: [PRINTING_PRESS]
   effects:
     research_speed_offset: 0.7
@@ -994,7 +916,7 @@ UNIVERSITY:
   name: "University"
   description: "Elite research and education institution combined."
   effort: 251438
-  costs: {gold: 434700}
+  costs: {gold: 289800}
   requirements: [PRINTING_PRESS, SCIENCE]
   effects:
     research_speed_offset: 1
@@ -1005,7 +927,7 @@ HIGH_COURT:
   name: "High Court"
   description: "Supreme judicial authority. Requires constitutional law."
   effort: 255928
-  costs: {gold: 441000}
+  costs: {gold: 294000}
   requirements: [CONSTITUTION, STATE_ADMINISTRATION]
   effects: 
     max_life_modifier: 5
@@ -1017,7 +939,7 @@ PARLIAMENT:
   name: "Parliament"
   description: "Democratic legislative body. Requires constitutional system."
   effort: 283653
-  costs: {gold: 441000}
+  costs: {gold: 294000}
   requirements: [CONSTITUTION]
   effects:
     artifact_steal_victory_modifier: 0.1
@@ -1030,7 +952,7 @@ EMPERORS_PALACE:
   name: "Emperor's Palace"
   description: "Ultimate seat of imperial power and authority."
   effort: 277940
-  costs: {gold: 441000}
+  costs: {gold: 294000}
   requirements: [CONSTITUTION, STATE_ADMINISTRATION]
   effects:
     culture_offset: 0.8
@@ -1042,7 +964,7 @@ PATENT_OFFICE:
   name: "Patent Office"
   description: "Intellectual property authority reducing workshop upgrade costs."
   effort: 303739
-  costs: {gold: 450000}
+  costs: {gold: 300000}
   requirements: [PRINTING_PRESS, CONSTITUTION]
   excludes: [MEDICS_CORPS]
   effects:
@@ -1054,25 +976,12 @@ MEDICS_CORPS:
   name: "Medics Corps"
   description: "Organized battlefield medicine restoring life during combat."
   effort: 303739
-  costs: {gold: 450000}
+  costs: {gold: 300000}
   requirements: [STEALTH_SECRECY, CONSTITUTION]
   excludes: [PATENT_OFFICE]
   effects:
     restore_life_during_battle_modifier: 0.03
     max_life_modifier: 20
-
-BASE_RENAISSANCE:
-  era: renaissance
-  footprint: 3-triangle
-  image: assets/sprites/bases/renaissance
-  model: assets/3d/bases/renaissance.glb
-  name: "Renaissance Base"
-  description: "Era base of the Renaissance. Can be built once the empire reaches this era."
-  effort: 130000
-  costs: {gold: 441000}
-  effects: {gold_offset: 1.1}
-  requirements: [RENAISSANCE]
-  builds_on: BASE_MEDIEVAL
 
 # ============================================================
 #   INDUSTRIAL  (Effort 500.000 – 2.000.000)
@@ -1084,7 +993,7 @@ STOCK_MARKET:
   name: "Stock Market"
   description: "Financial trading hub. Advanced economic institution."
   effort: 255959
-  costs: {gold: 904334}
+  costs: {gold: 602889}
   requirements: [ECONOMY, CAPITALISM]
   effects:
     gold_offset: 4
@@ -1095,7 +1004,7 @@ HEAVY_EQUIPMENT:
   name: "Heavy Equipment"
   description: "Industrial machinery factory for mass production."
   effort: 372634
-  costs: {gold: 975120}
+  costs: {gold: 650080}
   requirements: [MECHANICAL_ENGINEERING, ELECTRICITY]
   effects:
     build_speed_offset: 0.5
@@ -1106,7 +1015,7 @@ RAIL_ROADS:
   name: "Rail Roads"
   description: "Steam-powered transportation network."
   effort: 397236
-  costs: {gold: 997282}
+  costs: {gold: 664855}
   requirements: [STEAM_ENGINE]
   effects:
     travel_offset: -1800
@@ -1118,7 +1027,7 @@ OPERA_HOUSE:
   name: "Opera House"
   description: "A grand public venue makes the performing arts part of civic life."
   effort: 520000
-  costs: {gold: 1350000}
+  costs: {gold: 900000}
   requirements: [ENLIGHTENMENT, STEAM_ENGINE]
   effects:
     culture_offset: 1.5
@@ -1129,7 +1038,7 @@ TELEGRAPH_OFFICE:
   name: "Telegraph Office"
   description: "A telegraph network speeds the circulation of messages and strategic information."
   effort: 540000
-  costs: {gold: 1410000}
+  costs: {gold: 940000}
   requirements: [TELEGRAPH]
   effects:
     travel_offset: -600
@@ -1151,7 +1060,7 @@ ELECTRIC_FENCE:
   name: "Electric Fence"
   description: "Fortified perimeter with electric barriers."
   effort: 501882
-  costs: {gold: 1063767}
+  costs: {gold: 709178}
   requirements: [ELECTRICITY]
   effects: 
     siege_offset: 1800
@@ -1163,7 +1072,7 @@ AIRFIELD:
   name: "Airfield"
   description: "Airport for aircraft. Requires combustion engines."
   effort: 461036
-  costs: {gold: 1108094}
+  costs: {gold: 738729}
   requirements: [AERONAUTICS]
   effects:
     travel_offset: -1800
@@ -1184,7 +1093,7 @@ HOSPITAL:
   name: "Hospital"
   description: "Modern medical facility. Significantly boosts health."
   effort: 384092
-  costs: {gold: 1196742}
+  costs: {gold: 797828}
   requirements: [MEDICINE]
   effects:
     life_regen_modifier: 0.001
@@ -1196,7 +1105,7 @@ FACTORY:
   name: "Factory"
   description: "Industrial production center. Requires steam power."
   effort: 450620
-  costs: {gold: 1241064}
+  costs: {gold: 827376}
   requirements: [STEAM_ENGINE]
   effects:
     build_speed_modifier: 0.4
@@ -1209,7 +1118,7 @@ EMERGENCY_ROOM:
   name: "Emergency Room"
   description: "Critical care facility in hospitals."
   effort: 387423
-  costs: {gold: 1285388}
+  costs: {gold: 856925}
   requirements: [ELECTRICITY]
   effects:
     life_regen_modifier: 0.001
@@ -1231,7 +1140,7 @@ FEDERAL_RESERVE:
   name: "Federal Reserve"
   description: "Central banking institution controlling monetary policy."
   effort: 460475
-  costs: {gold: 1440519}
+  costs: {gold: 960346}
   requirements: [ECONOMY, ELECTRICITY, BUREAUCRACY]
   effects:
     gold_offset: 4
@@ -1242,7 +1151,7 @@ CENSUS_BUREAU:
   name: "Census Bureau"
   description: "Systematic population records and civil registration. Requires bureaucratic reform."
   effort: 470000
-  costs: {gold: 915000}
+  costs: {gold: 610000}
   requirements: [BUREAUCRATIC_REFORM]
   effects:
     citizen_effect_modifier: 0.01
@@ -1253,7 +1162,7 @@ DEFENSE_MINISTRY:
   name: "Defense Ministry"
   description: "Centralized command overseeing mobilization and wartime logistics. Requires bureaucratic reform."
   effort: 476000
-  costs: {gold: 780000}
+  costs: {gold: 520000}
   requirements: [BUREAUCRATIC_REFORM]
   effects:
     wave_delay_offset: 1000
@@ -1264,7 +1173,7 @@ RESEARCH_VAULT:
   name: "Research Vault"
   description: "Secure research storage. Requires advanced technology."
   effort: 471127
-  costs: {gold: 1437045}
+  costs: {gold: 958030}
   requirements: [OPTICS]
   effects:
     research_speed_offset: 1.5
@@ -1275,7 +1184,7 @@ SUPPLY_CHAIN:
   name: "Supply Chain"
   description: "Industrial logistics network reducing army deployment costs."
   effort: 505400
-  costs: {gold: 1470000}
+  costs: {gold: 980000}
   requirements: [COMBUSTION_ENGINE, STRATEGIC_WARFARE]
   excludes: [BROADCASTING_STATION]
   effects:
@@ -1289,26 +1198,13 @@ BROADCASTING_STATION:
   name: "Broadcasting Station"
   description: "Radio and mass media boosting cultural output."
   effort: 505400
-  costs: {gold: 1470000}
+  costs: {gold: 980000}
   requirements: [ELECTRICITY, SOCIAL_SCIENCES]
   excludes: [SUPPLY_CHAIN]
   effects:
     citizen_effect_modifier: 0.015
     culture_modifier: 0.3
     culture_offset: 2.5
-
-BASE_INDUSTRIAL:
-  era: industrial
-  footprint: 4-block
-  image: assets/sprites/bases/industrial
-  model: assets/3d/bases/industrial.glb
-  name: "Industrial Base"
-  description: "Era base of the Industrial. Can be built once the empire reaches this era."
-  effort: 500000
-  costs: {gold: 1219000}
-  effects: {gold_offset: 1.3}
-  requirements: [INDUSTRIAL]
-  builds_on: BASE_RENAISSANCE
 
 # ============================================================
 #   MODERN  (Effort 2.000.000 – 5.300.000)
@@ -1320,7 +1216,7 @@ DEFENSE_DEPARTMENT:
   name: "Defense Department"
   description: "Military command center for strategic defense."
   effort: 408675
-  costs: {gold: 1300160}
+  costs: {gold: 650080}
   requirements: [STRATEGIC_WARFARE, CIVIL_ENGINEERING]
   effects: 
     siege_offset: 900
@@ -1333,7 +1229,7 @@ CRYPTOGRAPHERS_GUILD:
   name: "Cryptographers Guild"
   description: "Organization for advanced cryptographic research."
   effort: 661718
-  costs: {gold: 3080164}
+  costs: {gold: 1540082}
   requirements: [CRYPTOLOGY]
   effects:
     siege_offset: 900
@@ -1356,7 +1252,7 @@ WMD_SITE:
   name: "WMD Site"
   description: "Weapons of mass destruction development facility."
   effort: 634804
-  costs: {gold: 3136166}
+  costs: {gold: 1568083}
   requirements: [CHEMISTRY, MASS_PRODUCTION]
   effects: {}
 
@@ -1366,7 +1262,7 @@ ARTS_GALLERY:
   name: "Arts Gallery"
   description: "Elite art exhibition and commerce facility."
   effort: 622689
-  costs: {gold: 3416182}
+  costs: {gold: 1708091}
   requirements: [PAINTING, SOCIAL_SCIENCES]
   effects:
     culture_offset: 2
@@ -1377,7 +1273,7 @@ RESEARCH_LAB:
   name: "Research Lab"
   description: "High-tech scientific research facility."
   effort: 555253
-  costs: {gold: 3472182}
+  costs: {gold: 1736091}
   requirements: [SCIENCE, COMPUTER_TECHNOLOGY]
   effects:
     research_speed_offset: 2
@@ -1388,7 +1284,7 @@ ECHELON_DEFENSE_FACILITY:
   name: "Echelon Defense Facility"
   description: "Classified military surveillance and defense complex."
   effort: 555253
-  costs: {gold: 3472182}
+  costs: {gold: 1736091}
   requirements: [STEALTH_SECRECY, COMPUTER_TECHNOLOGY]
   effects: 
     siege_offset: 1800
@@ -1400,7 +1296,7 @@ SOCIAL_SECURITY_SYSTEM:
   name: "Social Security System"
   description: "Public welfare infrastructure supporting citizens."
   effort: 537076
-  costs: {gold: 3780200}
+  costs: {gold: 1890100}
   requirements: [CONSTITUTION, SANITATION]
   effects: 
     max_life_modifier: 10
@@ -1413,7 +1309,7 @@ EXECUTIVE_CARPOOL:
   name: "Executive Carpool"
   description: "Luxury transportation for elite leadership."
   effort: 553602
-  costs: {gold: 3836200}
+  costs: {gold: 1918100}
   requirements: [SATELLITE_SYSTEMS, KNO_ARMOUR]
   effects:
     gold_offset: 6
@@ -1424,7 +1320,7 @@ NAVIGATION_SYSTEM:
   name: "Navigation System"
   description: "Satellite-based positioning infrastructure."
   effort: 578389
-  costs: {gold: 3640194}
+  costs: {gold: 1820097}
   requirements: [SATELLITE_SYSTEMS]
   effects:
     travel_offset: -3600
@@ -1436,7 +1332,7 @@ DERIVATIVE_MARKET:
   name: "Derivative Market"
   description: "Advanced financial derivatives trading platform."
   effort: 619702
-  costs: {gold: 3780200}
+  costs: {gold: 1890100}
   requirements: [ECONOMY, GLOBALIZATION_STRATEGIES]
   effects:
     gold_offset: 6
@@ -1447,7 +1343,7 @@ NATIONAL_ARCHIVE:
   name: "National Archive"
   description: "Repository of state records and heritage. Requires global integration."
   effort: 1050000
-  costs: {gold: 3780200}
+  costs: {gold: 1890100}
   requirements: [GLOBALIZATION_STRATEGIES]
   excludes: [THINK_TANK]
   effects:
@@ -1460,7 +1356,7 @@ THINK_TANK:
   name: "Think Tank"
   description: "Independent policy and technology research institute. Requires global integration."
   effort: 1050000
-  costs: {gold: 3780200}
+  costs: {gold: 1890100}
   requirements: [GLOBALIZATION_STRATEGIES]
   excludes: [NATIONAL_ARCHIVE]
   effects:
@@ -1482,7 +1378,7 @@ NUCLEAR_POWER_PLANT:
   name: "Nuclear Power Plant"
   description: "Clean energy generation through nuclear fission."
   effort: 661018
-  costs: {gold: 4060214}
+  costs: {gold: 2030107}
   requirements: [NUCLEAR_REACTION]
   effects:
     gold_offset: 0.5
@@ -1494,7 +1390,7 @@ ROBO_MANUFACTURE:
   name: "Robo Manufacture"
   description: "Automated robotic assembly and manufacturing."
   effort: 661018
-  costs: {gold: 4200222}
+  costs: {gold: 2100111}
   requirements: [MECHANICAL_ENGINEERING, COMPUTER_TECHNOLOGY]
   effects:
     build_speed_modifier: 0.7
@@ -1506,7 +1402,7 @@ INTELLIGENCE_AGENCY:
   name: "Intelligence Agency"
   description: "Covert operations and espionage headquarters."
   effort: 702329
-  costs: {gold: 4340228}
+  costs: {gold: 2170114}
   requirements: [STEALTH_SECRECY, SPECIAL_FORCES]
   effects: 
     siege_offset: 900
@@ -1519,7 +1415,7 @@ ELITE_ACADEMY:
   name: "Elite Academy"
   description: "Ultimate officer training and leadership development."
   effort: 826270
-  costs: {gold: 5600298}
+  costs: {gold: 2800149}
   requirements: [COMMAND_CHAIN, CRYPTOLOGY]
   effects:
     research_speed_offset: 1
@@ -1535,35 +1431,9 @@ ELITE_ACADEMY:
 #   effects:
 #     culture_offset: 0.4
 
-BASE_MODERN:
-  era: modern
-  footprint: 4-block
-  image: assets/sprites/bases/modern
-  model: assets/3d/bases/modern.glb
-  name: "Modern Base"
-  description: "Era base of the Modern. Can be built once the empire reaches this era."
-  effort: 2000000
-  costs: {gold: 3780200}
-  effects: {gold_offset: 1.3}
-  requirements: [MODERN]
-  builds_on: BASE_INDUSTRIAL
-
 # ============================================================
 #   FUTURE  (Effort 40.000.000 – 80.000.000)
 # ============================================================
-
-BASE_FUTURE:
-  era: future
-  footprint: 5-triangle
-  image: assets/sprites/bases/future
-  model: assets/3d/bases/future.glb
-  name: "Future Base"
-  description: "Era base of the Future. Can be built once the empire reaches this era."
-  effort: 40000000
-  costs: {gold: 7747500}
-  effects: {gold_offset: 1.9}
-  requirements: [FUTURE]
-  builds_on: BASE_MODERN
 
 MECH_WARRIOR_LAB:
   era: future
@@ -1571,7 +1441,7 @@ MECH_WARRIOR_LAB:
   name: "Mech Warrior Lab"
   description: "Giant robot creation and development facility."
   effort: 826270
-  costs: {gold: 5040264}
+  costs: {gold: 2520132}
   requirements: [FIBER_COMPOSITE]
   effects: {}
 
@@ -1581,7 +1451,7 @@ GENE_CLINIC:
   name: "Gene Clinic"
   description: "Advanced genetic medicine improves population health and longevity."
   effort: 1800000
-  costs: {gold: 6400000}
+  costs: {gold: 3200000}
   requirements: [GENETIC_ENGINEERING]
   effects:
     life_regen_modifier: 0.005
@@ -1593,7 +1463,7 @@ QUANTUM_COMPUTING_CENTER:
   name: "Quantum Computing Center"
   description: "Quantum processors accelerate research across the empire."
   effort: 1850000
-  costs: {gold: 7000000}
+  costs: {gold: 3500000}
   requirements: [QUANTUM_COMPUTING]
   effects:
     wave_cost_modifier: 0.2
@@ -1606,7 +1476,7 @@ NANOFABRICATOR:
   name: "Nanofabricator"
   description: "Molecular-scale manufacturing makes construction more efficient."
   effort: 1900000
-  costs: {gold: 7400000}
+  costs: {gold: 3700000}
   requirements: [NANOTECHNOLOGY]
   effects:
     build_speed_offset: 5.0
@@ -1618,7 +1488,7 @@ THE_WORLD_WONDER:
   type: wonder
   description: "Ultimate achievement combining science, culture and power."
   effort: 4021021
-  costs: {gold: 20348040}
+  costs: {gold: 10174020}
   requirements: [GENETIC_ENGINEERING, NANOTECHNOLOGY]
   effects:
     culture_offset: 5
@@ -1629,7 +1499,7 @@ SPACE_CENTER:
   name: "Space Center"
   description: "Space exploration and orbital research facility."
   effort: 1184974
-  costs: {gold: 8582154}
+  costs: {gold: 4291077}
   requirements: [ROCKET_SCIENCE, CIVIL_ENGINEERING]
   effects:
     research_speed_offset: 5
@@ -1640,7 +1510,7 @@ CYBER_COMMAND:
   name: "Cyber Command"
   description: "Digital warfare and cyber operations headquarters."
   effort: 1184974
-  costs: {gold: 7747492}
+  costs: {gold: 3873746}
   requirements: [COMPUTER_TECHNOLOGY, BIONICS]
   effects: 
     max_siege_construction_speed_modifier: -0.08
@@ -1651,7 +1521,7 @@ FUSION_REACTOR:
   name: "Fusion Reactor"
   description: "Ultimate clean energy source through nuclear fusion."
   effort: 1184974
-  costs: {gold: 8411564}
+  costs: {gold: 4205782}
   requirements: [NUCLEAR_FUSION]
   effects:
     gold_offset: 5
@@ -1662,7 +1532,7 @@ AGI:
   name: "AGI"
   description: "Artificial general intelligence."
   effort: 2200000
-  costs: {gold: 9313164}  
+  costs: {gold: 4656582}  
   requirements: [ARTIFICIAL_INTELLIGENCE]
   excludes: []
   effects:
