@@ -17,7 +17,6 @@ services:
     volumes:
       - ./data/prod:/app/data
       - ./data/prod/logs:/app/logs
-      - ./python_server/config:/app/config
     healthcheck:
       test: ["CMD", "python", "-c",
              "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
@@ -38,7 +37,6 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
-      - ./python_server/config:/app/config
       - ./ai_players:/app/ai_players:ro
       - ./data/prod/bot_states:/app/ai_players/states
       - ./data/prod/bot_logs:/app/ai_players/logs
