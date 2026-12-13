@@ -1,5 +1,5 @@
 """Regression test: stealing knowledge that completes a winner's research
-must still pay Maja's Scholar's Bounty (gold_lump_sum_after_research).
+must still pay the after-research gold bounty (gold_lump_sum_after_research).
 
 Bug: knowledge-steal loot decremented the winner's `empire.knowledge[iid]`
 directly, bypassing `_progress_knowledge`'s completion block entirely
@@ -35,18 +35,35 @@ def upgrade_provider():
     return provider
 
 
+# Synthetic ruler: the test only needs a ruler whose R skill pays the
+# after-research bounty. Balance values in the real rulers.yaml must not
+# influence this unit test.
+SCHOLAR_RULER_TYPE = "TEST_SCHOLAR"
+SCHOLAR_BOUNTY = 40000.0
+
+_TEST_RULERS_YAML = f"""
+{SCHOLAR_RULER_TYPE}:
+  name: Test Scholar
+  description: ''
+  r:
+    name: Test Bounty
+    description: ''
+    levels:
+    - gold_lump_sum_after_research: {int(SCHOLAR_BOUNTY)}
+"""
+
+
 @pytest.fixture
-def empire_service(upgrade_provider):
-    rulers = _load_rulers(CONFIG_DIR / "rulers.yaml")
+def empire_service(upgrade_provider, tmp_path):
+    rulers_path = tmp_path / "rulers.yaml"
+    rulers_path.write_text(_TEST_RULERS_YAML, encoding="utf-8")
+    rulers = _load_rulers(rulers_path)
     return EmpireService(upgrade_provider, EventBus(), rulers=rulers)
 
 
 def _give_scholars_bounty(empire: Empire) -> None:
-    """Set the empire's ruler to Maja with Grand Architect's Decree (R skill) at
-    level 1 — real rulers.yaml grants gold_lump_sum_after_research: 50000 at that
-    level. (Season balance pass moved this payload from the W skill to R; W now
-    grants workshop_cost_modifier instead.)"""
-    empire.ruler.type = "MAJA"
+    """Give the empire the synthetic scholar ruler at R level 1."""
+    empire.ruler.type = SCHOLAR_RULER_TYPE
     empire.ruler.r = 1
 
 
@@ -108,7 +125,7 @@ class TestKnowledgeStealPaysBounty:
         _compute_and_apply_loot(battle, svc)
 
         assert winner.knowledge["TECH"] == 0.0
-        assert winner.resources["gold"] == pytest.approx(40000.0)
+        assert winner.resources["gold"] == pytest.approx(SCHOLAR_BOUNTY)
         # research_queue pointed at a different item — must be left untouched
         assert winner.research_queue == "OTHER_TECH"
 
@@ -132,7 +149,7 @@ class TestKnowledgeStealPaysBounty:
         _compute_and_apply_loot(battle, svc)
 
         assert winner.knowledge["TECH"] == 0.0
-        assert winner.resources["gold"] == pytest.approx(40000.0)
+        assert winner.resources["gold"] == pytest.approx(SCHOLAR_BOUNTY)
         assert winner.research_queue is None
 
     def test_partial_progress_without_completion_pays_no_bounty(

@@ -67,6 +67,7 @@ const EFFECT_META = {
   slow_tower_modifier:            ['❄', 'Aura: Tower slow',      (v) => `-${(v * 100).toFixed(0)}% reload`,                                                    'Slows reload speed of nearby enemy towers'],
   reduce_tower_damage:            ['💢', 'Aura: Tower damage',   (v) => `-${(v * 100).toFixed(0)}% damage`,                                                    'Reduces damage of nearby enemy towers'],
   gold_steal_ratio:               ['💰', 'Gold plunder',             (v) => `${(v * 100).toFixed(1)}% of gold`,                                                        'Steals a percentage of the defender\'s gold on a successful attack'],
+  gold_steal_ratio_ruler_reached: ['💰', 'Gold plunder (ruler)',     (v) => `${(v * 100).toFixed(1)}% of gold`,                                                        'Steals a percentage of the defender\'s gold whenever your ruler reaches the castle, regardless of battle result'],
   artifact_retention_time:            ['⚜',  'Artifact protection',      (v) => `${Math.round(v / 3600)}h`,                                                           'Newly acquired artifacts cannot be stolen for this duration'],
   // -- Combat
   restore_life_during_battle_modifier: ['❤️', 'Battle life regen',   (v) => `+${v}/s`,                                                                              'Adds to life regeneration while in battle'],

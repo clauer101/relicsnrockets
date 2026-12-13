@@ -1036,12 +1036,28 @@ def _compute_and_apply_loot(
         battle.defender_losses["culture"] = battle.defender_losses.get("culture", 0.0) + payout_total
         loot["culture"] = loot.get("culture", 0.0) + payout_total
 
-    # --- Gold steal (only on a full attacker win) ---
-    # Each human winner takes `gold_steal_ratio` (their own empire effect) of the
-    # defender's gold pool, split by n_winners like culture.
+    # --- Gold steal ---
+    # Two independent sources, both taken from the same defender gold pool:
+    #   gold_steal_ratio (only on a full attacker win): each human winner takes
+    #     their ratio of the pool, split by n_winners like culture.
+    #   gold_steal_ratio_ruler_reached (any battle result): the owner of the ruler
+    #     critter that reached the castle takes their ratio of the pool, no split.
+    gold_pool = float(defender.resources.get("gold", 0.0))
+    gold_total = 0.0
+
+    def _credit_gold(uid: int, gold_stolen: float) -> None:
+        nonlocal gold_total
+        emp = svc.empire_service.get(uid) if svc.empire_service else None
+        if emp is None:
+            return
+        emp.resources["gold"] = emp.resources.get("gold", 0.0) + gold_stolen
+        gold_total += gold_stolen
+        per_atk = loot["per_attacker"].setdefault(uid, {})
+        per_atk["gold"] = per_atk.get("gold", 0.0) + gold_stolen
+        battle.attacker_gains.setdefault(uid, {})
+        battle.attacker_gains[uid]["gold"] = battle.attacker_gains[uid].get("gold", 0.0) + gold_stolen
+
     if attacker_won and winners:
-        gold_pool = float(defender.resources.get("gold", 0.0))
-        gold_total = 0.0
         for uid in winners:
             w_emp = svc.empire_service.get(uid) if svc.empire_service else None
             if w_emp is None:
@@ -1052,17 +1068,23 @@ def _compute_and_apply_loot(
             gold_stolen = round(min(gold_pool * ratio / n_winners, gold_pool - gold_total), 2)
             if gold_stolen <= 0.01:
                 continue
-            w_emp.resources["gold"] = w_emp.resources.get("gold", 0.0) + gold_stolen
-            gold_total += gold_stolen
-            loot["per_attacker"].setdefault(uid, {})["gold"] = gold_stolen
-            battle.attacker_gains.setdefault(uid, {})
-            battle.attacker_gains[uid]["gold"] = battle.attacker_gains[uid].get("gold", 0.0) + gold_stolen
-        if gold_total > 0:
-            defender.resources["gold"] = max(0.0, gold_pool - gold_total)
-            battle.defender_losses["gold"] = battle.defender_losses.get("gold", 0.0) + gold_total
-            loot["gold"] = round(gold_total, 2)
-            log.info("[LOOT] Gold stolen from uid=%d: %.1f (pool=%.1f, %d winners)",
-                     defender.uid, gold_total, gold_pool, n_winners)
+            _credit_gold(uid, gold_stolen)
+
+    ruler_uid = int(getattr(battle, "ruler_reached_uid", 0)) if getattr(battle, "ruler_reached_goal", False) else 0
+    if ruler_uid:
+        r_emp = svc.empire_service.get(ruler_uid) if svc.empire_service else None
+        ratio = float(r_emp.effects.get(fx.GOLD_STEAL_RATIO_RULER_REACHED, 0.0)) if r_emp is not None else 0.0
+        if ratio > 0:
+            gold_stolen = round(min(gold_pool * ratio, gold_pool - gold_total), 2)
+            if gold_stolen > 0.01:
+                _credit_gold(ruler_uid, gold_stolen)
+
+    if gold_total > 0:
+        defender.resources["gold"] = max(0.0, gold_pool - gold_total)
+        battle.defender_losses["gold"] = battle.defender_losses.get("gold", 0.0) + gold_total
+        loot["gold"] = round(gold_total, 2)
+        log.info("[LOOT] Gold stolen from uid=%d: %.1f (pool=%.1f, %d winners, ruler_uid=%d)",
+                 defender.uid, gold_total, gold_pool, n_winners, ruler_uid)
 
     # --- Life restore (only on defender defeat) ---
     if battle.defender_won is False:

@@ -56,6 +56,7 @@ EMPIRE_EFFECT_KEYS: list[tuple[str, str, str, str]] = [
     ("artifact_steal_victory_modifier",         "⚜",  "Artifact steal (victory)",       "Increases artifact maximum steal chance on victory"),
     ("artifact_steal_defeat_modifier",          "⚜",  "Artifact steal (defeat)",        "Increases artifact maximum steal chance on defeat"),
     ("gold_steal_ratio",                        "💰", "Gold plunder",                    "Steals a percentage of the defender's gold on a successful attack"),
+    ("gold_steal_ratio_ruler_reached",          "💰", "Gold plunder (ruler)",            "Steals a percentage of the defender's gold whenever your ruler reaches the castle, regardless of battle result"),
     ("artifact_retention_time",                 "⚜",  "Artifact protection",            "Newly acquired artifacts cannot be stolen for this duration"),
     ("spy_workshop",                            "🕵️", "Workshop intel",                  "Unlocks workshop intelligence in spy reports"),
     ("spy_artifacts",                           "🕵️", "Artifact intel",                  "Unlocks the artifact list in spy reports"),

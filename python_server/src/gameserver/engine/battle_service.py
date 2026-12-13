@@ -910,12 +910,15 @@ class BattleService:
         battle.defender_losses["life"] = battle.defender_losses.get("life", 0.0) + life_damage
 
         # Flag if a ruler critter reached the castle
-        if not battle.ruler_reached_goal and critter.is_ruler:
-            battle.ruler_reached_goal = True
-            log.info("[battle] Ruler critter '%s' reached the castle (bid=%d)", critter.iid, battle.bid)
-
         # Give capture resources to the owning attacker
         owner_uid = critter.owner_uid or (battle.attacker_uids[0] if battle.attacker_uids else 0)
+
+        if not battle.ruler_reached_goal and critter.is_ruler:
+            battle.ruler_reached_goal = True
+            battle.ruler_reached_uid = owner_uid
+            log.info("[battle] Ruler critter '%s' reached the castle (bid=%d, owner=%d)",
+                     critter.iid, battle.bid, owner_uid)
+
         if owner_uid and critter.capture:
             if owner_uid not in battle.attacker_gains:
                 battle.attacker_gains[owner_uid] = {}

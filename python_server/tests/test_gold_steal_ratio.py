@@ -42,7 +42,8 @@ def _svc(empires: dict):
     )
 
 
-def _battle(defender, attacker_uids, defender_won: bool = False):
+def _battle(defender, attacker_uids, defender_won: bool = False,
+            ruler_reached_uid: int = 0):
     return SimpleNamespace(
         defender=defender,
         attacker_uids=attacker_uids,
@@ -50,6 +51,8 @@ def _battle(defender, attacker_uids, defender_won: bool = False):
         defender_losses={"life": 10.0},
         defender_won=defender_won,
         critters_reached=1,
+        ruler_reached_goal=bool(ruler_reached_uid),
+        ruler_reached_uid=ruler_reached_uid,
     )
 
 
@@ -100,6 +103,59 @@ def test_multiple_winners_split_by_own_ratio():
     assert a2.resources["gold"] == 0.0
     assert loot["gold"] == 1_000.0
     assert defender.resources["gold"] == 9_000.0
+
+
+def test_ruler_reached_steals_on_lost_attack():
+    defender = _empire(99, gold=10_000.0)
+    attacker = _empire(1, effects={"gold_steal_ratio_ruler_reached": 0.15})
+    battle = _battle(defender, [1], defender_won=True, ruler_reached_uid=1)
+
+    loot = _compute_and_apply_loot(battle, _svc({99: defender, 1: attacker}), attacker_won=False)
+
+    # Full pool ratio, not split: 10000 × 0.15 = 1500 for the single ruler owner.
+    assert loot["gold"] == 1_500.0
+    assert loot["per_attacker"][1]["gold"] == 1_500.0
+    assert attacker.resources["gold"] == 1_500.0
+    assert defender.resources["gold"] == 8_500.0
+    assert battle.defender_losses["gold"] == 1_500.0
+    assert battle.attacker_gains[1]["gold"] == 1_500.0
+
+
+def test_ruler_reached_on_won_attack_stacks_with_gold_steal_ratio():
+    defender = _empire(99, gold=10_000.0)
+    attacker = _empire(1, effects={"gold_steal_ratio": 0.1,
+                                   "gold_steal_ratio_ruler_reached": 0.2})
+    battle = _battle(defender, [1], defender_won=False, ruler_reached_uid=1)
+
+    loot = _compute_and_apply_loot(battle, _svc({99: defender, 1: attacker}))
+
+    # Win steal: 10000 × 0.1 = 1000; ruler steal: 10000 × 0.2 = 2000 (both from the original pool).
+    assert loot["gold"] == 3_000.0
+    assert attacker.resources["gold"] == 3_000.0
+    assert defender.resources["gold"] == 7_000.0
+
+
+def test_ruler_reached_steal_capped_by_remaining_pool():
+    defender = _empire(99, gold=100.0)
+    attacker = _empire(1, effects={"gold_steal_ratio": 0.9,
+                                   "gold_steal_ratio_ruler_reached": 0.9})
+    battle = _battle(defender, [1], defender_won=False, ruler_reached_uid=1)
+
+    _compute_and_apply_loot(battle, _svc({99: defender, 1: attacker}))
+
+    assert attacker.resources["gold"] == 100.0
+    assert defender.resources["gold"] == 0.0
+
+
+def test_ruler_effect_without_ruler_reached_steals_nothing_on_lost_attack():
+    defender = _empire(99, gold=10_000.0)
+    attacker = _empire(1, effects={"gold_steal_ratio_ruler_reached": 0.15})
+    battle = _battle(defender, [1], defender_won=True, ruler_reached_uid=0)
+
+    loot = _compute_and_apply_loot(battle, _svc({99: defender, 1: attacker}), attacker_won=False)
+
+    assert "gold" not in loot
+    assert defender.resources["gold"] == 10_000.0
 
 
 def test_ai_attacker_never_steals_gold():

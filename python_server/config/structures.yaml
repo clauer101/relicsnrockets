@@ -576,9 +576,11 @@ LASER_TOWER:
   era: future
   name: "Laser Tower"
   sprite: "assets/sprites/structures/laser_tower/laser_tower.webp"
-  damage: 210
+  model: "assets/3d/structures/laser_tower.glb"
+  scale_factor: 1  # 3D model size on the tile: 0.5 (stone) .. 1 (future)
+  damage: 170
   range: 2.5
-  reload_time: 5000
+  reload_time: 6000
   shot_speed: 10
   shot_sprite: "assets/sprites/hud/red_laser.webp"
   shot_sprite_scale: 0.3
@@ -586,7 +588,7 @@ LASER_TOWER:
   upgrade_costs: {}
   max_level: 1
   select: first
-  costs: {gold: 900000}
+  costs: {gold: 1500000}
   effects: {}
   requirements: [NUCLEAR_FUSION, ELECTRONICS]
 

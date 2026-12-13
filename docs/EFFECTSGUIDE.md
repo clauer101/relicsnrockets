@@ -137,6 +137,7 @@ q:
 | `restore_life_during_battle_modifier` | float ≥0 | Addiert Life-Regen während aktiver Verteidigung (Battle-Phase): `regen = life_regen_modifier + v` |
 | `enemy_siege_time_modifier` | float 0–1 | **Angreifer-Effekt**: reduziert die Belagerungszeit eigener Angriffe: `siege × (1 − v)` |
 | `gold_steal_ratio` | float 0–1 | **Attacker effect**: on a won attack, each human winner additionally steals `defender_gold × v / n_winners` gold (on top of culture). No steal on a lost attack. See `_compute_and_apply_loot` in `battle_task.py` |
+| `gold_steal_ratio_ruler_reached` | float 0–1 | **Attacker effect**: if the attacker's ruler critter reaches the castle, the ruler's owner steals `defender_gold × v` gold (no split). Applies on **any** battle result, win or loss. Only the ruler owner (`battle.ruler_reached_uid`) benefits. Stacks with `gold_steal_ratio` from the same pool. See `_compute_and_apply_loot` in `battle_task.py` |
 
 **Hinweis zu `enemy_siege_time_modifier`**: Dieser Effect liegt beim **Angreifer** (nicht beim Verteidiger). Der bestehende `siege_time_modifier` liegt beim Verteidiger und reduziert die Zeit, die Angreifer in seiner Basis verbringen.
 
