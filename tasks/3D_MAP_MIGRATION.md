@@ -101,8 +101,6 @@ The API stays unchanged except for the additive `model` field (section 3.5).
 | Hex tile | 1 | `assets/3d/tiles/hex_tile.glb` | – |
 | Castles (9 eras + fallback), spawnpoint, 7 rulers, 10 projectiles | 27 | – | all → placeholders |
 
-Current status per model: `web/assets/3d_meta/COVERAGE.md` (generated).
-
 ## 2. Model sorting (done in P0)
 
 - `structures/<sprite-folder>.glb` ← the HD variants (`<name>_hd.glb`), 30 towers.
@@ -251,13 +249,9 @@ never against prod.
   classic `main-*.js`; classic `main-*.js` grows by at most 5 KB gz.
 - Backend: `ruff`, `run_tests.sh`, `pre-commit`.
 
-### 5.2 Asset validation (`npm run models:validate`, part of `npm run build`)
+### 5.2 Asset validation
 
-- Every YAML `model` exists; no orphan files; towers have `*_turret_rotate`, critters at
-  least one clip.
-- Size/tris/materials/textures/clips report → `web/assets/3d_meta/COVERAGE.md`, incl. all
-  placeholders and the "approved" column (from `models.json`).
-- Build only warns; `test_models_3d.py` fails on missing files.
+- `test_models_3d.py` fails on towers or critters without a model and on missing model files.
 
 ### 5.3 Model gallery (`/tools/hexmap-3d.html`)
 

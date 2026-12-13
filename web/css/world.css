@@ -250,6 +250,10 @@ body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
 }
 #boot-status[hidden] { display: none; }
 .boot-status--error { color: var(--danger) !important; }
+#boot-status.boot-status--reload {
+  pointer-events: auto; cursor: pointer; padding: 10px 16px; border-radius: 8px;
+  background: var(--panel); border: 1px solid var(--border);
+}
 
 .debug-overlay {
   position: fixed; left: 8px; bottom: calc(var(--dock-h) + 2 * var(--gutter)); z-index: 25; margin: 0;

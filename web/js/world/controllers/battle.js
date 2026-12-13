@@ -59,8 +59,7 @@ export class BattleController {
       for (const { q, r } of hexes) this.ws.send({ type: 'set_structure_select', hex_q: q, hex_r: r, select: value });
     };
     this._onVisibility = () => {
-      if (document.visibilityState === 'hidden') this.ws.disconnect();
-      else this._connect();
+      if (document.visibilityState === 'hidden') this.ws.disconnect(); // resume() reconnects
     };
     document.addEventListener('visibilitychange', this._onVisibility);
   }
@@ -75,6 +74,37 @@ export class BattleController {
     if (!this._foreign) this.status.setAttacks(summary.attacks_incoming || [], summary.attacks_outgoing || []);
     this._follow(pickWatchedAttack(summary.attacks_incoming || []));
     this._connect();
+  }
+
+  /**
+   * The page is visible again (world/resume.js). A battle that ended meanwhile
+   * never sent its battle_summary here, so drop it before reconnecting.
+   * @param {object|null} summary  fresh summary; null when it could not be loaded
+   */
+  resume(summary) {
+    if (this.replay) return;
+    if (!summary) {
+      this._connect();
+      return;
+    }
+    const ongoing = this.spectateUid == null
+      && (summary.attacks_incoming || []).some((a) => a.attack_id === this.attackId);
+    if (!ongoing) this._reset();
+    this.onSummary(summary);
+  }
+
+  /** Forget the watched battle (a running one comes back with its battle_setup). */
+  _reset() {
+    clearTimeout(this._summaryTimer);
+    clearTimeout(this._setupTimer);
+    const playback = this.battle.playbackSpeed;
+    this.battle.reset();
+    this.battle.playbackSpeed = playback;
+    this._clearLayers();
+    if (this.spectateUid == null) this.attackId = null;
+    this._setPhase('waiting');
+    this._stopTickerIfIdle();
+    this.status.hide();
   }
 
   /**

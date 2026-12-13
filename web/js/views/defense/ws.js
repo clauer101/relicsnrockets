@@ -127,6 +127,8 @@ export function createBattleWs(ctx) {
     });
 
     ws.addEventListener('close', (ev) => {
+      // A socket that was already given up must not tear down the current one
+      if (_ws !== ws) return;
       clearTimeout(_wsConnectTimeout);
       _wsConnected = false;
       _updateWsIndicator(false);

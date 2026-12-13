@@ -23,6 +23,7 @@ import { registerMessagesPanel } from './ui/overlays/messages_panel.js';
 import { startEmpireBadges } from './ui/empire_badges.js';
 import { startViewportDebug } from './ui/viewport_debug.js';
 import { startViewportFit } from './ui/viewport_fit.js';
+import { startResume } from './resume.js';
 import { registerSettingsPanel } from './ui/overlays/settings.js';
 import { registerWorkshopPanel } from './ui/overlays/workshop_panel.js';
 import { registerArmyPanel } from './ui/overlays/army_panel.js';
@@ -57,6 +58,15 @@ function setBootStatus(text, isError = false) {
   el.textContent = text;
   el.classList.toggle('boot-status--error', isError);
   el.hidden = !text;
+}
+
+/** "Tap to reload" message for a page that cannot go on by itself; empty text hides it. */
+function showReloadPrompt(text) {
+  setBootStatus(text, true);
+  const el = document.getElementById('boot-status');
+  if (!el) return;
+  el.classList.toggle('boot-status--reload', !!text);
+  el.onclick = text ? () => window.location.reload() : null;
 }
 
 /** Unobtrusive progress pill (model downloads); empty text hides it. */
@@ -124,16 +134,26 @@ async function boot() {
   });
   if (!harness) app.battleCtl.onSummary(summary);
 
+  const fetchSummary = async () => {
+    const fresh = await rest.getSummary();
+    hud.update(fresh);
+    dock.update(fresh);
+    return fresh;
+  };
   setInterval(async () => {
     try {
-      const fresh = await rest.getSummary();
-      hud.update(fresh);
-      dock.update(fresh);
+      const fresh = await fetchSummary();
       if (!harness) app.battleCtl.onSummary(fresh);
     } catch (err) {
       console.warn('[world] summary refresh failed:', err.message);
     }
   }, SUMMARY_REFRESH_MS);
+  startResume({
+    app,
+    refreshSummary: fetchSummary,
+    notice: showReloadPrompt,
+    ownMap: !harness && !replay && !spectate,
+  });
 
   if (summary.is_dev) {
     const [{ DebugOverlay }, { CoordLabels }, { createStress }] = await Promise.all([
@@ -156,42 +176,17 @@ boot().catch((err) => {
   setBootStatus(`Failed to start: ${err.message}`, true);
 });
 
-// ── Mobile resume ───────────────────────────────────────────
-// Phones suspend a backgrounded page and drop its sockets and WebGL context, so
-// a long-hidden app can come back half-dead. A fresh load is the reliable recovery.
-const RELOAD_AFTER_HIDDEN_MS = 20_000;
-const BOOT_WATCHDOG_MS = 25_000;
-let hiddenSince = null;
-
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') {
-    hiddenSince = Date.now();
-    return;
-  }
-  const wasHiddenLong = hiddenSince !== null && Date.now() - hiddenSince >= RELOAD_AFTER_HIDDEN_MS;
-  hiddenSince = null;
-  if (wasHiddenLong) window.location.reload();
-});
-
-// Back/forward cache restore: the page is a stale snapshot, reload it.
-window.addEventListener('pageshow', (event) => {
-  if (event.persisted) window.location.reload();
-});
-
-// iOS/Android drop the WebGL context when backgrounded; the scene cannot recover it.
-document.addEventListener('webglcontextlost', () => window.location.reload(), true);
-
 // iOS Safari fires its own gesture events for pinch-zoom, which ignore touch-action and the viewport meta.
 // Blocking them keeps the page at 1:1 so the HUD stays pinned to the visible area.
 for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
 }
 
+const BOOT_WATCHDOG_MS = 25_000;
+
 // Safety net: if boot is still running after the watchdog, offer a tap-to-reload instead of a stuck "Loading…".
 setTimeout(() => {
   const el = document.getElementById('boot-status');
   if (!el || el.hidden) return;
-  setBootStatus('Loading stalled. Tap to reload.', true);
-  el.style.cursor = 'pointer';
-  el.addEventListener('click', () => window.location.reload());
+  showReloadPrompt('Loading stalled. Tap to reload.');
 }, BOOT_WATCHDOG_MS);
