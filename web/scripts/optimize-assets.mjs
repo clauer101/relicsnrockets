@@ -2,7 +2,9 @@
  * Asset optimisation: convert JPG/PNG sprites to WebP siblings.
  *
  * Skips PWA icons (apple-touch-icon, icon-192, icon-512) because browsers
- * require PNG for those. Also skips files that already have a same-name .webp.
+ * require PNG for those. Also skips files that already have a same-name .webp,
+ * and the 3D model textures: the GLB files point at the JPG/PNG by name, and the
+ * model upload deletes files there that no GLB uses.
  *
  * Usage:
  *   node scripts/optimize-assets.mjs            # dry-run (shows plan)
@@ -30,6 +32,7 @@ async function* walk(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const fullPath = join(dir, entry.name);
     if (entry.isDirectory()) {
+      if (entry.name === 'textures' && basename(dir).startsWith('3d_')) continue;
       yield* walk(fullPath);
     } else {
       yield fullPath;

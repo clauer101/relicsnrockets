@@ -15,6 +15,9 @@
 .PARAMETER CheckOnly
     Run the local and server checks only. Nothing is committed, pushed or deployed.
 
+.PARAMETER Help
+    Show the usage and exit (also -h, --help).
+
 .EXAMPLE
     .\scripts\deploy-dev.ps1 -Message "Fix tower aiming"
 #>
@@ -22,8 +25,33 @@
 param(
     [string]$Message,
     [switch]$Wait,
-    [switch]$CheckOnly
+    [switch]$CheckOnly,
+    [switch]$Help
 )
+
+$Usage = @'
+deploy-dev: commit, push, pull on the server, deploy. Dev only, never prod.
+
+Usage:
+  deploy-dev [-Message "text"] [-Wait] [-CheckOnly]
+
+Options:
+  -Message "text"  commit message for local changes (asked if omitted)
+  -Wait            wait for running battles to end instead of aborting
+  -CheckOnly       run the local and server checks only, change nothing
+  -Help, --help    show this help
+'@
+
+# PowerShell binds "--help" and other double-dash words to -Message: never deploy on those
+if ($Help -or $Message -match '^(--h(e(lp?)?)?|/\?)$') {
+    Write-Host $Usage
+    exit 0
+}
+if ($Message -like '-*') {
+    Write-Host "[ABORT] Unknown option '$Message'.`n" -ForegroundColor Red
+    Write-Host $Usage
+    exit 1
+}
 
 $SshHost = 'strato'
 $ServerRepo = '/home/eem/relicsnrockets.io'

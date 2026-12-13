@@ -39,7 +39,8 @@ ai_players/logs/*
 !ai_players/logs/.gitkeep
 _tmp
 
-# 3D model files (GLB, ~110 MB) are kept out of Git until Git LFS is set up;
+# 3D models and their textures come from the rnr_artwork repo and reach the server
+# by its upload (2_export/exportkit/upload.py), never through Git.
 # web/assets/3d_meta/models.json is tracked. See tasks/3D_MAP_MIGRATION.md.
 web/assets/3d_high/
 web/assets/3d_low/
