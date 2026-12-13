@@ -13,76 +13,76 @@ Castles (1), spawnpoint, rulers (7) and projectiles
 
 | IID | Era | Status | Model | MB | Tris | Mat | Tex | Clips | Approved |
 |---|---|---|---|---:|---:|---:|---:|---:|:---:|
-| BASIC_TOWER | stone | model | `basic_tower.glb` | 0.9 | 19849 | 1 | 3 | 1 | — |
-| SLING_TOWER | stone | model | `sling_tower.glb` | 0.9 | 19926 | 1 | 3 | 1 | — |
-| DOUBLE_SLING_TOWER | neolithic | model | `double_sling_tower.glb` | 1.7 | 19705 | 1 | 3 | 1 | — |
-| SPIKE_TRAP | neolithic | model | `spike_trap.glb` | 1.3 | 18132 | 1 | 3 | 2 | — |
-| ARROW_TOWER | bronze | model | `arrow_tower.glb` | 0.9 | 16631 | 1 | 3 | 2 | — |
-| BALLISTA_TOWER | bronze | model | `ballista_tower.glb` | 0.8 | 9708 | 1 | 3 | 2 | — |
-| FIRE_TOWER | bronze | model | `fire_tower.glb` | 1.4 | 19740 | 2 | 5 | 5 | — |
-| COLD_TOWER | iron | model | `cold_tower.glb` | 1.3 | 19631 | 1 | 4 | 1 | — |
-| CATAPULTS | iron | model | `catapults.glb` | 1.3 | 19738 | 2 | 5 | 4 | — |
-| ARBELESTE_TOWER | iron | model | `arbeleste_tower.glb` | 1.2 | 15356 | 2 | 4 | 4 | — |
-| CROSSBOW_TOWER | iron | model | `crossbow_tower.glb` | 1.1 | 6386 | 1 | 3 | 0 | — |
-| TAR_TOWER | medieval | model | `tar_tower.glb` | 1.5 | 18331 | 2 | 5 | 3 | — |
-| HEAVY_TOWER | medieval | model | `heavy_tower.glb` | 1.5 | 16947 | 1 | 3 | 2 | — |
-| BOILING_OIL | medieval | model | `boiling_oil.glb` | 1.8 | 19792 | 2 | 5 | 3 | — |
-| CANNON_TOWER | medieval | model | `cannon_tower.glb` | 1.2 | 6464 | 1 | 3 | 2 | — |
-| RIFLE_TOWER | renaissance | model | `rifle_tower.glb` | 1.4 | 15949 | 2 | 4 | 3 | — |
-| BOMBARD_TOWER | renaissance | model | `bombard_tower.glb` | 1.2 | 19451 | 1 | 3 | 2 | — |
-| ICE_TOWER | renaissance | model | `ice_tower.glb` | 1.0 | 6937 | 1 | 4 | 1 | — |
-| FLAME_THROWER | industrial | model | `flame_thrower.glb` | 0.7 | 10626 | 2 | 4 | 2 | — |
-| STEAM_CANNON | industrial | model | `steam_cannon.glb` | 1.1 | 14091 | 2 | 5 | 4 | — |
-| SHOCK_TOWER | industrial | model | `shock_tower.glb` | 0.6 | 11676 | 2 | 5 | 2 | — |
-| GATLING_TOWER | industrial | model | `gatling_tower.glb` | 1.1 | 11001 | 2 | 5 | 3 | — |
-| PARALYZNG_TOWER | modern | model | `paralyzing_tower.glb` | 0.5 | 6383 | 2 | 5 | 2 | — |
-| NAPALM_THROWER | modern | model | `napalm_tower.glb` | 0.9 | 10107 | 2 | 5 | 2 | — |
-| MG_TOWER | modern | model | `mg_bunker.glb` | 0.5 | 7254 | 1 | 4 | 1 | — |
-| RADAR_TOWER | modern | model | `radar_tower.glb` | 0.5 | 7341 | 1 | 4 | 2 | — |
-| ANTI_AIR_TOWER | modern | model | `anti_air_tower.glb` | 0.9 | 20906 | 1 | 4 | 6 | — |
-| SNIPER_TOWER | future | model | `sniper_tower.glb` | 0.6 | 5335 | 1 | 3 | 1 | — |
-| LASER_TOWER | future | model | `laser_tower.glb` | 1.0 | 12119 | 2 | 5 | 2 | — |
-| ROCKET_TOWER | future | model | `rocket_tower.glb` | 0.8 | 8057 | 1 | 4 | 2 | — |
+| BASIC_TOWER | stone | **missing hi file** | — | — | — | — | — | — | — |
+| SLING_TOWER | stone | **missing hi file** | — | — | — | — | — | — | — |
+| DOUBLE_SLING_TOWER | neolithic | **missing hi file** | — | — | — | — | — | — | — |
+| SPIKE_TRAP | neolithic | **missing hi file** | — | — | — | — | — | — | — |
+| ARROW_TOWER | bronze | **missing hi file** | — | — | — | — | — | — | — |
+| BALLISTA_TOWER | bronze | **missing hi file** | — | — | — | — | — | — | — |
+| FIRE_TOWER | bronze | **missing hi file** | — | — | — | — | — | — | — |
+| COLD_TOWER | iron | **missing hi file** | — | — | — | — | — | — | — |
+| CATAPULTS | iron | **missing hi file** | — | — | — | — | — | — | — |
+| ARBELESTE_TOWER | iron | **missing hi file** | — | — | — | — | — | — | — |
+| CROSSBOW_TOWER | iron | **missing hi file** | — | — | — | — | — | — | — |
+| TAR_TOWER | medieval | **missing hi file** | — | — | — | — | — | — | — |
+| HEAVY_TOWER | medieval | **missing hi file** | — | — | — | — | — | — | — |
+| BOILING_OIL | medieval | **missing hi file** | — | — | — | — | — | — | — |
+| CANNON_TOWER | medieval | **missing hi file** | — | — | — | — | — | — | — |
+| RIFLE_TOWER | renaissance | **missing hi file** | — | — | — | — | — | — | — |
+| BOMBARD_TOWER | renaissance | **missing hi file** | — | — | — | — | — | — | — |
+| ICE_TOWER | renaissance | **missing hi file** | — | — | — | — | — | — | — |
+| FLAME_THROWER | industrial | **missing hi file** | — | — | — | — | — | — | — |
+| STEAM_CANNON | industrial | **missing hi file** | — | — | — | — | — | — | — |
+| SHOCK_TOWER | industrial | **missing hi file** | — | — | — | — | — | — | — |
+| GATLING_TOWER | industrial | **missing hi file** | — | — | — | — | — | — | — |
+| PARALYZNG_TOWER | modern | **missing hi file** | — | — | — | — | — | — | — |
+| NAPALM_THROWER | modern | **missing hi file** | — | — | — | — | — | — | — |
+| MG_TOWER | modern | **missing hi file** | — | — | — | — | — | — | — |
+| RADAR_TOWER | modern | **missing hi file** | — | — | — | — | — | — | — |
+| ANTI_AIR_TOWER | modern | **missing hi file** | — | — | — | — | — | — | — |
+| SNIPER_TOWER | future | **missing hi file** | — | — | — | — | — | — | — |
+| LASER_TOWER | future | **missing hi file** | — | — | — | — | — | — | — |
+| ROCKET_TOWER | future | **missing hi file** | — | — | — | — | — | — | — |
 
 ## Critters (35)
 
 | IID | Era | Status | Model | MB | Tris | Mat | Tex | Clips | Approved |
 |---|---|---|---|---:|---:|---:|---:|---:|:---:|
-| SLAVE | stone | model | `slave.glb` | 0.3 | 3968 | 1 | 1 | 1 | — |
-| CLUBMAN | stone | model | `clubman.glb` | 0.3 | 5330 | 1 | 1 | 1 | — |
-| SCOUT | stone | model | `scout.glb` | 0.3 | 4155 | 1 | 1 | 1 | — |
-| WARRIOR | neolithic | model | `warrior.glb` | 0.1 | 7937 | 1 | 1 | 1 | — |
-| CART | neolithic | model | `cart.glb` | 0.4 | 11452 | 1 | 1 | 1 | — |
-| BOWMAN | bronze | model | `bowman.glb` | 0.1 | 7945 | 1 | 1 | 1 | — |
-| SWORDMAN | bronze | model | `swordman.glb` | 0.3 | 4394 | 1 | 1 | 1 | — |
-| CHARIOT | bronze | model | `chariot.glb` | 0.3 | 12465 | 6 | 5 | 1 | — |
-| PIKENEER | iron | model | `pikeneer.glb` | 0.1 | 7946 | 1 | 1 | 1 | — |
-| HORSEMAN_SLOW | iron | model | `horseman_slow.glb` | 0.4 | 7476 | 1 | 1 | 1 | — |
-| HORSEMAN_FAST | iron | model | `horseman_fast.glb` | 0.4 | 7891 | 1 | 1 | 1 | — |
-| LEGIONARY | iron | model | `legionary.glb` | 0.3 | 5122 | 1 | 1 | 1 | — |
-| LARGE_CART | iron | model | `large_cart.glb` | 0.5 | 11081 | 1 | 1 | 1 | — |
-| THE_SWORDMASTER | iron | model | `the_swordmaster.glb` | 0.3 | 5308 | 1 | 1 | 1 | — |
-| CRUSADER | medieval | model | `crusader.glb` | 0.3 | 5362 | 1 | 1 | 1 | — |
-| KNIGHT | medieval | model | `knight.glb` | 0.1 | 6362 | 1 | 1 | 1 | — |
-| SAMURAI | medieval | model | `samurai.glb` | 0.3 | 4447 | 1 | 1 | 1 | — |
-| SIEGE_RAM | medieval | model | `siege_ram.glb` | 0.4 | 16166 | 1 | 1 | 1 | — |
-| CONDOTTERI | medieval | model | `condotteri.glb` | 0.4 | 6220 | 1 | 1 | 1 | — |
-| HANDGUNNER | medieval | model | `handgunner.glb` | 0.1 | 7936 | 1 | 1 | 1 | — |
-| THE_KING | renaissance | model | `the_king.glb` | 0.4 | 4803 | 1 | 1 | 1 | — |
-| NINJA | renaissance | model | `ninja.glb` | 0.3 | 7245 | 1 | 1 | 1 | — |
-| MUSKETEER | renaissance | model | `musketeer.glb` | 0.3 | 4758 | 1 | 1 | 1 | — |
-| DRAGOONER | renaissance | model | `dragooner.glb` | 0.3 | 7786 | 1 | 1 | 1 | — |
-| CARGO | renaissance | model | `cargo.glb` | 0.3 | 10214 | 1 | 1 | 1 | — |
-| SOLDIER | industrial | model | `soldier.glb` | 0.2 | 7917 | 1 | 1 | 1 | — |
-| MOTORBIKE | industrial | model | `motorbike.glb` | 0.3 | 7882 | 1 | 1 | 1 | — |
-| SMALL_TANK | industrial | model | `small_tank.glb` | 0.3 | 8568 | 1 | 1 | 1 | — |
-| TRANSPORTER | industrial | model | `transporter.glb` | 0.4 | 10606 | 1 | 1 | 1 | — |
-| SIEGE_TANK | modern | model | `siege_tank.glb` | 0.4 | 11775 | 1 | 1 | 1 | — |
-| SPECOPS | modern | model | `specops.glb` | 0.2 | 7900 | 1 | 1 | 1 | — |
-| HELI | modern | model | `heli.glb` | 0.1 | 2035 | 1 | 1 | 1 | — |
-| THE_GENERAL | modern | model | `the_general.glb` | 0.3 | 4438 | 1 | 1 | 1 | — |
-| DRONE | future | model | `drone.glb` | 0.2 | 7978 | 1 | 1 | 1 | — |
-| MECH_WARRIOR | future | model | `mech_warrior.glb` | 0.4 | 8602 | 1 | 1 | 1 | — |
+| SLAVE | stone | **missing hi file** | — | — | — | — | — | — | — |
+| CLUBMAN | stone | **missing hi file** | — | — | — | — | — | — | — |
+| SCOUT | stone | **missing hi file** | — | — | — | — | — | — | — |
+| WARRIOR | neolithic | **missing hi file** | — | — | — | — | — | — | — |
+| CART | neolithic | **missing hi file** | — | — | — | — | — | — | — |
+| BOWMAN | bronze | **missing hi file** | — | — | — | — | — | — | — |
+| SWORDMAN | bronze | **missing hi file** | — | — | — | — | — | — | — |
+| CHARIOT | bronze | **missing hi file** | — | — | — | — | — | — | — |
+| PIKENEER | iron | **missing hi file** | — | — | — | — | — | — | — |
+| HORSEMAN_SLOW | iron | **missing hi file** | — | — | — | — | — | — | — |
+| HORSEMAN_FAST | iron | **missing hi file** | — | — | — | — | — | — | — |
+| LEGIONARY | iron | **missing hi file** | — | — | — | — | — | — | — |
+| LARGE_CART | iron | **missing hi file** | — | — | — | — | — | — | — |
+| THE_SWORDMASTER | iron | **missing hi file** | — | — | — | — | — | — | — |
+| CRUSADER | medieval | **missing hi file** | — | — | — | — | — | — | — |
+| KNIGHT | medieval | **missing hi file** | — | — | — | — | — | — | — |
+| SAMURAI | medieval | **missing hi file** | — | — | — | — | — | — | — |
+| SIEGE_RAM | medieval | **missing hi file** | — | — | — | — | — | — | — |
+| CONDOTTERI | medieval | **missing hi file** | — | — | — | — | — | — | — |
+| HANDGUNNER | medieval | **missing hi file** | — | — | — | — | — | — | — |
+| THE_KING | renaissance | **missing hi file** | — | — | — | — | — | — | — |
+| NINJA | renaissance | **missing hi file** | — | — | — | — | — | — | — |
+| MUSKETEER | renaissance | **missing hi file** | — | — | — | — | — | — | — |
+| DRAGOONER | renaissance | **missing hi file** | — | — | — | — | — | — | — |
+| CARGO | renaissance | **missing hi file** | — | — | — | — | — | — | — |
+| SOLDIER | industrial | **missing hi file** | — | — | — | — | — | — | — |
+| MOTORBIKE | industrial | **missing hi file** | — | — | — | — | — | — | — |
+| SMALL_TANK | industrial | **missing hi file** | — | — | — | — | — | — | — |
+| TRANSPORTER | industrial | **missing hi file** | — | — | — | — | — | — | — |
+| SIEGE_TANK | modern | **missing hi file** | — | — | — | — | — | — | — |
+| SPECOPS | modern | **missing hi file** | — | — | — | — | — | — | — |
+| HELI | modern | **missing hi file** | — | — | — | — | — | — | — |
+| THE_GENERAL | modern | **missing hi file** | — | — | — | — | — | — | — |
+| DRONE | future | **missing hi file** | — | — | — | — | — | — | — |
+| MECH_WARRIOR | future | **missing hi file** | — | — | — | — | — | — | — |
 
 ## Rulers (7)
 
@@ -120,14 +120,68 @@ Castles (1), spawnpoint, rulers (7) and projectiles
 
 ## Warnings
 
-- orphan model file: assets/3d_high/towers/bunker.glb
-- orphan model file: assets/3d_high/towers/rapid_mg_tower.glb
-- orphan model file: assets/3d_high/towers/torch_tower.glb
-- orphan model file: assets/3d_high/critters/ruler_alric.glb
-- orphan model file: assets/3d_high/critters/ruler_borin.glb
-- orphan model file: assets/3d_high/critters/ruler_lucien.glb
-- orphan model file: assets/3d_high/critters/ruler_magnus.glb
-- orphan model file: assets/3d_high/critters/ruler_maja.glb
-- orphan model file: assets/3d_high/critters/ruler_nandi.glb
-- orphan model file: assets/3d_high/critters/ruler_silas.glb
-- CROSSBOW_TOWER: hi tower model has no *_turret_rotate clip
+- BASIC_TOWER: hi model file missing (assets/3d_high/towers/basic_tower.glb)
+- SLING_TOWER: hi model file missing (assets/3d_high/towers/sling_tower.glb)
+- DOUBLE_SLING_TOWER: hi model file missing (assets/3d_high/towers/double_sling_tower.glb)
+- SPIKE_TRAP: hi model file missing (assets/3d_high/towers/spike_trap.glb)
+- ARROW_TOWER: hi model file missing (assets/3d_high/towers/arrow_tower.glb)
+- BALLISTA_TOWER: hi model file missing (assets/3d_high/towers/ballista_tower.glb)
+- FIRE_TOWER: hi model file missing (assets/3d_high/towers/fire_tower.glb)
+- COLD_TOWER: hi model file missing (assets/3d_high/towers/cold_tower.glb)
+- CATAPULTS: hi model file missing (assets/3d_high/towers/catapults.glb)
+- ARBELESTE_TOWER: hi model file missing (assets/3d_high/towers/arbeleste_tower.glb)
+- CROSSBOW_TOWER: hi model file missing (assets/3d_high/towers/crossbow_tower.glb)
+- TAR_TOWER: hi model file missing (assets/3d_high/towers/tar_tower.glb)
+- HEAVY_TOWER: hi model file missing (assets/3d_high/towers/heavy_tower.glb)
+- BOILING_OIL: hi model file missing (assets/3d_high/towers/boiling_oil.glb)
+- CANNON_TOWER: hi model file missing (assets/3d_high/towers/cannon_tower.glb)
+- RIFLE_TOWER: hi model file missing (assets/3d_high/towers/rifle_tower.glb)
+- BOMBARD_TOWER: hi model file missing (assets/3d_high/towers/bombard_tower.glb)
+- ICE_TOWER: hi model file missing (assets/3d_high/towers/ice_tower.glb)
+- FLAME_THROWER: hi model file missing (assets/3d_high/towers/flame_thrower.glb)
+- STEAM_CANNON: hi model file missing (assets/3d_high/towers/steam_cannon.glb)
+- SHOCK_TOWER: hi model file missing (assets/3d_high/towers/shock_tower.glb)
+- GATLING_TOWER: hi model file missing (assets/3d_high/towers/gatling_tower.glb)
+- PARALYZNG_TOWER: hi model file missing (assets/3d_high/towers/paralyzing_tower.glb)
+- NAPALM_THROWER: hi model file missing (assets/3d_high/towers/napalm_tower.glb)
+- MG_TOWER: hi model file missing (assets/3d_high/towers/mg_bunker.glb)
+- RADAR_TOWER: hi model file missing (assets/3d_high/towers/radar_tower.glb)
+- ANTI_AIR_TOWER: hi model file missing (assets/3d_high/towers/anti_air_tower.glb)
+- SNIPER_TOWER: hi model file missing (assets/3d_high/towers/sniper_tower.glb)
+- LASER_TOWER: hi model file missing (assets/3d_high/towers/laser_tower.glb)
+- ROCKET_TOWER: hi model file missing (assets/3d_high/towers/rocket_tower.glb)
+- SLAVE: hi model file missing (assets/3d_high/critters/slave.glb)
+- CLUBMAN: hi model file missing (assets/3d_high/critters/clubman.glb)
+- SCOUT: hi model file missing (assets/3d_high/critters/scout.glb)
+- WARRIOR: hi model file missing (assets/3d_high/critters/warrior.glb)
+- CART: hi model file missing (assets/3d_high/critters/cart.glb)
+- BOWMAN: hi model file missing (assets/3d_high/critters/bowman.glb)
+- SWORDMAN: hi model file missing (assets/3d_high/critters/swordman.glb)
+- CHARIOT: hi model file missing (assets/3d_high/critters/chariot.glb)
+- PIKENEER: hi model file missing (assets/3d_high/critters/pikeneer.glb)
+- HORSEMAN_SLOW: hi model file missing (assets/3d_high/critters/horseman_slow.glb)
+- HORSEMAN_FAST: hi model file missing (assets/3d_high/critters/horseman_fast.glb)
+- LEGIONARY: hi model file missing (assets/3d_high/critters/legionary.glb)
+- LARGE_CART: hi model file missing (assets/3d_high/critters/large_cart.glb)
+- THE_SWORDMASTER: hi model file missing (assets/3d_high/critters/the_swordmaster.glb)
+- CRUSADER: hi model file missing (assets/3d_high/critters/crusader.glb)
+- KNIGHT: hi model file missing (assets/3d_high/critters/knight.glb)
+- SAMURAI: hi model file missing (assets/3d_high/critters/samurai.glb)
+- SIEGE_RAM: hi model file missing (assets/3d_high/critters/siege_ram.glb)
+- CONDOTTERI: hi model file missing (assets/3d_high/critters/condotteri.glb)
+- HANDGUNNER: hi model file missing (assets/3d_high/critters/handgunner.glb)
+- THE_KING: hi model file missing (assets/3d_high/critters/the_king.glb)
+- NINJA: hi model file missing (assets/3d_high/critters/ninja.glb)
+- MUSKETEER: hi model file missing (assets/3d_high/critters/musketeer.glb)
+- DRAGOONER: hi model file missing (assets/3d_high/critters/dragooner.glb)
+- CARGO: hi model file missing (assets/3d_high/critters/cargo.glb)
+- SOLDIER: hi model file missing (assets/3d_high/critters/soldier.glb)
+- MOTORBIKE: hi model file missing (assets/3d_high/critters/motorbike.glb)
+- SMALL_TANK: hi model file missing (assets/3d_high/critters/small_tank.glb)
+- TRANSPORTER: hi model file missing (assets/3d_high/critters/transporter.glb)
+- SIEGE_TANK: hi model file missing (assets/3d_high/critters/siege_tank.glb)
+- SPECOPS: hi model file missing (assets/3d_high/critters/specops.glb)
+- HELI: hi model file missing (assets/3d_high/critters/heli.glb)
+- THE_GENERAL: hi model file missing (assets/3d_high/critters/the_general.glb)
+- DRONE: hi model file missing (assets/3d_high/critters/drone.glb)
+- MECH_WARRIOR: hi model file missing (assets/3d_high/critters/mech_warrior.glb)

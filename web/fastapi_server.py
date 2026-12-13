@@ -259,6 +259,7 @@ NO_CACHE = False
 
 
 _IMAGE_EXTS = frozenset({".webp", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".avif"})
+_MODEL_PATH_PREFIXES = ("/assets/3d_high/", "/assets/3d_low/", "/assets/3d_far/", "/assets/3d_meta/")
 
 
 class SmartCacheASGIMiddleware:
@@ -275,11 +276,20 @@ class SmartCacheASGIMiddleware:
         path = scope.get("path", "")
         ext = os.path.splitext(path)[1].lower()
         is_image = ext in _IMAGE_EXTS
+        # 3D models (glb/gltf/bin/ktx2) are large and rarely change: cache them
+        # in the browser so reloads don't re-download them.
+        is_model = path.startswith(_MODEL_PATH_PREFIXES)
 
         async def send_wrapper(message):
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                if is_image:
+                if is_model:
+                    # Long browser cache; ETag/Last-Modified stay so a later revalidation still works.
+                    headers["Cache-Control"] = "public, max-age=604800"
+                    for h in ("pragma", "expires"):
+                        if h in headers:
+                            del headers[h]
+                elif is_image:
                     # Images rarely change — cache for one week.
                     headers["Cache-Control"] = "public, max-age=604800"
                 elif ext in (".html", "") or not ext:
