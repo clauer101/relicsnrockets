@@ -191,6 +191,16 @@ export class WorldScene {
   }
 
   /**
+   * After a restored WebGL context: a frame drawn while the context was lost can
+   * throw inside three.js, which ends its animation loop.
+   */
+  restartLoop() {
+    this.renderer.setAnimationLoop(null);
+    this.renderer.setAnimationLoop(() => this._frame());
+    this.requestRender();
+  }
+
+  /**
    * Hand the camera to a per-frame driver (ruler mode): pan/zoom are off, the
    * driver places the camera each frame and keeps `controls.target` on its
    * look-at point (LOD reads it). null hands the camera back to the controls.

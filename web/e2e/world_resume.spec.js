@@ -111,7 +111,10 @@ for (const [device, options] of [['desktop', {}], ['mobile', { hasTouch: true, i
 
     test('a reload brings the camera back to where it was', async ({ page, request }) => {
       await openWorld(page, request);
-      await page.evaluate(() => window.__world.world.panBy(1, 0.5));
+      await page.evaluate(() => {
+        window.__world.world.userInteracted = true; // as after a real pan
+        window.__world.world.panBy(1, 0.5);
+      });
       const before = await cameraTarget(page);
 
       await setVisibility(page, 'hidden');

@@ -77,7 +77,7 @@ function watchContext(world, notice) {
     lost = false;
     clearTimeout(timer);
     notice('');
-    world.requestRender(); // rendering is on demand
+    world.restartLoop();
   });
   document.addEventListener('visibilitychange', arm);
   arm();
@@ -124,7 +124,7 @@ export function startResume({ app, refreshSummary, notice, ownMap }) {
   if (ownMap) restoreSavedView(world);
   onVisibility({
     hidden: () => {
-      if (!ownMap) return;
+      if (!ownMap || !world.userInteracted) return; // an untouched camera is re-fitted anyway
       const { position, target } = world.saveView();
       sessionStorage.setItem(VIEW_KEY, JSON.stringify({ position: position.toArray(), target: target.toArray() }));
     },
