@@ -833,18 +833,7 @@ MANOR:
   effects: 
     gold_offset: 0.5
 
-BANK:
-  era: medieval
-  footprint: 2-strip
-  image: assets/sprites/buildings/bank
-  name: "Bank"
-  description: "Financial institution. Massively boosts gold generation."
-  effort: 120608
-  costs: {gold: 38000}
-  requirements: [ECONOMY]
-  builds_on: TREASURE_CHAMBER
-  effects:
-    gold_offset: 1.2
+
 
 ACADEMY:
   era: medieval
@@ -1045,6 +1034,19 @@ BASE_MEDIEVAL:
 # ============================================================
 #   RENAISSANCE  (Effort 130.000 – 500.000)
 # ============================================================
+
+BANK:
+  era: renaissance
+  footprint: 2-strip
+  image: assets/sprites/buildings/bank
+  name: "Bank"
+  description: "Financial institution. Massively boosts gold generation."
+  effort: 120608
+  costs: {gold: 38000}
+  requirements: [BANKING]
+  builds_on: TREASURE_CHAMBER
+  effects:
+    gold_offset: 1.2
 
 CATHEDRAL:
   era: renaissance
