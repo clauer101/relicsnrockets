@@ -10,7 +10,7 @@ repos:
     hooks:
       - id: mypy
         name: mypy
-        entry: .venv/bin/mypy
+        entry: .venv/bin/python -m mypy
         args: [--config-file=python_server/pyproject.toml, python_server/src]
         language: system
         pass_filenames: false
