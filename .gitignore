@@ -8,6 +8,7 @@ __pycache__
 java_implementation
 plans
 egg
+*.egg-info/
 python_server/replays
 python_server/states
 certs/
