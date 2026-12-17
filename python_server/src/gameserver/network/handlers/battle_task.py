@@ -431,7 +431,7 @@ async def _run_battle_task(
                     per_atk_all = loot.get("per_attacker", {})
                     total_penalty_lost = sum(v.get("culture_era_penalty_lost", 0.0) for v in per_atk_all.values())
                     if total_penalty_lost > 0.01:
-                        era_note = f" ({total_penalty_lost:.1f} reduced due to era penalty)"
+                        era_note = " (halved for higher-era attackers)"
                     else:
                         era_note = ""
                     loot_def_lines += f"🎭 Culture: -{culture_stolen:.1f}{era_note}\n"
@@ -511,8 +511,7 @@ async def _run_battle_task(
                     artifacts_loot = loot.get("artifacts", [])
                     if atk_culture > 0:
                         if per_atk.get("culture_era_penalty"):
-                            lost = per_atk.get("culture_era_penalty_lost", 0.0)
-                            era_note = f" (-{lost:.1f} era penalty)"
+                            era_note = " (halved: higher era than defender)"
                         else:
                             era_note = ""
                         loot_atk_lines += f"🎭 Culture: +{atk_culture:.1f}{era_note}\n"

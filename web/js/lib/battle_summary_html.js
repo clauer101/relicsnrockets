@@ -116,7 +116,7 @@ export function buildBattleSummaryHtml(msg, catalog = {}, opts = {}) {
     html += `<ul style="list-style:none;padding:0;margin:5px 0 0 0">`;
     if (loot.culture > 0) {
       const penaltyNote = totalPenaltyLost > 0.5
-        ? ` <span style="color:var(--muted,#888);font-size:0.88em">(${Math.round(totalPenaltyLost)} reduced due to era penalty)</span>`
+        ? ` <span style="color:var(--muted,#888);font-size:0.88em">(halved for higher-era attackers)</span>`
         : '';
       html += `<li ${liSt}>🎭 Culture: <strong>-${Math.round(loot.culture)}</strong>${penaltyNote}</li>`;
     } else {
@@ -153,19 +153,16 @@ export function buildBattleSummaryHtml(msg, catalog = {}, opts = {}) {
           .map(uid => {
             const c = perAtk[uid]?.culture ?? 0;
             const pen = perAtk[uid]?.culture_era_penalty ? (perAtk[uid]?.culture_era_penalty_lost ?? 0) : 0;
-            const penStr = pen > 0.5 ? ` <span style="color:var(--muted,#888);font-size:0.88em">(-${Math.round(pen)} era penalty)</span>` : '';
+            const penStr = pen > 0.5 ? ` <span style="color:var(--muted,#888);font-size:0.88em">(halved: higher era than defender)</span>` : '';
             return `${_esc(empireNames[uid] || `uid ${uid}`)} +${Math.round(c)}${penStr}`;
           })
           .join(', ');
-        const penNote = totalPenaltyLost > 0.5
-          ? ` <span style="color:var(--muted,#888);font-size:0.88em">(${Math.round(totalPenaltyLost)} lost to era penalty)</span>`
-          : '';
-        html += `<li ${liSt}>🎭 Culture: ${parts}${penNote}</li>`;
+        html += `<li ${liSt}>🎭 Culture: ${parts}</li>`;
       } else {
         const c = perAtk[firstUid]?.culture ?? loot.culture;
         const pen = perAtk[firstUid]?.culture_era_penalty ? (perAtk[firstUid]?.culture_era_penalty_lost ?? 0) : 0;
         const penNote = pen > 0.5
-          ? ` <span style="color:var(--muted,#888);font-size:0.88em">(-${Math.round(pen)} era penalty)</span>`
+          ? ` <span style="color:var(--muted,#888);font-size:0.88em">(halved: higher era than defender)</span>`
           : '';
         html += `<li ${liSt}>🎭 Culture: +${Math.round(c)}${penNote}</li>`;
       }
