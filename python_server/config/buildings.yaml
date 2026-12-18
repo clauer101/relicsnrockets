@@ -782,6 +782,7 @@ GUILD:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/guild
+  model: assets/3d/buildings/guild.glb
   name: "Guild"
   description: "Craftsmen association. Requires advanced economy."
   effort: 93807
@@ -796,6 +797,7 @@ SOVEREIGN_GUARD:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/sovereign_guard
+  model: assets/3d/buildings/sovereign_guard.glb
   name: "Sovereign Guard"
   description: "Elite military facility. Requires advanced command structure."
   effort: 100507
@@ -811,6 +813,7 @@ MONASTERY:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/monastery
+  model: assets/3d/buildings/monastery.glb
   name: "Monastery"
   description: "Cloistered religious community center."
   effort: 107208
@@ -825,6 +828,7 @@ MANOR:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/manor
+  model: assets/3d/buildings/manor.glb
   name: "Manor"
   description: "Noble residence. Requires feudal hierarchy."
   effort: 113909
@@ -839,6 +843,7 @@ ACADEMY:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/academy
+  model: assets/3d/buildings/academy.glb
   name: "Academy"
   description: "Higher learning institution. Accelerates research significantly."
   effort: 134010
@@ -852,6 +857,7 @@ CITY_WALLS:
   era: medieval
   placement: border
   image: assets/sprites/buildings/city_walls
+  model: assets/3d/buildings/city_walls.glb
   name: "City Walls"
   description: "Massive defensive structure. Requires architecture and iron."
   effort: 147411
@@ -866,6 +872,7 @@ CASTLE:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/castle
+  model: assets/3d/buildings/castle.glb
   name: "Castle"
   description: "Imperial stronghold symbol of power and rule."
   effort: 160812
@@ -879,6 +886,7 @@ MUSEUM:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/museum
+  model: assets/3d/buildings/museum.glb
   name: "Museum"
   description: "Artifact showcase. Boosts culture significantly."
   effort: 174213
@@ -892,6 +900,7 @@ THE_KINGS_LAIR:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/the_kings_lair
+  model: assets/3d/buildings/the_kings_lair.glb
   name: "The King's Lair"
   description: "Royal residence and power center. Requires monarchy."
   effort: 174213
@@ -906,6 +915,7 @@ LABORATORY:
   era: medieval
   footprint: single
   image: assets/sprites/buildings/laboratory
+  model: assets/3d/buildings/laboratory.glb
   name: "Laboratory"
   description: "Scientific research center. Further boosts research speed."
   effort: 201014
@@ -918,6 +928,7 @@ TRIUMPHAL_ARC:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/triumphal_arc
+  model: assets/3d/buildings/triumphal_arc.glb
   name: "Triumphal Arc"
   description: "Monument to victory and imperial power."
   effort: 227816
@@ -930,6 +941,7 @@ COURTHOUSE:
   era: medieval
   footprint: single
   image: assets/sprites/buildings/courthouse
+  model: assets/3d/buildings/courthouse.glb
   name: "Courthouse"
   description: "Legal center administering justice and law."
   effort: 241219
@@ -945,6 +957,7 @@ PARADE_GROUND:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/parade_ground
+  model: assets/3d/buildings/parade_ground.glb
   name: "Parade Ground"
   description: "Military display grounds. Requires advanced command."
   effort: 254618
@@ -959,6 +972,7 @@ GUNSMITH:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/gunsmith
+  model: assets/3d/buildings/gunsmith.glb
   name: "Gunsmith"
   description: "Firearms manufacturer. Requires gunpowder technology."
   effort: 268019
@@ -971,6 +985,7 @@ BOTANIC_GARDENS:
   era: medieval
   footprint: 3-triangle
   image: assets/sprites/buildings/botanic_gardens
+  model: assets/3d/buildings/botanic_gardens.glb
   name: "Botanic Gardens"
   description: "Plant research and cultivation. Scientific approach to botany."
   effort: 294822
@@ -996,6 +1011,7 @@ MERCHANT_GUILD:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/merchant_guild
+  model: assets/3d/buildings/merchant_guild.glb
   name: "Merchant Guild"
   description: "Powerful trading association. Massively boosts gold income."
   effort: 214415
@@ -1009,6 +1025,7 @@ COLONIAL_OFFICE:
   era: medieval
   footprint: 2-strip
   image: assets/sprites/buildings/colonial_office
+  model: assets/3d/buildings/colonial_office.glb
   name: "Colonial Office"
   description: "Expansion authority reducing the cost of settling new territories."
   effort: 214415
@@ -1039,6 +1056,7 @@ BANK:
   era: renaissance
   footprint: 2-strip
   image: assets/sprites/buildings/bank
+  model: assets/3d/buildings/bank.glb
   name: "Bank"
   description: "Financial institution. Massively boosts gold generation."
   effort: 120608
@@ -1052,6 +1070,7 @@ CATHEDRAL:
   era: renaissance
   footprint: 2-strip
   image: assets/sprites/buildings/cathedral
+  model: assets/3d/buildings/cathedral.glb
   name: "Cathedral"
   description: "Architectural masterpiece and religious center combined."
   effort: 352007
@@ -1065,6 +1084,7 @@ ARCHIVES:
   era: renaissance
   footprint: 2-strip
   image: assets/sprites/buildings/archives
+  model: assets/3d/buildings/archives.glb
   name: "Archives"
   description: "Document repository. Requires printing technology."
   effort: 246974
@@ -1136,6 +1156,7 @@ UNIVERSITY:
   era: renaissance
   footprint: 3-triangle
   image: assets/sprites/buildings/university
+  model: assets/3d/buildings/university.glb
   name: "University"
   description: "Elite research and education institution combined."
   effort: 251438
@@ -1150,6 +1171,7 @@ HIGH_COURT:
   era: renaissance
   footprint: single
   image: assets/sprites/buildings/high_court
+  model: assets/3d/buildings/high_court.glb
   name: "High Court"
   description: "Supreme judicial authority. Requires constitutional law."
   effort: 255928
@@ -1164,6 +1186,7 @@ PARLIAMENT:
   era: renaissance
   footprint: 2-strip
   image: assets/sprites/buildings/parliament
+  model: assets/3d/buildings/parliament.glb
   name: "Parliament"
   description: "Democratic legislative body. Requires constitutional system."
   effort: 283653
@@ -1178,6 +1201,7 @@ EMPERORS_PALACE:
   era: renaissance
   footprint: 2-strip
   image: assets/sprites/buildings/emperors_palace
+  model: assets/3d/buildings/emperors_palace.glb
   name: "Emperor's Palace"
   description: "Ultimate seat of imperial power and authority."
   effort: 277940
@@ -1192,6 +1216,7 @@ PATENT_OFFICE:
   era: renaissance
   footprint: 2-strip
   image: assets/sprites/buildings/patent_office
+  model: assets/3d/buildings/patent_office.glb
   name: "Patent Office"
   description: "Intellectual property authority reducing workshop upgrade costs."
   effort: 303739
@@ -1205,6 +1230,7 @@ MEDICS_CORPS:
   era: renaissance
   footprint: 2-strip
   image: assets/sprites/buildings/medics_corps
+  model: assets/3d/buildings/medics_corps.glb
   name: "Medics Corps"
   description: "Organized battlefield medicine restoring life during combat."
   effort: 303739
@@ -1235,6 +1261,7 @@ STOCK_MARKET:
   era: industrial
   footprint: 2-strip
   image: assets/sprites/buildings/stock_market
+  model: assets/3d/buildings/stock_market.glb
   name: "Stock Market"
   description: "Financial trading hub. Advanced economic institution."
   effort: 255959
@@ -1248,6 +1275,7 @@ HEAVY_EQUIPMENT:
   era: industrial
   footprint: 2-strip
   image: assets/sprites/buildings/heavy_equipment
+  model: assets/3d/buildings/heavy_equipment.glb
   name: "Heavy Equipment"
   description: "Industrial machinery factory for mass production."
   effort: 372634
@@ -1261,6 +1289,7 @@ RAIL_ROADS:
   era: industrial
   footprint: 2-strip
   image: assets/sprites/buildings/rail_roads
+  model: assets/3d/buildings/rail_roads.glb
   name: "Rail Roads"
   description: "Steam-powered transportation network."
   effort: 397236
@@ -1275,6 +1304,7 @@ OPERA_HOUSE:
   era: industrial
   footprint: 3-strip
   image: assets/sprites/buildings/opera_house
+  model: assets/3d/buildings/opera_house.glb
   name: "Opera House"
   description: "A grand public venue makes the performing arts part of civic life."
   effort: 520000
@@ -1287,6 +1317,7 @@ TELEGRAPH_OFFICE:
   era: industrial
   footprint: 2-strip
   image: assets/sprites/buildings/telegraph_office
+  model: assets/3d/buildings/telegraph_office.glb
   name: "Telegraph Office"
   description: "A telegraph network speeds the circulation of messages and strategic information."
   effort: 540000
@@ -1312,6 +1343,7 @@ ELECTRIC_FENCE:
   era: industrial
   placement: border
   image: assets/sprites/buildings/electric_fence
+  model: assets/3d/buildings/electric_fence.glb
   name: "Electric Fence"
   description: "Fortified perimeter with electric barriers."
   effort: 501882
@@ -1326,6 +1358,7 @@ AIRFIELD:
   era: industrial
   footprint: 2-strip
   image: assets/sprites/buildings/airfield
+  model: assets/3d/buildings/airfield.glb
   name: "Airfield"
   description: "Airport for aircraft. Requires combustion engines."
   effort: 461036
@@ -1348,6 +1381,7 @@ HOSPITAL:
   era: industrial
   footprint: 3-strip
   image: assets/sprites/buildings/hospital
+  model: assets/3d/buildings/hospital.glb
   name: "Hospital"
   description: "Modern medical facility. Significantly boosts health."
   effort: 384092
@@ -1362,6 +1396,7 @@ FACTORY:
   era: industrial
   footprint: 2-strip
   image: assets/sprites/buildings/factory
+  model: assets/3d/buildings/factory.glb
   name: "Factory"
   description: "Industrial production center. Requires steam power."
   effort: 450620
@@ -1377,6 +1412,7 @@ EMERGENCY_ROOM:
   era: industrial
   footprint: 2-strip
   image: assets/sprites/buildings/emergency_room
+  model: assets/3d/buildings/emergency_room.glb
   name: "Emergency Room"
   description: "Critical care facility in hospitals."
   effort: 387423
@@ -1400,6 +1436,7 @@ FEDERAL_RESERVE:
   era: industrial
   footprint: single
   image: assets/sprites/buildings/federal_reserve
+  model: assets/3d/buildings/federal_reserve.glb
   name: "Federal Reserve"
   description: "Central banking institution controlling monetary policy."
   effort: 460475
@@ -1413,6 +1450,7 @@ CENSUS_BUREAU:
   era: industrial
   footprint: 3-strip
   image: assets/sprites/buildings/census_bureau
+  model: assets/3d/buildings/census_bureau.glb
   name: "Census Bureau"
   description: "Systematic population records and civil registration. Requires bureaucratic reform."
   effort: 470000
@@ -1426,6 +1464,7 @@ DEFENSE_MINISTRY:
   era: industrial
   footprint: 2-strip
   image: assets/sprites/buildings/defense_ministry
+  model: assets/3d/buildings/defense_ministry.glb
   name: "Defense Ministry"
   description: "Centralized command overseeing mobilization and wartime logistics. Requires bureaucratic reform."
   effort: 476000
@@ -1439,6 +1478,7 @@ RESEARCH_VAULT:
   era: industrial
   footprint: 3-triangle
   image: assets/sprites/buildings/research_vault
+  model: assets/3d/buildings/research_vault.glb
   name: "Research Vault"
   description: "Secure research storage. Requires advanced technology."
   effort: 471127
@@ -1452,6 +1492,7 @@ SUPPLY_CHAIN:
   era: industrial
   footprint: 2-strip
   image: assets/sprites/buildings/supply_chain
+  model: assets/3d/buildings/supply_chain.glb
   name: "Supply Chain"
   description: "Industrial logistics network reducing army deployment costs."
   effort: 505400
@@ -1467,6 +1508,7 @@ BROADCASTING_STATION:
   era: industrial
   footprint: 2-strip
   image: assets/sprites/buildings/broadcasting_station
+  model: assets/3d/buildings/broadcasting_station.glb
   name: "Broadcasting Station"
   description: "Radio and mass media boosting cultural output."
   effort: 505400
@@ -1498,6 +1540,7 @@ DEFENSE_DEPARTMENT:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/defense_department
+  model: assets/3d/buildings/defense_department.glb
   name: "Defense Department"
   description: "Military command center for strategic defense."
   effort: 408675
@@ -1513,6 +1556,7 @@ CRYPTOGRAPHERS_GUILD:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/cryptographers_guild
+  model: assets/3d/buildings/cryptographers_guild.glb
   name: "Cryptographers Guild"
   description: "Organization for advanced cryptographic research."
   effort: 661718
@@ -1538,6 +1582,7 @@ WMD_SITE:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/wmd_site
+  model: assets/3d/buildings/wmd_site.glb
   name: "WMD Site"
   description: "Weapons of mass destruction development facility."
   effort: 634804
@@ -1550,6 +1595,7 @@ ARTS_GALLERY:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/arts_gallery
+  model: assets/3d/buildings/arts_gallery.glb
   name: "Arts Gallery"
   description: "Elite art exhibition and commerce facility."
   effort: 622689
@@ -1563,6 +1609,7 @@ RESEARCH_LAB:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/research_lab
+  model: assets/3d/buildings/research_lab.glb
   name: "Research Lab"
   description: "High-tech scientific research facility."
   effort: 555253
@@ -1576,6 +1623,7 @@ ECHELON_DEFENSE_FACILITY:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/echelon_defense_facility
+  model: assets/3d/buildings/echelon_defense_facility.glb
   name: "Echelon Defense Facility"
   description: "Classified military surveillance and defense complex."
   effort: 555253
@@ -1590,6 +1638,7 @@ SOCIAL_SECURITY_SYSTEM:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/social_security_system
+  model: assets/3d/buildings/social_security_system.glb
   name: "Social Security System"
   description: "Public welfare infrastructure supporting citizens."
   effort: 537076
@@ -1605,6 +1654,7 @@ EXECUTIVE_CARPOOL:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/executive_carpool
+  model: assets/3d/buildings/executive_carpool.glb
   name: "Executive Carpool"
   description: "Luxury transportation for elite leadership."
   effort: 553602
@@ -1617,6 +1667,7 @@ NAVIGATION_SYSTEM:
   era: modern
   footprint: 4-block
   image: assets/sprites/buildings/navigation_system
+  model: assets/3d/buildings/navigation_system.glb
   name: "Navigation System"
   description: "Satellite-based positioning infrastructure."
   effort: 578389
@@ -1631,6 +1682,7 @@ DERIVATIVE_MARKET:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/derivative_market
+  model: assets/3d/buildings/derivative_market.glb
   name: "Derivative Market"
   description: "Advanced financial derivatives trading platform."
   effort: 619702
@@ -1644,6 +1696,7 @@ NATIONAL_ARCHIVE:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/national_archive
+  model: assets/3d/buildings/national_archive.glb
   name: "National Archive"
   description: "Repository of state records and heritage. Requires global integration."
   effort: 1050000
@@ -1658,6 +1711,7 @@ THINK_TANK:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/think_tank
+  model: assets/3d/buildings/think_tank.glb
   name: "Think Tank"
   description: "Independent policy and technology research institute. Requires global integration."
   effort: 1050000
@@ -1681,6 +1735,7 @@ NUCLEAR_POWER_PLANT:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/nuclear_power_plant
+  model: assets/3d/buildings/nuclear_power_plant.glb
   name: "Nuclear Power Plant"
   description: "Clean energy generation through nuclear fission."
   effort: 661018
@@ -1694,6 +1749,7 @@ ROBO_MANUFACTURE:
   era: modern
   footprint: 4-block
   image: assets/sprites/buildings/robo_manufacture
+  model: assets/3d/buildings/robo_manufacture.glb
   name: "Robo Manufacture"
   description: "Automated robotic assembly and manufacturing."
   effort: 661018
@@ -1708,6 +1764,7 @@ INTELLIGENCE_AGENCY:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/intelligence_agency
+  model: assets/3d/buildings/intelligence_agency.glb
   name: "Intelligence Agency"
   description: "Covert operations and espionage headquarters."
   effort: 702329
@@ -1723,6 +1780,7 @@ ELITE_ACADEMY:
   era: modern
   footprint: 3-triangle
   image: assets/sprites/buildings/elite_academy
+  model: assets/3d/buildings/elite_academy.glb
   name: "Elite Academy"
   description: "Ultimate officer training and leadership development."
   effort: 826270
@@ -1775,6 +1833,7 @@ MECH_WARRIOR_LAB:
   era: future
   footprint: 3-triangle
   image: assets/sprites/buildings/mech_warrior_lab
+  model: assets/3d/buildings/mech_warrior_lab.glb
   name: "Mech Warrior Lab"
   description: "Giant robot creation and development facility."
   effort: 826270
@@ -1787,6 +1846,7 @@ GENE_CLINIC:
   era: future
   footprint: 3-triangle
   image: assets/sprites/buildings/gene_clinic
+  model: assets/3d/buildings/gene_clinic.glb
   name: "Gene Clinic"
   description: "Advanced genetic medicine improves population health and longevity."
   effort: 1800000
@@ -1801,6 +1861,7 @@ QUANTUM_COMPUTING_CENTER:
   era: future
   footprint: 3-triangle
   image: assets/sprites/buildings/quantum_computing_center
+  model: assets/3d/buildings/quantum_computing_center.glb
   name: "Quantum Computing Center"
   description: "Quantum processors accelerate research across the empire."
   effort: 1850000
@@ -1815,6 +1876,7 @@ NANOFABRICATOR:
   era: future
   footprint: 4-block
   image: assets/sprites/buildings/nanofabricator
+  model: assets/3d/buildings/nanofabricator.glb
   name: "Nanofabricator"
   description: "Molecular-scale manufacturing makes construction more efficient."
   effort: 1900000
@@ -1828,6 +1890,7 @@ THE_WORLD_WONDER:
   era: future
   footprint: 5-triangle
   image: assets/sprites/buildings/the_world_wonder
+  model: assets/3d/buildings/the_world_wonder.glb
   name: "The World Wonder"
   type: wonder
   description: "Ultimate achievement combining science, culture and power."
@@ -1841,6 +1904,7 @@ SPACE_CENTER:
   era: future
   footprint: 3-triangle
   image: assets/sprites/buildings/space_center
+  model: assets/3d/buildings/space_center.glb
   name: "Space Center"
   description: "Space exploration and orbital research facility."
   effort: 1184974
@@ -1854,6 +1918,7 @@ CYBER_COMMAND:
   era: future
   footprint: 3-triangle
   image: assets/sprites/buildings/cyber_command
+  model: assets/3d/buildings/cyber_command.glb
   name: "Cyber Command"
   description: "Digital warfare and cyber operations headquarters."
   effort: 1184974
@@ -1867,6 +1932,7 @@ FUSION_REACTOR:
   era: future
   footprint: 3-triangle
   image: assets/sprites/buildings/fusion_reactor
+  model: assets/3d/buildings/fusion_reactor.glb
   name: "Fusion Reactor"
   description: "Ultimate clean energy source through nuclear fusion."
   effort: 1184974
@@ -1880,6 +1946,7 @@ AGI:
   era: future
   footprint: 3-triangle
   image: assets/sprites/buildings/agi
+  model: assets/3d/buildings/agi.glb
   name: "AGI"
   description: "Artificial general intelligence."
   effort: 2200000

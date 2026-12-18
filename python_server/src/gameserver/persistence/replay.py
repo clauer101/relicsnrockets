@@ -43,6 +43,11 @@ REPLAY_MAX_AGE_DAYS = 7
 # of events, regardless of total battle duration.
 FLUSH_INTERVAL_MS = 15 * 60 * 1000.0
 
+# Hard cap on buffered events (~1 minute at one update per 250 ms). A single
+# battle_update with a large army can be hundreds of KB, so a time-based
+# interval alone let big battles buffer GBs and trigger the host OOM killer.
+MAX_BUFFERED_EVENTS = 240
+
 
 class ReplayRecorder:
     """Records battle events for replay, flushing to disk periodically.
@@ -128,7 +133,8 @@ class ReplayRecorder:
         loop. Keeps the in-memory buffer bounded for arbitrarily long
         battles instead of accumulating the whole event history in RAM.
         """
-        if elapsed_ms - self._last_flush_elapsed_ms >= FLUSH_INTERVAL_MS:
+        if (len(self._events) >= MAX_BUFFERED_EVENTS
+                or elapsed_ms - self._last_flush_elapsed_ms >= FLUSH_INTERVAL_MS):
             self.flush()
             self._last_flush_elapsed_ms = elapsed_ms
 
