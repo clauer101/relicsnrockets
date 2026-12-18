@@ -7,6 +7,8 @@ services:
       target: gameserver
     image: empire1-gameserver-dev
     restart: unless-stopped
+    mem_limit: 768m
+    memswap_limit: 768m
     env_file: .env.dev
     stop_grace_period: 30s
     environment:
