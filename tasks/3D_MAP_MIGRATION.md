@@ -126,8 +126,8 @@ The API stays unchanged except for the additive `model` field (section 3.5).
     The guard is needed because the static mount would otherwise serve
     `dist/world.html`.
   - nginx needs no change.
-- Login: same token (`e3_jwt_token`). A login overlay uses the existing `rest.js` auth;
-  signup is rendered in the login overlay (`ui/overlays/signup_form.js`); password reset links to `/classic`.
+- Login: same token (`e3_jwt_token`). Signed-out visitors get the classic landing page at `/`
+  (`js/world/signed_out.js`, with sign-up and password reset); signing in boots the 3D app.
 - HUD bar (v1): empire name, gold, era, battle status, link "Classic view" for features
   not migrated yet.
 - Deep links: `#replay=<key>`, `#spectate=<uid>`.
@@ -340,7 +340,7 @@ in the classic app. On dev: `/` new app, `/classic` classic. **No `./deploy.sh p
 ## 7. Implementation notes
 
 - **P1 (done):** `web/world.html` + `web/js/world/main.js` (boot), `ui/overlay_manager.js`,
-  `ui/overlays/login.js`, `ui/hud_bar.js`, `scene/world_scene.js` (fixed-angle camera,
+  `ui/overlays/login.js` (since replaced by `signed_out.js`), `ui/hud_bar.js`, `scene/world_scene.js` (fixed-angle camera,
   on-demand loop, tickers), `dev/debug_overlay.js` (toggle with the backtick key, dev only),
   `css/world.css`. Webserver: `APP_SHELL` routing with 404 guard for `/world.html` and
   `/classic` when not `world`; `docker-compose.dev.yml` sets `APP_SHELL=world`.
