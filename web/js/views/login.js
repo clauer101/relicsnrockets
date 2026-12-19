@@ -20,40 +20,6 @@ const MEDIA = '/assets/media/landing';
 /** Undoes everything enter() started: observers, listeners, playback. */
 let _cleanup = () => {};
 
-// [name, ext, aspectRatio]  ratio = frameW/frameH
-const _CRITTERS = [
-  ['warrior', 'webp', 2 / 3],
-  ['knight', 'webp', 2 / 3],
-  ['horseman_fast', 'webp', 1],
-  ['legionary', 'webp', 2 / 3],
-  ['swordman', 'webp', 2 / 3],
-  ['ninja', 'webp', 2 / 3],
-  ['musketeer', 'webp', 2 / 3],
-  ['the_king', 'webp', 2 / 3],
-  ['mech_warrior', 'webp', 1],
-  ['specops', 'webp', 2 / 3],
-  ['dragooner', 'webp', 1],
-  ['samurai', 'webp', 2 / 3],
-  ['crusader', 'webp', 2 / 3],
-  ['siege_tank', 'webp', 1],
-  ['pikeneer', 'webp', 2 / 3],
-];
-
-const _STRUCTURES = [
-  'arrow_tower',
-  'fire_tower',
-  'catapults',
-  'heavy_tower',
-  'cannon_tower',
-  'ice_tower',
-  'rocket_tower',
-  'mg_bunker',
-  'tar_tower',
-  'sniper_tower',
-  'torch_tower',
-  'ballista_tower',
-];
-
 /**
  * Fill the ruler carousel from the public catalog.
  *
@@ -109,18 +75,6 @@ async function _loadRulers() {
   }).join('');
 }
 
-function _critterEl([name, ext, ratio]) {
-  const h = 72;
-  const w = Math.round(h * ratio);
-  return `<div class="lp-sprite lp-sprite--critter" title="${name}"
-    style="width:${w}px;height:${h}px;background-image:url('/assets/sprites/critters/${name}/${name}.${ext}');"></div>`;
-}
-
-function _structureEl(name) {
-  return `<div class="lp-sprite lp-sprite--structure" title="${name}"
-    style="background-image:url('/assets/sprites/structures/${name}/${name}.webp');"></div>`;
-}
-
 const _FEATURES = [
   ['Build', 'Raise your empire', 'Erect markets, academies and barracks. Every structure strengthens your economy and fuels your war machine.', 'still_growing_empire', 'A growing settlement with huts, workshops and towers on a hex map'],
   ['Research', 'An extensive tech tree', 'Unlock 73 technologies across 9 eras — from early craftsmanship to cold fusion and space age engineering.', 'still_techtree', 'The in-game tech tree'],
@@ -161,17 +115,6 @@ function init(el, _api, _state) {
   container = el;
   api = _api;
   st = _state;
-
-  const critters = _CRITTERS.map(_critterEl).join('');
-  const structures = _STRUCTURES.map(_structureEl).join('');
-  // Each marquee strip holds its content twice so the loop is seamless.
-  const marquee = (items, modifier) => `
-    <div class="lp-marquee ${modifier}">
-      <div class="lp-marquee-track">
-        <div class="lp-marquee-set">${items}</div>
-        <div class="lp-marquee-set" aria-hidden="true">${items}</div>
-      </div>
-    </div>`;
 
   container.innerHTML = `
     <!-- ── Top nav (moved above #app while the view is active) ── -->
@@ -251,11 +194,6 @@ function init(el, _api, _state) {
           <p>Your village starts around a campfire. Keep researching and it becomes a fortress of steel and glass.</p>
         </div>
       </section>
-
-      <div class="lp-parade">
-        ${marquee(critters, 'lp-marquee--critters')}
-        ${marquee(structures, 'lp-marquee--structures')}
-      </div>
 
       <!-- ── Rulers ───────────────────────────── -->
       <section class="lp-section lp-section--wide">

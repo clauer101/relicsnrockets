@@ -4,7 +4,7 @@
  * Served at `/` only when the webserver runs with APP_SHELL=world (dev). The
  * classic app is then reachable at `/classic`. See tasks/3D_MAP_MIGRATION.md.
  *
- * Boot: REST base URL → auth (stored token or login overlay) → summary/items →
+ * Boot: REST base URL → auth (stored token, else the landing page) → summary/items →
  * HUD (ribbon, overview, dock, panels) → 3D scene (three.js is loaded only
  * after login) → dev tools.
  */
@@ -13,7 +13,6 @@ import { rest } from '../rest.js';
 import { state } from '../state.js';
 import { eventBus } from '../events.js';
 import { OverlayManager } from './ui/overlay_manager.js';
-import { registerLoginOverlay } from './ui/overlays/login.js';
 import { HudBar } from './ui/hud_bar.js';
 import { Dock } from './ui/dock.js';
 import { Overview } from './ui/overview.js';
@@ -78,10 +77,11 @@ function setLoadingStatus(text) {
   el.hidden = !text;
 }
 
-async function ensureLoggedIn(overlays) {
+async function ensureLoggedIn() {
   if (await rest.tryAutoLogin()) return;
   setBootStatus('');
-  await overlays.open('login');
+  const { showLandingPage } = await import('./signed_out.js');
+  await showLandingPage(); // stays until sign-in reloads the page
 }
 
 /**
@@ -107,9 +107,8 @@ function refreshItemsOnUnlock(summary) {
 
 async function boot() {
   const overlays = new OverlayManager(document.getElementById('overlay-root'));
-  registerLoginOverlay(overlays);
 
-  await ensureLoggedIn(overlays);
+  await ensureLoggedIn();
   setBootStatus('Loading empire…');
   const summary = state.summary ?? (await rest.getSummary());
   const items = await rest.getItems();

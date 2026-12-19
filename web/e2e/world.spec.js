@@ -39,18 +39,16 @@ async function expectWorldReady(page) {
   await page.waitForFunction(() => window.__world?.ready === true, null, { timeout: 20000 });
 }
 
-test('world — login overlay signs in and shows the 3D map with HUD', async ({ page }) => {
+test('world — landing page signs in and shows the 3D map with HUD', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(worldUrl());
 
-  const overlay = page.locator('[data-overlay="login"]');
-  await expect(overlay).toBeVisible({ timeout: 15000 });
-  await overlay.locator('input[name="username"]').fill(TEST_USER);
-  await overlay.locator('input[name="password"]').fill(TEST_PASS);
-  await overlay.locator('button[type="submit"]').click();
+  await expect(page.locator('#login-user')).toBeVisible({ timeout: 15000 });
+  await page.fill('#login-user', TEST_USER);
+  await page.fill('#login-pwd', TEST_PASS);
+  await page.click('#login-btn');
 
-  await expect(overlay).toBeHidden({ timeout: 15000 });
   await expectWorldReady(page);
   await expect(page.locator('.hud-bar__empire')).toHaveText(TEST_EMPIRE);
   expect(errors).toEqual([]);
@@ -59,11 +57,11 @@ test('world — login overlay signs in and shows the 3D map with HUD', async ({ 
 test('world — stored token skips the login and logout returns to it', async ({ page, request }) => {
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
-  await expect(page.locator('[data-overlay="login"]')).toHaveCount(0);
+  await expect(page.locator('#login-user')).toHaveCount(0);
 
   await page.locator('#hud-bar [data-action="settings"]').click();
   await page.locator('[data-overlay="settings"] [data-action="logout"]').click();
-  await expect(page.locator('[data-overlay="login"]')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#login-user')).toBeVisible({ timeout: 15000 });
 });
 
 test('world — classic view link opens the classic app', async ({ page, request }) => {
