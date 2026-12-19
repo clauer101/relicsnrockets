@@ -1,0 +1,439 @@
+{
+  "_doc": "Schnittliste 16:9. Jede Zeitangabe hängt an einem Clip (clip + offset), damit sich bei einer geänderten Shot-Länge alles mitverschiebt. Details und Befehle: D:/RelicsnRockets/promo/DREHBUCH.md",
+  "format": "wide",
+  "name": "RnR_promo_16x9",
+  "fadeIn": 0.6,
+  "fadeOut": 1.6,
+  "clips": [
+    {
+      "id": "A01",
+      "shot": "s01_fire_macro",
+      "from": 0,
+      "to": 4.0,
+      "act": "I Stone",
+      "note": "Feuer-Makro"
+    },
+    {
+      "id": "A02",
+      "shot": "s02_crane_small",
+      "from": 0,
+      "to": 3.5,
+      "act": "I Stone",
+      "note": "Kran aus dem Lager über die kleine Karte"
+    },
+    {
+      "id": "A03",
+      "shot": "s03_build_closeups",
+      "from": 0,
+      "to": 6.0,
+      "act": "I Stone",
+      "note": "Bau-Nahaufnahmen"
+    },
+    {
+      "id": "A04",
+      "shot": "s04_growth_timelapse",
+      "from": 0,
+      "to": 5.0,
+      "act": "I Stone",
+      "note": "Zeitraffer Wachstum"
+    },
+    {
+      "id": "A05",
+      "shot": "s05_path_run",
+      "from": 0,
+      "to": 4.5,
+      "act": "I Stone",
+      "note": "Begleitfahrt am Pfad"
+    },
+    {
+      "id": "A06",
+      "shot": "s06_techtree",
+      "from": 0,
+      "to": 7.0,
+      "act": "II Medieval",
+      "note": "Tech Tree scrollt"
+    },
+    {
+      "id": "A07",
+      "shot": "s07_plan_defense",
+      "from": 0,
+      "to": 3.5,
+      "act": "II Medieval",
+      "note": "Türme werden gesetzt"
+    },
+    {
+      "id": "A08",
+      "shot": "s08_tower_pov",
+      "from": 0,
+      "to": 3.5,
+      "act": "II Medieval",
+      "note": "Turm-POV"
+    },
+    {
+      "id": "A09",
+      "shot": "s09_cannon_slowmo",
+      "from": 0,
+      "to": 4.0,
+      "act": "III Renaissance",
+      "note": "Kanonenschuss in Zeitlupe"
+    },
+    {
+      "id": "A10",
+      "shot": "s10_era_morph",
+      "from": 0,
+      "to": 4.0,
+      "act": "III Renaissance",
+      "note": "Ären-Morph, Dolly-Zoom"
+    },
+    {
+      "id": "A11",
+      "shot": "s11_drone_flight",
+      "from": 0,
+      "to": 7.0,
+      "act": "IV Große Base",
+      "note": "Drohnenflug"
+    },
+    {
+      "id": "A12",
+      "shot": "s12_topdown",
+      "from": 0,
+      "to": 5.0,
+      "act": "IV Große Base",
+      "note": "Senkrecht von oben"
+    },
+    {
+      "id": "A13",
+      "shot": "s13_gate_view",
+      "from": 0,
+      "to": 6.0,
+      "act": "IV Große Base",
+      "note": "Blick durchs Tor"
+    },
+    {
+      "id": "A14",
+      "shot": "s14_buildup",
+      "from": 0,
+      "to": 2.4,
+      "act": "IV Große Base",
+      "note": "Vier Schnitte: Türme laden"
+    },
+    {
+      "id": "A15",
+      "shot": "s15_battle_crane",
+      "from": 0,
+      "to": 5.0,
+      "act": "V Kampf",
+      "note": "Kran über die Armee (Drop)"
+    },
+    {
+      "id": "A16",
+      "shot": "s16_ruler_chase",
+      "from": 0,
+      "to": 3.5,
+      "act": "V Kampf",
+      "note": "Ruler-Verfolgerkamera"
+    },
+    {
+      "id": "A17",
+      "shot": "s17_speed_ramp",
+      "from": 0,
+      "to": 4.0,
+      "act": "V Kampf",
+      "note": "Speed-Ramp"
+    },
+    {
+      "id": "A18",
+      "shot": "s18_castle_life",
+      "from": 0,
+      "to": 3.5,
+      "act": "V Kampf",
+      "note": "Lebensleiste fällt auf 7 / 48"
+    },
+    {
+      "id": "A19",
+      "black": 2.6,
+      "act": "Pointe",
+      "note": "Schwarz, Musik aus, „Maybe.“"
+    },
+    {
+      "id": "A20",
+      "shot": "s20_endcard",
+      "from": 0,
+      "to": 6.0,
+      "act": "Abspann",
+      "note": "Endkarte"
+    }
+  ],
+  "titles": [
+    {
+      "id": "t_build",
+      "clip": "A03",
+      "offset": 4.4,
+      "dur": 2.9
+    },
+    {
+      "id": "t_research",
+      "clip": "A06",
+      "offset": 0.3,
+      "dur": 3.8
+    },
+    {
+      "id": "t_defense",
+      "clip": "A07",
+      "offset": 0.1,
+      "dur": 3.3
+    },
+    {
+      "id": "t_eras",
+      "clip": "A10",
+      "offset": 0.1,
+      "dur": 3.4
+    },
+    {
+      "id": "t_end",
+      "clip": "A15",
+      "offset": 0.3,
+      "dur": 2.3
+    },
+    {
+      "id": "t_prevail",
+      "clip": "A18",
+      "offset": 1.0,
+      "dur": 2.3
+    },
+    {
+      "id": "t_maybe",
+      "clip": "A19",
+      "offset": 0.8,
+      "dur": 1.6
+    },
+    {
+      "id": "t_endcard",
+      "clip": "A20",
+      "offset": 0.5,
+      "dur": 5.5
+    }
+  ],
+  "vo": [
+    {
+      "file": "VO01",
+      "clip": "A01",
+      "offset": 0.6
+    },
+    {
+      "file": "VO02",
+      "clip": "A02",
+      "offset": 0.4
+    },
+    {
+      "file": "VO03",
+      "clip": "A03",
+      "offset": 4.5
+    },
+    {
+      "file": "VO04",
+      "clip": "A06",
+      "offset": 0.5
+    },
+    {
+      "file": "VO05",
+      "clip": "A07",
+      "offset": 0.2
+    },
+    {
+      "file": "VO06",
+      "clip": "A10",
+      "offset": 0.2
+    },
+    {
+      "file": "VO07",
+      "clip": "A11",
+      "offset": 0.5
+    },
+    {
+      "file": "VO08",
+      "clip": "A12",
+      "offset": 0.6
+    },
+    {
+      "file": "VO09",
+      "clip": "A13",
+      "offset": 1.2,
+      "gainDb": -2
+    },
+    {
+      "file": "VO10",
+      "clip": "A15",
+      "offset": 0.3
+    },
+    {
+      "file": "VO11",
+      "clip": "A18",
+      "offset": 1.2
+    },
+    {
+      "file": "VO12",
+      "clip": "A19",
+      "offset": 0.8
+    },
+    {
+      "file": "VO13",
+      "clip": "A20",
+      "offset": 0.8
+    }
+  ],
+  "music": [
+    {
+      "track": "stone",
+      "trackStart": 6.186,
+      "clip": "A01",
+      "offset": 0,
+      "dur": 23.4,
+      "fadeIn": 0.08,
+      "fadeOut": 1.2,
+      "gain": [
+        [
+          0,
+          -14
+        ],
+        [
+          12,
+          -7
+        ],
+        [
+          13.4,
+          -3
+        ],
+        [
+          23,
+          -3
+        ]
+      ],
+      "note": "Stone: ruhiger Anfang, Crescendo, Einsatz des lauten Teils auf A04"
+    },
+    {
+      "track": "medieval",
+      "trackStart": 0.017,
+      "clip": "A06",
+      "offset": 0,
+      "dur": 14.4,
+      "fadeIn": 0.35,
+      "fadeOut": 1.0,
+      "gain": [
+        [
+          0,
+          -3
+        ],
+        [
+          14.4,
+          -3
+        ]
+      ],
+      "note": "Mittelalter-Walzer, Takt auf Beat 0 des Tracks"
+    },
+    {
+      "track": "renaissance",
+      "trackStart": 5.0,
+      "clip": "A09",
+      "offset": -0.6,
+      "dur": 5.6,
+      "fadeIn": 0.9,
+      "fadeOut": 1.0,
+      "gain": [
+        [
+          0,
+          -4
+        ],
+        [
+          5.6,
+          -4
+        ]
+      ],
+      "note": "Gitarre, lauter Teil des Tracks"
+    },
+    {
+      "track": "industrial",
+      "trackStart": 0.261,
+      "clip": "A10",
+      "offset": 0.5,
+      "dur": 10.5,
+      "fadeIn": 0.6,
+      "fadeOut": 0.05,
+      "gain": [
+        [
+          0,
+          -4
+        ],
+        [
+          4,
+          -2
+        ],
+        [
+          10.5,
+          -1
+        ]
+      ],
+      "note": "Techno ab Beat 0 schon mit dem Ären-Morph (A10 + 0.5 s), Schnitte liegen auf dem 120-BPM-Raster"
+    },
+    {
+      "track": "industrial",
+      "trackStart": 64.261,
+      "clip": "A12",
+      "offset": 0,
+      "dur": 13.4,
+      "fadeIn": 0.05,
+      "fadeOut": 0.05,
+      "gain": [
+        [
+          0,
+          -9
+        ],
+        [
+          13.4,
+          -1
+        ]
+      ],
+      "note": "Breakdown des Tracks, Crescendo bis zum Drop"
+    },
+    {
+      "track": "future",
+      "trackStart": 0.447,
+      "clip": "A15",
+      "offset": 0,
+      "dur": 16.0,
+      "fadeIn": 0.02,
+      "fadeOut": 0.04,
+      "gain": [
+        [
+          0,
+          0
+        ],
+        [
+          16,
+          0
+        ]
+      ],
+      "note": "Drop; harter Stopp vor „Maybe.“"
+    },
+    {
+      "track": "stone",
+      "trackStart": 0.151,
+      "clip": "A20",
+      "offset": 0,
+      "dur": 6.0,
+      "fadeIn": 1.0,
+      "fadeOut": 2.2,
+      "gain": [
+        [
+          0,
+          -4
+        ],
+        [
+          6,
+          -4
+        ]
+      ],
+      "note": "Anfangsmotiv als Rückgriff"
+    }
+  ]
+}

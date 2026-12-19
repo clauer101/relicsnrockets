@@ -1,0 +1,559 @@
+{
+ "s00_probe": {
+  "id": "s00_probe",
+  "fixture": "promo-small",
+  "duration": 1,
+  "fps": 30,
+  "doc": null,
+  "params": {
+   "px": 0,
+   "py": 8,
+   "pz": 8,
+   "lx": 0,
+   "ly": 0,
+   "lz": 0,
+   "fov": 40,
+   "mood": "day",
+   "fixture": ""
+  }
+ },
+ "s00_test_orbit": {
+  "id": "s00_test_orbit",
+  "fixture": "promo-pfaffenlautern",
+  "duration": 6,
+  "fps": 60,
+  "doc": null,
+  "params": {
+   "radius": 9,
+   "height": 4.5,
+   "from": -30,
+   "to": 40,
+   "mood": "golden"
+  }
+ },
+ "s01_fire_macro": {
+  "id": "s01_fire_macro",
+  "fixture": "promo-small",
+  "duration": 4,
+  "fps": 60,
+  "doc": {
+   "title": "Feuer-Makro",
+   "chapter": "(Prolog)",
+   "camera": "Bodenhöhe, langsame Fahrt auf das Lagerfeuer der Stone-Base, geringe Schärfentiefe; Fokus wandert vom Feuer zur Hütte.",
+   "params": {
+    "mood": "Lichtstimmung (dawn, golden, …)",
+    "startDist": "Abstand der Kamera vom Feuer am Anfang (Felder)",
+    "endDist": "Abstand am Ende",
+    "height": "Kamerahöhe über dem Boden",
+    "fov": "Brennweite in Grad",
+    "aperture": "Stärke der Unschärfe (größer = unschärfer)"
+   }
+  },
+  "params": {
+   "mood": "dawn",
+   "startDist": 1.3,
+   "endDist": 0.8,
+   "height": 0.32,
+   "fov": 34,
+   "aperture": 0.004
+  }
+ },
+ "s02_crane_small": {
+  "id": "s02_crane_small",
+  "fixture": "promo-small",
+  "duration": 3.5,
+  "fps": 60,
+  "doc": {
+   "title": "Kranfahrt über die kleine Base",
+   "chapter": "(Prolog)",
+   "camera": "Aus der Base steigt die Kamera in einem Bogen auf und zeigt die winzige Karte mit Pfad, Türmen und dem kleinen Lager.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "endHeight": "Endhöhe der Kamera",
+    "fov": "Brennweite in Grad"
+   }
+  },
+  "params": {
+   "mood": "dawn",
+   "endHeight": 9,
+   "fov": 36
+  }
+ },
+ "s03_build_closeups": {
+  "id": "s03_build_closeups",
+  "fixture": "promo-growth",
+  "duration": 6,
+  "fps": 60,
+  "doc": {
+   "title": "Bau-Nahaufnahmen",
+   "chapter": "Build your Empire",
+   "camera": "Drei Schnitte: (a) tiefer Kreis um den ersten neuen Turm, der auf das Feld „fällt“; (b) zweiter Turm, Fahrt von unten nach oben; (c) ein Gebäude wächst aus dem Boden, Kamera hebt sich.",
+   "params": {
+    "stage": "Wachstums-Stand (0–7) für den fertigen Zustand",
+    "mood": "Lichtstimmung",
+    "fov": "Brennweite",
+    "cut1": "Zeit des ersten Schnitts (s)",
+    "cut2": "Zeit des zweiten Schnitts (s)",
+    "pop1": "Zeitpunkt, an dem Turm 1 erscheint (s)",
+    "pop2": "Zeitpunkt Turm 2",
+    "pop3": "Zeitpunkt Gebäude"
+   }
+  },
+  "params": {
+   "stage": 2,
+   "mood": "golden",
+   "fov": 34,
+   "cut1": 2.1,
+   "cut2": 4,
+   "pop1": 0.5,
+   "pop2": 2.4,
+   "pop3": 4.3
+  }
+ },
+ "s04_growth_timelapse": {
+  "id": "s04_growth_timelapse",
+  "fixture": "promo-growth",
+  "duration": 5,
+  "fps": 60,
+  "doc": {
+   "title": "Zeitraffer Wachstum",
+   "chapter": "Build your Empire",
+   "camera": "Spirale: von nah und niedrig zur Vogelperspektive, während das Reich in 8 Schritten (Stone bis Medieval) wächst.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "steps": "Anzahl der Wachstumsstufen (max. 8)",
+    "hold": "Anteil der Zeit, den der erste Zustand steht",
+    "radius": "Orbit-Radius am Ende",
+    "height": "Endhöhe",
+    "turn": "Drehung in Grad"
+   }
+  },
+  "params": {
+   "mood": "golden",
+   "steps": 8,
+   "hold": 0.06,
+   "radius": 14,
+   "height": 13,
+   "turn": 80
+  }
+ },
+ "s05_path_run": {
+  "id": "s05_path_run",
+  "fixture": "promo-growth",
+  "duration": 4.5,
+  "fps": 60,
+  "doc": {
+   "title": "Begleitfahrt am Pfad",
+   "chapter": "Plan your Defense",
+   "camera": "Tief neben dem Pfad, die Kamera fährt mit der Kolonne mit, überholt sie und lässt sie vorbeiziehen; Türme im Vordergrund.",
+   "params": {
+    "stage": "Wachstums-Stand",
+    "mood": "Lichtstimmung",
+    "fov": "Brennweite",
+    "speed": "Marschtempo (Pfadfelder/s)",
+    "side": "seitlicher Abstand der Kamera vom Pfad",
+    "height": "Kamerahöhe",
+    "startStep": "Pfadschritt am Anfang"
+   }
+  },
+  "params": {
+   "stage": 3,
+   "mood": "dawn",
+   "fov": 40,
+   "speed": 1.1,
+   "side": 0.15,
+   "height": 0.5,
+   "startStep": 4
+  }
+ },
+ "s06_techtree": {
+  "id": "s06_techtree",
+  "fixture": "promo-growth",
+  "duration": 7,
+  "fps": 60,
+  "doc": {
+   "title": "Tech Tree scrollt durch die Ären",
+   "chapter": "Research an extensive Tech Tree",
+   "camera": "Echtes Tech-Tree-Panel des Spiels (Waben), sanft von oben nach unten durch alle Ären gescrollt; dahinter driftet die 3D-Welt unscharf.",
+   "params": {
+    "doneEra": "Letzte vollständig erforschte Ära (alles davor ist grün)",
+    "scrollFrom": "Scroll-Start (0–1 der Höhe)",
+    "scrollTo": "Scroll-Ende (0–1 der Höhe)",
+    "hold": "Stillstand am Anfang/Ende (s)",
+    "mood": "Lichtstimmung der Welt dahinter"
+   }
+  },
+  "params": {
+   "doneEra": "medieval",
+   "scrollFrom": 0,
+   "scrollTo": 0.78,
+   "hold": 0.7,
+   "mood": "dusk"
+  }
+ },
+ "s07_plan_defense": {
+  "id": "s07_plan_defense",
+  "fixture": "promo-growth",
+  "duration": 3.5,
+  "fps": 60,
+  "doc": {
+   "title": "Verteidigung planen",
+   "chapter": "Plan your Defense",
+   "camera": "Hohe Schrägsicht, langsame Kranfahrt über den Pfad; die neuen Türme der letzten Wachstumsstufe erscheinen nacheinander im Takt.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "stage": "Wachstums-Stand",
+    "beat": "Sekunden zwischen zwei Türmen",
+    "fov": "Brennweite"
+   }
+  },
+  "params": {
+   "mood": "day",
+   "stage": 7,
+   "beat": 0.12,
+   "fov": 36
+  }
+ },
+ "s08_tower_pov": {
+  "id": "s08_tower_pov",
+  "fixture": "promo-pfaffenlautern",
+  "duration": 3.5,
+  "fps": 60,
+  "doc": {
+   "title": "Turm-POV",
+   "chapter": "Plan your Defense",
+   "camera": "Kamera hinter einem Turm am Pfad, schaut über die Zinnen auf die anrückenden Ritter; langsamer Schwenk folgt dem vordersten Critter.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "fov": "Brennweite",
+    "at": "Pfadposition (0–1) des Turms",
+    "height": "Kamerahöhe über dem Turmfeld",
+    "warmup": "Sekunden Kampf vor dem ersten Bild",
+    "damageBoost": "Turmschaden × Wert"
+   }
+  },
+  "params": {
+   "mood": "golden",
+   "fov": 42,
+   "at": 0.5,
+   "height": 1.7,
+   "warmup": 7,
+   "damageBoost": 3
+  }
+ },
+ "s09_cannon_slowmo": {
+  "id": "s09_cannon_slowmo",
+  "fixture": "promo-growth",
+  "duration": 4,
+  "fps": 60,
+  "doc": {
+   "title": "Kanonenschuss in Zeitlupe",
+   "chapter": "Evolve through the Eras",
+   "camera": "Seitlich tief am Pfad: Die Kamera begleitet einen Ritter, ein Kanonenturm schießt, Zeitlupe (Kampf-Uhr 0,25×) bis zum Treffer.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "fov": "Brennweite",
+    "slow": "Zeitlupe-Faktor (1 = normal)",
+    "slowFrom": "Beginn der Zeitlupe (s)",
+    "slowTo": "Ende der Zeitlupe (s)",
+    "warmup": "Kampf-Vorlauf (s)"
+   }
+  },
+  "params": {
+   "mood": "dusk",
+   "fov": 40,
+   "slow": 0.22,
+   "slowFrom": 0.8,
+   "slowTo": 3.2,
+   "warmup": 9
+  }
+ },
+ "s10_era_morph": {
+  "id": "s10_era_morph",
+  "fixture": "promo-late",
+  "duration": 4,
+  "fps": 60,
+  "doc": {
+   "title": "Ären-Morph mit Dolly-Zoom",
+   "chapter": "Evolve through the Eras",
+   "camera": "Dolly-Zoom (Vertigo): Die Kamera fährt zurück, das Objektiv zieht zu – die Base bleibt gleich groß, der Hintergrund schrumpft. Die Base wechselt viermal im Takt.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "eras": "Reihenfolge der Ären (Kommaliste)",
+    "beat": "Sekunden pro Ära",
+    "dist0": "Kameraabstand am Anfang",
+    "dist1": "Kameraabstand am Ende",
+    "height": "Kamerahöhe",
+    "width": "Breite des gehaltenen Objekts in Weltmetern"
+   }
+  },
+  "params": {
+   "mood": "golden",
+   "eras": "renaissance,industrial,modern,future",
+   "beat": 0.9,
+   "dist0": 6,
+   "dist1": 17,
+   "height": 2.6,
+   "width": 6.5
+  }
+ },
+ "s11_drone_flight": {
+  "id": "s11_drone_flight",
+  "fixture": "promo-late",
+  "duration": 7,
+  "fps": 60,
+  "doc": {
+   "title": "Drohnenflug durch die große Base",
+   "chapter": "Evolve through the Eras",
+   "camera": "FPV: Start tief am Pfad, Slalom zwischen den Türmen auf die Kuppel zu, Rechtskurve um die Kuppel, steiler Aufstieg zur Gesamtansicht.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "fov": "Brennweite",
+    "lowY": "Flughöhe im Tiefflug",
+    "topY": "Endhöhe",
+    "startStep": "Pfadschritt, an dem der Flug beginnt"
+   }
+  },
+  "params": {
+   "mood": "golden",
+   "fov": 62,
+   "lowY": 0.75,
+   "topY": 12,
+   "startStep": 28
+  }
+ },
+ "s12_topdown": {
+  "id": "s12_topdown",
+  "fixture": "promo-late",
+  "duration": 5,
+  "fps": 60,
+  "doc": {
+   "title": "Senkrechte Vogelperspektive",
+   "chapter": "(Spannung)",
+   "camera": "Senkrecht von oben, langsame Drehung (Roll) und leichtes Absinken; die Kolonne windet sich durch das Labyrinth.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "height0": "Starthöhe",
+    "height1": "Endhöhe",
+    "turn": "Drehung in Grad über den Shot",
+    "fov": "Brennweite",
+    "count": "Anzahl Critter",
+    "speed": "Marschtempo"
+   }
+  },
+  "params": {
+   "mood": "dusk",
+   "height0": 30,
+   "height1": 22,
+   "turn": 26,
+   "fov": 40,
+   "count": 30,
+   "speed": 1.6
+  }
+ },
+ "s13_gate_view": {
+  "id": "s13_gate_view",
+  "fixture": "promo-late",
+  "duration": 6,
+  "fps": 60,
+  "doc": {
+   "title": "Blick durch das Tor",
+   "chapter": "(Spannung)",
+   "camera": "Kamera im Burghof hinter dem Tor, tief; Torbogen als Rahmen. Draußen marschiert die Kolonne auf das Tor zu, die Schärfe wandert vom Tor zu den Crittern. Langsames Heranschieben an das Tor.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "camBack": "Abstand der Kamera hinter dem Tor (Felder, ins Innere)",
+    "height": "Kamerahöhe",
+    "fov": "Brennweite in Grad",
+    "count": "Anzahl Critter in der Kolonne",
+    "speed": "Marschtempo (Pfadfelder pro Sekunde)",
+    "spacing": "Abstand der Critter (Pfadfelder)",
+    "lead": "Pfadfelder, die der erste Critter schon gelaufen ist"
+   }
+  },
+  "params": {
+   "mood": "dusk",
+   "camBack": 2.2,
+   "height": 0.5,
+   "fov": 40,
+   "count": 14,
+   "speed": 0.9,
+   "spacing": 0.8,
+   "lead": 38.5
+  }
+ },
+ "s14_buildup": {
+  "id": "s14_buildup",
+  "fixture": "promo-late",
+  "duration": 2.4,
+  "fps": 60,
+  "doc": {
+   "title": "Aufbau: Türme laden",
+   "chapter": "(Aufbau)",
+   "camera": "Vier Schnitte à 0,6 s: Gatling, Laser, Radar, Raketenwerfer — jeweils tiefe Nahaufnahme mit kleiner Fahrt, Türme feuern.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "cut": "Länge eines Schnitts (s)",
+    "towers": "Turmtypen der vier Schnitte (Kommaliste)",
+    "lifts": "Anhebung der Kamera je Schnitt (Kommaliste), z. B. damit das Radar über dem Hügel bleibt",
+    "warmup": "Kampf-Vorlauf",
+    "fov": "Brennweite"
+   }
+  },
+  "params": {
+   "mood": "storm",
+   "cut": 0.6,
+   "towers": "GATLING_TOWER,LASER_TOWER,RADAR_TOWER,SNIPER_TOWER",
+   "lifts": "0,0,0.9,0.2",
+   "warmup": 17,
+   "fov": 38
+  }
+ },
+ "s15_battle_crane": {
+  "id": "s15_battle_crane",
+  "fixture": "promo-late",
+  "duration": 5,
+  "fps": 60,
+  "doc": {
+   "title": "And in the End — Kran über die Armee",
+   "chapter": "And in the End",
+   "camera": "Startet tief hinter der Armee auf dem langen Zielgeraden-Korridor und steigt in einem Bogen über die Critter bis zur Base, die Linse leicht von oben.",
+   "params": {
+    "mood": "Lichtstimmung (day, dawn, golden, dusk, storm)",
+    "startBack": "Abstand der Startposition hinter dem Tor, in Feldern",
+    "startHeight": "Starthöhe der Kamera",
+    "endHeight": "Endhöhe der Kamera",
+    "fov": "Brennweite (Grad, kleiner = Tele)",
+    "speedBoost": "Tempo der Critter (Spiel-Tempo × Wert)",
+    "damageBoost": "Schaden der Türme (× Wert) — höher = die Armee fällt schneller",
+    "warmup": "Sekunden Kampf, die schon vor dem ersten Bild gelaufen sind"
+   }
+  },
+  "params": {
+   "mood": "storm",
+   "startBack": 11,
+   "startHeight": 5.5,
+   "endHeight": 4.2,
+   "fov": 40,
+   "speedBoost": 5,
+   "damageBoost": 2,
+   "warmup": 16
+  }
+ },
+ "s16_ruler_chase": {
+  "id": "s16_ruler_chase",
+  "fixture": "promo-late",
+  "duration": 3.5,
+  "fps": 60,
+  "doc": {
+   "title": "Ruler-Mode Verfolgerkamera",
+   "chapter": "And in the End",
+   "camera": "Verfolgerkamera wie der Ruler-Mode des Spiels: hinter einem Mech Warrior, leicht über ihm, Schüsse fliegen vorbei.",
+   "params": {
+    "target": "Critter-Typ, dem die Kamera folgt",
+    "back": "Abstand hinter dem Ziel",
+    "height": "Höhe über dem Ziel",
+    "ahead": "Blickpunkt vor dem Ziel",
+    "rate": "Trägheit der Kamera (größer = strammer)",
+    "warmup": "Kampf-Vorlauf (s)",
+    "fov": "Brennweite",
+    "mood": "Lichtstimmung"
+   }
+  },
+  "params": {
+   "target": "MECH_WARRIOR",
+   "back": 2.2,
+   "height": 1.5,
+   "ahead": 3.5,
+   "rate": 9,
+   "warmup": 5,
+   "fov": 55,
+   "mood": "storm"
+  }
+ },
+ "s17_speed_ramp": {
+  "id": "s17_speed_ramp",
+  "fixture": "promo-late",
+  "duration": 4,
+  "fps": 60,
+  "doc": {
+   "title": "Speed-Ramp",
+   "chapter": "And in the End",
+   "camera": "Seitliche Begleitung eines Siege Tanks; die Zeit fällt in 0,4 s auf 0,15×, bleibt dort und springt zurück auf 1× (hartes Ausblenden der Zeitlupe).",
+   "params": {
+    "slow": "Zeitlupe-Faktor",
+    "slowFrom": "Start der Rampe (s)",
+    "slowTo": "Ende der Zeitlupe (s)",
+    "side": "seitlicher Abstand",
+    "height": "Kamerahöhe",
+    "fov": "Brennweite",
+    "warmup": "Kampf-Vorlauf",
+    "mood": "Lichtstimmung"
+   }
+  },
+  "params": {
+   "slow": 0.15,
+   "slowFrom": 0.9,
+   "slowTo": 3,
+   "side": 0.9,
+   "height": 0.65,
+   "fov": 46,
+   "warmup": 9,
+   "mood": "storm"
+  }
+ },
+ "s18_castle_life": {
+  "id": "s18_castle_life",
+  "fixture": "promo-late",
+  "duration": 3.5,
+  "fps": 60,
+  "doc": {
+   "title": "Burg unter Beschuss — Lebensleiste",
+   "chapter": "Prevail…",
+   "camera": "Schräg vor dem Tor: Die Critter erreichen das Tor, die Lebensleiste fällt auf 7 / 48. Die Kamera schiebt langsam auf das Tor zu.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "life0": "Leben am Anfang des Shots (Anzeige)",
+    "life1": "Leben am Ende",
+    "fov": "Brennweite",
+    "warmup": "Kampf-Vorlauf",
+    "leak": "Schaden pro durchgekommenem Critter"
+   }
+  },
+  "params": {
+   "mood": "storm",
+   "life0": 31,
+   "life1": 7,
+   "fov": 40,
+   "warmup": 12,
+   "leak": 2
+  }
+ },
+ "s20_endcard": {
+  "id": "s20_endcard",
+  "fixture": "promo-late",
+  "duration": 6,
+  "fps": 60,
+  "doc": {
+   "title": "Endkarte (Hintergrund)",
+   "chapter": "(Abspann)",
+   "camera": "Sehr langsamer Orbit um die Future-Base in der Dämmerung, starke Unschärfe; Logo und URL kommen im Schnitt darüber.",
+   "params": {
+    "mood": "Lichtstimmung",
+    "radius": "Orbit-Radius",
+    "height": "Kamerahöhe",
+    "from": "Startwinkel",
+    "to": "Endwinkel",
+    "aperture": "Unschärfe"
+   }
+  },
+  "params": {
+   "mood": "dusk",
+   "radius": 13,
+   "height": 4.5,
+   "from": 20,
+   "to": 60,
+   "aperture": 0.004
+  }
+ }
+}

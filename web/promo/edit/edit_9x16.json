@@ -1,0 +1,342 @@
+{
+ "_doc": "Schnittliste 9:16 (Social-Cut). Gleiche Logik wie edit_16x9.json; `speed` beschleunigt einen Clip (1.667 = 1,67-fach).",
+ "format": "tall",
+ "name": "RnR_promo_9x16",
+ "fadeIn": 0.4,
+ "fadeOut": 1.2,
+ "clips": [
+  {
+   "id": "V01",
+   "shot": "s01_fire_macro",
+   "from": 0,
+   "to": 3.0,
+   "act": "I Stone",
+   "note": "Feuer-Makro"
+  },
+  {
+   "id": "V02",
+   "shot": "s03_build_closeups",
+   "from": 0,
+   "to": 3.2,
+   "act": "I Stone",
+   "note": "Turm fällt aufs Feld"
+  },
+  {
+   "id": "V03",
+   "shot": "s04_growth_timelapse",
+   "from": 0,
+   "to": 5.0,
+   "speed": 1.667,
+   "act": "I Stone",
+   "note": "Zeitraffer, 1,67x"
+  },
+  {
+   "id": "V04",
+   "shot": "s06_techtree",
+   "from": 0,
+   "to": 7.0,
+   "speed": 1.75,
+   "act": "II Medieval",
+   "note": "Tech Tree im Hochformat, 1,75x"
+  },
+  {
+   "id": "V05",
+   "shot": "s09_cannon_slowmo",
+   "from": 0,
+   "to": 2.5,
+   "act": "III Renaissance",
+   "note": "Kanone, Zeitlupe"
+  },
+  {
+   "id": "V06",
+   "shot": "s10_era_morph",
+   "from": 0,
+   "to": 4.0,
+   "speed": 1.333,
+   "act": "III Renaissance",
+   "note": "Ären-Morph, 1,33x"
+  },
+  {
+   "id": "V07",
+   "shot": "s13_gate_view",
+   "from": 1.5,
+   "to": 5.0,
+   "act": "IV Große Base",
+   "note": "Blick durchs Tor"
+  },
+  {
+   "id": "V08",
+   "shot": "s15_battle_crane",
+   "from": 0,
+   "to": 2.5,
+   "act": "V Kampf",
+   "note": "Armee stürmt"
+  },
+  {
+   "id": "V09",
+   "shot": "s16_ruler_chase",
+   "from": 0.5,
+   "to": 3.0,
+   "act": "V Kampf",
+   "note": "Ruler-Kamera"
+  },
+  {
+   "id": "V10",
+   "shot": "s18_castle_life",
+   "from": 0.5,
+   "to": 3.5,
+   "act": "V Kampf",
+   "note": "Lebensleiste 7 / 48"
+  },
+  {
+   "id": "V11",
+   "black": 1.8,
+   "act": "Pointe",
+   "note": "Schwarz, Musik aus, „Maybe.“"
+  },
+  {
+   "id": "V12",
+   "shot": "s20_endcard",
+   "from": 0,
+   "to": 3.0,
+   "act": "Abspann",
+   "note": "Endkarte"
+  }
+ ],
+ "titles": [
+  {
+   "id": "t_build",
+   "clip": "V03",
+   "offset": 0.3,
+   "dur": 2.4
+  },
+  {
+   "id": "t_research",
+   "clip": "V04",
+   "offset": 0.2,
+   "dur": 2.6
+  },
+  {
+   "id": "t_eras",
+   "clip": "V06",
+   "offset": 0.1,
+   "dur": 2.6
+  },
+  {
+   "id": "t_end",
+   "clip": "V08",
+   "offset": 0.1,
+   "dur": 2.0
+  },
+  {
+   "id": "t_prevail",
+   "clip": "V10",
+   "offset": 0.6,
+   "dur": 2.0
+  },
+  {
+   "id": "t_maybe",
+   "clip": "V11",
+   "offset": 0.5,
+   "dur": 1.3
+  },
+  {
+   "id": "t_endcard",
+   "clip": "V12",
+   "offset": 0.3,
+   "dur": 3.0
+  }
+ ],
+ "vo": [
+  {
+   "file": "VO01",
+   "clip": "V01",
+   "offset": 0.3
+  },
+  {
+   "file": "VO03",
+   "clip": "V03",
+   "offset": 0.5
+  },
+  {
+   "file": "VO04",
+   "clip": "V04",
+   "offset": 0.2
+  },
+  {
+   "file": "VO06",
+   "clip": "V06",
+   "offset": 0.0
+  },
+  {
+   "file": "VO09",
+   "clip": "V07",
+   "offset": 0.6,
+   "gainDb": -2
+  },
+  {
+   "file": "VO10",
+   "clip": "V08",
+   "offset": 0.1
+  },
+  {
+   "file": "VO11",
+   "clip": "V10",
+   "offset": 0.7
+  },
+  {
+   "file": "VO12",
+   "clip": "V11",
+   "offset": 0.5
+  },
+  {
+   "file": "VO13",
+   "clip": "V12",
+   "offset": 0.5
+  }
+ ],
+ "music": [
+  {
+   "track": "stone",
+   "trackStart": 13.686,
+   "clip": "V01",
+   "offset": 0,
+   "dur": 9.6,
+   "fadeIn": 0.05,
+   "fadeOut": 0.6,
+   "gain": [
+    [
+     0,
+     -13
+    ],
+    [
+     5,
+     -8
+    ],
+    [
+     6,
+     -3
+    ],
+    [
+     9.6,
+     -3
+    ]
+   ],
+   "note": "Stone, lauter Teil ab V03"
+  },
+  {
+   "track": "medieval",
+   "trackStart": 0.017,
+   "clip": "V04",
+   "offset": -0.1,
+   "dur": 3.4,
+   "fadeIn": 0.3,
+   "fadeOut": 0.5,
+   "gain": [
+    [
+     0,
+     -3
+    ],
+    [
+     3.4,
+     -3
+    ]
+   ]
+  },
+  {
+   "track": "renaissance",
+   "trackStart": 5.0,
+   "clip": "V05",
+   "offset": -0.2,
+   "dur": 2.8,
+   "fadeIn": 0.3,
+   "fadeOut": 0.5,
+   "gain": [
+    [
+     0,
+     -4
+    ],
+    [
+     2.8,
+     -4
+    ]
+   ]
+  },
+  {
+   "track": "industrial",
+   "trackStart": 0.261,
+   "clip": "V06",
+   "offset": -0.5,
+   "dur": 3.3,
+   "fadeIn": 0.4,
+   "fadeOut": 0.05,
+   "gain": [
+    [
+     0,
+     -6
+    ],
+    [
+     3.3,
+     -1
+    ]
+   ]
+  },
+  {
+   "track": "industrial",
+   "trackStart": 64.261,
+   "clip": "V07",
+   "offset": 0,
+   "dur": 3.5,
+   "fadeIn": 0.05,
+   "fadeOut": 0.05,
+   "gain": [
+    [
+     0,
+     -8
+    ],
+    [
+     3.5,
+     -1
+    ]
+   ]
+  },
+  {
+   "track": "future",
+   "trackStart": 0.447,
+   "clip": "V08",
+   "offset": 0,
+   "dur": 7.1,
+   "fadeIn": 0.02,
+   "fadeOut": 0.04,
+   "gain": [
+    [
+     0,
+     0
+    ],
+    [
+     7.1,
+     0
+    ]
+   ]
+  },
+  {
+   "track": "stone",
+   "trackStart": 0.151,
+   "clip": "V12",
+   "offset": 0,
+   "dur": 3.0,
+   "fadeIn": 0.8,
+   "fadeOut": 1.5,
+   "gain": [
+    [
+     0,
+     -4
+    ],
+    [
+     3,
+     -4
+    ]
+   ]
+  }
+ ]
+}

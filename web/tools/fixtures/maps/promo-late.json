@@ -1,0 +1,626 @@
+{
+ "_source": "promo/tools/build_maps.mjs: big future base",
+ "tiles": {
+  "-1,-4": "empty",
+  "0,-4": "empty",
+  "1,-4": "empty",
+  "2,-4": "empty",
+  "3,-4": "empty",
+  "4,-4": "empty",
+  "5,-4": "empty",
+  "5,-3": "empty",
+  "5,-2": "empty",
+  "4,-2": "empty",
+  "3,-2": "empty",
+  "2,-2": "empty",
+  "1,-2": "empty",
+  "0,-2": "empty",
+  "-1,-2": "empty",
+  "-2,-2": "empty",
+  "-3,-2": "empty",
+  "-4,-1": "empty",
+  "-5,0": "empty",
+  "-4,0": "empty",
+  "-3,0": "empty",
+  "-2,0": "empty",
+  "-1,0": "empty",
+  "0,0": "empty",
+  "1,0": "empty",
+  "2,0": "empty",
+  "3,0": "empty",
+  "4,0": "empty",
+  "5,0": "empty",
+  "4,1": "empty",
+  "3,2": "empty",
+  "2,2": "empty",
+  "1,2": "empty",
+  "0,2": "empty",
+  "-1,2": "empty",
+  "-2,2": "empty",
+  "-3,2": "empty",
+  "-4,2": "empty",
+  "-5,2": "empty",
+  "-5,3": "empty",
+  "-5,4": "empty",
+  "-4,4": "empty",
+  "-3,4": "empty",
+  "-2,4": "empty",
+  "-1,4": "empty",
+  "0,4": "empty",
+  "1,4": "empty",
+  "-2,-4": "spawnpoint",
+  "2,4": {
+   "type": "building",
+   "iid": "BASE_FUTURE",
+   "anchor": true
+  },
+  "3,4": {
+   "type": "building",
+   "iid": "BASE_FUTURE"
+  },
+  "4,4": {
+   "type": "building",
+   "iid": "BASE_FUTURE"
+  },
+  "2,5": {
+   "type": "building",
+   "iid": "BASE_FUTURE"
+  },
+  "3,5": {
+   "type": "building",
+   "iid": "BASE_FUTURE"
+  },
+  "-1,1": "RIFLE_TOWER",
+  "0,-1": "HEAVY_TOWER",
+  "0,1": "ICE_TOWER",
+  "1,-1": "CROSSBOW_TOWER",
+  "-2,1": "BOMBARD_TOWER",
+  "-1,-1": "HEAVY_TOWER",
+  "1,1": "RIFLE_TOWER",
+  "2,-1": "CROSSBOW_TOWER",
+  "-3,1": "ICE_TOWER",
+  "-3,3": "ANTI_AIR_TOWER",
+  "-2,-1": "BOILING_OIL",
+  "-2,3": "GATLING_TOWER",
+  "-1,3": "FLAME_THROWER",
+  "0,-3": "BALLISTA_TOWER",
+  "0,3": "SHOCK_TOWER",
+  "1,-3": "ARROW_TOWER",
+  "2,-3": "BALLISTA_TOWER",
+  "2,1": "ICE_TOWER",
+  "3,-3": "ARBELESTE_TOWER",
+  "3,-1": "CROSSBOW_TOWER",
+  "-4,1": "TAR_TOWER",
+  "-4,3": "NAPALM_THROWER",
+  "-3,-1": "BOILING_OIL",
+  "-1,-3": "FIRE_TOWER",
+  "1,3": "FLAME_THROWER",
+  "3,1": "BOMBARD_TOWER",
+  "4,-3": "ARBELESTE_TOWER",
+  "4,-1": "CROSSBOW_TOWER",
+  "-5,1": "TAR_TOWER",
+  "-5,5": "ANTI_AIR_TOWER",
+  "-4,5": "PARALYZNG_TOWER",
+  "-3,5": "NAPALM_THROWER",
+  "-2,-3": "FIRE_TOWER",
+  "-2,5": "SNIPER_TOWER",
+  "-1,5": "LASER_TOWER",
+  "0,-5": "FIRE_TOWER",
+  "0,5": "SNIPER_TOWER",
+  "1,-5": "BALLISTA_TOWER",
+  "2,-5": "FIRE_TOWER",
+  "2,3": "GATLING_TOWER",
+  "3,-5": "BALLISTA_TOWER",
+  "4,-5": "CATAPULTS",
+  "5,-5": "ARBELESTE_TOWER",
+  "5,-1": "CROSSBOW_TOWER",
+  "-6,0": "TAR_TOWER",
+  "-6,1": "HEAVY_TOWER",
+  "-6,2": "NAPALM_THROWER",
+  "-6,3": "MG_TOWER",
+  "-6,4": "RADAR_TOWER",
+  "-6,5": "ANTI_AIR_TOWER",
+  "-5,-1": "BOILING_OIL",
+  "-4,-2": "CANNON_TOWER",
+  "-3,-3": "TAR_TOWER",
+  "-1,-5": "FIRE_TOWER",
+  "1,5": "SNIPER_TOWER",
+  "3,3": "GATLING_TOWER",
+  "4,2": "FLAME_THROWER",
+  "5,1": "STEAM_CANNON",
+  "6,-5": "ARBELESTE_TOWER",
+  "6,-4": "CROSSBOW_TOWER",
+  "6,-3": "COLD_TOWER",
+  "6,-2": "CATAPULTS",
+  "6,-1": "SHOCK_TOWER",
+  "6,0": "GATLING_TOWER",
+  "-6,6": {
+   "type": "building",
+   "iid": "FIRE_PLACE",
+   "anchor": true
+  },
+  "-5,6": {
+   "type": "building",
+   "iid": "STONE_CIRCLE",
+   "anchor": true
+  },
+  "-4,6": {
+   "type": "building",
+   "iid": "MAIN_HOUSE",
+   "anchor": true
+  },
+  "-3,6": {
+   "type": "building",
+   "iid": "EARTH_WALL",
+   "anchor": true
+  },
+  "-2,6": {
+   "type": "building",
+   "iid": "EPIC_DRAWINGS",
+   "anchor": true
+  },
+  "-1,6": {
+   "type": "building",
+   "iid": "EXCHANGE_POST",
+   "anchor": true
+  },
+  "0,-6": {
+   "type": "building",
+   "iid": "WORK_SHOP",
+   "anchor": true
+  },
+  "0,6": {
+   "type": "building",
+   "iid": "SHRINE",
+   "anchor": true
+  },
+  "1,-6": {
+   "type": "building",
+   "iid": "BULLETIN_BOARD",
+   "anchor": true
+  },
+  "2,-6": {
+   "type": "building",
+   "iid": "GRANARY",
+   "anchor": true
+  },
+  "3,-6": {
+   "type": "building",
+   "iid": "SCRIBE_HUT",
+   "anchor": true
+  },
+  "4,-6": {
+   "type": "building",
+   "iid": "KILN",
+   "anchor": true
+  },
+  "5,-6": {
+   "type": "building",
+   "iid": "PALISADE",
+   "anchor": true
+  },
+  "6,-6": {
+   "type": "building",
+   "iid": "BURIAL_MOUND",
+   "anchor": true
+  },
+  "-7,0": {
+   "type": "building",
+   "iid": "FIELD_HEALER",
+   "anchor": true
+  },
+  "-7,1": {
+   "type": "building",
+   "iid": "BOW_MAKER",
+   "anchor": true
+  },
+  "-7,2": {
+   "type": "building",
+   "iid": "HERBALIST",
+   "anchor": true
+  },
+  "-7,3": {
+   "type": "building",
+   "iid": "TRADING_POST",
+   "anchor": true
+  },
+  "-7,4": {
+   "type": "building",
+   "iid": "TRIBAL_COUNCIL",
+   "anchor": true
+  },
+  "-7,5": {
+   "type": "building",
+   "iid": "WATCH_TOWER",
+   "anchor": true
+  },
+  "-7,6": {
+   "type": "building",
+   "iid": "SCRIBAL_SCHOOL",
+   "anchor": true
+  },
+  "-7,7": {
+   "type": "building",
+   "iid": "BRONZE_FOUNDRY",
+   "anchor": true
+  },
+  "-6,-1": {
+   "type": "building",
+   "iid": "PHYSICIANS_HOUSE",
+   "anchor": true
+  },
+  "-6,7": {
+   "type": "building",
+   "iid": "HARBOR",
+   "anchor": true
+  },
+  "-5,-2": {
+   "type": "building",
+   "iid": "MARKET_PLACE",
+   "anchor": true
+  },
+  "-5,7": {
+   "type": "building",
+   "iid": "BOOT_CAMP",
+   "anchor": true
+  },
+  "-4,-3": {
+   "type": "building",
+   "iid": "CHAPEL",
+   "anchor": true
+  },
+  "-4,7": {
+   "type": "building",
+   "iid": "TOWN_GUARD",
+   "anchor": true
+  },
+  "-3,-4": {
+   "type": "building",
+   "iid": "CHURCH",
+   "anchor": true
+  },
+  "-3,7": {
+   "type": "building",
+   "iid": "SANCTUARY",
+   "anchor": true
+  },
+  "-2,-5": {
+   "type": "building",
+   "iid": "TOOL_SHOP",
+   "anchor": true
+  },
+  "-2,7": {
+   "type": "building",
+   "iid": "LIBRARY",
+   "anchor": true
+  },
+  "-1,-6": {
+   "type": "building",
+   "iid": "LORE_COLLECTION",
+   "anchor": true
+  },
+  "-1,7": {
+   "type": "building",
+   "iid": "FORGE",
+   "anchor": true
+  },
+  "0,7": {
+   "type": "building",
+   "iid": "FORGE"
+  },
+  "0,-7": {
+   "type": "building",
+   "iid": "TREASURE_CHAMBER",
+   "anchor": true
+  },
+  "1,-7": {
+   "type": "building",
+   "iid": "CARTOGRAPHER",
+   "anchor": true
+  },
+  "1,6": {
+   "type": "building",
+   "iid": "THEATER",
+   "anchor": true
+  },
+  "2,6": {
+   "type": "building",
+   "iid": "THEATER"
+  },
+  "2,-7": {
+   "type": "building",
+   "iid": "TREADWHEEL_CRANE",
+   "anchor": true
+  },
+  "3,-7": {
+   "type": "building",
+   "iid": "TREADWHEEL_CRANE"
+  },
+  "4,-7": {
+   "type": "building",
+   "iid": "TEMPLE",
+   "anchor": true
+  },
+  "5,-7": {
+   "type": "building",
+   "iid": "TEMPLE"
+  },
+  "4,3": {
+   "type": "building",
+   "iid": "ARTISANS_WORKSHOP",
+   "anchor": true
+  },
+  "5,3": {
+   "type": "building",
+   "iid": "ARTISANS_WORKSHOP"
+  },
+  "5,2": {
+   "type": "building",
+   "iid": "OBSERVATORY",
+   "anchor": true
+  },
+  "6,-7": {
+   "type": "building",
+   "iid": "AQUEDUCT",
+   "anchor": true
+  },
+  "7,-7": {
+   "type": "building",
+   "iid": "AQUEDUCT"
+  },
+  "6,1": {
+   "type": "building",
+   "iid": "QUARTERMASTER",
+   "anchor": true
+  },
+  "7,-6": {
+   "type": "building",
+   "iid": "GUILD",
+   "anchor": true
+  },
+  "8,-6": {
+   "type": "building",
+   "iid": "GUILD"
+  },
+  "7,-5": {
+   "type": "building",
+   "iid": "SOVEREIGN_GUARD",
+   "anchor": true
+  },
+  "8,-5": {
+   "type": "building",
+   "iid": "SOVEREIGN_GUARD"
+  },
+  "7,-4": {
+   "type": "building",
+   "iid": "MONASTERY",
+   "anchor": true
+  },
+  "8,-4": {
+   "type": "building",
+   "iid": "MONASTERY"
+  },
+  "7,-3": {
+   "type": "building",
+   "iid": "MANOR",
+   "anchor": true
+  },
+  "8,-3": {
+   "type": "building",
+   "iid": "MANOR"
+  },
+  "7,-2": {
+   "type": "building",
+   "iid": "ACADEMY",
+   "anchor": true
+  },
+  "8,-2": {
+   "type": "building",
+   "iid": "ACADEMY"
+  },
+  "7,-1": {
+   "type": "building",
+   "iid": "CITY_WALLS",
+   "anchor": true
+  },
+  "7,0": {
+   "type": "building",
+   "iid": "CASTLE",
+   "anchor": true
+  },
+  "8,0": {
+   "type": "building",
+   "iid": "CASTLE"
+  }
+ },
+ "path": [
+  [
+   -2,
+   -4
+  ],
+  [
+   -1,
+   -4
+  ],
+  [
+   0,
+   -4
+  ],
+  [
+   1,
+   -4
+  ],
+  [
+   2,
+   -4
+  ],
+  [
+   3,
+   -4
+  ],
+  [
+   4,
+   -4
+  ],
+  [
+   5,
+   -4
+  ],
+  [
+   5,
+   -3
+  ],
+  [
+   4,
+   -2
+  ],
+  [
+   3,
+   -2
+  ],
+  [
+   2,
+   -2
+  ],
+  [
+   1,
+   -2
+  ],
+  [
+   0,
+   -2
+  ],
+  [
+   -1,
+   -2
+  ],
+  [
+   -2,
+   -2
+  ],
+  [
+   -3,
+   -2
+  ],
+  [
+   -4,
+   -1
+  ],
+  [
+   -4,
+   0
+  ],
+  [
+   -3,
+   0
+  ],
+  [
+   -2,
+   0
+  ],
+  [
+   -1,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   1,
+   0
+  ],
+  [
+   2,
+   0
+  ],
+  [
+   3,
+   0
+  ],
+  [
+   4,
+   0
+  ],
+  [
+   4,
+   1
+  ],
+  [
+   3,
+   2
+  ],
+  [
+   2,
+   2
+  ],
+  [
+   1,
+   2
+  ],
+  [
+   0,
+   2
+  ],
+  [
+   -1,
+   2
+  ],
+  [
+   -2,
+   2
+  ],
+  [
+   -3,
+   2
+  ],
+  [
+   -4,
+   2
+  ],
+  [
+   -5,
+   3
+  ],
+  [
+   -5,
+   4
+  ],
+  [
+   -4,
+   4
+  ],
+  [
+   -3,
+   4
+  ],
+  [
+   -2,
+   4
+  ],
+  [
+   -1,
+   4
+  ],
+  [
+   0,
+   4
+  ],
+  [
+   1,
+   4
+  ],
+  [
+   2,
+   4
+  ]
+ ],
+ "anchor": [
+  2,
+  4
+ ],
+ "spawn": [
+  -2,
+  -4
+ ]
+}
