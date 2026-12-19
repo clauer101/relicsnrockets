@@ -52,6 +52,9 @@ export const MOODS = {
   },
 };
 
+/** Sharp band of the depth of field: +- this share of the focus distance. */
+const SHARP_BAND = 0.3;
+
 const HUD_CSS = `
 body.cinema #hud-bar, body.cinema #hud-left, body.cinema #hud-dock, body.cinema #hud-battle,
 body.cinema #loading-status, body.cinema #boot-status, body.cinema #bottom-tint,
@@ -154,6 +157,15 @@ export class Look {
     composer.addPass(new RenderPass(this.scene, this.world.camera));
     this.bokeh = new BokehPass(this.scene, this.world.camera, { focus: 10, aperture: 0.002, maxblur: 0.008 });
     this.bokeh.enabled = false;
+    // BokehPass is only sharp in a single plane. Keep a whole band around the focus
+    // distance sharp (+-`sharp` as a share of that distance), blur only beyond it.
+    const material = this.bokeh.materialBokeh;
+    const factorLine = 'float factor = ( focus + viewZ );';
+    if (!material.fragmentShader.includes(factorLine)) throw new Error('BokehShader changed: sharp band not applied');
+    material.uniforms.sharp = { value: SHARP_BAND };
+    material.fragmentShader = 'uniform float sharp;\n' + material.fragmentShader.replace(factorLine, `
+      float factor = ( focus + viewZ );
+      factor = sign( factor ) * max( abs( factor ) - focus * sharp, 0.0 );`);
     composer.addPass(this.bokeh);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.35, 0.6, 0.88);
     composer.addPass(this.bloom);
@@ -226,8 +238,8 @@ export class Look {
   }
 
   /**
-   * Depth of field: {focus (world units from the camera), aperture, maxblur}; null switches it off.
-   * @param {{focus:number, aperture?:number, maxblur?:number}|null} dof
+   * Depth of field: {focus (world units from the camera), aperture, maxblur, sharp}; null switches it off.
+   * @param {{focus:number, aperture?:number, maxblur?:number, sharp?:number}|null} dof
    */
   dof(dof) {
     this.bokeh.enabled = !!dof;
@@ -236,6 +248,7 @@ export class Look {
     u.focus.value = dof.focus;
     u.aperture.value = dof.aperture ?? 0.002;
     u.maxblur.value = dof.maxblur ?? 0.008;
+    u.sharp.value = dof.sharp ?? SHARP_BAND;
   }
 
   /**

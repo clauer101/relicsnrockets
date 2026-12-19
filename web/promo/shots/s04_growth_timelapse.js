@@ -55,9 +55,10 @@ export default {
 
   camera(t, { dir, params }) {
     const c = dir.mapCenter();
-    return handheld(orbit({
+    const pose = handheld(orbit({
       center: [c[0], 0, c[2]], radius: [params.radius * 0.55, params.radius], height: [2.4, params.height],
       from: -params.turn / 2, to: params.turn / 2, duration: 5, lookHeight: [0.8, 0], fov: 38, ease: 'smooth',
     }), { amount: 0.015, roll: 0.2 })(t);
+    return { ...pose, focus: 'look' };
   },
 };

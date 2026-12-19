@@ -40,7 +40,7 @@ export default {
     };
     const s = params.startStep;
     const c = dir.base().center;
-    return handheld(keys([
+    const pose = handheld(keys([
       { t: 0, pos: at(s, params.lowY, 0.1), look: at(s + 4, 0.9), fov: params.fov },
       { t: 1.6, pos: at(s + 5, params.lowY + 0.1, -0.12), look: at(s + 9, 1.0), fov: params.fov },
       { t: 3.2, pos: at(s + 10, params.lowY + 0.25, 0.12), look: at(s + 14, 1.2), fov: params.fov },
@@ -48,5 +48,6 @@ export default {
       { t: 5.8, pos: [c[0] - 1.5, 5, c[2] + 8], look: [c[0], 1.2, c[2]], fov: 42 },
       { t: 7, pos: [c[0] + 1.5, params.topY, c[2] + 10], look: [c[0] - 0.5, 0, c[2] - 1], fov: 38 },
     ], { ease: 'smooth' }), { amount: 0.03, roll: 0.9, speed: 1.1 })(t);
+    return { ...pose, focus: 'look' };
   },
 };

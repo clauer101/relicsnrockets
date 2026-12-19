@@ -1,5 +1,5 @@
 /**
- * Wave timeline of a running battle: one symbol (critter sprite + critter count)
+ * Wave timeline of a running battle: one symbol (icon of the critter's model + critter count)
  * per wave that has not started yet, of all armies in the battle. A dot on the
  * fixed 60 s x-axis marks the server's eta_ms exactly; a fine line leads from it
  * to the symbol, which may sit a little aside so symbols do not cover each other.
@@ -12,17 +12,14 @@
  */
 
 import { escHtml, escAttr } from '../../lib/html.js';
-import { drawSpriteThumbs } from '../../lib/sprite_thumbs.js';
 import { isPhone } from './collapsible.js';
 import { armyColor } from './army_colors.js';
 
 const WINDOW_MS = 60000;
 const TICKS_S = [0, 15, 30, 45, 60];
-const ICON_W = 24;
-const ICON_H = 28;
 /** Least distance between two symbols: waves starting together stand side by side. */
-const MIN_STEP_PX = 22;
-const MIN_STEP_PHONE_PX = 18; // smaller symbols (world.css)
+const MIN_STEP_PX = 26;
+const MIN_STEP_PHONE_PX = 21; // smaller symbols (world.css)
 
 /**
  * Symbol positions for sorted time positions: at least `step` apart, a
@@ -138,7 +135,7 @@ export class WaveTimeline {
       node.innerHTML = `
         <svg class="wave-tl__leader" width="1" aria-hidden="true"><line x1="0" y1="0" x2="0" y2="100%"/></svg>
         <span class="wave-tl__figure">
-          <canvas class="critter-sprite-canvas" width="${ICON_W}" height="${ICON_H}" data-trim data-animation="${escAttr(w.animation || '')}" data-iid="${escAttr(w.iid)}"></canvas>
+          <img src="/assets/sprites/critter_icons/${escAttr(w.iid.toLowerCase())}.webp" alt="">
           <b>${escHtml(String(w.critter_count))}</b>
         </span>`;
       node.title = label;
@@ -151,6 +148,5 @@ export class WaveTimeline {
     node.querySelector('line').setAttribute('x1', shiftPx.toFixed(1));
     if (!isNew) return;
     this.waves.appendChild(node);
-    drawSpriteThumbs(node);
   }
 }
