@@ -58,7 +58,7 @@ const SHARP_BAND = 0.3;
 const HUD_CSS = `
 body.cinema #hud-bar, body.cinema #hud-left, body.cinema #hud-dock, body.cinema #hud-battle,
 body.cinema #loading-status, body.cinema #boot-status, body.cinema #bottom-tint,
-body.cinema body.cinema .ruler-mode-btn, body.cinema .map-banner { display: none !important; }
+body.cinema .ruler-mode-btn, body.cinema .map-banner { display: none !important; }
 body.cinema.cinema-no-overlays #overlay-root > * { display: none !important; }
 body.cinema.cinema-no-labels .world-labels { display: none !important; }
 `;
