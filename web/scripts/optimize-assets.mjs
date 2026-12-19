@@ -1,8 +1,12 @@
 /**
  * Asset optimisation: convert JPG/PNG sprites to WebP siblings.
  *
+ * Run by hand after adding new JPG/PNG sprites; the build does not run it.
+ * Delete the source file afterwards, the repo keeps only the .webp.
+ *
  * Skips PWA icons (apple-touch-icon, icon-192, icon-512) because browsers
- * require PNG for those. Also skips files that already have a same-name .webp,
+ * require PNG for those, and the social preview image og.jpg, which link
+ * crawlers need as JPG. Also skips files that already have a same-name .webp,
  * and the 3D model textures: the GLB files point at the JPG/PNG by name, and the
  * model upload deletes files there that no GLB uses.
  *
@@ -21,11 +25,13 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ASSETS_DIR = join(__dirname, '..', 'assets');
 const DRY_RUN = !process.argv.includes('--write');
 
-// PWA icons must stay PNG — browsers don't accept WebP for manifest icons
+// PWA icons must stay PNG — browsers don't accept WebP for manifest icons.
+// og.jpg must stay JPG — not every link crawler reads WebP.
 const SKIP_NAMES = new Set([
   'apple-touch-icon.png',
   'icon-192.png',
   'icon-512.png',
+  'og.jpg',
 ]);
 
 async function* walk(dir) {
@@ -49,14 +55,7 @@ async function main() {
     if (SKIP_NAMES.has(basename(filePath))) continue;
 
     const webpPath = filePath.replace(/\.(jpg|jpeg|png)$/i, '.webp');
-    if (existsSync(webpPath)) {
-      // Already converted — still report size comparison
-      const origSize = (await stat(filePath)).size;
-      const webpSize = (await stat(webpPath)).size;
-      const saving = Math.round((1 - webpSize / origSize) * 100);
-      console.log(`  [skip]   ${basename(filePath)} → already exists (${saving}% smaller)`);
-      continue;
-    }
+    if (existsSync(webpPath)) continue;
 
     targets.push({ src: filePath, dest: webpPath });
   }

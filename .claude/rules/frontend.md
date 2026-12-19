@@ -38,9 +38,11 @@ API docs live in `docs/API.md`. `web/api.html` is auto-generated from it by
 
 ## Image Assets
 
-New JPG/PNG sprites: run `npm run assets:optimize` to generate WebP siblings
-(the build runs this automatically). Skip PWA icons (`apple-touch-icon.png`,
-`icon-192.png`, `icon-512.png`) — those must stay PNG.
+The repo keeps images as WebP only. New JPG/PNG sprites: run
+`npm run assets:optimize` once, then delete the JPG/PNG source (the build does
+not convert). Exceptions: PWA icons (`apple-touch-icon.png`, `icon-192.png`,
+`icon-512.png`) stay PNG, `og.jpg` stays JPG, and the 3D model textures stay as
+the GLB files name them.
 
 ## Shared Utilities (`web/js/lib/format.js`)
 

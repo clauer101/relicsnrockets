@@ -314,10 +314,10 @@ The Vite build produces hashed assets in `web/dist/`. The production server serv
 For development, `npm run dev` serves raw files from `web/` via Vite proxy.
 No build step needed for local iteration.
 
-### 6.3 New image assets need WebP siblings
+### 6.3 New image assets are WebP only
 
 ```bash
-cd web && npm run assets:optimize  # generates .webp siblings via sharp
+cd web && npm run assets:optimize  # converts via sharp; then delete the JPG/PNG source
 ```
 
 ---

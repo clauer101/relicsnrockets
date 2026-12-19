@@ -251,10 +251,21 @@ deploy() {
     [[ "$env" == "prod" ]] && backup_prod_data
     force_stop_containers "$project" "$compose_file"
 
-    docker compose -p "$project" -f "$compose_file" up -d
+    # --wait blocks until every service passes its healthcheck.
+    if ! docker compose -p "$project" -f "$compose_file" up -d --wait --wait-timeout 120; then
+        docker compose -p "$project" -f "$compose_file" ps
+        echo -e "${RED}[FAIL] $env did not become healthy — old images kept${NC}" >&2
+        exit 1
+    fi
     docker compose -p "$project" -f "$compose_file" ps
 
     echo -e "${GREEN}[OK] $env deployed${NC}"
+
+    # Every build leaves the previous images dangling; remove them to save disk.
+    docker image prune -f || echo -e "${YELLOW}  [WARN] Image prune failed${NC}"
+    # Build cache is not covered by the image prune; keep what was used this week.
+    docker builder prune -f --filter until=168h \
+        || echo -e "${YELLOW}  [WARN] Builder prune failed${NC}"
 }
 
 TARGET="${1:-both}"

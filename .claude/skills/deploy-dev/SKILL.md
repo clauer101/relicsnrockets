@@ -13,7 +13,7 @@ export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh"
 cd web && npm run build && cd .. && ./deploy.sh dev
 ```
 
-- `npm run build` also regenerates `web/api.html` from `docs/API.md` and optimizes assets.
+- `npm run build` also regenerates `web/api.html` from `docs/API.md` (assets are not converted; see `frontend.md`).
 - Watch logs afterwards with `./attach.sh dev`.
 - **Never** run `./deploy.sh prod` or `./deploy.sh both` from this skill —
   prod deploys require explicit user confirmation.
