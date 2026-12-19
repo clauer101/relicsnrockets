@@ -180,12 +180,10 @@ async function boot() {
   });
 
   if (summary.is_dev) {
-    const [{ DebugOverlay }, { CoordLabels }, { createStress }] = await Promise.all([
-      import('./dev/debug_overlay.js'),
+    const [{ CoordLabels }, { createStress }] = await Promise.all([
       import('./dev/coord_labels.js'),
       import('./dev/stress.js'),
     ]);
-    new DebugOverlay(app.world);
     new CoordLabels(app.world, app.state);
     // Test/debug hook for Playwright contract tests — dev only.
     window.__world = {

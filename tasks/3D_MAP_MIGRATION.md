@@ -159,7 +159,6 @@ controllers/battle.js   F14–F22
 controllers/fog.js      F23–F24
 controllers/replay.js   F25
 ui/overlay_manager.js, ui/overlays/*.js
-dev/debug_overlay.js    FPS, draw calls, renderer.info, texture memory (summary.is_dev only)
 ```
 
 ### 3.3 Reuse
