@@ -544,7 +544,7 @@ body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
 .battle-status__next b { color: var(--danger-text); font-variant-numeric: tabular-nums; }
 .battle-status .muted { color: var(--danger-text); }
 
-/* Timeline: the next 3 h */
+/* Timeline of arrivals (scale: ui/battle_status.js) */
 .battle-status__timeline { position: relative; height: 40px; margin: 0 4px; }
 .battle-status__timeline[hidden] { display: none; }
 .battle-status__timeline > span { position: absolute; transform: translateX(-50%); }

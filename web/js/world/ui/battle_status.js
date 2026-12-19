@@ -82,8 +82,13 @@ function wavesText(a) {
 
 const SIEGE_ICON = 'M5 21V8h3V5h2v3h4V5h2v3h3v13zM10 21v-4h4v4';
 const TRAVEL_ICON = 'M5 12h14M13 6l6 6-6 6';
-const TIMELINE_RANGE_MIN = 180;
-const TIMELINE_TICKS = [[0, 'now'], [60, '1h'], [120, '2h'], [180, '3h']];
+/** Timeline scales: [range in minutes, labels at each third]. AI armies travel minutes, players hours. */
+const TIMELINE_SCALES = [
+  [15, ['now', '5m', '10m', '15m']],
+  [30, ['now', '10m', '20m', '30m']],
+  [60, ['now', '20m', '40m', '1h']],
+  [180, ['now', '1h', '2h', '3h']],
+];
 const STAGE_TEXT = { traveling: 'traveling', in_siege: 'siege', in_battle: 'battle' };
 
 export class BattleStatus {
@@ -301,14 +306,22 @@ export class BattleStatus {
     pill.hidden = !n;
   }
 
-  /** Timeline: the next 3 h, a dot per incoming army (red siege, gold traveling), a blue marker per own attack. */
+  /**
+   * Timeline: a dot per incoming army (red siege, gold traveling), a blue marker per own attack.
+   * The axis is the shortest scale that holds the latest arrival (at most 3 h).
+   */
   _renderTimeline(inLeft, outLeft) {
     const el = this.el.querySelector('[data-f="timeline"]');
     el.hidden = inLeft.length + outLeft.length === 0;
-    const x = (secs) => `${(Math.min(secs / 60, TIMELINE_RANGE_MIN) / TIMELINE_RANGE_MIN * 100).toFixed(2)}%`;
+    const latest = Math.max(0, ...[...inLeft, ...outLeft].map((e) => e.secs));
+    const [range, labels] = TIMELINE_SCALES.find(([m]) => latest <= m * 60) ?? TIMELINE_SCALES.at(-1);
+    const x = (secs) => `${(Math.min(secs / 60 / range, 1) * 100).toFixed(2)}%`;
     const html = [
       '<span class="tl-track"></span>',
-      ...TIMELINE_TICKS.map(([m, label]) => `<span class="tl-tick" style="left:${x(m * 60)}"></span><span class="tl-label" style="left:${x(m * 60)}">${label}</span>`),
+      ...labels.map((label, i) => {
+        const left = x((i * range * 60) / 3);
+        return `<span class="tl-tick" style="left:${left}"></span><span class="tl-label" style="left:${left}">${label}</span>`;
+      }),
       ...inLeft.map(({ a, secs }) => `<span class="tl-dot" data-phase="${a.phase}" style="left:${x(secs)}" title="${escAttr(armyLabel(a))} · ${fmtSecs(secs)}"></span>`),
       ...outLeft.map(({ a, secs }) => `<span class="tl-own" style="left:${x(secs)}" title="${escAttr(ownAttackLabel(a))} · ${fmtSecs(secs)}"></span>`),
     ].join('');
