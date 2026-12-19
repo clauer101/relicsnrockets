@@ -1,0 +1,994 @@
+{
+ "towers": {
+  "BASIC_TOWER": {
+   "damage": 2,
+   "range": 1.5,
+   "reload_time": 2400,
+   "shot_speed": 1,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.2,
+   "shot": "stone",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "stone"
+  },
+  "SLING_TOWER": {
+   "damage": 1,
+   "range": 1.5,
+   "reload_time": 1100,
+   "shot_speed": 3,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.4,
+   "shot": "stone",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "stone"
+  },
+  "DOUBLE_SLING_TOWER": {
+   "damage": 2,
+   "range": 2,
+   "reload_time": 1000,
+   "shot_speed": 3,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.4,
+   "shot": "stone",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "neolithic"
+  },
+  "SPIKE_TRAP": {
+   "damage": 3,
+   "range": 1.5,
+   "reload_time": 3000,
+   "shot_speed": 0.7,
+   "select": "first",
+   "shot_type": 1,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.1,
+   "shot": "arrow",
+   "shot_scale": 0.7,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "neolithic"
+  },
+  "ARROW_TOWER": {
+   "damage": 3,
+   "range": 1.5,
+   "reload_time": 900,
+   "shot_speed": 5,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/arrow.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "arrow",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "bronze"
+  },
+  "BALLISTA_TOWER": {
+   "damage": 13,
+   "range": 1.5,
+   "reload_time": 5000,
+   "shot_speed": 2,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/bolt.webp",
+   "shot_sprite_scale": 0.8,
+   "projectile_y_offset": 0.3,
+   "shot": "bolt",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "bronze"
+  },
+  "FIRE_TOWER": {
+   "damage": 1,
+   "range": 1.5,
+   "reload_time": 3000,
+   "shot_speed": 1,
+   "select": "first",
+   "shot_type": 2,
+   "shot_sprite": "assets/sprites/hud/fireball.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "fireball",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "bronze"
+  },
+  "COLD_TOWER": {
+   "damage": 5,
+   "range": 1.5,
+   "reload_time": 2700,
+   "shot_speed": 5,
+   "select": "first",
+   "shot_type": 1,
+   "shot_sprite": "assets/sprites/hud/iceball.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "iceball",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "iron"
+  },
+  "CATAPULTS": {
+   "damage": 13,
+   "range": 2,
+   "reload_time": 4900,
+   "shot_speed": 1,
+   "select": "first",
+   "shot_type": 3,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.2,
+   "shot": "stone",
+   "shot_scale": 1.7,
+   "shot_arc": 0.45,
+   "splash": 0.3,
+   "era": "iron"
+  },
+  "ARBELESTE_TOWER": {
+   "damage": 24,
+   "range": 1.5,
+   "reload_time": 4800,
+   "shot_speed": 5,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/bolt.webp",
+   "shot_sprite_scale": 1.5,
+   "projectile_y_offset": 0.3,
+   "shot": "bolt",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "iron"
+  },
+  "CROSSBOW_TOWER": {
+   "damage": 6,
+   "range": 1.5,
+   "reload_time": 750,
+   "shot_speed": 15,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/bolt.webp",
+   "shot_sprite_scale": 0.5,
+   "projectile_y_offset": 0.3,
+   "shot": "bolt",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "iron"
+  },
+  "TAR_TOWER": {
+   "damage": 8,
+   "range": 1.5,
+   "reload_time": 2400,
+   "shot_speed": 1,
+   "select": "first",
+   "shot_type": 1,
+   "shot_sprite": "assets/sprites/hud/tarball.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "tar",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "medieval"
+  },
+  "HEAVY_TOWER": {
+   "damage": 36,
+   "range": 1.5,
+   "reload_time": 4700,
+   "shot_speed": 2.5,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "cannonball",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "medieval"
+  },
+  "BOILING_OIL": {
+   "damage": 5,
+   "range": 1.5,
+   "reload_time": 3000,
+   "shot_speed": 1,
+   "select": "first",
+   "shot_type": 2,
+   "shot_sprite": "assets/sprites/hud/fireball.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "fireball",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "medieval"
+  },
+  "CANNON_TOWER": {
+   "damage": 19,
+   "range": 2,
+   "reload_time": 5000,
+   "shot_speed": 1,
+   "select": "first",
+   "shot_type": 3,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "cannonball",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0.4,
+   "era": "medieval"
+  },
+  "RIFLE_TOWER": {
+   "damage": 15,
+   "range": 1.5,
+   "reload_time": 600,
+   "shot_speed": 5,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "bullet",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "renaissance"
+  },
+  "BOMBARD_TOWER": {
+   "damage": 28,
+   "range": 2,
+   "reload_time": 5000,
+   "shot_speed": 3,
+   "select": "first",
+   "shot_type": 3,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "cannonball",
+   "shot_scale": 1.3,
+   "shot_arc": 0.4,
+   "splash": 0.4,
+   "era": "renaissance"
+  },
+  "ICE_TOWER": {
+   "damage": 11,
+   "range": 1.5,
+   "reload_time": 2200,
+   "shot_speed": 2,
+   "select": "first",
+   "shot_type": 1,
+   "shot_sprite": "assets/sprites/hud/iceball.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "iceball",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "renaissance"
+  },
+  "FLAME_THROWER": {
+   "damage": 5,
+   "range": 2,
+   "reload_time": 3000,
+   "shot_speed": 3,
+   "select": "first",
+   "shot_type": 2,
+   "shot_sprite": "assets/sprites/hud/fireball.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "flame",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "industrial"
+  },
+  "STEAM_CANNON": {
+   "damage": 36,
+   "range": 1.5,
+   "reload_time": 4500,
+   "shot_speed": 3,
+   "select": "first",
+   "shot_type": 3,
+   "shot_sprite": "assets/sprites/hud/steam.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "steam",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0.5,
+   "era": "industrial"
+  },
+  "SHOCK_TOWER": {
+   "damage": 18,
+   "range": 1.5,
+   "reload_time": 1900,
+   "shot_speed": 20,
+   "select": "first",
+   "shot_type": 1,
+   "shot_sprite": "assets/sprites/hud/iceball.webp",
+   "shot_sprite_scale": 2.0,
+   "projectile_y_offset": 0.2,
+   "shot": "lightning",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "industrial"
+  },
+  "GATLING_TOWER": {
+   "damage": 17,
+   "range": 1.5,
+   "reload_time": 450,
+   "shot_speed": 6,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "bullet",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "industrial"
+  },
+  "PARALYZNG_TOWER": {
+   "damage": 12,
+   "range": 1.5,
+   "reload_time": 1400,
+   "shot_speed": 5,
+   "select": "first",
+   "shot_type": 1,
+   "shot_sprite": "assets/sprites/hud/iceball.webp",
+   "shot_sprite_scale": 2.0,
+   "projectile_y_offset": 0.2,
+   "shot": "lightning",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "modern"
+  },
+  "NAPALM_THROWER": {
+   "damage": 1,
+   "range": 1.5,
+   "reload_time": 3000,
+   "shot_speed": 3,
+   "select": "first",
+   "shot_type": 2,
+   "shot_sprite": "assets/sprites/hud/fireball.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "flame",
+   "shot_scale": 1.3,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "modern"
+  },
+  "MG_TOWER": {
+   "damage": 19,
+   "range": 1.5,
+   "reload_time": 350,
+   "shot_speed": 15,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.1,
+   "shot": "bullet",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "modern"
+  },
+  "RADAR_TOWER": {
+   "damage": 45,
+   "range": 2,
+   "reload_time": 5000,
+   "shot_speed": 5,
+   "select": "first",
+   "shot_type": 3,
+   "shot_sprite": "assets/sprites/hud/radio.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "radiowave",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0.5,
+   "era": "modern"
+  },
+  "ANTI_AIR_TOWER": {
+   "damage": 80,
+   "range": 1.5,
+   "reload_time": 3600,
+   "shot_speed": 5,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "bullet",
+   "shot_scale": 1.5,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "modern"
+  },
+  "SNIPER_TOWER": {
+   "damage": 65,
+   "range": 2,
+   "reload_time": 3800,
+   "shot_speed": 10,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/shot.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "bullet",
+   "shot_scale": 1.3,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "future"
+  },
+  "LASER_TOWER": {
+   "damage": 170,
+   "range": 2.5,
+   "reload_time": 6000,
+   "shot_speed": 10,
+   "select": "first",
+   "shot_type": 0,
+   "shot_sprite": "assets/sprites/hud/red_laser.webp",
+   "shot_sprite_scale": 0.3,
+   "projectile_y_offset": 0.3,
+   "shot": "laser",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0,
+   "era": "future"
+  },
+  "ROCKET_TOWER": {
+   "damage": 72,
+   "range": 2,
+   "reload_time": 5000,
+   "shot_speed": 3,
+   "select": "first",
+   "shot_type": 3,
+   "shot_sprite": "assets/sprites/hud/rocket.webp",
+   "shot_sprite_scale": 1.0,
+   "projectile_y_offset": 0.3,
+   "shot": "rocket",
+   "shot_scale": 1.0,
+   "shot_arc": null,
+   "splash": 0.5,
+   "era": "future"
+  }
+ },
+ "shots": {
+  "stone": {
+   "parts": [
+    "stone"
+   ],
+   "motion": "flight",
+   "arc": 0.25,
+   "tumble": 9,
+   "explosion": {
+    "duration_ms": 300,
+    "scale": 0.25,
+    "color": "#c8b48a"
+   }
+  },
+  "arrow": {
+   "parts": [
+    "arrow"
+   ],
+   "motion": "flight",
+   "arc": 0.12
+  },
+  "bolt": {
+   "parts": [
+    "bolt"
+   ],
+   "motion": "flight",
+   "arc": 0.03
+  },
+  "cannonball": {
+   "parts": [
+    "cannonball"
+   ],
+   "motion": "flight",
+   "arc": 0.18,
+   "tumble": 6,
+   "explosion": {
+    "duration_ms": 400,
+    "scale": 0.5,
+    "color": "#ffb347"
+   }
+  },
+  "bullet": {
+   "parts": [
+    "bullet"
+   ],
+   "motion": "flight",
+   "arc": 0
+  },
+  "rocket": {
+   "parts": [
+    "rocket",
+    "rocket_flame"
+   ],
+   "motion": "flight",
+   "arc": 0.2,
+   "roll": 5,
+   "explosion": {
+    "duration_ms": 500,
+    "scale": 0.6,
+    "color": "#ff7a2e"
+   }
+  },
+  "tar": {
+   "parts": [
+    "tar"
+   ],
+   "motion": "flight",
+   "arc": 0.3,
+   "tumble": 4
+  },
+  "fireball": {
+   "parts": [
+    "fireball",
+    "fireball_glow"
+   ],
+   "motion": "flight",
+   "arc": 0.08,
+   "roll": 7,
+   "pulse": 0.12
+  },
+  "iceball": {
+   "parts": [
+    "iceball",
+    "iceball_glow"
+   ],
+   "motion": "flight",
+   "arc": 0.05,
+   "roll": 5
+  },
+  "steam": {
+   "parts": [
+    "steam"
+   ],
+   "motion": "flight",
+   "arc": 0.05,
+   "roll": 2,
+   "grow": 2.2
+  },
+  "lightning": {
+   "parts": [
+    "lightning"
+   ],
+   "motion": "beam"
+  },
+  "laser": {
+   "parts": [
+    "laser"
+   ],
+   "motion": "beam"
+  },
+  "radiowave": {
+   "parts": [
+    "radiowave"
+   ],
+   "motion": "wave"
+  },
+  "flame": {
+   "parts": [
+    "flame"
+   ],
+   "motion": "spray"
+  }
+ },
+ "critters": {
+  "SLAVE": {
+   "health": 2,
+   "speed": 0.2,
+   "scale": 1.0,
+   "armour": 0,
+   "damage": 1,
+   "slots": 1,
+   "value": 2,
+   "era": "stone",
+   "sprite": null
+  },
+  "CLUBMAN": {
+   "health": 4,
+   "speed": 0.2,
+   "scale": 1.0,
+   "armour": 1,
+   "damage": 1,
+   "slots": 2,
+   "value": 10,
+   "era": "stone",
+   "sprite": null
+  },
+  "SCOUT": {
+   "health": 1,
+   "speed": 0.6,
+   "scale": 1.0,
+   "armour": 0,
+   "damage": 1,
+   "slots": 1,
+   "value": 5,
+   "era": "stone",
+   "sprite": null
+  },
+  "WARRIOR": {
+   "health": 14,
+   "speed": 0.15,
+   "scale": 1.0,
+   "armour": 2,
+   "damage": 1,
+   "slots": 2,
+   "value": 20,
+   "era": "neolithic",
+   "sprite": null
+  },
+  "CART": {
+   "health": 5,
+   "speed": 0.4,
+   "scale": 1.0,
+   "armour": 1.5,
+   "damage": 2,
+   "slots": 3,
+   "value": 10,
+   "era": "neolithic",
+   "sprite": null
+  },
+  "BOWMAN": {
+   "health": 36,
+   "speed": 0.4,
+   "scale": 1.0,
+   "armour": 0,
+   "damage": 2,
+   "slots": 1,
+   "value": 30,
+   "era": "bronze",
+   "sprite": null
+  },
+  "SWORDMAN": {
+   "health": 65,
+   "speed": 0.3,
+   "scale": 1.0,
+   "armour": 7,
+   "damage": 2,
+   "slots": 2,
+   "value": 60,
+   "era": "bronze",
+   "sprite": null
+  },
+  "CHARIOT": {
+   "health": 10,
+   "speed": 1.3,
+   "scale": 1.0,
+   "armour": 0,
+   "damage": 1,
+   "slots": 1,
+   "value": 30,
+   "era": "bronze",
+   "sprite": null
+  },
+  "PIKENEER": {
+   "health": 17,
+   "speed": 0.55,
+   "scale": 1.0,
+   "armour": 1.5,
+   "damage": 1,
+   "slots": 1,
+   "value": 80,
+   "era": "iron",
+   "sprite": null
+  },
+  "HORSEMAN_SLOW": {
+   "health": 120,
+   "speed": 0.2,
+   "scale": 1.0,
+   "armour": 9,
+   "damage": 2,
+   "slots": 2,
+   "value": 160,
+   "era": "iron",
+   "sprite": null
+  },
+  "HORSEMAN_FAST": {
+   "health": 24,
+   "speed": 1.4,
+   "scale": 1.0,
+   "armour": 0,
+   "damage": 1,
+   "slots": 1,
+   "value": 80,
+   "era": "iron",
+   "sprite": null
+  },
+  "LEGIONARY": {
+   "health": 61,
+   "speed": 0.3,
+   "scale": 1.0,
+   "armour": 0,
+   "damage": 1,
+   "slots": 1,
+   "value": 80,
+   "era": "iron",
+   "sprite": null
+  },
+  "LARGE_CART": {
+   "health": 15,
+   "speed": 0.5,
+   "scale": 1.0,
+   "armour": 3,
+   "damage": 3,
+   "slots": 4,
+   "value": 30,
+   "era": "iron",
+   "sprite": null
+  },
+  "THE_SWORDMASTER": {
+   "health": 306,
+   "speed": 0.4,
+   "scale": 1.0,
+   "armour": 4.5,
+   "damage": 7,
+   "slots": 7,
+   "value": 560,
+   "era": "iron",
+   "sprite": null
+  },
+  "CRUSADER": {
+   "health": 85,
+   "speed": 0.55,
+   "scale": 1.0,
+   "armour": 5,
+   "damage": 2,
+   "slots": 1,
+   "value": 200,
+   "era": "medieval",
+   "sprite": null
+  },
+  "KNIGHT": {
+   "health": 240,
+   "speed": 0.4,
+   "scale": 1.0,
+   "armour": 11,
+   "damage": 3,
+   "slots": 3,
+   "value": 600,
+   "era": "medieval",
+   "sprite": null
+  },
+  "SAMURAI": {
+   "health": 65,
+   "speed": 1.5,
+   "scale": 1.0,
+   "armour": 0,
+   "damage": 1,
+   "slots": 1,
+   "value": 200,
+   "era": "medieval",
+   "sprite": null
+  },
+  "SIEGE_RAM": {
+   "health": 63,
+   "speed": 0.6,
+   "scale": 1.0,
+   "armour": 8,
+   "damage": 4,
+   "slots": 4,
+   "value": 200,
+   "era": "medieval",
+   "sprite": null
+  },
+  "CONDOTTERI": {
+   "health": 110,
+   "speed": 0.55,
+   "scale": 1.0,
+   "armour": 1,
+   "damage": 2,
+   "slots": 1,
+   "value": 200,
+   "era": "medieval",
+   "sprite": null
+  },
+  "HANDGUNNER": {
+   "health": 76,
+   "speed": 0.65,
+   "scale": 1.0,
+   "armour": 2,
+   "damage": 1,
+   "slots": 1,
+   "value": 200,
+   "era": "medieval",
+   "sprite": null
+  },
+  "THE_KING": {
+   "health": 1350,
+   "speed": 1,
+   "scale": 1.0,
+   "armour": 13,
+   "damage": 10,
+   "slots": 10,
+   "value": 5000,
+   "era": "renaissance",
+   "sprite": null
+  },
+  "NINJA": {
+   "health": 85,
+   "speed": 1.6,
+   "scale": 1.0,
+   "armour": 0,
+   "damage": 2,
+   "slots": 1,
+   "value": 500,
+   "era": "renaissance",
+   "sprite": null
+  },
+  "MUSKETEER": {
+   "health": 100,
+   "speed": 0.7,
+   "scale": 1.0,
+   "armour": 3,
+   "damage": 1,
+   "slots": 1,
+   "value": 500,
+   "era": "renaissance",
+   "sprite": null
+  },
+  "DRAGOONER": {
+   "health": 300,
+   "speed": 0.7,
+   "scale": 1.0,
+   "armour": 14,
+   "damage": 3,
+   "slots": 3,
+   "value": 1500,
+   "era": "renaissance",
+   "sprite": null
+  },
+  "CARGO": {
+   "health": 69,
+   "speed": 0.9,
+   "scale": 1.0,
+   "armour": 4.5,
+   "damage": 4,
+   "slots": 3,
+   "value": 300,
+   "era": "renaissance",
+   "sprite": null
+  },
+  "SOLDIER": {
+   "health": 251,
+   "speed": 0.75,
+   "scale": 1.0,
+   "armour": 6,
+   "damage": 1,
+   "slots": 1,
+   "value": 600,
+   "era": "industrial",
+   "sprite": null
+  },
+  "MOTORBIKE": {
+   "health": 139,
+   "speed": 1.7,
+   "scale": 1.0,
+   "armour": 0,
+   "damage": 3,
+   "slots": 1,
+   "value": 600,
+   "era": "industrial",
+   "sprite": null
+  },
+  "SMALL_TANK": {
+   "health": 500,
+   "speed": 0.4,
+   "scale": 1.0,
+   "armour": 16,
+   "damage": 3,
+   "slots": 3,
+   "value": 1800,
+   "era": "industrial",
+   "sprite": null
+  },
+  "TRANSPORTER": {
+   "health": 150,
+   "speed": 0.6,
+   "scale": 1.0,
+   "armour": 7,
+   "damage": 5,
+   "slots": 10,
+   "value": 2800,
+   "era": "industrial",
+   "sprite": null
+  },
+  "SIEGE_TANK": {
+   "health": 800,
+   "speed": 0.45,
+   "scale": 1.0,
+   "armour": 20,
+   "damage": 3,
+   "slots": 3,
+   "value": 2700,
+   "era": "modern",
+   "sprite": null
+  },
+  "SPECOPS": {
+   "health": 390,
+   "speed": 0.8,
+   "scale": 1.0,
+   "armour": 5,
+   "damage": 2,
+   "slots": 1,
+   "value": 900,
+   "era": "modern",
+   "sprite": null
+  },
+  "HELI": {
+   "health": 167,
+   "speed": 1.8,
+   "scale": 1.0,
+   "armour": 0,
+   "damage": 3,
+   "slots": 2,
+   "value": 400,
+   "era": "modern",
+   "sprite": null
+  },
+  "THE_GENERAL": {
+   "health": 2570,
+   "speed": 0.5,
+   "scale": 1.0,
+   "armour": 25,
+   "damage": 18,
+   "slots": 18,
+   "value": 50000,
+   "era": "modern",
+   "sprite": null
+  },
+  "DRONE": {
+   "health": 199,
+   "speed": 2,
+   "scale": 1.0,
+   "armour": 0,
+   "damage": 1,
+   "slots": 0.6,
+   "value": 1250,
+   "era": "future",
+   "sprite": null
+  },
+  "MECH_WARRIOR": {
+   "health": 1200,
+   "speed": 0.5,
+   "scale": 1.0,
+   "armour": 40,
+   "damage": 4,
+   "slots": 4,
+   "value": 12500,
+   "era": "future",
+   "sprite": null
+  }
+ }
+}

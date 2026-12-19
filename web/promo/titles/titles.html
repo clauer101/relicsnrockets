@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Title card renderer for the promo video (rendered to transparent PNGs by promo/titles/titles.mjs). -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin: 0; width: 100vw; height: 100vh; background: transparent; overflow: hidden; }
+  body { font-family: 'Cinzel', Georgia, serif; color: #f6ecd2; position: relative; }
+  .center { position: absolute; left: 0; right: 0; text-align: center; }
+  /* chapter line: lower third (wide) / lower quarter (tall) */
+  .chapter { bottom: 13%; }
+  .chapter .text { display: inline-block; font-weight: 700; font-size: 5.2vmin; letter-spacing: .5vmin; padding: 1.2vmin 4vmin;
+    text-shadow: 0 .3vmin 1.6vmin rgba(0,0,0,.85), 0 0 4vmin rgba(0,0,0,.7); }
+  .chapter .rule { height: .35vmin; width: 18vmin; margin: 1.2vmin auto 0; background: linear-gradient(90deg, transparent, #e8b84a, transparent); }
+  .tall .chapter { bottom: 18%; }
+  .tall .chapter .text { font-size: 5.6vmin; max-width: 86vw; }
+  /* big single word ("Maybe.") */
+  .big { top: 50%; transform: translateY(-50%); }
+  .big .text { font-weight: 600; font-size: 11vmin; letter-spacing: 1vmin; text-shadow: 0 0 5vmin rgba(232,184,74,.35); }
+  /* end card */
+  .end { top: 50%; transform: translateY(-50%); }
+  .end .name { font-weight: 900; font-size: 12vmin; letter-spacing: 1.2vmin; text-shadow: 0 .6vmin 3vmin rgba(0,0,0,.9), 0 0 8vmin rgba(232,184,74,.4); }
+  .tall .end .name { font-size: 10.2vmin; letter-spacing: .6vmin; line-height: 1.12; }
+  .end .tag { font-weight: 600; font-size: 3.6vmin; letter-spacing: .8vmin; margin-top: 2.4vmin; color: #e8b84a; text-shadow: 0 .3vmin 1.5vmin #000; }
+  .end .url { font-weight: 700; font-size: 3vmin; letter-spacing: .6vmin; margin-top: 6vmin; text-shadow: 0 .3vmin 1.5vmin #000; }
+  .end .rule { height: .35vmin; width: 26vmin; margin: 3vmin auto 0; background: linear-gradient(90deg, transparent, #e8b84a, transparent); }
+</style>
+</head>
+<body>
+<script>
+  const q = new URLSearchParams(location.search);
+  const kind = q.get('kind') || 'chapter';
+  const text = q.get('text') || '';
+  if (q.get('fmt') === 'tall') document.body.classList.add('tall');
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let html = '';
+  if (kind === 'chapter') html = `<div class="center chapter"><div class="text">${esc(text)}</div><div class="rule"></div></div>`;
+  else if (kind === 'big') html = `<div class="center big"><div class="text">${esc(text)}</div></div>`;
+  else if (kind === 'end') html = `<div class="center end"><div class="name">${esc(text).replace("'N'", "’N’")}</div><div class="rule"></div><div class="tag">${esc(q.get('tag') || '')}</div><div class="url">${esc(q.get('url') || '')}</div></div>`;
+  document.body.insertAdjacentHTML('beforeend', html);
+  document.fonts.ready.then(() => { document.body.dataset.ready = '1'; });
+</script>
+</body>
+</html>

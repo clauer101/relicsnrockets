@@ -259,6 +259,8 @@ export class WallLayer {
     object.traverse((o) => {
       if (!o.isMesh) return;
       const geometry = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      // Instances have no morph influences; a model that carries morph targets would crash the render
+      geometry.morphAttributes = {};
       this._geometries.push(geometry);
       const material = this._own(o.material, opacity, planes);
       const mesh = this._instances(geometry, material, matrices);

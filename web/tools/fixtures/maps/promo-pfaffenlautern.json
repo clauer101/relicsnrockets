@@ -1,0 +1,358 @@
+{
+ "_source": "state.yaml empire \"Pfaffenlautern\" (hex_map), path via server BFS spawnpoint→castle",
+ "tiles": {
+  "-10,10": {
+   "type": "building",
+   "iid": "TOOL_SHOP",
+   "anchor": true
+  },
+  "-10,11": {
+   "type": "CROSSBOW_TOWER",
+   "select": "random"
+  },
+  "-10,12": "empty",
+  "-10,13": "HEAVY_TOWER",
+  "-10,14": {
+   "type": "CROSSBOW_TOWER",
+   "select": "random"
+  },
+  "-10,7": {
+   "type": "building",
+   "iid": "TRADING_POST",
+   "anchor": true
+  },
+  "-10,8": "empty",
+  "-10,9": "NAPALM_THROWER",
+  "-11,10": "RIFLE_TOWER",
+  "-11,11": "ARROW_TOWER",
+  "-11,12": "empty",
+  "-11,13": {
+   "type": "building",
+   "iid": "LORE_COLLECTION",
+   "anchor": true
+  },
+  "-11,14": "ANTI_AIR_TOWER",
+  "-11,15": {
+   "type": "building",
+   "iid": "THEATER"
+  },
+  "-11,16": "empty",
+  "-11,7": "FIRE_TOWER",
+  "-11,8": {
+   "type": "CROSSBOW_TOWER",
+   "select": "random"
+  },
+  "-11,9": "empty",
+  "-12,10": "BOMBARD_TOWER",
+  "-12,11": "COLD_TOWER",
+  "-12,12": "empty",
+  "-12,13": {
+   "type": "CATAPULTS",
+   "select": "random"
+  },
+  "-12,14": {
+   "type": "building",
+   "iid": "WORK_SHOP",
+   "anchor": true
+  },
+  "-12,15": {
+   "type": "building",
+   "iid": "THEATER",
+   "anchor": true
+  },
+  "-12,16": {
+   "type": "building",
+   "iid": "HARBOR",
+   "anchor": true
+  },
+  "-12,7": "SPIKE_TRAP",
+  "-12,8": {
+   "type": "building",
+   "iid": "CARTOGRAPHER",
+   "anchor": true
+  },
+  "-12,9": "empty",
+  "-13,10": "CROSSBOW_TOWER",
+  "-13,11": "MG_TOWER",
+  "-13,12": "FLAME_THROWER",
+  "-13,13": "empty",
+  "-13,14": "TAR_TOWER",
+  "-13,15": "empty",
+  "-13,16": {
+   "type": "building",
+   "iid": "TREADWHEEL_CRANE"
+  },
+  "-13,8": "STEAM_CANNON",
+  "-13,9": "empty",
+  "-14,10": "empty",
+  "-14,11": "empty",
+  "-14,12": "SNIPER_TOWER",
+  "-14,13": "empty",
+  "-14,14": "ROCKET_TOWER",
+  "-14,15": {
+   "type": "building",
+   "iid": "TOWN_GUARD",
+   "anchor": true
+  },
+  "-14,16": {
+   "type": "building",
+   "iid": "TREADWHEEL_CRANE",
+   "anchor": true
+  },
+  "-14,9": "SHOCK_TOWER",
+  "-15,10": "empty",
+  "-15,11": {
+   "type": "building",
+   "iid": "BASE_MEDIEVAL"
+  },
+  "-15,12": "HEAVY_TOWER",
+  "-15,13": "spawnpoint",
+  "-15,14": "CANNON_TOWER",
+  "-15,15": "ARBELESTE_TOWER",
+  "-15,9": "GATLING_TOWER",
+  "-16,11": {
+   "type": "building",
+   "iid": "BASE_MEDIEVAL",
+   "anchor": true
+  },
+  "-16,12": {
+   "type": "building",
+   "iid": "BASE_MEDIEVAL"
+  },
+  "-16,13": "ICE_TOWER",
+  "-16,14": "BOILING_OIL",
+  "-3,6": "CROSSBOW_TOWER",
+  "-3,7": "CROSSBOW_TOWER",
+  "-3,8": "CROSSBOW_TOWER",
+  "-3,9": {
+   "type": "building",
+   "iid": "MONASTERY"
+  },
+  "-4,10": {
+   "type": "building",
+   "iid": "OBSERVATORY",
+   "anchor": true
+  },
+  "-4,11": {
+   "type": "building",
+   "iid": "HERBALIST",
+   "anchor": true
+  },
+  "-4,6": {
+   "type": "building",
+   "iid": "AQUEDUCT"
+  },
+  "-4,7": {
+   "type": "building",
+   "iid": "WATCH_TOWER",
+   "anchor": true
+  },
+  "-4,8": "DOUBLE_SLING_TOWER",
+  "-4,9": {
+   "type": "building",
+   "iid": "MONASTERY",
+   "anchor": true
+  },
+  "-5,10": "empty",
+  "-5,11": "LASER_TOWER",
+  "-5,12": {
+   "type": "building",
+   "iid": "BOW_MAKER",
+   "anchor": true
+  },
+  "-5,6": {
+   "type": "building",
+   "iid": "AQUEDUCT",
+   "anchor": true
+  },
+  "-5,7": {
+   "type": "CROSSBOW_TOWER",
+   "select": "random"
+  },
+  "-5,8": "empty",
+  "-5,9": "empty",
+  "-6,10": "TAR_TOWER",
+  "-6,11": "empty",
+  "-6,12": "PARALYZNG_TOWER",
+  "-6,13": {
+   "type": "building",
+   "iid": "TRIBAL_COUNCIL",
+   "anchor": true
+  },
+  "-6,6": {
+   "type": "building",
+   "iid": "TREASURE_CHAMBER",
+   "anchor": true
+  },
+  "-6,7": "COLD_TOWER",
+  "-6,8": "empty",
+  "-6,9": {
+   "type": "CROSSBOW_TOWER",
+   "select": "random"
+  },
+  "-7,10": {
+   "type": "CROSSBOW_TOWER",
+   "select": "random"
+  },
+  "-7,11": "DOUBLE_SLING_TOWER",
+  "-7,12": "empty",
+  "-7,13": {
+   "type": "building",
+   "iid": "SCRIBE_HUT",
+   "anchor": true
+  },
+  "-7,14": "BALLISTA_TOWER",
+  "-7,6": "CROSSBOW_TOWER",
+  "-7,7": {
+   "type": "CATAPULTS",
+   "select": "random"
+  },
+  "-7,8": "empty",
+  "-7,9": {
+   "type": "building",
+   "iid": "SANCTUARY",
+   "anchor": true
+  },
+  "-8,10": {
+   "type": "building",
+   "iid": "ARTISANS_WORKSHOP"
+  },
+  "-8,11": "ARROW_TOWER",
+  "-8,12": "empty",
+  "-8,13": {
+   "type": "building",
+   "iid": "GUILD"
+  },
+  "-8,14": {
+   "type": "building",
+   "iid": "GRANARY",
+   "anchor": true
+  },
+  "-8,6": {
+   "type": "building",
+   "iid": "CHURCH",
+   "anchor": true
+  },
+  "-8,7": "ARROW_TOWER",
+  "-8,8": "empty",
+  "-8,9": {
+   "type": "building",
+   "iid": "LIBRARY",
+   "anchor": true
+  },
+  "-9,10": {
+   "type": "building",
+   "iid": "ARTISANS_WORKSHOP",
+   "anchor": true
+  },
+  "-9,11": "BASIC_TOWER",
+  "-9,12": "empty",
+  "-9,13": {
+   "type": "building",
+   "iid": "GUILD",
+   "anchor": true
+  },
+  "-9,14": {
+   "type": "building",
+   "iid": "BOOT_CAMP",
+   "anchor": true
+  },
+  "-9,7": "BALLISTA_TOWER",
+  "-9,8": "empty",
+  "-9,9": "RADAR_TOWER"
+ },
+ "path": [
+  [
+   -15,
+   13
+  ],
+  [
+   -14,
+   13
+  ],
+  [
+   -13,
+   13
+  ],
+  [
+   -12,
+   12
+  ],
+  [
+   -11,
+   12
+  ],
+  [
+   -10,
+   12
+  ],
+  [
+   -9,
+   12
+  ],
+  [
+   -8,
+   12
+  ],
+  [
+   -7,
+   12
+  ],
+  [
+   -6,
+   11
+  ],
+  [
+   -5,
+   10
+  ],
+  [
+   -5,
+   9
+  ],
+  [
+   -5,
+   8
+  ],
+  [
+   -6,
+   8
+  ],
+  [
+   -7,
+   8
+  ],
+  [
+   -8,
+   8
+  ],
+  [
+   -9,
+   8
+  ],
+  [
+   -10,
+   8
+  ],
+  [
+   -11,
+   9
+  ],
+  [
+   -12,
+   9
+  ],
+  [
+   -13,
+   9
+  ],
+  [
+   -14,
+   10
+  ],
+  [
+   -15,
+   11
+  ]
+ ]
+}
