@@ -283,7 +283,11 @@ class SmartCacheASGIMiddleware:
         async def send_wrapper(message):
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                if is_model:
+                if message["status"] >= 400:
+                    # Never cache errors: a model that is missing for a moment would stay
+                    # missing in the browser for a week.
+                    headers["Cache-Control"] = "no-store"
+                elif is_model:
                     # Long browser cache; ETag/Last-Modified stay so a later revalidation still works.
                     headers["Cache-Control"] = "public, max-age=604800"
                     for h in ("pragma", "expires"):
@@ -2130,7 +2134,12 @@ if _BUILD_MODE == "production":
         NoCacheStaticFiles(directory=str(WEB_DIR / "assets" / "sprites")),
         name="sprites"
     )
+    # The model folders are not tracked in git (uploaded from rnr_artwork), so a
+    # missing one must cost its models only, not the whole web server.
     for _name in ("3d_high", "3d_low", "3d_meta"):
+        if not (WEB_DIR / "assets" / _name).is_dir():
+            print(f"WARNING: assets/{_name} is missing, its models will return 404")
+            continue
         app.mount(
             f"/assets/{_name}",
             NoCacheStaticFiles(directory=str(WEB_DIR / "assets" / _name)),
