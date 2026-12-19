@@ -45,6 +45,8 @@ test('world — landing page signs in and shows the 3D map with HUD', async ({ p
   await page.goto(worldUrl());
 
   await expect(page.locator('#login-user')).toBeVisible({ timeout: 15000 });
+  // the landing page keeps the self-hosted display font
+  await page.waitForFunction(() => document.fonts.check('900 16px Cinzel') && [...document.fonts].some((f) => f.family.includes('Cinzel') && f.status === 'loaded'));
   await page.fill('#login-user', TEST_USER);
   await page.fill('#login-pwd', TEST_PASS);
   await page.click('#login-btn');

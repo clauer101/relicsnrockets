@@ -22,8 +22,10 @@ export async function showLandingPage() {
   if (deepLink) history.replaceState(null, '', window.location.pathname + window.location.search);
 
   // world.css styles the full-screen 3D page and clashes with the classic styles
+  // (the self-hosted fonts stay: the landing page uses them too)
   document.querySelectorAll('link[rel="stylesheet"]').forEach((link) => {
-    if (new URL(link.href).origin === window.location.origin) link.disabled = true;
+    const url = new URL(link.href);
+    if (url.origin === window.location.origin && !url.pathname.startsWith('/fonts/')) link.disabled = true;
   });
   await import('../../css/style.css');
   document.querySelector('meta[name="viewport"]')
