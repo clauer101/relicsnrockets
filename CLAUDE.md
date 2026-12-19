@@ -88,7 +88,7 @@ read it before working in that package.
 
 All game balance lives in YAML: `game.yaml` (timings, rates, era effects),
 `buildings.yaml` / `structures.yaml` / `critters.yaml` (entities), `ai_waves.yaml`
-(AI waves across 9 eras), `artifacts.yaml` / `knowledge.yaml` (tech tree),
+(hand-built armies for the admin send tool), `artifacts.yaml` / `knowledge.yaml` (tech tree),
 `maps/default.yaml`.
 
 ### Frontend (`web/`)

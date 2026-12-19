@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-19
+
+### The AI now fights at your level
+
+**AI heat.** Every player has a heat level. Hold the line without losing any
+life and it rises by one; lose a battle and it drops by three. The higher your
+heat, the bigger the AI armies marching on you. Entering a new era halves it, so
+you have room to build your new towers.
+
+**Attacks ramp up.** AI armies now reach a Stone Age empire after 4–6 minutes.
+The march gets longer with every era, up to two hours in the Future Age.
+
+**Armies that build up.** AI waves now grow towards the end, troops from later
+eras tend to arrive last, and a boss always closes the attack.
+
 ## 2026-11-14
 
 ### A new season of rulers, firepower, and a faster endgame

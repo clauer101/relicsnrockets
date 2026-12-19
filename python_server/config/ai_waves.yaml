@@ -1,12 +1,8 @@
 # ============================================================
 # AI Hardcoded Wave Definitions
 # ============================================================
-# Each entry defines an army the AI will send when the
-# defender matches ALL trigger conditions.
-#
-# Entries are evaluated IN ORDER.  The LAST matching entry
-# wins  (most-specific entries should go last).
-# If no entry matches, the adaptive heuristic is used.
+# Hand-built armies for the admin "send army" tool. The game itself does not
+# attack with them: live AI armies come from ai_generator in game.yaml.
 #
 # ── Trigger fields (all optional, default = always true) ────
 #   items:    list of building/knowledge IIDs that must ALL be

@@ -245,12 +245,14 @@ async def _run_battle_task(
 
     svc = _svc()
     _summary_sent = False
+    _crashed = False  # crashed battles do not count towards AI heat
 
     try:
         await battle_svc.run_battle(battle, send_fn, broadcast_interval_ms)
     except asyncio.TimeoutError:
         import traceback
         log.error("[battle] bid=%d asyncio.TimeoutError (unexpected): %s", bid, traceback.format_exc())
+        _crashed = True
         battle.defender_won = True
         battle.is_finished = True
         try:
@@ -262,6 +264,7 @@ async def _run_battle_task(
     except Exception:
         import traceback
         log.error("Battle loop crashed: %s", traceback.format_exc())
+        _crashed = True
 
         battle.defender_won = True
         battle.is_finished = True
@@ -377,11 +380,9 @@ async def _run_battle_task(
                 wave.next_critter_ms = 0
             log.info("[battle] bid=%d army '%s' (uid=%d) waves reset after battle end", bid, army.name, uid)
 
-        if (svc.ai_service is not None
-                and battle.attacker is not None
-                and battle.attacker.uid == AI_UID
-                and battle.attack_id is not None):
-            svc.ai_service.on_battle_result(battle.attack_id, battle)
+        heat_change = None
+        if svc.ai_service is not None and not _crashed:
+            heat_change = svc.ai_service.on_battle_result(battle)
 
         if svc.database is not None:
             asyncio.ensure_future(
@@ -471,6 +472,9 @@ async def _run_battle_task(
             )
             life_lost = float(battle.defender_losses.get("life", 0.0))
             life_lost_line = f"❤ Life lost:  -{life_lost:g}\n" if life_lost > 0 else ""
+            heat_line = (
+                f"🔥 AI heat:    {heat_change[0]} → {heat_change[1]}\n" if heat_change else ""
+            )
             def_result = "🛡 You Won!" if defender_won else "🛡 You Lost!"
             def_body = (
                 f"{def_result}\n"
@@ -488,6 +492,7 @@ async def _run_battle_task(
                 f"{antifarm_bonus_line}"
                 f"{critter_gold_bonus_line}"
                 f"{loot_def_lines}"
+                f"{heat_line}"
                 f"⏱ Duration:  {dur_str}\n"
                 f"────────────────────\n"
                 f"▶ Replay: #replay/{replay_key}"

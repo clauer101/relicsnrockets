@@ -164,6 +164,31 @@ class GameConfig:
     # Keys are lowercase English era names (same as era_effects keys).
     barbarians_aggressiveness: Dict[str, float] = field(default_factory=dict)
 
+    # -- AI heat (per-player difficulty of AI armies) ------------------
+    ai_heat: Dict[str, float] = field(default_factory=lambda: {
+        "clean_win": 1,
+        "damaged_win": 0,
+        "loss": -3,
+        "min": -5,
+        "max": 10,
+        "slot_factor": 0.08,
+        "era_change_factor": 0.5,
+    })
+    # Travel time of AI armies per era in seconds: [min, max]
+    ai_travel_time: Dict[str, list[int]] = field(default_factory=lambda: {
+        "stone": [240, 360],
+        "neolithic": [480, 600],
+        "bronze": [1200, 2400],
+        "iron": [1800, 2700],
+        "medieval": [2400, 3300],
+        "renaissance": [3000, 4200],
+        "industrial": [3900, 5100],
+        "modern": [4800, 6000],
+        "future": [7200, 7200],
+    })
+    # Completing one of these items never triggers an AI attack
+    ai_no_attack_items: list[str] = field(default_factory=lambda: ["BASE_CAMP"])
+
     # -- AI army generator per era -----------------------------------
     # Keys are lowercase YAML era names (e.g. "renaissance").
     # Each entry: {min_waves, max_waves, min_slots, max_slots,

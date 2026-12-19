@@ -6,6 +6,7 @@ and critters.yaml era groupings.
 
 from __future__ import annotations
 
+import math
 import random
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
@@ -81,6 +82,14 @@ def parse_critter_type_by_iid(critters_yaml: Path) -> dict[str, str]:
             if isinstance(v, dict) and v.get("critter_type")}
 
 
+# How far a wave may drift from its era order: ranks are previous=0, main=1,
+# next=2 and each gets a random offset of up to this much before sorting.
+ERA_ORDER_JITTER: float = 0.7
+
+# Random slot variation per wave, as a share of one ramp step.
+SLOT_RAMP_JITTER: float = 0.25
+
+
 # ── Army generation ───────────────────────────────────────────────────────────
 
 def generate_army(
@@ -91,8 +100,13 @@ def generate_army(
     seed: int | None = None,
     name: str | None = None,
     boss_iids: set[str] | None = None,
+    slot_scale: float = 1.0,
 ) -> dict[str, Any]:
     """Generate a random army for the given internal era key.
+
+    Waves get bigger and more dangerous towards the end: slot capacity rises
+    from ``min_slots`` to ``max_slots``, critters of later eras tend to come
+    last, and a boss always closes the army.
 
     Args:
         era_internal: Internal era key, e.g. "renaissance".
@@ -102,6 +116,7 @@ def generate_army(
         seed: Optional RNG seed. Uses random.randint if None.
         name: Optional army name override.
         boss_iids: Boss critter iids; at most one boss critter per army.
+        slot_scale: Factor on the slot capacity of every non-boss wave.
 
     Returns:
         dict with keys: name, waves (list of {critter, slots}), era_internal, seed.
@@ -139,7 +154,7 @@ def generate_army(
     bosses = boss_iids or set()
     boss_used = False
 
-    def make_wave(pool: list[str]) -> dict[str, Any]:
+    def pick_critter(pool: list[str]) -> str:
         nonlocal boss_used
         pick_pool = pool
         if boss_used:
@@ -147,31 +162,47 @@ def generate_army(
             pick_pool = [i for i in pool if i not in bosses] \
                 or [i for i in main_pool if i not in bosses] or pool
         iid = pick_pool[int(rng() * len(pick_pool))]
-        slot_unit = slot_by_iid.get(iid, 1)
         if iid in bosses:
             boss_used = True
-            return {"critter": iid, "slots": slot_unit}  # exactly one boss spawns
-        raw_s = min_slots + rng() * (max_slots - min_slots)
-        slots = max(slot_unit, round(raw_s / slot_unit) * slot_unit)
-        return {"critter": iid, "slots": slots}
+        return iid
 
     num_waves = rand_int(min_waves, max_waves)
     num_prev  = min(rand_int(min_prev, max_prev), num_waves)
     num_next  = min(rand_int(min_next, max_next_era), num_waves - num_prev)
     num_main  = num_waves - num_prev - num_next
 
-    waves: list[dict[str, Any]] = []
-    for _ in range(num_main):
-        waves.append(make_wave(main_pool))
-    for _ in range(num_prev):
-        waves.append(make_wave(prev_pool or main_pool))
-    for _ in range(num_next):
-        waves.append(make_wave(next_pool or main_pool))
+    # (era rank, iid): previous = 0, main = 1, next = 2
+    picks: list[tuple[int, str]] = []
+    for rank, count, pool in (
+        (1, num_main, main_pool),
+        (0, num_prev, prev_pool or main_pool),
+        (2, num_next, next_pool or main_pool),
+    ):
+        for _ in range(count):
+            picks.append((rank, pick_critter(pool)))
 
-    # Fisher-Yates shuffle
-    for i in range(len(waves) - 1, 0, -1):
-        j = int(rng() * (i + 1))
-        waves[i], waves[j] = waves[j], waves[i]
+    ordered = sorted(
+        ((iid in bosses, rank + (rng() * 2 - 1) * ERA_ORDER_JITTER, iid) for rank, iid in picks),
+        key=lambda entry: entry[:2],
+    )
+
+    waves: list[dict[str, Any]] = []
+    step = (max_slots - min_slots) / max(1, len(ordered) - 1)
+    previous_slots = 0.0
+    for i, (is_boss, _, iid) in enumerate(ordered):
+        slot_unit = slot_by_iid.get(iid, 1)
+        if is_boss:
+            waves.append({"critter": iid, "slots": slot_unit})  # exactly one boss spawns
+            continue
+        raw_s = min_slots + step * i if len(ordered) > 1 else max_slots
+        raw_s += (rng() * 2 - 1) * SLOT_RAMP_JITTER * step
+        raw_s = min(max(raw_s, min_slots), max_slots) * slot_scale
+        slots = max(slot_unit, round(raw_s / slot_unit) * slot_unit)
+        # Rounding to the critter's slot cost must not shrink a later wave
+        if slots < previous_slots:
+            slots = math.ceil(previous_slots / slot_unit) * slot_unit
+        previous_slots = slots
+        waves.append({"critter": iid, "slots": slots})
 
     if name is None:
         name = BARBARIAN_NAMES[int(rng() * len(BARBARIAN_NAMES)) % len(BARBARIAN_NAMES)]

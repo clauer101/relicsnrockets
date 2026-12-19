@@ -90,6 +90,9 @@ calculate_slots(wave_index, empire) -> int
 
 ### AIService
 ```python
+on_item_completed(empire_uid, iid, empire_service, attack_service) -> None
+on_battle_result(battle) -> tuple[int, int] | None  # (old, new) heat; AI-only battles
+tick_barbarians(dt, empire_service, attack_service) -> None
 generate_army(effort_level) -> Army | None
 get_difficulty_tier(effort_level) -> str
 ```

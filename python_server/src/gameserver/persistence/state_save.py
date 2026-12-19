@@ -167,6 +167,8 @@ def _serialize_empire(empire: Empire) -> dict[str, Any]:
         ],
         "max_life": empire.max_life,
         "rewarded_eras": list(empire.rewarded_eras),
+        "ai_heat": empire.ai_heat,
+        "ai_heat_era": empire.ai_heat_era,
         "structures": {
             sid: _serialize_structure(s)
             for sid, s in empire.structures.items()

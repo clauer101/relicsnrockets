@@ -53,6 +53,8 @@ class Empire:
         max_life: Maximum life points.
         allied_uids: Mutually-allied partner uids (DB-derived, not persisted).
         rewarded_eras: Era keys whose one-time entry reward was already handled.
+        ai_heat: AI difficulty level; raised by clean defenses, lowered by losses.
+        ai_heat_era: Era in which ai_heat was last synced.
     """
 
     uid: int
@@ -85,6 +87,8 @@ class Empire:
     hex_map: dict[str, Any] = field(default_factory=dict)  # Composer hex tiles
     max_life: float = 10.0
     rewarded_eras: list[str] = field(default_factory=list)
+    ai_heat: int = 0  # adapts the strength of AI armies to this player
+    ai_heat_era: str = ""  # era the heat value was earned in
     ruler: Ruler = field(default_factory=Ruler)
     is_bot: bool = False
     # Mutually-allied partner uids — cached from alliance_declarations (DB is

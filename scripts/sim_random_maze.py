@@ -78,6 +78,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--length", type=int, default=None,
                    help="Force an exact maze corridor length instead of a random draw from game.yaml's "
                         "per-era maze_length range.")
+    p.add_argument("--heat", type=int, default=0,
+                   help="AI heat of the defender; scales army size like the live game (default: 0).")
     p.add_argument("--list-classes", action="store_true",
                    help="Print available tower_type/critter_type per era and exit — no battles run.")
     p.add_argument("--matrix", action="store_true",
@@ -132,7 +134,7 @@ def run_battles(
     config, items_dict: dict[str, ItemDetails], empire_service: EmpireService, svc: BattleService, *,
     army_era: str | None = None, tower_type: str | None = None,
     critter_type: str | None = None, length: int | None = None,
-    print_rows: bool = False,
+    print_rows: bool = False, heat: int = 0,
 ) -> BattleStats:
     """Run `n` fresh-maze-vs-fresh-army battles and return aggregate stats.
 
@@ -142,6 +144,7 @@ def run_battles(
     """
     stats = BattleStats()
     attacker_era = army_era or era
+    slot_scale = 1.0 + config.game.ai_heat["slot_factor"] * heat
     for i in range(n):
         maze_seed = (seed_base * 10_000 + i) if seed_base is not None \
             else (hash((era, tower_type, "maze", i)) & 0xFFFFFFFF)
@@ -152,7 +155,7 @@ def run_battles(
                                     top_n=top_n, tower_type=tower_type, target_length=length)
         structures = build_structures(maze.hex_map, items_dict)
         attacker = generate_random_army(attacker_era, config.game.ai_generator, seed=army_seed,
-                                        aid=i + 1, critter_type=critter_type)
+                                        aid=i + 1, critter_type=critter_type, slot_scale=slot_scale)
 
         battle = make_battle(attacker.army, structures, maze.path, defender_life=maze.life)
         result = run_battle(svc, battle)
@@ -178,7 +181,7 @@ def run_era(
     era: str, n: int, top_n: int, seed: int | None,
     config, items_dict: dict[str, ItemDetails], empire_service: EmpireService, svc: BattleService, *,
     army_era: str | None = None, tower_type: str | None = None, critter_type: str | None = None,
-    length: int | None = None,
+    length: int | None = None, heat: int = 0,
 ) -> BattleStats:
     label_bits = [f"Era: {ERA_LABELS_EN.get(era, era)}"]
     if army_era and army_era != era:
@@ -189,6 +192,8 @@ def run_era(
         label_bits.append(f"Critter: {critter_type}")
     if length:
         label_bits.append(f"Length: {length}")
+    if heat:
+        label_bits.append(f"Heat: {heat}")
     label_bits.append(f"N={n}")
     title = "  |  ".join(label_bits)
     sep = "─" * (4 + ARMY_COL + MAZE_COL + RESULT_COL)
@@ -200,7 +205,7 @@ def run_era(
 
     stats = run_battles(era, n, top_n, seed, config, items_dict, empire_service, svc,
                         army_era=army_era, tower_type=tower_type, critter_type=critter_type,
-                        length=length, print_rows=True)
+                        length=length, print_rows=True, heat=heat)
 
     print(sep)
     print(f"{'Defender wins:':<{4 + ARMY_COL + MAZE_COL}}{stats.wins}/{stats.total}  "
@@ -211,6 +216,7 @@ def run_era(
 def run_matrix(
     era: str, n: int, top_n: int, seed: int | None,
     config, items_dict: dict[str, ItemDetails], empire_service: EmpireService, svc: BattleService,
+    heat: int = 0,
 ) -> None:
     tower_types = available_tower_types(items_dict, era)
     critter_types = available_critter_types(items_dict, era)
@@ -231,7 +237,7 @@ def run_matrix(
         row = f"{tt:<{row_label_w}}"
         for ct in critter_types:
             stats = run_battles(era, n, top_n, seed, config, items_dict, empire_service, svc,
-                                tower_type=tt, critter_type=ct, print_rows=False)
+                                tower_type=tt, critter_type=ct, print_rows=False, heat=heat)
             cell = f"{stats.win_pct:.0f}% ({stats.avg_life_pct:.0f}%)"
             row += f"{cell:<{col_w}}"
         print(row)
@@ -282,7 +288,7 @@ def main() -> None:
     top_n = max(1, min(5, args.top_n))
 
     if args.matrix:
-        run_matrix(eras[0], args.n, top_n, args.seed, config, items_dict, empire_service, svc)
+        run_matrix(eras[0], args.n, top_n, args.seed, config, items_dict, empire_service, svc, args.heat)
         return
 
     overall_wins = overall_losses = 0
@@ -290,7 +296,7 @@ def main() -> None:
         try:
             stats = run_era(era, args.n, top_n, args.seed, config, items_dict, empire_service, svc,
                             army_era=args.army_era, tower_type=args.tower_type,
-                            critter_type=args.critter_type, length=args.length)
+                            critter_type=args.critter_type, length=args.length, heat=args.heat)
         except ValueError as exc:
             if len(eras) > 1:
                 print(f"[{era}] skipped: {exc}")

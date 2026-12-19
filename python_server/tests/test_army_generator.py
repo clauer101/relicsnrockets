@@ -42,3 +42,48 @@ def test_no_boss_limit_without_boss_iids():
         era_internal="stone", ai_generator_cfg=CFG,
         critter_era_groups=ERA_GROUPS, slot_by_iid=SLOTS, seed=7)
     assert result["waves"]
+
+
+MIXED_CFG = {"stone": {"min_waves": 6, "max_waves": 8, "min_slots": 10, "max_slots": 30,
+                       "min_next_era": 2, "max_next_era": 2}}
+
+
+def _army(seed, **kw):
+    return generate_army(
+        era_internal="stone", ai_generator_cfg=kw.pop("cfg", MIXED_CFG),
+        critter_era_groups=ERA_GROUPS, slot_by_iid=SLOTS,
+        seed=seed, boss_iids=BOSSES, **kw)["waves"]
+
+
+def test_wave_capacity_never_shrinks():
+    for seed in range(200):
+        slots = [w["slots"] for w in _army(seed) if w["critter"] not in BOSSES]
+        assert slots == sorted(slots), f"seed={seed}"
+        assert slots[-1] > slots[0], f"seed={seed}"
+
+
+def test_boss_closes_the_army():
+    for seed in range(200):
+        critters = [w["critter"] for w in _army(seed)]
+        if "MAMMOTH" in critters:
+            assert critters[-1] == "MAMMOTH", f"seed={seed}"
+
+
+def test_later_era_critters_tend_to_come_last():
+    positions = []
+    for seed in range(200):
+        waves = [w for w in _army(seed) if w["critter"] not in BOSSES]
+        positions += [i / (len(waves) - 1) for i, w in enumerate(waves) if w["critter"] == "WARRIOR"]
+    assert sum(positions) / len(positions) > 0.7
+
+
+def test_slot_scale_scales_all_but_the_boss():
+    for seed in range(50):
+        base = _army(seed)
+        big = _army(seed, slot_scale=1.8)
+        for small_wave, big_wave in zip(base, big):
+            assert small_wave["critter"] == big_wave["critter"]
+            if small_wave["critter"] in BOSSES:
+                assert big_wave["slots"] == small_wave["slots"]
+            else:
+                assert big_wave["slots"] > small_wave["slots"]
