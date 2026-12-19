@@ -1,6 +1,6 @@
 /**
- * Build menu for an empty tile (F7): the Towers tab with the waypoints and the
- * tower cards, and the switch to the Buildings panel. Same dock container as the
+ * Build menu for an empty tile (F7): the Towers tab with the tower cards
+ * (and the spawnpoint if the map has none), and the switch to the Buildings panel. Same dock container as the
  * other build panels. Unaffordable cards are disabled.
  */
 
@@ -11,10 +11,15 @@ import { state } from '../../../state.js';
 import { DOCK_PANEL_CLASS } from './dock_panel.js';
 import { buildSwitchHtml, wireBuildSwitch } from './build_switch.js';
 
-const BASES = [
-  { type: 'castle', name: 'Castle', icon: '🏰', hint: 'Critters must reach it' },
-  { type: 'spawnpoint', name: 'Spawnpoint', icon: '🌀', hint: 'Critters enter here' },
-];
+/** Render of the 3D portal model. */
+const SPAWNPOINT_IMAGE = '/assets/3d_high/bases/portal.webp';
+
+/** Spawnpoint card, only while the map has none (moving it happens on its tile). */
+const SPAWNPOINT_CARD = `
+  <button type="button" class="build-card build-card--base" data-type="spawnpoint" title="Critters enter here">
+    <span class="build-card__thumb" style="background-image:url('${SPAWNPOINT_IMAGE}')"></span>
+    <span class="build-card__name">Spawnpoint</span>
+  </button>`;
 
 /** Tower iids the empire can build, newest era first (classic order). */
 function buildableTowers() {
@@ -59,20 +64,12 @@ export function registerPlaceOverlay(overlays, editor) {
     title: 'Build',
     className: DOCK_PANEL_CLASS,
     mount(body, { q, r }) {
-      const tiles = editor.state.tiles;
-      const has = (type) => [...tiles.values()].some((t) => t.type === type);
-
+      const needsSpawn = !editor.inBattle && ![...editor.state.tiles.values()].some((t) => t.type === 'spawnpoint');
       body.innerHTML = `
         ${buildSwitchHtml('towers')}
-        ${editor.inBattle ? '' : `
+        ${needsSpawn ? `
         <div class="menu-section">Waypoints</div>
-        <div class="card-row">
-          ${BASES.map((b) => `
-            <button type="button" class="build-card build-card--base" data-type="${b.type}" title="${escAttr(b.hint)}">
-              <span class="build-card__icon">${b.icon}</span>
-              <span class="build-card__name">${b.name}${has(b.type) ? ' <small>(move)</small>' : ''}</span>
-            </button>`).join('')}
-        </div>`}
+        <div class="card-row">${SPAWNPOINT_CARD}</div>` : ''}
         <div class="menu-section">Towers</div>
         ${towerCardsHtml()}`;
 

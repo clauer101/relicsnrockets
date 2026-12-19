@@ -30,6 +30,8 @@ EMPIRE_EFFECT_KEYS: list[tuple[str, str, str, str]] = [
     ("culture_lump_sum_on_era_entry",           "🎭", "New era culture reward",          "Grants a one-time culture bonus when your empire enters a new era"),
     # Workshop
     ("workshop_cost_modifier",                  "🔧", "Workshop discount",               "Reduces the gold cost of workshop item upgrades"),
+    ("building_boost_effect",                   "✨",  "Boosts nearby economy",          "Boosts the effects of neighboring buildings"),
+    ("tower_boost_effect",                      "✨",  "Boosts nearby defense",          "Boosts damage, fire rate, burn and slow of neighboring towers"),
     # Travel & Siege
     ("travel_time_modifier",                    "🚀", "Travel speed",                    "Reduces travel time of armies by a percentage"),
     ("travel_offset",                           "🚀", "Travel time",                     "Modifies travel time of armies"),
@@ -60,8 +62,7 @@ EMPIRE_EFFECT_KEYS: list[tuple[str, str, str, str]] = [
     # Artifacts & Spies
     ("artifact_steal_victory_modifier",         "⚜",  "Artifact steal (victory)",       "Increases artifact maximum steal chance on victory"),
     ("artifact_steal_defeat_modifier",          "⚜",  "Artifact steal (defeat)",        "Increases artifact maximum steal chance on defeat"),
-    ("gold_steal_ratio",                        "💰", "Gold plunder",                    "Steals a percentage of the defender's gold on a successful attack"),
-    ("gold_steal_ratio_ruler_reached",          "💰", "Gold plunder (ruler)",            "Steals a percentage of the defender's gold whenever your ruler reaches the castle, regardless of battle result"),
+    ("ruler_reached_gold_steal_ratio",          "💰", "Gold plunder (ruler)",            "Steals a percentage of the defender's gold every time your ruler reaches the enemy base, regardless of battle result"),
     ("artifact_retention_time",                 "⚜",  "Artifact protection",            "Newly acquired artifacts cannot be stolen for this duration"),
     ("spy_workshop",                            "🕵️", "Workshop intel",                  "Unlocks workshop intelligence in spy reports"),
     ("spy_artifacts",                           "🕵️", "Artifact intel",                  "Unlocks the artifact list in spy reports"),

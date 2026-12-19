@@ -9,7 +9,7 @@
  */
 
 import { test, expect } from './fixtures.js';
-import { TOWER, api as apiAs, prepareE2eUser, clearTowers, openWorld as openWorldAs, clickTile } from './world_helpers.js';
+import { TOWER, api as apiAs, prepareE2eUser, clearTowers, openWorld as openWorldAs, clickTile, ctrlDrag } from './world_helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -85,43 +85,43 @@ test('editor — buy a void tile, place a tower, change target mode, sell it', a
   expect(errors).toEqual([]);
 });
 
-test('editor — move the castle; a missing castle shows the banner and blocks saving', async ({ page, request }) => {
+test('editor — Ctrl+drag moves the base to another tile', async ({ page, request }) => {
   test.setTimeout(120000);
   await openWorld(page);
-  const oldCastle = await firstOfType(page, 'castle');
+  const oldKey = await page.evaluate(() => [...window.__world.state.tiles]
+    .find(([, v]) => v.type === 'building' && v.iid?.startsWith('BASE_'))?.[0]);
+  expect(oldKey, 'needs a placed base').toBeTruthy();
+  const base = (await serverTile(request, oldKey)).iid;
   const empty = await firstOfType(page, 'empty');
   expect(empty, 'needs an empty tile (bought in the previous test)').toBeTruthy();
 
-  // Move the castle onto the empty tile (F7, F11)
-  await clickTile(page, empty);
-  const moved = page.waitForResponse(isMapPut);
-  await page.locator('[data-overlay="place"] .build-card[data-type="castle"]').click();
-  await moved;
-  await expect.poll(() => serverTile(request, empty)).toMatchObject({ type: 'castle' });
-  expect((await serverTile(request, oldCastle)).type).toBe('empty');
-
-  // Remove it: banner instead of a save (F12)
-  let puts = 0;
-  page.on('request', (r) => { if (r.url().includes('/api/map') && r.method() === 'PUT') puts++; });
-  await page.waitForTimeout(450);
-  await clickTile(page, empty);
-  await page.locator('[data-overlay="base"] [data-action="clear"]').click();
-  await expect(page.locator('.map-banner')).toContainText('No castle placed');
-  await page.waitForTimeout(1200);
-  expect(puts).toBe(0);
-  expect(await page.evaluate(() => window.__world.state.path.length)).toBe(0);
-
-  // Put it back: saved, banner gone, path restored
-  await page.waitForTimeout(450);
-  await clickTile(page, oldCastle);
-  const restored = page.waitForResponse(isMapPut);
-  await page.locator('[data-overlay="place"] .build-card[data-type="castle"]').click();
-  await restored;
-  await expect(page.locator('.map-banner')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.__world.state.path.length)).toBeGreaterThan(1);
+  await clickTile(page, oldKey);
+  await expect(page.locator('.move-hint')).toContainText('drag to move');
+  const drop = await ctrlDrag(page, oldKey, empty);
+  expect(await page.evaluate(() => window.__world.placement.iid)).toBe(base);
+  const moved = page.waitForResponse((r) => r.url().includes('/api/empire/building/move'));
+  await drop();
+  expect((await (await moved).json()).success).toBe(true);
+  await expect.poll(() => serverTile(request, empty)).toMatchObject({ type: 'building', iid: base });
+  expect((await serverTile(request, oldKey)).type).toBe('empty');
 });
 
-test('editor — mobile: first tap on a tower only shows the range', async ({ page, request }) => {
+test('editor — Ctrl+drag moves the spawnpoint', async ({ page, request }) => {
+  test.setTimeout(120000);
+  await openWorld(page);
+  const oldKey = await firstOfType(page, 'spawnpoint');
+  const empty = await firstOfType(page, 'empty');
+  expect(empty, 'needs an empty tile').toBeTruthy();
+
+  const drop = await ctrlDrag(page, oldKey, empty);
+  const saved = page.waitForResponse(isMapPut);
+  await drop();
+  await saved;
+  await expect.poll(() => serverTile(request, empty)).toMatchObject({ type: 'spawnpoint' });
+  expect((await serverTile(request, oldKey)).type).toBe('empty');
+});
+
+test('editor — mobile: first tap on a tower shows range and details', async ({ page, request }) => {
   test.setTimeout(120000);
   // Put a tower on the free tile via the API, then inspect it on a narrow screen.
   const map = await api(request, 'GET', '/api/map');
@@ -131,8 +131,5 @@ test('editor — mobile: first tap on a tower only shows the range', async ({ pa
   await openWorld(page, { width: 420, height: 820 });
   await clickTile(page, key);
   await expect.poll(() => page.evaluate(() => window.__world.range.current?.radius ?? 0)).toBeGreaterThan(0);
-  await expect(page.locator('[data-overlay="tower"]')).toHaveCount(0);
-  await page.waitForTimeout(450);
-  await clickTile(page, key);
   await expect(page.locator('[data-overlay="tower"]')).toBeVisible();
 });

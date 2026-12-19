@@ -141,7 +141,7 @@ async def _send_battle_state_to_observer(attack: "Attack", observer_uid: int) ->
     items = svc.upgrade_provider.items if svc.upgrade_provider else {}
     battle_svc = BattleService(items=items, gc=svc.empire_service._gc if svc.empire_service else None, rulers=svc.empire_service._rulers if svc.empire_service else {})
     # Build a fake armies dict with just this army so we can reuse build_upcoming_waves
-    armies = {attacking_army.aid: attacking_army} if attacking_army else {}
+    armies = {attack.attack_id: attacking_army} if attacking_army else {}
     upcoming = battle_svc.build_upcoming_waves(armies)
     wave_info = upcoming[0] if upcoming else None
 

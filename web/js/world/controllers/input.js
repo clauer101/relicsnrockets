@@ -20,15 +20,17 @@ export class InputController {
    * @param {{isTile:(hex:{q:number,r:number}) => boolean,
    *          onTileClick:(hex:{q:number,r:number}) => void,
    *          onTileHover?:(hex:{q:number,r:number}|null) => void,
-   *          onObjectClick?:(x:number, y:number) => boolean}} handlers
+   *          onObjectClick?:(x:number, y:number) => boolean,
+   *          onMiss?:() => void}} handlers
    */
-  constructor(canvas, picker, { isTile, onTileClick, onTileHover, onObjectClick }) {
+  constructor(canvas, picker, { isTile, onTileClick, onTileHover, onObjectClick, onMiss }) {
     this.canvas = canvas;
     this.picker = picker;
     this.isTile = isTile;
     this.onTileClick = onTileClick;
     this.onTileHover = onTileHover;
     this.onObjectClick = onObjectClick;
+    this.onMiss = onMiss;
     this._down = null;
     this._lastClick = { key: null, t: 0 };
     this._hoverKey = null;
@@ -80,7 +82,10 @@ export class InputController {
   clickAt(x, y) {
     if (this.onObjectClick?.(x, y)) return null; // a drawn object (wall) took the click
     const hex = this.tileAt(x, y);
-    if (!hex) return null;
+    if (!hex) {
+      this.onMiss?.();
+      return null;
+    }
     const key = `${hex.q},${hex.r}`;
     const now = performance.now();
     if (key === this._lastClick.key && now - this._lastClick.t < DEDUPE_MS) return null;

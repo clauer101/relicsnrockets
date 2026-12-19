@@ -192,7 +192,7 @@ CHARIOT:
   sprite_y_offset: -0.19
   animation: assets/sprites/critters/chariot
   model: "assets/3d/critters/chariot.glb"
-  requirements: [HORSEBACK_RIDING, COPPER_BRONZE]
+  requirements: [HORSEBACK_RIDING, THE_WHEEL]
 
 # ============================================================
 #   IRON_AGE  (Effort 8.000 – 30.000)

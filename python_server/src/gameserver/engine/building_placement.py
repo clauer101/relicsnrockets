@@ -14,6 +14,9 @@ cover at least one tile of one. Without such a predecessor on the map there is n
 valid spot at all. Every predecessor it covers disappears from the map as a whole
 (it is built over). A building that is already placed ignores the chain when it
 moves: the predecessor is already gone.
+
+Swaps: a building or tower that is moved onto another one whose tiles are exactly
+the target footprint changes places with it.
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ from typing import Any, Iterable, Optional
 
 from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
 from gameserver.models.footprints import resolve_footprint
-from gameserver.models.tile_types import BUILDING_TILE
+from gameserver.models.tile_types import BUILDING_TILE, NON_TOWER_TILE_TYPES
 
 HexMap = dict[str, Any]
 Cell = tuple[int, int]
@@ -200,6 +203,63 @@ class PlacementChecker:
             for dq, dr in offsets:
                 found.add((q - dq, r - dr))
         return sorted(found)
+
+
+def swap_target(
+    hex_map: HexMap, footprint: str, source: Cell, q: int, r: int, battle_path: Optional[set[Cell]] = None,
+) -> Optional[str]:
+    """Iid that changes places when what is anchored on ``source`` moves to ``(q, r)``.
+
+    None if that is no swap: the target tiles must be exactly one other building
+    or tower, the routes must stay open (an era base may be part of the swap) and
+    no tile of either side may be on the active critter path.
+    """
+    own = footprint_cells(footprint, *source)
+    cells = footprint_cells(footprint, q, r)
+    if set(own) & set(cells):
+        return None
+    tile = hex_map.get(_key(q, r))
+    kind = _type(tile)
+    if kind == BUILDING_TILE and isinstance(tile, dict):
+        other = str(tile.get("iid", ""))
+        if set(building_cells(hex_map, other)) != set(cells):
+            return None
+    elif kind not in NON_TOWER_TILE_TYPES and len(cells) == 1:
+        other = kind
+    else:
+        return None
+    if battle_path and any(c in battle_path for c in own + cells):
+        return None
+    trial = dict(hex_map)
+    swap_tiles(trial, footprint, source, (q, r))
+    return other if _path_cells(trial) is not None else None
+
+
+def swap_tiles(hex_map: HexMap, footprint: str, source: Cell, target: Cell) -> None:
+    """Exchange the tiles of two footprints of the same shape (validated by :func:`swap_target`)."""
+    for a, b in zip(footprint_cells(footprint, *source), footprint_cells(footprint, *target)):
+        hex_map[_key(*a)], hex_map[_key(*b)] = hex_map[_key(*b)], hex_map[_key(*a)]
+
+
+def add_swaps(
+    spots: dict[str, Any], hex_map: HexMap, footprint: str, source: Cell, battle_path: Optional[set[Cell]] = None,
+) -> dict[str, Any]:
+    """Turn occupied anchors of a move into valid ones where a swap is possible.
+
+    Adds ``swaps``: anchor ``"q,r"`` to the iid that changes places.
+    """
+    swaps: dict[str, str] = {}
+    for key, why in list(spots["reasons"].items()):
+        if why != REASON_OCCUPIED:
+            continue
+        q, r = (int(v) for v in key.split(","))
+        other = swap_target(hex_map, footprint, source, q, r, battle_path)
+        if other:
+            swaps[key] = other
+            del spots["reasons"][key]
+            spots["anchors"].append([q, r])
+    spots["swaps"] = swaps
+    return spots
 
 
 def map_without_building(hex_map: HexMap, iid: str) -> HexMap:

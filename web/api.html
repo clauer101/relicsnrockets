@@ -46,7 +46,7 @@
   "url": "https://relicsnrockets.io/api.html",
   "image": "https://relicsnrockets.io/assets/sprites/banner.webp",
   "inLanguage": "en",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-19",
   "audience": {
     "@type": "Audience",
     "audienceType": "Developer"
@@ -637,10 +637,12 @@ accounts without an email.</p>
   },
   &quot;max_life&quot;: 10.0,
   &quot;citizens&quot;: { &quot;merchant&quot;: 3, &quot;scientist&quot;: 2, &quot;artist&quot;: 1 },
+  &quot;income_per_hour&quot;: { &quot;gold&quot;: 3600.0, &quot;culture&quot;: 1800.0, &quot;life&quot;: 3.6 }, // current gain, same formula as the game tick
   &quot;citizen_price&quot;: 204.0,     // culture cost for the next citizen upgrade
   &quot;citizen_effect&quot;: 0.03,     // bonus per citizen per tick
   &quot;building_gold_modifier&quot;: 0.12, // completed buildings × gold_modifier_per_building (added to gold modifier)
   &quot;tile_price&quot;: 150.0,        // gold cost for the next hex tile expansion
+  &quot;map_rev&quot;: &quot;9f1c2a7b4e0d3c58&quot;, // changes with the map; reload GET /api/map then
   &quot;army_price&quot;: 500.0,        // gold cost for the next army
   &quot;wave_price&quot;: 100.0,        // gold cost for the next wave slot
   &quot;critter_slot_price&quot;: 10.0, // reference slot cost at 1 slot
@@ -741,6 +743,7 @@ accounts without an email.</p>
 <hr>
 <h3 id="get-apiempireitems"><code>GET /api/empire/items</code>  🔐</h3>
 <p>Returns the full item catalog (buildings, knowledge, structures, critters, artifacts) with unlock status, costs, and effects. Use this to know what to build/research next.</p>
+<p>Each <code>knowledge</code> entry has <code>unlocks</code>: the buildings, research, structures and critters that become available once it is completed (it is their last missing requirement), as <code>[{ &quot;iid&quot;, &quot;name&quot;, &quot;item_type&quot; }]</code>.</p>
 <p><strong>Response</strong></p>
 <pre><code class="language-json">{
   &quot;buildings&quot;: {

@@ -13,12 +13,15 @@ export function isTowerType(type) {
 }
 
 /** Era bases are buildings with an iid BASE_<ERA> (server: tile_types.is_era_base_tile). */
-const ERA_BASE_PREFIX = 'BASE_';
+/** Same list as the server: other BASE_* iids (BASE_CAMP) are ordinary buildings. */
+const ERA_BASE_IIDS = new Set([
+  'STONE', 'NEOLITHIC', 'BRONZE', 'IRON', 'MEDIEVAL', 'RENAISSANCE', 'INDUSTRIAL', 'MODERN', 'FUTURE',
+].map((era) => `BASE_${era}`));
 
 /** The castle: a plain castle tile, or an era base building that takes its place. */
 export function isCastleTile(tile) {
   if (tile?.type === 'castle') return true;
-  return tile?.type === 'building' && String(tile.iid || '').startsWith(ERA_BASE_PREFIX);
+  return tile?.type === 'building' && ERA_BASE_IIDS.has(tile.iid);
 }
 
 /**

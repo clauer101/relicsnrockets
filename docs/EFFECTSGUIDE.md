@@ -148,10 +148,31 @@ q:
 | `restore_life_during_battle_modifier` | float ≥0 | Addiert Life-Regen während aktiver Verteidigung (Battle-Phase): `regen = life_regen_modifier + v` |
 | `restore_life_after_win_offset` | float | Stellt nach einer **gewonnenen** Verteidigung Leben wieder her (Gegenstück zu `restore_life_after_loss_offset`). Gilt für jeden Kampfausgang, ist nach oben durch `max_life` begrenzt. Die Basis aus `game.yaml` gilt nur nach einer Niederlage |
 | `enemy_siege_time_modifier` | float 0–1 | **Angreifer-Effekt**: reduziert die Belagerungszeit eigener Angriffe: `siege × (1 − v)` |
-| `gold_steal_ratio` | float 0–1 | **Attacker effect**: on a won attack, each human winner additionally steals `defender_gold × v / n_winners` gold (on top of culture). No steal on a lost attack. See `_compute_and_apply_loot` in `battle_task.py` |
-| `gold_steal_ratio_ruler_reached` | float 0–1 | **Attacker effect**: if the attacker's ruler critter reaches the castle, the ruler's owner steals `defender_gold × v` gold (no split). Applies on **any** battle result, win or loss. Only the ruler owner (`battle.ruler_reached_uid`) benefits. Stacks with `gold_steal_ratio` from the same pool. See `_compute_and_apply_loot` in `battle_task.py` |
+| `ruler_reached_gold_steal_ratio` | float 0–1 | **Attacker effect**: every time the attacker's ruler critter reaches the enemy base, its owner steals `defender_gold × v` gold. Applies on **any** battle result, win or loss. With several attackers, each arriving ruler steals for its own owner (`battle.ruler_reached_uids`), capped by the defender's gold. Paid out with the rest of the loot at battle end; see `_compute_and_apply_loot` in `battle_task.py` |
 
 **Hinweis zu `enemy_siege_time_modifier`**: Dieser Effect liegt beim **Angreifer** (nicht beim Verteidiger). Der bestehende `siege_time_modifier` liegt beim Verteidiger und reduziert die Zeit, die Angreifer in seiner Basis verbringen.
+
+---
+
+## Building Boost (spatial effect)
+
+| Key | Where | Meaning |
+|-----|-------|---------|
+| `building_boost_effect` | building `effects` | Boosts neighbor buildings; fraction (`0.2` = +20%), not summed into empire effects |
+| `tower_boost_effect` | building `effects` | Boosts neighbor towers; same unit |
+| `building_boost_neighbor` | building attribute | Boosted tiles by number: `a1…` (ring 1), `b1…` (ring 2) |
+
+`building_boost_effect` raises every effect of a building, negative ones included, except
+`enable_*`, `spy_*`, `ruler_unlock`, `map_vision_radius_offset` and the boosts themselves.
+`tower_boost_effect` damage, fire rate, `burn_dps` and slow strength (`1 - slow_ratio`) of towers. Only completed, placed buildings boost;
+several boosters add up. Logic: `engine/building_boost.py`.
+
+Numbering starts straight north of the top tile of the leftmost column and runs clockwise.
+A successor inherits the list only if it has the same footprint.
+
+![Boost tile numbers per footprint](boost_tiles.png)
+
+Regenerate the chart with `python scripts/boost_tiles_chart.py`.
 
 ---
 

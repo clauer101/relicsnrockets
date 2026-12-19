@@ -21,6 +21,10 @@ BUILD_SPEED_OFFSET = "build_speed_offset"
 RESEARCH_SPEED_MODIFIER = "research_speed_modifier"
 RESEARCH_SPEED_OFFSET = "research_speed_offset"
 
+# -- Building boost ------------------------------------------------------
+BUILDING_BOOST_EFFECT = "building_boost_effect"  # fraction; boosts neighbor buildings, see engine/building_boost.py
+TOWER_BOOST_EFFECT = "tower_boost_effect"  # fraction; boosts neighbor towers
+
 # -- Structure / Tower ---------------------------------------------------
 SPLASH_RADIUS = "splash_radius"
 
@@ -32,8 +36,7 @@ SIEGE_TIME_MODIFIER = "siege_time_modifier"  # attacker: percentage reduction (0
 
 RESTORE_LIFE_AFTER_LOSS_OFFSET = "restore_life_after_loss_offset"  # Immediately restore life after losing a battle
 RESTORE_LIFE_AFTER_WIN_OFFSET = "restore_life_after_win_offset"  # Immediately restore life after a successful defense
-GOLD_STEAL_RATIO = "gold_steal_ratio"  # attacker: on a won attack, steal v × defender gold (split by winners)
-GOLD_STEAL_RATIO_RULER_REACHED = "gold_steal_ratio_ruler_reached"  # attacker: if its ruler reaches the castle, steal v × defender gold (any battle result)
+RULER_REACHED_GOLD_STEAL_RATIO = "ruler_reached_gold_steal_ratio"  # attacker: each time its ruler reaches the base, steal v × defender gold (any battle result)
 
 # -- Battle / Defense ----------------------------------------------------
 WAVE_DELAY_OFFSET = "wave_delay_offset"

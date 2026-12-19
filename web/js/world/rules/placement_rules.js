@@ -39,6 +39,8 @@ export function parseSpots(resp) {
     onTopOf: resp.on_top_of || [],
     valid: new Set((resp.anchors || []).map(([q, r]) => hexKey(q, r))),
     reasons: new Map(Object.entries(resp.reasons || {})),
+    /** Valid anchors where another building or tower changes places: anchor → its iid. */
+    swaps: new Map(Object.entries(resp.swaps || {})),
   };
 }
 

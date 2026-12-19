@@ -190,17 +190,86 @@ class TestAttackPlayer:
 
 
 class TestTravelTime:
+    """Every AI army draws its own travel time from ``ai_travel_time``."""
+
+    @pytest.fixture
+    def ai(self):
+        config = GameConfig(
+            chance_triggered_one_army=0,
+            chance_triggered_two_armies=0,
+            chance_triggered_three_armies=1,
+            chance_triggered_four_armies=0,
+        )
+        return AIService(_make_upgrade_provider(), game_config=config)
+
+    @pytest.fixture(autouse=True)
+    def _season_running(self, monkeypatch):
+        from gameserver.engine import global_state
+        monkeypatch.setattr(global_state, "is_season_reset_triggered", lambda: False)
+
+    def _services(self, era="stone"):
+        es = _stone_service()
+        es.get_current_era.return_value = era
+        es.next_army_id.return_value = 42
+        es.get.side_effect = lambda uid: _make_empire() if uid == 1 else None
+        return es, MagicMock()
+
+    def _sent_times(self, ats):
+        return [c.kwargs["travel_seconds"] for c in ats.start_ai_attack.call_args_list]
+
     @pytest.mark.parametrize("era,low,high", [
         ("stone", 240, 360),
+        ("neolithic", 480, 600),
         ("bronze", 1200, 2400),
-        ("future", 7200, 7200),
+        ("iron", 1800, 2700),
+        ("medieval", 2400, 3300),
+        ("renaissance", 3000, 4200),
+        ("industrial", 3900, 5100),
+        ("modern", 4800, 6000),
+        ("future", 7200, 9000),
     ])
-    def test_ramps_up_with_the_era(self, era, low, high):
-        ai = AIService(_make_upgrade_provider(), game_config=GameConfig())
-        es = MagicMock()
-        es.get_current_era.return_value = era
-        for _ in range(50):
-            assert low <= ai._ai_travel_seconds(_make_empire(), es) <= high
+    def test_draws_from_the_range_of_the_era(self, ai, monkeypatch, era, low, high):
+        es, _ = self._services(era)
+        bounds = []
+        monkeypatch.setattr(random, "uniform", lambda a, b: bounds.append((a, b)) or b)
+
+        assert ai._ai_travel_seconds(_make_empire(), es) == high
+        assert bounds == [(low, high)]
+
+    def test_draws_vary(self, ai):
+        es, _ = self._services("future")
+        random.seed(1)
+        times = [ai._ai_travel_seconds(_make_empire(), es) for _ in range(50)]
+
+        assert all(7200 <= t <= 9000 for t in times)
+        assert len(set(times)) == len(times)
+
+    def test_each_triggered_army_draws_its_own_time(self, ai, monkeypatch):
+        es, ats = self._services()
+        draws = iter([250.0, 300.0, 350.0])
+        monkeypatch.setattr(ai, "_ai_travel_seconds", lambda *_: next(draws))
+
+        ai.on_item_completed(1, "FIRE_PLACE", es, ats)
+
+        assert self._sent_times(ats) == [250.0, 300.0, 350.0]
+
+    def test_triggered_armies_stay_inside_the_era_range(self, ai):
+        es, ats = self._services("bronze")
+        random.seed(1)
+
+        ai.on_item_completed(1, "FIRE_PLACE", es, ats)
+
+        times = self._sent_times(ats)
+        assert len(times) == 3
+        assert len(set(times)) == 3
+        assert all(1200 <= t <= 2400 for t in times)
+
+    def test_explicit_time_overrides_the_draw(self, ai):
+        es, ats = self._services()
+
+        ai._attack_player(1, _make_empire(), es, ats, travel_seconds=12.0)
+
+        assert self._sent_times(ats) == [12.0]
 
 
 # ── Season-frozen guard ──────────────────────────────────────────────────────

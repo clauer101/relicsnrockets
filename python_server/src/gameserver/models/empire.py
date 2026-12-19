@@ -78,6 +78,8 @@ class Empire:
         "artist": 0,
     })
     effects: dict[str, float] = field(default_factory=dict)
+    # Derived by recalculate_effects: building boost per tile (q, r), for towers.
+    boost_cells: dict[tuple[int, int], float] = field(default_factory=dict)
     item_upgrades: dict[str, dict[str, int]] = field(default_factory=dict)
     artifacts: list[str] = field(default_factory=list)
     artifact_acquired_at: dict[str, str] = field(default_factory=dict)  # iid → UTC ISO string

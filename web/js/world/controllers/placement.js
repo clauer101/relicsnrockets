@@ -7,13 +7,18 @@
  * button floats above it — and red otherwise. Whether a spot is valid is the
  * server's call (GET /api/empire/building/spots); this controller only shows it.
  * "Place here" starts the build (POST /api/empire/build with the anchor tile);
- * an already placed building is moved the same way (Move, free of charge).
+ * an already placed building is moved the same way (Move, free of charge). Moving onto
+ * a building or tower of the same footprint swaps the two (also decided by the server).
  *
  * Walls (catalog `placement: 'border'`) have no tile: the outline of the empire shows
  * the wall model and "Place here" builds it. They cannot be moved.
  *
- * A tower is moved the same way (Tower panel, Move): a one-tile ghost, server
- * spots from GET /api/empire/tower/spots, confirm via POST /api/empire/tower/move.
+ * Moving what already stands on the map: Ctrl (Cmd) + drag with the mouse, or a long
+ * press with touch or pen, picks it up (a hint above the clicked tile says so).
+ * Releasing on a valid spot moves it at once; on an invalid spot it stays floating
+ * and can be dragged on. A tower gets a one-tile ghost with server spots
+ * (GET /api/empire/tower/spots, POST /api/empire/tower/move); the castle and
+ * spawnpoint go to an empty tile and are saved with the tile map.
  */
 
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -30,10 +35,12 @@ import { TargetArrows } from '../scene/target_arrows.js';
 import { FootprintOverlay } from '../scene/footprint_overlay.js';
 import { isWall } from '../rules/wall_rules.js';
 import { PlacementBar } from '../ui/placement_bar.js';
+import { placementButtonHtml } from '../ui/placement_button.js';
 import { placementBridge } from '../state/placement_bridge.js';
 import {
   parseSpots, spotCheck, footprintCells, grabOffset, anchorFromGrab, cellsCenter, reasonText, usableCells, placedBuildings,
 } from '../rules/placement_rules.js';
+import { BASE_TYPES, isCastleTile, isTowerType } from '../rules/map_rules.js';
 import { buildTarget } from '../state/build_target.js';
 
 const GHOST_OPACITY = 0.9;
@@ -47,6 +54,10 @@ const ON_PREDECESSOR_LIFT = 0.12;
 const EDGE_PX = 56;
 const EDGE_SPEED = 0.8;
 const ERROR_MS = 4000;
+/** Touch: holding this long without moving picks a building up. */
+const LONG_PRESS_MS = 450;
+/** Pointer travel that ends a long press, and that arms edge panning while dragging (px). */
+const SLOP_PX = 10;
 
 /** Towers are placed on the tile map, buildings through the building API. */
 function isTowerIid(iid) {
@@ -81,15 +92,20 @@ export class PlacementController {
     this.bar = new PlacementBar(document.getElementById('overlay-root'), { onCancel: () => this.cancel() });
     /** @type {null|{iid:string, moving:boolean, spots:object, anchor:{q:number,r:number}, ghost:THREE.Group,
      *   label:CSS2DObject, dragging:boolean, grab:object|null, pointer:{x:number,y:number}|null,
-     *   busy:boolean, error:string}} */
+     *   quick:boolean, busy:boolean, error:string}} */
     this._session = null;
+    /** Quick move that has not created its session yet (long press running, spots loading). */
+    this._press = null;
+    this._lastPointerType = 'mouse';
     this._canvas = world.renderer.domElement;
 
     this._onDown = (e) => this._pointerDown(e);
     this._onMove = (e) => this._pointerMove(e);
-    this._onUp = () => this._pointerUp();
+    this._onUp = (e) => this._pointerUp(e);
+    this._onPressMove = (e) => this._pressMove(e);
+    this._onPressUp = (e) => this._pressUp(e);
     this._onKey = (e) => { if (e.key === 'Escape') this.cancel(); };
-    this._onContext = (e) => { if (this._session) { e.preventDefault(); this.cancel(); } };
+    this._onContext = (e) => this._contextMenu(e);
     // Capture phase on the stage: runs before MapControls sees the press
     world.container.addEventListener('pointerdown', this._onDown, true);
     world.container.addEventListener('contextmenu', this._onContext);
@@ -179,25 +195,16 @@ export class PlacementController {
     this.state.setFromServer(await rest.loadMap());
   }
 
-  /**
-   * Move the tower standing on `hex` (Tower panel). The ghost starts on its tile.
-   * @param {{q:number, r:number}} hex
-   */
-  async startTower(hex) {
-    if (this.editor.locked) return;
-    this.cancel();
-    const iid = this.state.getTile(hex.q, hex.r)?.type;
-    if (!iid) return;
-    let resp;
-    try {
-      resp = await apiCall(rest.towerSpots(hex.q, hex.r));
-    } catch (err) {
-      this._flashError(err.message);
-      return;
+  /** Spots of the castle or spawnpoint: every empty tile (computed here, no request). */
+  _baseSpots(hex) {
+    const anchors = [[hex.q, hex.r]];
+    const reasons = {};
+    for (const [key, tile] of this.state.tiles) {
+      const { q, r } = parseKey(key);
+      if (tile.type === 'empty') anchors.push([q, r]);
+      else if (tile.type !== 'void') reasons[key] = 'occupied';
     }
-    if (this._session) return; // another start() won the race while the request ran
-    const spots = parseSpots(resp);
-    this._begin({ iid, moving: true, spots, anchor: spots.current, tower: spots.current });
+    return parseSpots({ current: [hex.q, hex.r], anchors, reasons });
   }
 
   /**
@@ -205,7 +212,7 @@ export class PlacementController {
    * @param {{iid:string, moving:boolean, spots:object, anchor:{q:number,r:number}, tower:{q:number,r:number}|null}} args
    *   tower: the tower's own tile when a tower is moved (null for buildings)
    */
-  _begin({ iid, moving, spots, anchor, tower }) {
+  _begin({ iid, moving, spots, anchor, tower, base = false }) {
     const ghost = createBuildingPlaceholder(spots.footprint, { opacity: GHOST_OPACITY });
     this.world.scene.add(ghost);
     showBuildingModel(this.models, ghost, store.items?.catalog?.[iid]?.model, spots.footprint)
@@ -219,7 +226,8 @@ export class PlacementController {
     this.world.scene.add(label);
 
     this._session = {
-      iid, moving, tower, spots, anchor, ghost, label, dragging: false, grab: null, pointer: null, busy: false, error: '',
+      iid, moving, tower, base, spots, anchor, ghost, label, dragging: false, grab: null, pointer: null, quick: false,
+      busy: false, error: '',
     };
     if (tower) this.structures.setHidden(hexKey(tower.q, tower.r));
     else if (moving) this.buildings.setHidden(iid);
@@ -247,6 +255,7 @@ export class PlacementController {
 
   /** Abort without charging anything. */
   cancel() {
+    this._endPress();
     if (this._session) this._finish();
   }
 
@@ -270,37 +279,69 @@ export class PlacementController {
   }
 
   _pointerDown(e) {
+    this._lastPointerType = e.pointerType;
+    if (!e.isPrimary) {
+      if (this._press && !this._press.armed) this._endPress(); // second finger → pinch
+      return;
+    }
+    if (e.target !== this._canvas || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const s = this._session;
-    if (!s || s.wall || s.busy || e.target !== this._canvas || !e.isPrimary) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!s) {
+      this._startPress(e);
+      return;
+    }
+    if (s.wall || s.busy) return;
     const p = this._local(e);
     const hex = this.picker.hexAt(p.x, p.y);
     const grab = hex && grabOffset(s.anchor, s.spots.footprint, hex);
     if (!grab) return; // not on the ghost: the map pans, a tap moves the ghost
     e.stopPropagation();
     e.preventDefault();
-    s.dragging = true;
-    s.grab = grab;
-    s.pointer = p;
+    this._startDrag(e.pointerId, grab, p);
+    this._render();
+  }
+
+  _startDrag(pointerId, grab, pointer) {
+    const s = this._session;
+    Object.assign(s, { dragging: true, grab, pointer, pointerId, from: pointer, travelled: false });
     this.world.controls.enabled = false;
-    this._canvas.setPointerCapture?.(e.pointerId);
+    try {
+      this._canvas.setPointerCapture?.(pointerId);
+    } catch {
+      // the pointer is already gone: the window listeners are enough
+    }
     window.addEventListener('pointermove', this._onMove);
     window.addEventListener('pointerup', this._onUp);
     window.addEventListener('pointercancel', this._onUp);
     this._offEdgePan = this.world.addTicker((dt) => this._edgePan(dt));
-    this._render();
   }
 
   _pointerMove(e) {
     const s = this._session;
-    if (!s?.dragging) return;
+    if (!s?.dragging || e.pointerId !== s.pointerId) return;
     s.pointer = this._local(e);
+    s.travelled ||= Math.hypot(s.pointer.x - s.from.x, s.pointer.y - s.from.y) > SLOP_PX;
     this._followPointer();
   }
 
-  _pointerUp() {
+  _pointerUp(e) {
+    const s = this._session;
+    if (!s || e.pointerId !== s.pointerId) return;
     this._endDrag();
+    if (s.quick && e.type === 'pointerup') this._drop();
+    else this._render();
+  }
+
+  /** Release of a quick move: back on its own tile ends it, a valid spot moves it, otherwise it keeps floating. */
+  _drop() {
+    const s = this._session;
+    const from = s.spots.current;
+    if (s.anchor.q === from.q && s.anchor.r === from.r) {
+      this._finish();
+      return;
+    }
     this._render();
+    this._confirm(); // does nothing on an invalid spot
   }
 
   _endDrag() {
@@ -317,6 +358,117 @@ export class PlacementController {
     }
   }
 
+  // ── Quick move ────────────────────────────────────────────
+
+  /**
+   * What a quick move would pick up under the pointer, or null.
+   * @returns {{hex:{q:number,r:number}, tile:object}|null}
+   */
+  _movableAt({ x, y }) {
+    if (this.editor.locked) return null;
+    const hex = this.picker.hexAt(x, y);
+    const tile = hex && !this.state.enemyAt(hex.q, hex.r) && this.state.getTile(hex.q, hex.r);
+    if (!tile) return null;
+    const isBase = BASE_TYPES.includes(tile.type) || isCastleTile(tile);
+    if (isBase && this.editor.inBattle) return null;
+    return isBase || tile.type === 'building' || isTowerType(tile.type) ? { hex, tile } : null;
+  }
+
+  /** Press on the map outside of a placement: Ctrl+drag picks up at once, touch after a long press. */
+  _startPress(e) {
+    this._endPress();
+    const mouse = e.pointerType === 'mouse';
+    // Controls are off while something else owns the camera (ruler mode)
+    if ((mouse && !e.ctrlKey && !e.metaKey) || !this.world.controls.enabled) return;
+    const p = this._local(e);
+    const target = this._movableAt(p);
+    if (!target) return;
+    this._press = { ...target, pointerId: e.pointerId, from: p, pointer: p, armed: false, released: false, timer: null };
+    window.addEventListener('pointermove', this._onPressMove);
+    window.addEventListener('pointerup', this._onPressUp);
+    window.addEventListener('pointercancel', this._onPressUp);
+    if (mouse) {
+      e.stopPropagation(); // neither a map pan nor a tile click
+      e.preventDefault();
+      this._pickUp();
+    } else {
+      this._press.timer = setTimeout(() => this._pickUp(), LONG_PRESS_MS);
+    }
+  }
+
+  _pressMove(e) {
+    const press = this._press;
+    if (!press || e.pointerId !== press.pointerId) return;
+    press.pointer = this._local(e);
+    if (!press.armed && Math.hypot(press.pointer.x - press.from.x, press.pointer.y - press.from.y) > SLOP_PX) {
+      this._endPress(); // the map is being panned
+    }
+  }
+
+  _pressUp(e) {
+    const press = this._press;
+    if (!press || e.pointerId !== press.pointerId) return;
+    if (!press.armed || e.type === 'pointercancel') this._endPress();
+    else press.released = true; // released while the spots are still loading
+  }
+
+  _endPress() {
+    const press = this._press;
+    if (!press) return;
+    this._press = null;
+    clearTimeout(press.timer);
+    window.removeEventListener('pointermove', this._onPressMove);
+    window.removeEventListener('pointerup', this._onPressUp);
+    window.removeEventListener('pointercancel', this._onPressUp);
+    if (press.armed) this.world.controls.enabled = true;
+  }
+
+  /** The press became a move: load the spots and put the ghost under the pointer. */
+  async _pickUp() {
+    const press = this._press;
+    const { hex, tile } = press;
+    press.armed = true;
+    this.world.controls.enabled = false;
+    this.editor.dismissTileUi();
+    navigator.vibrate?.(15);
+    const tower = isTowerType(tile.type);
+    const base = BASE_TYPES.includes(tile.type);
+    const iid = tile.type === 'building' ? tile.iid : tile.type;
+    let spots;
+    try {
+      if (base) spots = this._baseSpots(hex);
+      else spots = parseSpots(await apiCall(tower ? rest.towerSpots(hex.q, hex.r) : rest.buildingSpots(iid)));
+    } catch (err) {
+      if (this._press !== press) return;
+      this._endPress();
+      this._flashError(err.message);
+      return;
+    }
+    if (this._press !== press) return; // cancelled meanwhile
+    this._endPress();
+    if (this._session) return;
+    const anchor = spots.current;
+    this._begin({ iid, moving: true, spots, anchor, tower: tower || base ? anchor : null, base });
+    const s = this._session;
+    s.quick = true;
+    const grab = grabOffset(anchor, spots.footprint, hex) || { dq: 0, dr: 0 };
+    this._startDrag(press.pointerId, grab, press.pointer);
+    this._followPointer();
+    this._render();
+    if (press.released) {
+      this._endDrag();
+      this._drop();
+    }
+  }
+
+  /** Right click cancels. A long press or Ctrl+click also raises this event and must not. */
+  _contextMenu(e) {
+    const gesture = this._lastPointerType !== 'mouse' || e.ctrlKey || e.metaKey;
+    if (!this._session && !this._press) return;
+    e.preventDefault();
+    if (!gesture) this.cancel();
+  }
+
   /** Snap the ghost to the tile under the pointer. */
   _followPointer() {
     const s = this._session;
@@ -327,7 +479,7 @@ export class PlacementController {
   /** Pan the camera while the pointer rests near the canvas edge, so far tiles can be reached. */
   _edgePan(dt) {
     const s = this._session;
-    if (!s?.pointer) return;
+    if (!s?.pointer || !s.travelled) return; // picked up near the edge: wait for a drag
     const { clientWidth: w, clientHeight: h } = this._canvas;
     const push = (v, max) => (v < EDGE_PX ? -(EDGE_PX - v) / EDGE_PX : v > max - EDGE_PX ? (v - (max - EDGE_PX)) / EDGE_PX : 0);
     const dx = push(s.pointer.x, w);
@@ -354,16 +506,21 @@ export class PlacementController {
     s.busy = true;
     s.error = '';
     this._render();
-    const { iid, moving, anchor, tower } = s;
+    const { iid, moving, anchor, tower, base } = s;
     try {
       if (s.wall) {
         await apiCall(rest.buildItem(iid));
         this.onSummary(await rest.getSummary());
+      } else if (base) {
+        const stays = anchor.q === tower.q && anchor.r === tower.r;
+        if (!stays && !this.editor.moveBase(tower, anchor)) throw new Error(`Cannot move ${this._name(iid)} here`);
       } else if (tower) {
         const resp = await apiCall(rest.moveTower(tower.q, tower.r, anchor.q, anchor.r));
+        this.onSummary(await rest.getSummary()); // boosted values depend on the tile
         this.state.setFromServer({ tiles: resp.tiles, path: resp.path });
       } else if (moving) {
         const resp = await apiCall(rest.moveBuilding(iid, anchor.q, anchor.r));
+        this.onSummary(await rest.getSummary()); // boost areas and boosted values moved along
         this.state.setFromServer({ tiles: resp.tiles, path: resp.path });
       } else if (isTowerIid(iid)) {
         // A new tower is saved with the tile map (gold and path are checked there)
@@ -427,9 +584,12 @@ export class PlacementController {
     const base = hexToWorld(s.anchor.q, s.anchor.r);
     // Built over a predecessor: rest on top of its slab instead of z-fighting with it
     const raised = cells.some(onPredecessor) ? ON_PREDECESSOR_LIFT : 0;
-    s.ghost.position.set(base.x, base.y + raised + (s.dragging ? LIFT : 0), base.z);
+    // A quick move that has no valid spot yet keeps floating after the release
+    const lifted = s.dragging || (s.quick && !check.valid);
+    const swap = this._swapName(s);
+    s.ghost.position.set(base.x, base.y + (swap ? ON_PREDECESSOR_LIFT : 0) + raised + (lifted ? LIFT : 0), base.z);
     for (const m of s.ghost.userData.materials) {
-      m.opacity = s.dragging ? GHOST_OPACITY_DRAG : GHOST_OPACITY;
+      m.opacity = lifted ? GHOST_OPACITY_DRAG : GHOST_OPACITY;
     }
 
     const center = cellsCenter(cells);
@@ -437,13 +597,15 @@ export class PlacementController {
     s.label.element.innerHTML = s.dragging ? '' : this._labelHtml(s, check);
     s.label.visible = !s.dragging;
 
-    const name = store.items?.catalog?.[s.iid]?.name || s.iid;
+    const name = this._name(s.iid);
     const chain = s.spots.buildsOn.length > 0;
     const needs = chain && !s.spots.onTopOf.length && !s.spots.current; // nothing to build on yet
     const target = chain ? `onto ${this._names(s.spots.buildsOn).join(' or ')}` : 'onto a free tile in your territory';
     let status = `Drag ${target}`;
     if (needs) status = `Build and place ${this._names(s.spots.buildsOn).join(' or ')} first`;
-    if (check.valid) status = 'Valid spot – confirm with Place here';
+    if (swap) status = `Swaps places with ${swap}`;
+    else if (check.valid) status = 'Valid spot – confirm with Place here';
+    else if (s.quick) status = `Not possible here – drag it ${target}`;
     if (s.dragging) status = 'Release to drop – snaps to the nearest tile';
     this.bar.show({
       title: `${s.spots.current ? 'MOVING' : 'PLACING'} · ${name.toUpperCase()}`,
@@ -459,9 +621,7 @@ export class PlacementController {
     const owned = [...this.state.tiles].filter(([, t]) => t.type !== 'void').map(([key]) => parseKey(key));
     const center = cellsCenter(owned);
     s.label.position.set(center.x, TILE_TOP + LABEL_HEIGHT, center.z);
-    s.label.element.innerHTML = s.error ? `<div class="placement-pill">${escHtml(s.error)}</div>` : `<div class="placement-confirm">
-      <button type="button" class="placement-btn" data-action="confirm"${s.busy ? ' disabled' : ''}>
-      ${s.busy ? 'Placing…' : '✓ Place here'}</button><span class="placement-confirm__tip"></span></div>`;
+    s.label.element.innerHTML = s.error ? `<div class="placement-pill">${escHtml(s.error)}</div>` : this._confirmHtml(s);
     const name = store.items?.catalog?.[s.iid]?.name || s.iid;
     this.bar.show({
       title: `PLACING · ${name.toUpperCase()}`,
@@ -499,8 +659,22 @@ export class PlacementController {
   _labelHtml(s, check) {
     if (s.error) return `<div class="placement-pill">${escHtml(s.error)}</div>`;
     if (!check.valid) return `<div class="placement-pill">${escHtml(reasonText(check.reason, this._names(s.spots.buildsOn)))}</div>`;
-    return `<div class="placement-confirm"><button type="button" class="placement-btn" data-action="confirm"${s.busy ? ' disabled' : ''}>
-      ${s.busy ? 'Placing…' : '✓ Place here'}</button><span class="placement-confirm__tip"></span></div>`;
+    return this._confirmHtml(s);
+  }
+
+  _confirmHtml(s) {
+    const text = !s.wall && this._swapName(s) ? '⇄ Swap' : '✓ Place here';
+    return placementButtonHtml('confirm', s.busy ? 'Placing…' : text, { disabled: s.busy });
+  }
+
+  /** Name of what changes places with the ghost on its anchor, or null. */
+  _swapName(s) {
+    const iid = s.spots.swaps.get(hexKey(s.anchor.q, s.anchor.r));
+    return iid ? this._name(iid) : null;
+  }
+
+  _name(iid) {
+    return store.items?.catalog?.[iid]?.name || iid.charAt(0).toUpperCase() + iid.slice(1).toLowerCase();
   }
 
   _names(iids) {

@@ -41,6 +41,7 @@ the task routes below; the catalog groups the same files by subject.
 | Document | Use it for |
 |---|---|
 | [RUNTIMESTATS.md](RUNTIMESTATS.md) | Runtime statistics and empire-interaction logging |
+| [SERVER_MEMORY.md](SERVER_MEMORY.md) | Server freezes, memory limits, earlyoom, and how to diagnose OOM incidents |
 | [AI_WORKFLOW.md](AI_WORKFLOW.md) | Deployment process, environment boundaries, test safety, and agent guardrails |
 
 ## Related Documentation Outside `docs/`

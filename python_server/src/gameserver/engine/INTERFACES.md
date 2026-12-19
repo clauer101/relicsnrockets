@@ -18,6 +18,7 @@ engine/
 ├── upgrade_provider.py → (keine Service-Abhängigkeiten)
 ├── hex_pathfinding.py  → (nur models/hex)
 ├── building_placement.py → hex_pathfinding, models/footprints (pure functions: building footprint placement, spots, map-save reconciliation)
+├── building_boost.py   → building_placement, util/effects (pure functions: boost area of neighbor tiles, boosted production and tower stats)
 ├── structure_stats.py  → (pure functions: tower upgrade multipliers, effective stats, sell refund rate)
 ├── critter_stats.py    → (pure function: critter stats after workshop upgrades)
 ├── workshop.py         → (pure functions: upgradeable stats per item, workshop rows with values/prices)
@@ -61,6 +62,9 @@ placed_predecessors(hex_map, builds_on, buildings) -> set[str]  # completed + pl
 built_over(buildings, items) -> set[str]  # predecessors replaced by a started successor: finished, but gone from the map for good
 place_building(hex_map, iid, cells, anchor, predecessors=()) -> None   # writes tiles; covered predecessors are removed
 remove_building(hex_map, iid) -> None                 # tiles back to "empty"
+swap_target(hex_map, footprint, source, q, r, battle_path=None) -> str | None  # iid that changes places, or None
+swap_tiles(hex_map, footprint, source, target) -> None                        # exchange two footprints
+add_swaps(spots, hex_map, footprint, source, battle_path=None) -> spots       # swappable anchors become valid
 reconcile_building_tiles(old_map, new_tiles) -> str | None  # PUT /api/map must not change building tiles
 ```
 Reason codes: `outside_territory`, `occupied`, `battle_path`, `path_blocked`, `predecessor_required`. A placed building
@@ -73,6 +77,9 @@ critters like a tower. The network handlers (`handle_new_item`, `handle_building
 async run_battle(battle) -> None       # Battle als asyncio-Task
 tick(battle, dt_ms) -> None            # Deterministischer Tick (für Tests)
 loot_defender(battle, defender, attackers) -> None  # Loot bei Niederlage
+build_upcoming_waves(armies) -> list[dict]  # armies keyed by attack_id; unstarted waves by eta_ms
+# entry (battle_update.wave_infos): attack_id, army_uid, army_name, wave_index, total_waves,
+#   iid, critter_name, critter_count, animation (sprite folder), eta_ms
 ```
 
 ### AttackService
@@ -112,6 +119,7 @@ check_requirements(iid, completed) -> bool
 get_costs(iid) -> dict[str, float]
 effect_sources(iid) -> list[(iid, own effects)]  # item first, then all replaced (builds_on, transitive) predecessors
 get_effects(iid) -> dict[str, float]  # buildings: own + effects of all replaced (builds_on, transitive) predecessors
+unlocked_by(iid, completed) -> list[ItemDetails]   # items whose last missing requirement is iid
 available_critters(completed) -> list[ItemDetails]
 ```
 

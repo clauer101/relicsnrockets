@@ -1,12 +1,19 @@
 /**
- * Small tile overlays: buying a void tile (F13), castle/spawnpoint info and
+ * Small tile overlays: the buy popup over a void tile (F13), castle/spawnpoint info and
  * enemy territory (F24).
  */
 
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { fmtRes } from '../../../lib/format.js';
 import { escHtml } from '../../../lib/html.js';
 import { state as store } from '../../../state.js';
 import { loadEmpireNames } from '../../state/empire_names.js';
+import { hexToWorld } from '../../scene/terrain.js';
+import { TILE_TOP } from '../../scene/model_rules.js';
+import { placementButtonHtml } from '../placement_button.js';
+
+/** Height of the buy popup above its tile. */
+const LABEL_HEIGHT = 1;
 
 /** Name of an empire for the enemy-territory overlay. */
 function empireName(uid) {
@@ -21,35 +28,56 @@ const BASE_INFO = {
 /**
  * @param {import('../overlay_manager.js').OverlayManager} overlays
  * @param {import('../../controllers/editor.js').EditorController} editor
+ * @param {import('../../scene/world_scene.js').WorldScene} world
  */
-export function registerTileActionOverlays(overlays, editor) {
+export function registerTileActionOverlays(overlays, editor, world) {
   overlays.register('buy-tile', {
-    title: 'Unowned tile',
+    placement: 'tile',
+    attach(el, { q, r }) {
+      const label = new CSS2DObject(el);
+      const { x, z } = hexToWorld(q, r);
+      label.position.set(x, TILE_TOP + LABEL_HEIGHT, z);
+      world.scene.add(label);
+      world.requestRender();
+      // Taps on the HUD dismiss the popup too; map taps are handled by the editor
+      const onOutside = (e) => {
+        if (!el.contains(e.target) && e.target !== world.renderer.domElement) overlays.close('buy-tile');
+      };
+      document.addEventListener('pointerdown', onOutside, true);
+      return () => {
+        document.removeEventListener('pointerdown', onOutside, true);
+        world.scene.remove(label);
+        world.requestRender();
+      };
+    },
     mount(body, { q, r }, ctl) {
       const price = store.summary?.tile_price ?? 0;
-      const affordable = editor.canAfford(price);
-      body.innerHTML = `
-        <dl class="kv"><dt>Hex</dt><dd>${q}, ${r}</dd>
-          <dt>Cost</dt><dd class="${affordable ? '' : 'text-danger'}">💰 ${fmtRes(price)}</dd></dl>
-        ${editor.locked ? '' : `<button type="button" class="btn btn--primary btn--block" data-action="buy"
-          ${affordable ? '' : 'disabled title="Not enough gold"'}>Buy tile</button>`}
-        <p class="overlay-msg" role="status"></p>`;
+      body.innerHTML = placementButtonHtml('buy', `Buy tile · 💰 ${fmtRes(price)}`);
       const btn = body.querySelector('[data-action="buy"]');
-      const msg = body.querySelector('.overlay-msg');
-      btn?.addEventListener('click', async () => {
+      const showError = (text) => {
+        body.querySelector('.placement-pill')?.remove();
+        body.insertAdjacentHTML('beforeend', `<div class="placement-pill" role="status">${escHtml(text)}</div>`);
+      };
+      btn.addEventListener('click', async () => {
+        // Stays enabled when unaffordable so it looks like the "Place here" button
+        if (!editor.canAfford(price)) {
+          showError('Not enough gold');
+          return;
+        }
         btn.disabled = true;
-        msg.textContent = '';
+        body.querySelector('.placement-pill')?.remove();
+        let error;
         try {
           const resp = await editor.buyTile(q, r);
           if (resp.success) {
             ctl.close();
             return;
           }
-          msg.textContent = `✗ ${resp.error || 'Failed to buy tile'}`;
+          error = resp.error || 'Failed to buy tile';
         } catch (err) {
-          msg.textContent = `✗ ${err.message}`;
+          error = err.message;
         }
-        msg.classList.add('text-danger');
+        showError(error);
         btn.disabled = false;
       });
     },

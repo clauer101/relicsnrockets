@@ -3,13 +3,14 @@
  * (Burgfried design, docs: tasks/3D_MAP_MIGRATION.md "HUD v2").
  *
  * Era crest, empire name and era, gold / culture / life from the server
- * summary (display only — values come straight from the backend), plus the
+ * summary (gold, culture and life count up with the income_per_hour it sends), plus the
  * round Tech tree and Settings buttons that toggle their panels. The crest and
  * the empire name open the empire panel (era, ruler, citizens).
  */
 
 import { ERA_LABEL_EN, ERA_ROMAN } from '../../lib/eras.js';
-import { fmtRes } from '../../lib/format.js';
+import { fmtRes, fmtRate } from '../../lib/format.js';
+import { isGameFrozen, setEndRally } from '../../lib/game_state.js';
 import { icon } from './icons.js';
 import { empireBadges, badgeDotHtml } from './empire_badges.js';
 
@@ -50,6 +51,7 @@ export class HudBar {
     }
     this.msgBtn = el.querySelector('[data-action="messages"]');
     this.msgBtn.insertAdjacentHTML('beforeend', '<span class="hud-round__badge" hidden></span>');
+    this.msgBtn.hidden = true; // unlocked by the Bulletin Board (enable_messages)
     el.querySelectorAll('[data-open]').forEach((btn) =>
       btn.addEventListener('click', () => overlays.toggle(btn.dataset.open)));
     overlays.onChange((panel) => {
@@ -67,22 +69,45 @@ export class HudBar {
     empireBadges.onChange(paint);
     paint();
     el.hidden = false;
+    this._summary = null;
+    this._summaryTs = 0;
+    setInterval(() => this._tick(), 1000);
   }
 
   /** @param {object} summary  /api/empire/summary response */
   update(summary) {
+    // The same object again is an optimistic local change: keep counting from its arrival
+    if (summary !== this._summary) {
+      this._summary = summary;
+      this._summaryTs = Date.now();
+      if (summary.end_rally) setEndRally(summary.end_rally);
+    }
     const res = summary.resources || {};
     const era = summary.current_era;
     this.el.querySelector('[data-f="empire-name"]').textContent = summary.name || '';
     this.el.querySelector('[data-f="crest"]').textContent = ERA_ROMAN[era] || '–';
     this._set('era', ERA_LABEL_EN[era] || era || '–');
-    this._set('gold', fmtRes(res.gold));
-    this._set('culture', fmtRes(res.culture));
-    this._set('life', `${Math.round(res.life ?? 0)}${summary.max_life ? ` / ${summary.max_life}` : ''}`);
+    this._tick();
+    this.msgBtn.hidden = !((summary.effects?.enable_messages ?? 0) > 0);
     const unread = summary.unread_messages || 0;
     const badge = this.msgBtn.querySelector('.hud-round__badge');
     badge.hidden = unread === 0;
     badge.textContent = unread > 9 ? '9+' : String(unread);
+  }
+
+  /** Live amounts plus the hourly gain. */
+  _tick() {
+    if (!this._summary) return;
+    const hours = isGameFrozen() ? 0 : (Date.now() - this._summaryTs) / 3600000;
+    const max = this._summary.max_life;
+    for (const stat of ['gold', 'culture', 'life']) {
+      const perHour = this._summary.income_per_hour?.[stat] ?? 0;
+      const value = (this._summary.resources?.[stat] ?? 0) + perHour * hours;
+      this._set(stat, stat === 'life'
+        ? `${Math.floor(Math.min(value, max ?? Infinity))}${max ? ` / ${max}` : ''}`
+        : fmtRes(value));
+      this.el.querySelector(`[data-stat="${stat}"] small`).textContent = `(+${fmtRate(perHour)}/h)`;
+    }
   }
 
   _set(stat, text) {
@@ -91,5 +116,5 @@ export class HudBar {
 }
 
 function pill(stat, label) {
-  return `<span class="hud-stat hud-pill hud-pill--${stat}" data-stat="${stat}" title="${label}">${icon(stat, { size: 18 })}<b>–</b><span class="hud-pill__label">${label}</span></span>`;
+  return `<span class="hud-stat hud-pill hud-pill--${stat}" data-stat="${stat}" title="${label}">${icon(stat, { size: 18 })}<b>–</b><small class="hud-pill__rate"></small><span class="hud-pill__label">${label}</span></span>`;
 }

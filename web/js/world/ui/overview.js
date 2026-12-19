@@ -109,6 +109,8 @@ export class Overview {
     const on = collapsed && isPhone();
     if (this.bar) this.bar.dataset.strip = on ? 'on' : 'off';
     document.documentElement.style.setProperty('--hud-extra', on ? STRIP_EXTRA : '0px');
+    // The wave timeline moves out of the folded card (ui/wave_timeline.js)
+    this.el.parentElement?.dispatchEvent(new CustomEvent('hud:overview-strip', { detail: { on } }));
   }
 
   /** Attack summary of the battle section: incoming count and next arrival, own next arrival. */

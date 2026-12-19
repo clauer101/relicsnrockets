@@ -393,6 +393,7 @@ export function createBattleUi(ctx) {
     if (fightNowItem) {
       const showFightNow =
         ctx.getPendingAttackId() !== null &&
+        ctx.getPendingAttackId() !== ctx.getFightSentAttackId?.() &&
         bs.phase === 'in_siege' &&
         ctx.getSpectateUid() == null;
       fightNowItem.style.display = showFightNow ? '' : 'none';

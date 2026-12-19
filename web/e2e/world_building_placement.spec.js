@@ -9,17 +9,18 @@
  */
 
 import { test, expect } from './fixtures.js';
-import { API_URL, adminApi, adminToken, api as apiAs, openWorld, clickTile } from './world_helpers.js';
+import { API_URL, adminApi, adminToken, api as apiAs, openWorld, clickTile, ctrlDrag } from './world_helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
 const USER = 'placement_e2e_user';
 const PASS = 'Placement_E2e_P@ss!';
 const IID = 'BASE_CAMP'; // single tile, the only building a fresh empire can start
+const BASE = 'BASE_STONE'; // stands on the map of every new empire
 
 let token = null;
 let uid = null;
-let castle = null; // [q, r] of the castle
+let home = null; // [q, r] of the start base
 const key = (q, r) => `${q},${r}`;
 const api = (request, method, path, data) => apiAs(request, token, method, path, data);
 
@@ -33,12 +34,8 @@ test.beforeAll(async ({ request }) => {
   uid = summary.uid;
   await adminApi(request, 'POST', `/api/admin/empire/${uid}/gold-adjust`, { amount: 500, reason: 'placement e2e' });
 
-  // A second free tile next to the empty start tile, so the building can be moved
   const tiles = (await api(request, 'GET', '/api/map')).tiles;
-  const castleKey = Object.keys(tiles).find((k) => tiles[k] === 'castle');
-  castle = castleKey.split(',').map(Number);
-  const bought = await api(request, 'POST', '/api/map/buy-tile', { q: castle[0] + 1, r: castle[1] - 1 });
-  expect(bought.success, JSON.stringify(bought)).toBe(true);
+  home = Object.keys(tiles).find((k) => tiles[k].iid === BASE).split(',').map(Number);
 });
 
 test.afterAll(async ({ request }) => {
@@ -58,9 +55,10 @@ test('build → ghost → tap, drag, place → translucent building → move', a
   page.on('pageerror', (e) => errors.push(e.message));
   await openWorld(page, token);
 
-  const free = key(castle[0] + 1, castle[1]); // start tile (empty)
-  const second = key(castle[0] + 1, castle[1] - 1); // bought tile
-  const castleKey = key(castle[0], castle[1]);
+  // Two of the three free tiles of a new empire
+  const free = key(home[0] + 1, home[1]);
+  const second = key(home[0] + 1, home[1] + 1);
+  const baseKey = key(home[0], home[1]);
 
   // Build in the panel starts the placement (no request yet)
   await page.locator('[data-dock="buildings"]').click();
@@ -75,8 +73,8 @@ test('build → ghost → tap, drag, place → translucent building → move', a
   await expect(panel).toBeHidden();
   expect((await api(request, 'GET', '/api/empire/summary')).buildings[IID]).toBeUndefined();
 
-  // The tiles the building may go on (the two free ones) carry a faint green wash
-  expect(await placement(page, 'p.overlay._available?.count')).toBe(2);
+  // The tiles the building may go on (the three free ones) carry a faint green wash
+  expect(await placement(page, 'p.overlay._available?.count')).toBe(3);
 
   // Esc cancels: nothing was charged or queued
   const goldBefore = (await api(request, 'GET', '/api/empire/summary')).resources.gold;
@@ -89,8 +87,8 @@ test('build → ghost → tap, drag, place → translucent building → move', a
   await expect.poll(() => placement(page, 'p.iid')).toBe(IID);
 
   // Tap an occupied tile: red, with the reason
-  await clickTile(page, castleKey);
-  await expect.poll(() => placement(page, 'p.anchor')).toEqual({ q: castle[0], r: castle[1] });
+  await clickTile(page, baseKey);
+  await expect.poll(() => placement(page, 'p.anchor')).toEqual({ q: home[0], r: home[1] });
   await expect(page.locator('.placement-pill')).toHaveText('Tile occupied');
   await expect(page.locator('.placement-bar')).toHaveAttribute('data-tone', 'invalid');
 
@@ -111,7 +109,7 @@ test('build → ghost → tap, drag, place → translucent building → move', a
   await page.mouse.move(box.x + to.x + 6, box.y + to.y - 4, { steps: 4 }); // off-center: must still snap
   await expect(page.locator('.placement-btn')).toBeHidden(); // no button while dragging
   await page.mouse.up();
-  await expect.poll(() => placement(page, 'p.anchor')).toEqual({ q: castle[0] + 1, r: castle[1] - 1 });
+  await expect.poll(() => placement(page, 'p.anchor')).toEqual({ q: home[0] + 1, r: home[1] + 1 });
   await expect(page.locator('.placement-btn')).toBeVisible();
 
   // Place here: the build starts, the tiles become a building
@@ -119,13 +117,13 @@ test('build → ghost → tap, drag, place → translucent building → move', a
   await page.locator('.placement-btn').click();
   const resp = await (await built).json();
   expect(resp.success, JSON.stringify(resp)).toBe(true);
-  expect(JSON.parse((await built).request().postData())).toMatchObject({ iid: IID, q: castle[0] + 1, r: castle[1] - 1 });
+  expect(JSON.parse((await built).request().postData())).toMatchObject({ iid: IID, q: home[0] + 1, r: home[1] + 1 });
   await expect.poll(() => placement(page, 'p.active')).toBe(false);
   await expect(page.locator('.placement-bar')).toBeHidden();
   expect(await placement(page, 'p.overlay._available')).toBeNull();
   expect(await tile(page, second)).toMatchObject({ type: 'building', iid: IID, anchor: true });
   expect(await serverTile(request, second)).toMatchObject({ type: 'building', iid: IID, anchor: true });
-  expect(await page.evaluate(() => window.__world.buildings.iids)).toEqual([IID]);
+  expect((await page.evaluate(() => window.__world.buildings.iids)).sort()).toEqual([IID, BASE]);
   expect(await page.evaluate((i) => window.__world.buildings.isUnderConstruction(i), IID)).toBe(true);
   // The GLB of the building replaces the placeholder (BASE_CAMP has assets/3d_high/buildings/base_camp.glb)
   await expect.poll(() => page.evaluate((i) => !!window.__world.buildings._items.get(i)?.object.userData.model, IID)).toBe(true);
@@ -137,24 +135,29 @@ test('build → ghost → tap, drag, place → translucent building → move', a
   stripped[second] = 'empty';
   expect((await api(request, 'PUT', '/api/map', { tiles: stripped })).success).toBe(false);
 
-  // Click the building: Move re-enters the placement (free)
+  // Ctrl+drag moves the building (free)
   await page.waitForTimeout(450);
-  await clickTile(page, second);
-  const overlay = page.locator('[data-overlay="building"]');
-  await expect(overlay).toBeVisible();
-  await overlay.locator('[data-action="move"]').click();
-  await expect.poll(() => placement(page, 'p.iid')).toBe(IID);
-  expect(await page.evaluate(() => window.__world.buildings.iids)).toEqual([]); // original hidden while moving
-  await page.waitForTimeout(450);
-  await clickTile(page, free);
-  await expect(page.locator('.placement-btn')).toBeVisible();
+  let drop = await ctrlDrag(page, second, free);
+  expect(await placement(page, 'p.iid')).toBe(IID);
+  expect(await page.evaluate(() => window.__world.buildings.iids)).toEqual([BASE]); // original hidden while moving
   const moved = page.waitForResponse((r) => r.url().endsWith('/api/empire/building/move'));
-  await page.locator('.placement-btn').click();
+  await drop();
   expect((await (await moved).json()).success).toBe(true);
   await expect.poll(() => placement(page, 'p.active')).toBe(false);
   expect(await serverTile(request, free)).toMatchObject({ type: 'building', iid: IID, anchor: true });
   expect(await serverTile(request, second)).toMatchObject({ type: 'empty' });
-  expect(await page.evaluate(() => window.__world.buildings.iids)).toEqual([IID]);
+  expect((await page.evaluate(() => window.__world.buildings.iids)).sort()).toEqual([IID, BASE]);
+
+  // Moving onto a building of the same footprint swaps the two
+  await page.waitForTimeout(450);
+  drop = await ctrlDrag(page, free, baseKey);
+  const swapped = page.waitForResponse((r) => r.url().endsWith('/api/empire/building/move'));
+  await drop();
+  expect((await (await swapped).json()).success).toBe(true);
+  await expect.poll(() => placement(page, 'p.active')).toBe(false);
+  expect(await serverTile(request, baseKey)).toMatchObject({ type: 'building', iid: IID, anchor: true });
+  expect(await serverTile(request, free)).toMatchObject({ type: 'building', iid: BASE, anchor: true });
+  expect(await tile(page, free)).toMatchObject({ type: 'building', iid: BASE });
 
   expect(errors).toEqual([]);
 });

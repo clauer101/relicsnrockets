@@ -115,6 +115,7 @@ def _make_battle() -> BattleState:
     battle.critters_reached = 0
     battle.kills_era_xp_sum = 2.5
     battle.ruler_reached_goal = False
+    battle.ruler_reached_uids = []
     return battle
 
 
@@ -468,3 +469,11 @@ class TestSaveLoad:
         r = self._run(load_state(path))
         assert r.empires[81].hex_map == {"0,0": "castle", "1,0": "path"}
         assert r.empires[82].hex_map == {"3,3": "spawnpoint"}
+
+
+def test_map_revision_follows_map_content_not_key_order():
+    from gameserver.network.handlers.auth import map_revision
+
+    tiles = {"0,0": "castle", "1,0": "empty"}
+    assert map_revision(tiles) == map_revision({"1,0": "empty", "0,0": "castle"})
+    assert map_revision(tiles) != map_revision({"0,0": "empty", "1,0": "castle"})

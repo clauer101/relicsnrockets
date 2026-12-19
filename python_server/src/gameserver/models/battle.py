@@ -89,7 +89,7 @@ class BattleState:
     critters_reached_slots: int = 0  # slot-weighted count of critters that reached the castle
     kills_era_xp_sum: float = 0.0  # sum of era_idx for each killed critter (for ruler XP)
     ruler_reached_goal: bool = False  # True if a ruler critter reached the castle
-    ruler_reached_uid: int = 0  # owner of the first ruler critter that reached the castle (0 = none)
+    ruler_reached_uids: list[int] = field(default_factory=list)  # owner of each ruler critter that reached the castle
 
     # reason: "died" | "reached"
     removed_critters: list[dict[str, Any]] = field(default_factory=list)

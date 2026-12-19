@@ -462,6 +462,6 @@ def _deserialize_battle(d: dict[str, Any]) -> BattleState:
     battle.critters_reached_slots = d.get("critters_reached_slots", 0)
     battle.kills_era_xp_sum = d.get("kills_era_xp_sum", 0.0)
     battle.ruler_reached_goal = d.get("ruler_reached_goal", False)
-    battle.ruler_reached_uid = d.get("ruler_reached_uid", 0)
+    battle.ruler_reached_uids = list(d.get("ruler_reached_uids", []))
     battle.defender_gold_earned = d.get("defender_gold_earned", 0.0)
     return battle

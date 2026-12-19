@@ -358,7 +358,8 @@ PHILOSOPHY:
   effort: 16500
   costs: {}
   requirements: [ARTS, MATHMATICS]
-  effects: {}
+  effects: 
+    research_speed_offset: 0.1
 
 ROAD_BUILDING:
   era: iron
@@ -501,7 +502,7 @@ WEATHER_OBSERVATION:
   description: "Reading the skies to predict frost and storms, mastering cold and the elements."
   effort: 29768
   costs: {}
-  requirements: [IRON, ARCHITECTURE]
+  requirements: [IRON, PHILOSOPHY]
   effects: {}
 
 # ============================================================
@@ -665,8 +666,9 @@ PAPER_MAKING:
   description: "Durable paper makes written records and knowledge easier to produce and preserve."
   effort: 68000
   costs: {}
-  requirements: [LITERATURE, STEEL]
-  effects: {}
+  requirements: [LITERATURE, PAINTING]
+  effects: 
+    culture_offset: 0.3
 
 COMPASS:
   era: medieval
@@ -676,7 +678,8 @@ COMPASS:
   effort: 82000
   costs: {}
   requirements: [SCIENCE, STEEL]
-  effects: {}
+  effects: 
+    map_vision_radius_offset: 1
 
 THREE_FIELD_SYSTEM:
   era: medieval
@@ -711,7 +714,8 @@ NAVIGATION:
   effort: 365000
   costs: {}
   requirements: [COMPASS, CARTOGRAPHY, ASTRONOMY]
-  effects: {}
+  effects: 
+    map_vision_radius_offset: 1
 
 BANKING:
   era: renaissance
@@ -731,7 +735,9 @@ ANATOMY:
   effort: 402000
   costs: {}
   requirements: [CHEMISTRY, STEALTH_SECRECY]
-  effects: {}
+  effects: 
+    life_regen_modifier: 0.001
+    restore_life_after_loss_offset: 2
 
 SCIENTIFIC_METHOD:
   era: renaissance
@@ -919,7 +925,8 @@ GERM_THEORY:
   effort: 680000
   costs: {}
   requirements: [MEDICINE, SANITATION]
-  effects: {}
+  effects:
+    life_regen_modifier: 0.001
 
 PHOTOGRAPHY:
   era: industrial
@@ -969,7 +976,7 @@ SOCIAL_SCIENCES:
   description: "Human behavior and societal development studies."
   effort: 611305
   costs: {}
-  requirements: [THEOLOGY, SANITATION, PRINTING_PRESS]
+  requirements: [PHOTOGRAPHY, SANITATION]
   effects: {}
 
 MEDICINE:
@@ -1268,7 +1275,8 @@ INTERNET:
   effort: 1230000
   costs: {}
   requirements: [COMPUTER_TECHNOLOGY, TELEGRAPH]
-  effects: {}
+  effects:
+    research_speed_modifier: 1.0
 
 GENETICS:
   era: modern
@@ -1277,8 +1285,9 @@ GENETICS:
   description: "The discovery of DNA and heredity opens the way to biological engineering."
   effort: 1320000
   costs: {}
-  requirements: [MEDICINE, COMPUTER_TECHNOLOGY]
-  effects: {}
+  requirements: [MEDICINE, ANTIBIOTICS]
+  effects: 
+    restore_life_after_loss_offset: 5
 
 # ============================================================
 #   FUTURE  (Effort 50.000.000 – 100.000.000)

@@ -14,11 +14,11 @@ base_build_speed: 1.0
 base_research_speed: 0.7
 base_siege_construction_speed_per_army_modifier: 0.15
 starting_resources:
-  gold: 300.0
+  gold: 400.0
   culture: 0.0
   life: 10.0
 starting_max_life: 10.0
-restore_life_after_loss_offset: 1.0
+restore_life_after_loss_offset: 5.0
 barbarians_aggressiveness:
   stone: 0.003
   neolithic: 0.003
@@ -41,35 +41,27 @@ era_effects:
     max_siege_construction_speed_modifier: 0.2
   neolithic:
     travel_offset: 7200
-    gold_offset: 0.1
     max_siege_construction_speed_modifier: 0.2
   bronze:
     travel_offset: 10800
-    gold_offset: 0.3
     max_siege_construction_speed_modifier: 0.3
   iron:
     travel_offset: 10800
-    gold_offset: 0.7
     max_siege_construction_speed_modifier: 0.3
   medieval:
     travel_offset: 12600
-    gold_offset: 1.9
     max_siege_construction_speed_modifier: 0.4
   renaissance:
     travel_offset: 12600
-    gold_offset: 3
     max_siege_construction_speed_modifier: 0.4
   industrial:
     travel_offset: 14400
-    gold_offset: 4.3
     max_siege_construction_speed_modifier: 0.5
   modern:
     travel_offset: 16200
-    gold_offset: 5.6
     max_siege_construction_speed_modifier: 0.5
   future:
     travel_offset: 16200
-    gold_offset: 7.5
     max_siege_construction_speed_modifier: 0.6
 alliances_enabled: false
 alliance_culture_cost: 0.05
@@ -124,10 +116,10 @@ prices:
     z: 1
     v: 3.6
   tile:
-    u: -69
-    y: 0.2646
-    z: 1
-    v: 2.4
+    u: 16
+    y: 0.15
+    z: 0.9
+    v: 2.35
   wave:
     u: 0
     y: 1
@@ -180,27 +172,42 @@ item_upgrade_base_costs:
 - 5400.0
 tower_sell_refund: 0.8
 max_spy_armies: 1
-# AI heat: a persistent per-player difficulty level for all AI armies.
-# Army slot capacity is multiplied by 1 + slot_factor * heat.
 ai_heat:
-  clean_win: 1            # defense won without losing life
-  damaged_win: 0          # defense won, but life was lost
+  clean_win: 1
+  damaged_win: 0
   loss: -3
   min: -5
   max: 10
   slot_factor: 0.08
-  era_change_factor: 0.5  # heat is multiplied by this on entering a new era
-# Travel time of AI armies per era in seconds: [min, max], drawn per attack.
+  era_change_factor: 0.5
 ai_travel_time:
-  stone: [240, 360]         # 4-6 min
-  neolithic: [480, 600]     # 8-10 min
-  bronze: [1200, 2400]      # 20-40 min
-  iron: [1800, 2700]        # 30-45 min
-  medieval: [2400, 3300]    # 40-55 min
-  renaissance: [3000, 4200] # 50-70 min
-  industrial: [3900, 5100]  # 65-85 min
-  modern: [4800, 6000]      # 80-100 min
-  future: [7200, 7200]      # 2 h
+  stone:
+  - 240
+  - 360
+  neolithic:
+  - 480
+  - 600
+  bronze:
+  - 1200
+  - 2400
+  iron:
+  - 1800
+  - 2700
+  medieval:
+  - 2400
+  - 3300
+  renaissance:
+  - 3000
+  - 4200
+  industrial:
+  - 3900
+  - 5100
+  modern:
+  - 4800
+  - 6000
+  future:
+  - 7200
+  - 9000
 ai_no_attack_items:
 - BASE_CAMP
 chance_triggered_one_army: 6

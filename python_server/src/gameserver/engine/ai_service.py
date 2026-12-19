@@ -109,11 +109,9 @@ class AIService:
         army_count = random.choices([1, 2, 3, 4], weights=weights)[0]
         log.info("[AI_ATTACK] Item '%s' completed for defender=%d → %d army attack(s)",
                  iid, empire_uid, army_count)
-        # All armies of one trigger march together, so they end up in one battle
-        travel_s = self._ai_travel_seconds(empire, empire_service)
+        # Each army draws its own travel time, see _build_army
         for _ in range(army_count):
-            self._attack_player(empire_uid, empire, empire_service, attack_service,
-                                travel_seconds=travel_s)
+            self._attack_player(empire_uid, empire, empire_service, attack_service)
 
     def on_battle_result(self, battle: BattleState) -> "tuple[int, int] | None":
         """Update the defender's heat after a battle.

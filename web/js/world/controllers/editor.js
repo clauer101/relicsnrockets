@@ -12,11 +12,10 @@ import { rest } from '../../rest.js';
 import { state as store } from '../../state.js';
 import { hexKey, parseKey } from '../../lib/hex.js';
 import { serializeTiles } from '../../lib/map_tiles.js';
-import { isTowerType, missingBaseMessage, placementChanges, storedSelect } from '../rules/map_rules.js';
+import { BASE_TYPES, isCastleTile, isTowerType, missingBaseMessage, placementChanges, storedSelect } from '../rules/map_rules.js';
 import { buildTarget } from '../state/build_target.js';
 
 const AUTOSAVE_MS = 800;
-const MOBILE_MAX_WIDTH = 1100; // same breakpoint as the classic defense view
 
 export class EditorController {
   /**
@@ -44,6 +43,30 @@ export class EditorController {
     /** Called with the hex whose overlay is open, or null when it closes (selection highlight). */
     this.onTileSelected = null;
     this._selected = null;
+    /** Floating hint above the clicked tile on how to move it (set by the app). */
+    this.moveHint = null;
+    /** Gold marking of a selected building's boost area (set by the app). */
+    this.boostArea = null;
+    // A panel that is not about a tile (dock) takes the hint away
+    overlays.onChange?.((panel) => { if (panel && !this._selected) this.moveHint?.hide(); });
+  }
+
+  /**
+   * Show how to move what stands on the tile. Bases stay put during a battle.
+   */
+  _hintMove({ q, r }, tile) {
+    const isBase = BASE_TYPES.includes(tile.type) || isCastleTile(tile);
+    if (this.locked || (isBase && this.inBattle)) return;
+    this.moveHint?.show({ q, r });
+  }
+
+  /** Close whatever belongs to a selected tile, to make room for moving it. */
+  dismissTileUi() {
+    const panel = this.overlays.openPanel;
+    if (panel) this.overlays.close(panel);
+    this.moveHint?.hide();
+    this.range.hide();
+    this.boostArea?.hide();
   }
 
   /** Open a tile overlay and keep the tile highlighted while it is open. */
@@ -55,7 +78,18 @@ export class EditorController {
       if (this._selected !== hex) return; // another tile was selected meanwhile
       this._selected = null;
       this.onTileSelected?.(null);
+      this.moveHint?.hide();
+      this.boostArea?.hide();
     });
+  }
+
+  /** Mark the tiles the building boosts (nothing for buildings without a boost). */
+  _showBoostArea(iid) {
+    const cells = store.summary?.boosts?.sources?.[iid]?.cells || [];
+    // All tiles of the building, not only the clicked one (also before its panel opens on mobile)
+    const own = [...this.state.tiles].filter(([, t]) => t.type === 'building' && t.iid === iid)
+      .map(([key]) => parseKey(key));
+    this.boostArea?.show(cells.map(([q, r]) => ({ q, r })), own);
   }
 
   // ── Data access (server values only) ──────────────────────
@@ -92,6 +126,11 @@ export class EditorController {
 
   /** Entry point for a click on a map tile. */
   onTileClick({ q, r }) {
+    // A tap beside the buy popup only dismisses it; it does not open the next one
+    const dismissedBuy = this.overlays.isOpen('buy-tile');
+    this.overlays.close('buy-tile');
+    this.moveHint?.hide();
+    this.boostArea?.hide();
     // The tapped empty tile is the target of the next Buildings-menu pick; any other tap clears it
     const empty = !this.state.enemyAt(q, r) && this.state.getTile(q, r)?.type === 'empty';
     buildTarget.set(empty ? { q, r } : null);
@@ -104,21 +143,27 @@ export class EditorController {
     const tile = this.state.getTile(q, r);
     if (!tile) return;
 
+    // The hint comes after opening: replacing the previous overlay hides it
     if (isTowerType(tile.type)) {
-      const rangeWasShown = this.range.isShownAt(q, r);
       this.range.show(q, r, this.rangeOf(tile.type));
-      // Mobile: the first tap only previews the range, the second opens details.
-      if (window.innerWidth <= MOBILE_MAX_WIDTH && !rangeWasShown) return;
       this._openTileOverlay('tower', q, r);
+      this._hintMove({ q, r }, tile);
       return;
     }
 
     this.range.hide();
-    if (tile.type === 'void') this._openTileOverlay('buy-tile', q, r);
-    else if (tile.type === 'empty') {
+    if (tile.type === 'void') {
+      if (!this.locked && !dismissedBuy) this._openTileOverlay('buy-tile', q, r);
+    } else if (tile.type === 'empty') {
       if (!this.locked) this._openTileOverlay('place', q, r);
-    } else if (tile.type === 'castle' || tile.type === 'spawnpoint') this._openTileOverlay('base', q, r);
-    else if (tile.type === 'building') this._openTileOverlay('building', q, r);
+    } else if (tile.type === 'building') {
+      this._showBoostArea(tile.iid);
+      this._openTileOverlay('building', q, r);
+      this._hintMove({ q, r }, tile);
+    } else if (BASE_TYPES.includes(tile.type)) {
+      this._openTileOverlay('base', q, r);
+      this._hintMove({ q, r }, tile);
+    }
   }
 
   // ── Edits ─────────────────────────────────────────────────
@@ -140,6 +185,12 @@ export class EditorController {
     this.overlays.close('place');
     this._checkAndSave();
     return true;
+  }
+
+  /** Move the castle or spawnpoint standing on `from` to the empty tile `to`. */
+  moveBase(from, to) {
+    const type = this.state.getTile(from.q, from.r)?.type;
+    return BASE_TYPES.includes(type) && this.place(to.q, to.r, type);
   }
 
   /** Empty a tile (sell a tower, remove a base). */

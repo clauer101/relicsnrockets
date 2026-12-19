@@ -25,6 +25,7 @@ import { pickWatchedAttack, sortIncoming } from '../../lib/attacks.js';
 import { effortPct } from '../../lib/queue_progress.js';
 import { icon } from './icons.js';
 import { loadEmpireNames, peekEmpireName } from '../state/empire_names.js';
+import { armyColor, peekArmyColor } from './army_colors.js';
 
 const PHASE_LABELS = {
   waiting: 'Waiting…',
@@ -88,7 +89,7 @@ const STAGE_TEXT = { traveling: 'traveling', in_siege: 'siege', in_battle: 'batt
 export class BattleStatus {
   /**
    * @param {HTMLElement} root
-   * @param {{onFightNow:(attackId?:number) => Promise<void>}} opts
+   * @param {{onFightNow:(attackId?:number) => Promise<boolean>}} opts  resolves false if the battle was not started
    */
   constructor(root, { onFightNow }) {
     this.el = document.createElement('section');
@@ -108,11 +109,19 @@ export class BattleStatus {
     // One "Fight now" per army in siege (phones); wider screens keep the single button
     const withDisabled = (btn, attackId) => async () => {
       this.el.dispatchEvent(new CustomEvent('hud:collapse', { bubbles: true })); // the battle starts: fold the overview up at once
-      btn.disabled = true;
+      // Optimistic: the button is gone at once and only comes back if the server refuses
+      this._fightSent.add(attackId);
+      btn.style.display = 'none';
+      let started = false;
       try {
-        await onFightNow(attackId);
+        started = await onFightNow(attackId);
       } finally {
-        btn.disabled = false;
+        if (!started) {
+          this._fightSent.delete(attackId);
+          // Look it up again: the list may have been rebuilt meanwhile
+          const current = this.el.querySelector(`[data-action="fight-army"][data-attack-id="${attackId}"]`);
+          if (current) current.style.display = '';
+        }
       }
     };
     this.el.querySelector('[data-f="armies"]').addEventListener('click', (e) => {
@@ -137,6 +146,8 @@ export class BattleStatus {
     this._armiesSignature = '';
     /** Armies whose wave details are open (kept across list rebuilds). */
     this._openArmies = new Set();
+    /** Armies whose "Fight now" was sent: no button for them, even after a list rebuild. */
+    this._fightSent = new Set();
   }
 
   /**
@@ -226,6 +237,7 @@ export class BattleStatus {
         <div class="battle-status__army-line">
           <svg class="battle-status__army-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="${a.phase === 'in_siege' || a.phase === 'in_battle' ? SIEGE_ICON : TRAVEL_ICON}"/></svg>
           <span class="battle-status__army-name">${escHtml(label)}</span>
+          ${dir === 'in' ? '<span class="battle-status__army-color" data-f="army-color" hidden></span>' : ''}
           <span class="battle-status__army-phase">${STAGE_TEXT[a.phase]}</span>
           <span class="battle-status__army-time" data-f="army-time"></span>
           ${observe ? `<a class="battle-status__observe" href="#spectate=${Number(a.defender_uid)}&amp;attack=${Number(a.attack_id)}">Observe</a>` : ''}
@@ -234,7 +246,7 @@ export class BattleStatus {
         <span class="battle-status__army-bar"><span data-f="army-bar"></span></span>
         <div class="battle-status__army-details">
           ${waves ? `<div class="battle-status__army-waves muted">${escHtml(waves)}</div>` : ''}
-          ${siege ? `<button type="button" class="btn btn--sm btn--primary" data-action="fight-army" data-attack-id="${a.attack_id}">Fight now</button>` : ''}
+          ${siege ? `<button type="button" class="btn btn--sm btn--primary" data-action="fight-army" data-attack-id="${a.attack_id}"${this._fightSent.has(a.attack_id) ? ' style="display:none"' : ''}>Fight now</button>` : ''}
         </div>
       </li>`;
     };
@@ -336,6 +348,12 @@ export class BattleStatus {
       const secs = left(a);
       li.querySelector('[data-f="army-time"]').textContent = secs == null ? '' : fmtSecs(secs);
       li.querySelector('[data-f="army-bar"]').style.width = `${stagePct(a, secs).toFixed(1)}%`;
+      // Color patch of a fighting army: the color of its lines on the wave timeline
+      const patch = li.querySelector('[data-f="army-color"]');
+      if (!patch) continue;
+      const color = a.phase === 'in_battle' ? armyColor(id) : peekArmyColor(id);
+      patch.hidden = color === undefined;
+      if (color !== undefined) patch.dataset.army = color;
     }
   }
 }

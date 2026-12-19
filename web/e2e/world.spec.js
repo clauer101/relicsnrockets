@@ -633,19 +633,11 @@ test('world HUD — the era crest and the empire name open the empire panel and 
 test('world empire — tab order is Citizens, Ruler, Era; without a ruler the Tribal Council is named', async ({ page, request }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // Rulers are locked and none is chosen; the catalog names the unlocking building
+  // Rulers are locked and none is chosen; the summary names the unlocking building
   await mockSummary(page, (body) => ({
     effects: { ...(body.effects || {}), ruler_unlock: 0 },
-    ruler: { name: '', type: '', xp: 0, level: 1 },
+    ruler: { name: '', type: '', xp: 0, level: 1, free_points: 0, unlock_source: { kind: 'building', name: 'Tribal Council' } },
   }));
-  await page.route('**/api/empire/items', async (route) => {
-    const resp = await route.fetch();
-    const body = await resp.json();
-    await route.fulfill({
-      response: resp,
-      json: { ...body, buildings: { ...body.buildings, TRIBAL_COUNCIL: { name: 'Tribal Council', effects: { ruler_unlock: 1 } } } },
-    });
-  });
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
   await page.locator('#hud-bar .hud-bar__crest').click();
@@ -655,7 +647,7 @@ test('world empire — tab order is Citizens, Ruler, Era; without a ruler the Tr
   await expect(panel.locator('[role="tab"][aria-selected="true"]')).toHaveText('Citizens'); // first tab is the default
 
   await panel.locator('[data-tab="ruler"]').click();
-  await expect(panel.locator('.panel-locked')).toContainText('Build the Tribal Council first');
+  await expect(panel.locator('.panel-locked')).toContainText('You need the Tribal Council first');
   await expect(panel.locator('[data-action="pick"]')).toHaveCount(0);
   // The hint leads to the Buildings panel (one slot: it replaces the empire panel)
   await panel.locator('[data-action="open-source"]').click();

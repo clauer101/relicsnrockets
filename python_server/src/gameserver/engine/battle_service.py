@@ -35,6 +35,7 @@ from gameserver.models.shot import Shot
 from gameserver.util.sprites import sprite_key
 from gameserver.engine.hex_pathfinding import critter_hex_pos, hex_world_distance
 from gameserver.engine.critter_stats import upgraded_critter_stats
+from gameserver.engine.building_boost import boost_shot_effects
 from gameserver.engine.structure_stats import upgrade_multipliers, upgraded_effects
 
 # Visual shot type constants (sent to client for rendering only)
@@ -467,6 +468,11 @@ class BattleService:
             damage_mult *= (1.0 - structure.aura_damage_modifier)
             reload_mult *= (1.0 - structure.aura_reload_modifier)
 
+            # Boost of neighboring buildings on the tower's tile
+            boost = defender.boost_cells.get((structure.position.q, structure.position.r), 0.0) if defender else 0.0
+            damage_mult *= 1.0 + boost
+            reload_mult *= 1.0 + boost
+
             # Decrement reload timer (reload upgrade speeds up reload)
             if structure.reload_remaining_ms > 0:
                 structure.reload_remaining_ms -= dt_ms * reload_mult
@@ -484,7 +490,7 @@ class BattleService:
                     flight_time_ms = (distance / structure.shot_speed) * 1000.0 if structure.shot_speed > 0 else 0.0
 
                     # Apply effect_duration and effect_value upgrades to shot effects
-                    shot_effects = upgraded_effects(structure.effects, upg)
+                    shot_effects = boost_shot_effects(upgraded_effects(structure.effects, upg), boost)
 
                     shot = Shot(
                         damage=structure.damage * damage_mult,
@@ -581,9 +587,12 @@ class BattleService:
         return critter_name, max(1, round(w.slots / self._get_wave_critter_slot_cost(w)))
 
     def build_upcoming_waves(self, armies: "dict[Any, Any]") -> list[dict[str, Any]]:
-        """Return sorted list of next unstarted waves across all armies with eta_ms."""
+        """Return sorted list of next unstarted waves across all armies with eta_ms.
+
+        ``armies`` is keyed by attack_id (as in ``BattleState.armies``).
+        """
         upcoming: list[dict[str, Any]] = []
-        for army in armies.values():
+        for attack_id, army in armies.items():
             total_waves = len(army.waves)
             for i, w in enumerate(army.waves):
                 if w.num_critters_spawned >= w.slots:
@@ -591,13 +600,19 @@ class BattleService:
                 if w.num_critters_spawned > 0:
                     continue  # active wave, currently spawning
                 critter_name, critter_count = self.describe_wave(w)
+                ruler_cfg = self._rulers.get(w.iid)
+                animation = (ruler_cfg.get("animation") if ruler_cfg is not None
+                             else getattr(self._items_by_iid.get(w.iid), "animation", ""))
                 upcoming.append({
+                    "attack_id": attack_id,
                     "army_uid": army.uid,
+                    "army_name": army.name,
                     "wave_index": i + 1,
                     "total_waves": total_waves,
                     "iid": w.iid,
                     "critter_name": critter_name,
                     "critter_count": critter_count,
+                    "animation": animation or "",
                     "eta_ms": round(max(0.0, w.next_critter_ms)),
                 })
         upcoming.sort(key=lambda e: e["eta_ms"])
@@ -909,9 +924,9 @@ class BattleService:
         # Give capture resources to the owning attacker
         owner_uid = critter.owner_uid or (battle.attacker_uids[0] if battle.attacker_uids else 0)
 
-        if not battle.ruler_reached_goal and critter.is_ruler:
+        if critter.is_ruler:
             battle.ruler_reached_goal = True
-            battle.ruler_reached_uid = owner_uid
+            battle.ruler_reached_uids.append(owner_uid)
             log.info("[battle] Ruler critter '%s' reached the castle (bid=%d, owner=%d)",
                      critter.iid, battle.bid, owner_uid)
 

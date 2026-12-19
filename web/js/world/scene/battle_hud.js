@@ -14,6 +14,8 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { hexKey, parseKey } from '../../lib/hex.js';
 import { hexToWorld } from './terrain.js';
 import { TILE_TOP } from './model_rules.js';
+import { isCastleTile } from '../rules/map_rules.js';
+import { cellsCenter } from '../rules/placement_rules.js';
 import { applyLabelScale } from './label_scale.js';
 
 const BAR_W = 0.55;
@@ -207,14 +209,15 @@ export class BattleHud {
 
   _updateCastleBar() {
     const { defenderLife: life, defenderMaxLife: max } = this.battle;
-    const castleKey = [...this.mapState.tiles].find(([, t]) => t.type === 'castle')?.[0];
-    const show = this.battle.phase === 'in_battle' && life != null && max > 0 && !!castleKey;
+    // An era base covers several tiles: the bar sits above the middle of all of them
+    const castle = [...this.mapState.tiles].filter(([, t]) => isCastleTile(t)).map(([key]) => key);
+    const show = this.battle.phase === 'in_battle' && life != null && max > 0 && castle.length > 0;
     this._castleBar.visible = show;
     this._castleBar.element.style.display = show ? '' : 'none';
     if (!show) return;
     applyLabelScale(this._castleBar.element, this.world);
-    const { q, r } = parseKey(castleKey);
-    this._castleBar.position.copy(hexToWorld(q, r, TILE_TOP + this.structures.heightAt(castleKey) + 0.45));
+    const center = cellsCenter(castle.map(parseKey));
+    this._castleBar.position.set(center.x, TILE_TOP + this.structures.heightAt(castle[0]) + 0.45, center.z);
     const ratio = THREE.MathUtils.clamp(life / max, 0, 1);
     const fill = this._castleBar.element.querySelector('.castle-bar__fill');
     fill.style.width = `${ratio * 100}%`;

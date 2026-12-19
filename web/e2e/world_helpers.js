@@ -101,3 +101,26 @@ export async function clickTile(page, key) {
   }, key);
   await page.mouse.click(box.x + p.x, box.y + p.y);
 }
+
+/**
+ * Start moving what stands on tile `from` (Ctrl+drag) and drag it over tile `to`.
+ * The returned function releases: on a valid spot that moves it at once.
+ */
+export async function ctrlDrag(page, from, to) {
+  const box = await page.locator('#world-stage canvas').boundingBox();
+  const screenOf = async (key) => {
+    const p = await page.evaluate((k) => { const [q, r] = k.split(',').map(Number); return window.__world.picker.projectHex(q, r); }, key);
+    return { x: box.x + p.x, y: box.y + p.y };
+  };
+  const a = await screenOf(from);
+  const b = await screenOf(to);
+  await page.keyboard.down('Control');
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await expect.poll(() => page.evaluate(() => window.__world.placement.active)).toBe(true);
+  await page.mouse.move(b.x, b.y, { steps: 6 });
+  return async () => {
+    await page.mouse.up();
+    await page.keyboard.up('Control');
+  };
+}

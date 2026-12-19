@@ -2,6 +2,22 @@
 
 ## 2026-12-19
 
+### See what is coming
+
+While you defend, the overview now shows a **wave timeline**: every wave that has
+not started yet, from all attacking armies, with its troop type and size. The
+symbols move left as their start gets closer.
+
+### Coming next season: good neighbors
+
+![Teaser: hex buildings lighting up some of the tiles around them, and a third one still hidden](/assets/sprites/images/season7_neighbors_teaser.webp)
+
+Some of your buildings are about to take an interest in their surroundings.
+Seats of government will lend your **economy** a hand, and military posts will
+make nearby **towers** fight harder. The catch: only on the right tiles.
+
+So leave a little room around them. Where you build is going to matter.
+
 ### The AI now fights at your level
 
 **AI heat.** Every player has a heat level. Hold the line without losing any

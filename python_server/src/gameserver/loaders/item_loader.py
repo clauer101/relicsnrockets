@@ -16,6 +16,7 @@ from pathlib import Path
 
 import yaml
 
+from gameserver.engine.building_boost import RINGS, parse_tile_name, ring_tiles
 from gameserver.models.footprints import DEFAULT_FOOTPRINT, resolve_footprint
 from gameserver.models.items import ItemDetails, ItemType
 
@@ -32,6 +33,20 @@ def _type_for_category(cat: str) -> ItemType:
     """Map a plural category key to its ItemType enum value."""
     singular = _CATEGORY_TO_TYPE.get(cat, cat.rstrip("s"))  # buildings → building
     return ItemType(singular)
+
+
+def _boost_neighbors(iid: str, attrs: dict[str, Any]) -> list[str]:
+    """Return the validated ``building_boost_neighbor`` tile names of an item."""
+    names = [str(n) for n in _as_list(attrs.get("building_boost_neighbor"))]
+    if not names:
+        return names
+    footprint = resolve_footprint(_footprint_name(iid, attrs))
+    sizes = {distance: len(ring_tiles(footprint, distance)) for distance in RINGS.values()}
+    unknown = [n for n in names if (p := parse_tile_name(n)) is None or p[1] > sizes[p[0]]]
+    if unknown:
+        valid = ", ".join(f"{ring}1-{ring}{sizes[d]}" for ring, d in RINGS.items())
+        raise ValueError(f"{iid}: unknown building_boost_neighbor {unknown}; this footprint has {valid}")
+    return names
 
 
 def _footprint_name(iid: str, attrs: dict[str, Any]) -> str:
@@ -117,6 +132,7 @@ def _parse_section(type_key: str, section: dict[str, Any]) -> list[ItemDetails]:
             image=attrs.get("image", ""),
             footprint=_footprint_name(iid, attrs),
             placement=_placement(iid, attrs),
+            building_boost_neighbor=_boost_neighbors(iid, attrs),
             era=attrs.get("era", ""),
             branch=attrs.get("branch", "main"),
             branch_label=attrs.get("branch_label", ""),

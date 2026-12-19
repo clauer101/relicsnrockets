@@ -4,6 +4,7 @@
  * Loaded lazily by main.js after login (this module pulls in three.js).
  */
 
+import { MoveHint } from './ui/move_hint.js';
 import { rest } from '../rest.js';
 import { hexKey } from '../lib/hex.js';
 import { _ERA_COLORS } from '../views/defense/era_data.js';
@@ -27,6 +28,7 @@ import { InputController } from './controllers/input.js';
 import { EditorController } from './controllers/editor.js';
 import { PlacementController } from './controllers/placement.js';
 import { RangeRing } from './scene/range_ring.js';
+import { BoostOverlay } from './scene/boost_overlay.js';
 import { MapBanner } from './ui/map_banner.js';
 import { registerPlaceOverlay } from './ui/overlays/place_menu.js';
 import { registerTowerOverlay } from './ui/overlays/tower_panel.js';
@@ -38,6 +40,7 @@ import { ShotsLayer } from './scene/shots.js';
 import { BattleHud } from './scene/battle_hud.js';
 import { FlyingIcons } from './ui/flying_icons.js';
 import { BattleStatus } from './ui/battle_status.js';
+import { WaveTimeline } from './ui/wave_timeline.js';
 import { BattleController } from './controllers/battle.js';
 import { RulerCamController } from './controllers/ruler_cam.js';
 import { registerBattleSummaryOverlay } from './ui/overlays/battle_summary.js';
@@ -117,11 +120,13 @@ export async function startWorld({
   const banner = new MapBanner(document.getElementById('overlay-root'));
   const editor = new EditorController({ state, overlays, range, banner, onSummary });
   editor.onTileSelected = (hex) => terrain.setSelected(hex);
-  registerPlaceOverlay(overlays, editor);
-  registerTileActionOverlays(overlays, editor);
+  editor.boostArea = new BoostOverlay(world);
+  registerTileActionOverlays(overlays, editor, world);
   const placement = new PlacementController({ world, state, models, picker, buildings, structures, walls, banner, editor, onSummary });
-  registerBuildingOverlay(overlays, editor, placement);
-  registerTowerOverlay(overlays, editor, placement);
+  editor.moveHint = new MoveHint(world);
+  registerPlaceOverlay(overlays, editor);
+  registerBuildingOverlay(overlays, editor);
+  registerTowerOverlay(overlays, editor);
 
   /** Recent tile clicks — read by the contract tests. */
   const clicks = [];
@@ -133,6 +138,10 @@ export async function startWorld({
       else editor.onTileClick(hex);
     },
     onTileHover: (hex) => terrain.setHover(hex),
+    onMiss: () => {
+      overlays.close('buy-tile');
+      editor.boostArea.hide();
+    },
     onObjectClick: (x, y) => {
       if (placement.active) return false;
       const iid = walls.pickAt(picker, x, y);
@@ -154,6 +163,7 @@ export async function startWorld({
   const flying = new FlyingIcons(document.getElementById('world-stage'));
   let battleCtl = null;
   const status = new BattleStatus(document.getElementById('hud-battle'), { onFightNow: (attackId) => battleCtl.fightNow(attackId) });
+  const waveTimeline = new WaveTimeline({ section: status.el, column: document.getElementById('hud-left'), overlays });
   registerBattleSummaryOverlay(overlays);
   const rulerCam = new RulerCamController({
     world, battle, critters, root: document.getElementById('overlay-root'), anyRuler: !!replay,
@@ -163,7 +173,7 @@ export async function startWorld({
     ? new ReplayBanner(document.getElementById('overlay-root'), { live: true, closeUrl: window.location.pathname + window.location.search })
     : null;
   battleCtl = new BattleController({
-    world, mapState: state, battle, critters, shots, hud, rulerCam, structures, editor, overlays, picker, flying, status, banner,
+    world, mapState: state, battle, critters, shots, hud, rulerCam, structures, editor, overlays, picker, flying, status, banner, waveTimeline,
     onHudSummary: onSummary, spectateUid: spectate?.uid ?? null, attackId: spectate?.attackId ?? null,
     replay: !!replay,
     onBattleMessage: liveBanner && ((msg) => {

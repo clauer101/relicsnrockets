@@ -6,6 +6,7 @@
 import {
   parseSpots, spotCheck, footprintCells, grabOffset, anchorFromGrab, cellsCenter, placedBuildings, reasonText, usableCells, buildingFit,
 } from '../js/world/rules/placement_rules.js';
+import { HEX_HALF_X, HEX_HALF_Z } from '../js/world/scene/model_rules.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -95,10 +96,10 @@ test('reasonText: known codes and a fallback', () => {
   eq(reasonText('mystery'), 'Cannot build here');
 });
 
-test('buildingFit: a single tile gets the margin on both sides, a strip is wider', () => {
+test('buildingFit: a single tile gets the tile size, a strip is wider', () => {
   const single = buildingFit([{ dq: 0, dr: 0 }]);
-  near(single.width, 1.6);
-  near(single.depth, 1.6);
+  near(single.width, 2 * HEX_HALF_X);
+  near(single.depth, 2 * HEX_HALF_Z);
   const strip = buildingFit([{ dq: 0, dr: 0 }, { dq: 1, dr: 0 }]);
   if (strip.width <= single.width) throw new Error('strip must be wider than a single tile');
 });

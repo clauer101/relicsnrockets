@@ -101,6 +101,7 @@ function mountQueuePanel(body, name, overlays) {
   const panel = PANELS[name];
   let showDone = false;
   let active = null; // { remainSecs, multiplier, fullEffort, at }
+  let deniedIid = null; // Build clicked without enough resources: its row shows what is missing
 
   const render = () => {
     const { summary, items } = state;
@@ -135,6 +136,7 @@ function mountQueuePanel(body, name, overlays) {
       <label class="check"><input type="checkbox" data-show-done ${showDone ? 'checked' : ''} /> Show completed &amp; excluded</label>
       ${entries.length ? `<ul class="queue-list">${entries.map((e) => itemHtml(e, summary, q, panel, discount, placement)).join('')}</ul>`
         : act ? '' : `<p class="muted">${escHtml(panel.empty)}</p>`}`;
+    showShortage();
     tick();
 
     body.querySelectorAll('[data-action="place"]').forEach((btn) => btn.addEventListener('click', () => {
@@ -150,9 +152,31 @@ function mountQueuePanel(body, name, overlays) {
     body.querySelectorAll('[data-action="start"]').forEach((btn) => btn.addEventListener('click', () => {
       const row = btn.closest('.queue-item');
       // A building that was never started needs a tile: it is placed on the map first
-      if (name === 'buildings' && summary.buildings?.[btn.dataset.iid] == null) startPlacement(btn.dataset.iid, row);
+      if (name === 'buildings' && summary.buildings?.[btn.dataset.iid] == null) {
+        deniedIid = btn.dataset.iid;
+        if (!showShortage()) startPlacement(btn.dataset.iid, row);
+      }
       else run(btn, row, () => rest.buildItem(btn.dataset.iid));
     }));
+  };
+
+  /**
+   * Write the "not enough …" error into the denied row. Runs on every render, so
+   * it survives summary updates and disappears once the resources suffice.
+   * @returns {boolean} true if something is missing
+   */
+  const showShortage = () => {
+    const info = state.items?.[q.categoryKey]?.[deniedIid];
+    if (!info) return false;
+    const res = state.summary.resources || {};
+    const missing = missingCosts(info, state.summary, goldDiscount(state.summary, q.categoryKey))
+      .map(([r, cost]) => `Not enough ${r} (need ${fmtRes(cost)}, have ${fmtRes(res[r] || 0)}).`);
+    const msg = body.querySelector(`.queue-item[data-iid="${CSS.escape(deniedIid)}"] [data-msg]`);
+    if (msg) {
+      msg.textContent = missing.join(' ');
+      msg.classList.toggle('text-danger', missing.length > 0);
+    }
+    return missing.length > 0;
   };
 
   const startPlacement = (iid, row) => {
@@ -233,6 +257,24 @@ function unplacedHtml(summary, items, placement) {
     </div>`;
 }
 
+/** @returns {Array<[string, number]>} the resources (with their cost) the empire has too little of */
+function missingCosts(info, summary, discount) {
+  const res = summary.resources || {};
+  return Object.entries(info.costs || {})
+    .map(([r, cost]) => [r, discountedCost(r, cost, discount)])
+    .filter(([r, cost]) => (res[r] || 0) < cost);
+}
+
+/**
+ * Note on a building that can only be placed on top of its predecessor (`builds_on`;
+ * one of them is enough). Started buildings have their tile already; walls take none.
+ */
+function buildsOnHtml(iid, info, summary) {
+  if (info.placement !== 'tile' || !info.builds_on?.length || summary.buildings?.[iid] != null) return '';
+  const names = info.builds_on.map((pred) => state.items?.catalog?.[pred]?.name || pred).join(' or ');
+  return `<div class="queue-item__builds-on">Must be built on top of: <b>${escHtml(names)}</b></div>`;
+}
+
 function itemHtml({ iid, info, status }, summary, q, panel, discount, placement) {
   const res = summary.resources || {};
   const prog = queueProgress(summary, info, iid, q.storedKey, q.speedFn);
@@ -244,13 +286,17 @@ function itemHtml({ iid, info, status }, summary, q, panel, discount, placement)
   }).join('');
   const era = info.era ? ERA_ROMAN[ERA_YAML_TO_KEY[info.era]] || '' : '';
   const effects = fmtEffectsInline(info.effects);
+  const unlocks = (info.unlocks || []).map((u) => u.name || u.iid).join(', ');
   let action = `<span class="status-badge status-badge--${status}">${status}</span>`;
   if (status === 'available' && placement?.iid === iid) {
     action = '<span class="status-badge status-badge--placing">PLACING</span>';
   } else if (status === 'available') {
     // One placement at a time: the other Build buttons wait
     const lock = placement ? ' disabled title="Finish placing the current building first"' : '';
-    action = `<button type="button" class="btn btn--sm btn--primary" data-action="start" data-iid="${escAttr(iid)}"${lock}>${panel.action}</button>`;
+    // Muted, but still clickable: the click says what is missing. Started buildings are paid for.
+    const muted = panel === PANELS.buildings && summary.buildings?.[iid] == null && missingCosts(info, summary, discount).length
+      ? ' aria-disabled="true"' : '';
+    action = `<button type="button" class="btn btn--sm btn--primary" data-action="start" data-iid="${escAttr(iid)}"${lock}${muted}>${panel.action}</button>`;
   }
   // Partly progressed but not active: paused, its progress stays visible
   const paused = status === 'available' && prog.wasStarted
@@ -264,8 +310,10 @@ function itemHtml({ iid, info, status }, summary, q, panel, discount, placement)
       </div>
       ${info.description ? `<div class="queue-item__desc muted">${escHtml(info.description)}</div>` : ''}
       <div class="queue-item__meta">${costs}<span class="muted">${fmtSecs(prog.remainSecs)}</span></div>
+      ${buildsOnHtml(iid, info, summary)}
       ${paused}
       ${effects ? `<div class="queue-item__effects muted">${escHtml(effects)}</div>` : ''}
+      ${unlocks ? `<div class="queue-item__unlocks">Unlocks: <b>${escHtml(unlocks)}</b></div>` : ''}
       <p class="overlay-msg" data-msg></p>
     </li>`;
 }

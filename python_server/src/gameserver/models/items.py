@@ -106,6 +106,8 @@ class ItemDetails:
     animation: str = ""  # Sprite folder path, e.g. assets/sprites/critters/slave
     image: str = ""  # Image path prefix, e.g. assets/sprites/buildings/hangar
     footprint: str = "single"  # Building footprint name, see models/footprints.py (buildings only)
+    # Buildings: tiles reached by building_boost_effect / tower_boost_effect, see engine/building_boost.py
+    building_boost_neighbor: list[str] = field(default_factory=list)
     placement: str = "tile"  # Buildings: "tile" (footprint on the hex map) or "border" (walls on the empire's outline)
     era: str = ""    # Era key from YAML (e.g. "stone")
     branch: str = "main"  # Tech tree grid column: left | right | main (layout only)

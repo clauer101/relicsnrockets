@@ -11,6 +11,7 @@
 
 import { rest } from '../rest.js';
 import { state } from '../state.js';
+import { eventBus } from '../events.js';
 import { OverlayManager } from './ui/overlay_manager.js';
 import { registerLoginOverlay } from './ui/overlays/login.js';
 import { HudBar } from './ui/hud_bar.js';
@@ -23,6 +24,7 @@ import { registerMessagesPanel } from './ui/overlays/messages_panel.js';
 import { startEmpireBadges } from './ui/empire_badges.js';
 import { startViewportDebug } from './ui/viewport_debug.js';
 import { startViewportFit } from './ui/viewport_fit.js';
+import { startMapSync } from './map_sync.js';
 import { startResume } from './resume.js';
 import { registerSettingsPanel } from './ui/overlays/settings.js';
 import { registerWorkshopPanel } from './ui/overlays/workshop_panel.js';
@@ -82,6 +84,27 @@ async function ensureLoggedIn(overlays) {
   await overlays.open('login');
 }
 
+/**
+ * The item list only holds what the empire can start, so it goes stale whenever
+ * something is finished: reload it as soon as a summary reports a new one.
+ */
+function refreshItemsOnUnlock(summary) {
+  const unlockKey = (s) => [s.completed_buildings, s.completed_research, s.artifacts]
+    .flatMap((list) => list || []).sort().join();
+  let loaded = unlockKey(summary);
+  eventBus.on('state:summary', async (fresh) => {
+    const key = unlockKey(fresh);
+    if (key === loaded) return;
+    loaded = key;
+    try {
+      await rest.getItems();
+    } catch (err) {
+      loaded = null; // try again with the next summary
+      console.warn('[world] item refresh failed:', err.message);
+    }
+  });
+}
+
 async function boot() {
   const overlays = new OverlayManager(document.getElementById('overlay-root'));
   registerLoginOverlay(overlays);
@@ -90,6 +113,7 @@ async function boot() {
   setBootStatus('Loading empire…');
   const summary = state.summary ?? (await rest.getSummary());
   const items = await rest.getItems();
+  refreshItemsOnUnlock(summary);
 
   registerQueuePanels(overlays);
   registerWorkshopPanel(overlays);
@@ -148,6 +172,7 @@ async function boot() {
       console.warn('[world] summary refresh failed:', err.message);
     }
   }, SUMMARY_REFRESH_MS);
+  if (!harness && !replay && !spectate) startMapSync({ app, summary });
   startResume({
     app,
     refreshSummary: fetchSummary,

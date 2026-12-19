@@ -46,6 +46,12 @@ test('missingBaseMessage: an era base building counts as the castle', () => {
   eq(missingBaseMessage(m), null); // placing a tower keeps the castle check passing
 });
 
+test('missingBaseMessage: BASE_CAMP is an ordinary building, not the castle', () => {
+  const m = map();
+  m.set('0,0', { type: 'building', iid: 'BASE_CAMP', anchor: true });
+  eq(missingBaseMessage(m), '⚠️ No castle placed');
+});
+
 test('placementChanges: tower on empty tile', () => eq(placementChanges(map(), '2,0', 'BASIC_TOWER'), [['2,0', { type: 'BASIC_TOWER' }]]));
 test('placementChanges: castle moves (old castle becomes empty)', () => {
   eq(placementChanges(map(), '2,0', 'castle'), [['0,0', { type: 'empty' }], ['2,0', { type: 'castle' }]]);

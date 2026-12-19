@@ -10,12 +10,11 @@ import { state } from './state.js';
 import { prefetchAllSprites } from './lib/sprite_prefetcher.js';
 import { eventBus } from './events.js';
 import { Router } from './router.js';
-import { setEndRally, isGameFrozen, setSeasonResetActive } from './lib/game_state.js';
+import { setEndRally, setSeasonResetActive } from './lib/game_state.js';
 import { debug } from './debug.js';
 import { formatEffect } from './i18n.js';
 import { ERA_ROMAN, ERA_LABEL_EN, ERA_SPRITE_KEY } from './lib/eras.js';
 import { pageTitle } from './lib/page_title.js';
-import { fmtRes } from './lib/format.js';
 import { escHtml, escAttr } from './lib/html.js';
 
 import loginView from './views/login.js';
@@ -89,7 +88,6 @@ eventBus.on('quick_message', (data) =>
 );
 eventBus.on('notification', (data) => showToast(data.message || data.text || JSON.stringify(data)));
 eventBus.on('trophy_awarded', (data) => showToast(`🏆 Trophy unlocked: ${data.iid?.replace(/_/g, ' ')}`, 'trophy'));
-eventBus.on('ui:gold:spend', (amount) => { _liveGold = Math.max(0, _liveGold - amount); _tickTitleResources(); });
 
 // ── Item completed: immediately refresh items + summary ────
 eventBus.on('server:item_completed', () => {
@@ -108,41 +106,6 @@ function showToast(text, type = 'message') {
 
 // ── Register debug toast callback ──────────────────────────
 debug.setToastCallback((text, type) => showToast(text, type));
-
-// ── Resource live ticker ─────────────────────────────────────
-let _lastResources = null;
-let _liveGold = 0;
-let _liveCulture = 0;
-let _rateGold = 0; // per hour
-let _rateCulture = 0; // per hour
-let _liveTs = 0;
-let _liveTicker = null;
-
-
-function _tickTitleResources() {
-  const elapsed = isGameFrozen() ? 0 : (Date.now() - _liveTs) / 3600000; // hours
-  const gold = _liveGold + _rateGold * elapsed;
-  const culture = _liveCulture + _rateCulture * elapsed;
-  appEl.querySelectorAll('.title-gold').forEach((el) => {
-    el.textContent = '💰 ' + fmtRes(gold);
-  });
-  appEl.querySelectorAll('.title-culture').forEach((el) => {
-    el.textContent = '🎭 ' + fmtRes(culture);
-  });
-}
-
-function _updateTitleResources(r, rates) {
-  _liveGold = r.gold ?? 0;
-  _liveCulture = r.culture ?? 0;
-  _rateGold = rates?.gold ?? 0;
-  _rateCulture = rates?.culture ?? 0;
-  _liveTs = Date.now();
-  appEl.querySelectorAll('.title-life').forEach((el) => {
-    el.innerHTML = '<span style="color:#e05c5c">❤︎</span> ' + fmtRes(r.life, 0);
-  });
-  if (!_liveTicker) _liveTicker = setInterval(_tickTitleResources, 100);
-  _tickTitleResources();
-}
 
 // ── Incoming attack alarm on dashboard nav link ──────────────
 const navMsgBadge = document.getElementById('nav-msg-badge');
@@ -272,19 +235,6 @@ const navBrand = document.getElementById('nav-brand');
 if (navBrand) navBrand.addEventListener('click', _showEraOverlay);
 
 eventBus.on('state:summary', (data) => {
-  if (data?.resources) {
-    _lastResources = data.resources;
-    const ef = data.effects || {};
-    const ci = data.citizens || {};
-    const ce = data.citizen_effect || 0;
-    const goldRate =
-      (data.base_gold ?? 0 + (ef.gold_offset || 0)) *
-      (1 + (ci.merchant || 0) * ce + (ef.gold_modifier || 0));
-    const cultureRate =
-      (data.base_culture ?? 0 + (ef.culture_offset || 0)) *
-      (1 + (ci.artist || 0) * ce + (ef.culture_modifier || 0));
-    _updateTitleResources(data.resources, { gold: goldRate, culture: cultureRate });
-  }
   if (navBrand && data?.current_era) {
     _currentEra = data.current_era;
     navBrand.textContent = ERA_ROMAN[data.current_era] || data.current_era;

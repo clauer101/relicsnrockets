@@ -5,44 +5,34 @@
 
 import { eventBus } from '../events.js';
 import { isGameFrozen } from './game_state.js';
-import { fmtRes } from './format.js';
+import { fmtRes, fmtRate } from './format.js';
 
 let _tickTimer = null;
 let _summary = null;
 let _tickTs = null;
 
-function _calcRate(type, s) {
-  const fx = s.effects || {};
-  const citizens = s.citizens || {};
-  const effCe = s.citizen_effect || 0;
-  if (type === 'life') return (s.base_life ?? 0) + (fx.life_regen_modifier || 0);
-  if (type === 'gold') {
-    const offset = (s.base_gold ?? 0) + (fx.gold_offset || 0);
-    const mod = (citizens.merchant || 0) * effCe
-      + ((citizens.artist || 0) + (citizens.scientist || 0)) * (fx.other_citizen_gold_modifier || 0)
-      + (fx.gold_modifier || 0)
-      + (s.building_gold_modifier || 0);
-    return offset * (1 + mod);
-  }
-  const offset = (s.base_culture ?? 0) + (fx.culture_offset || 0);
-  const mod = (citizens.artist || 0) * effCe + (fx.culture_modifier || 0);
-  return offset * (1 + mod);
+// Live amount followed by the hourly gain in small parentheses
+function _setIncomeResource(el, icon, value, perHour) {
+  if (!el.firstElementChild) el.innerHTML = '<span></span> <small class="title-rate"></small>';
+  const [amount, rate] = el.children;
+  amount.innerHTML = icon + ' ' + fmtRes(value);
+  rate.textContent = `(+${fmtRate(perHour)}/h)`;
 }
-
 
 function _tick() {
   if (!_summary || !_tickTs) return;
   const elapsedS = isGameFrozen() ? 0 : (Date.now() - _tickTs) / 1000;
   const res = _summary.resources || {};
-  const gold = (res.gold || 0) + _calcRate('gold', _summary) * elapsedS;
-  const culture = (res.culture || 0) + _calcRate('culture', _summary) * elapsedS;
-  const life = Math.min((res.life || 0) + _calcRate('life', _summary) * elapsedS, _summary.max_life ?? Infinity);
+  const income = _summary.income_per_hour || {};
+  const gold = (res.gold || 0) + ((income.gold || 0) / 3600) * elapsedS;
+  const culture = (res.culture || 0) + ((income.culture || 0) / 3600) * elapsedS;
+  const life = Math.min((res.life || 0) + ((income.life || 0) / 3600) * elapsedS, _summary.max_life ?? Infinity);
   const g = document.querySelector('#page-header .title-gold');
   const c = document.querySelector('#page-header .title-culture');
   const l = document.querySelector('#page-header .title-life');
-  if (g) g.textContent = '💰 ' + fmtRes(gold);
-  if (c) c.textContent = '🎭 ' + fmtRes(culture);
-  if (l) l.innerHTML = '<span style="color:#e05c5c">❤</span> ' + fmtRes(life);
+  if (g) _setIncomeResource(g, '💰', gold, income.gold);
+  if (c) _setIncomeResource(c, '🎭', culture, income.culture);
+  if (l) _setIncomeResource(l, '<span style="color:#e05c5c">❤</span>', life, income.life);
 }
 
 function _onSummary(summary) {
@@ -56,6 +46,12 @@ export const pageTitle = {
   /** Call once at app startup */
   init() {
     eventBus.on('state:summary', _onSummary);
+    // Optimistic update until the next summary arrives
+    eventBus.on('ui:gold:spend', (amount) => {
+      if (!_summary?.resources) return;
+      _summary.resources.gold = Math.max(0, _summary.resources.gold - amount);
+      _tick();
+    });
   },
 
   /**

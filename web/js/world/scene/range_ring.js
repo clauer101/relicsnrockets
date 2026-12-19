@@ -50,9 +50,4 @@ export class RangeRing {
     this.current = null;
     this.world.requestRender();
   }
-
-  /** True if the ring is currently shown around this hex. */
-  isShownAt(q, r) {
-    return !!this.current && this.current.q === q && this.current.r === r;
-  }
 }

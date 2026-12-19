@@ -3,7 +3,7 @@
  * Run with: node tests/test_ruler_model.test.js
  */
 
-import { xpProgress, skillView, auraView, rulerCard, skillTable, codexEntry, rulerName, rulerUnlockSource } from '../js/lib/ruler_model.js';
+import { xpProgress, skillView, auraView, rulerCard, skillTable, codexEntry, rulerName } from '../js/lib/ruler_model.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -78,17 +78,6 @@ test('codexEntry: tables per skill and level 1 → max battle stats', () => {
   const e = codexEntry('MAJA', def);
   eq(e.skills.map((s) => s.key), ['q', 'r']);
   eq(e.combat.health, [100, 900]);
-});
-
-test('rulerUnlockSource: the building (or research) carrying ruler_unlock', () => {
-  const items = {
-    buildings: { FIRE: { name: 'Fire Place', effects: { life_regen: 1 } }, TRIBAL_COUNCIL: { name: 'Tribal Council', effects: { ruler_unlock: 1 } } },
-    knowledge: {},
-  };
-  eq(rulerUnlockSource(items), { kind: 'building', name: 'Tribal Council' });
-  eq(rulerUnlockSource({ buildings: {}, knowledge: { LEAD: { name: 'Leadership', effects: { ruler_unlock: 1 } } } }), { kind: 'research', name: 'Leadership' });
-  eq(rulerUnlockSource({ buildings: { A: { name: 'A', effects: {} } } }), null);
-  eq(rulerUnlockSource(null), null);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

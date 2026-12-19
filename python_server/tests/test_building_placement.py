@@ -9,12 +9,15 @@ from gameserver.engine.building_placement import (
     REASON_OCCUPIED,
     REASON_OUTSIDE,
     REASON_PATH_BLOCKED,
+    add_swaps,
     building_anchor,
     building_cells,
     check_placement,
     tower_spots,
     placement_spots,
     reconcile_building_tiles,
+    swap_target,
+    swap_tiles,
 )
 from gameserver.engine.empire_service import EmpireService
 from gameserver.engine.upgrade_provider import UpgradeProvider
@@ -523,3 +526,69 @@ async def test_tower_spots_reject_tiles_without_a_tower(svc):
     assert resp["success"] is True
     assert resp["current"] == [2, 1]
     assert [2, 1] in resp["anchors"]
+
+
+# -- Swaps: moving onto something with exactly the same footprint ----------
+
+
+def _swap_map() -> dict:
+    tiles = _two_lane_map()
+    tiles["1,2"] = {"type": "building", "iid": "HUT", "anchor": True}
+    tiles["3,2"] = "ARROW"
+    tiles["4,2"] = {"type": "building", "iid": "LONGHOUSE", "anchor": True}
+    tiles["5,2"] = {"type": "building", "iid": "LONGHOUSE"}
+    return tiles
+
+
+def test_swap_target_needs_exactly_the_same_tiles():
+    tiles = _swap_map()
+    assert swap_target(tiles, "single", (1, 2), 3, 2) == "ARROW"
+    assert swap_target(tiles, "single", (3, 2), 1, 2) == "HUT"
+    assert swap_target(tiles, "single", (1, 2), 4, 2) is None  # part of a larger building
+    assert swap_target(tiles, "single", (1, 2), 0, 0) is None  # spawnpoint
+    assert swap_target(tiles, "single", (1, 2), 2, 2) is None  # free tile
+    assert swap_target(tiles, "single", (1, 2), 3, 2, {(3, 2)}) is None  # battle path
+
+
+def test_swap_tiles_exchanges_anchor_flags_with_the_buildings():
+    tiles = _swap_map()
+    swap_tiles(tiles, "single", (1, 2), (3, 2))
+    assert tiles["1,2"] == "ARROW"
+    assert building_anchor(tiles, "HUT") == (3, 2)
+
+
+def test_spots_of_a_move_offer_swaps():
+    tiles = _swap_map()
+    spots = add_swaps(placement_spots(tiles, "HUT", "single"), tiles, "single", (1, 2))
+    assert spots["swaps"] == {"3,2": "ARROW"}
+    assert [3, 2] in spots["anchors"]
+    assert "3,2" not in spots["reasons"]
+
+
+@pytest.mark.asyncio
+async def test_move_building_onto_tower_swaps_both_ways(svc):
+    empire = _empire(svc)
+    await handle_new_item(_msg(iid="HUT", q=1, r=2), 7)
+    empire.hex_map["3,2"] = "ARROW"
+    spots = await handle_building_spots(_msg(iid="HUT"), 7)
+    assert spots["swaps"] == {"3,2": "ARROW"}
+
+    resp = await handle_building_move(_msg(iid="HUT", q=3, r=2), 7)
+    assert resp["success"] is True, resp
+    assert empire.hex_map["1,2"] == "ARROW"
+    assert building_anchor(empire.hex_map, "HUT") == (3, 2)
+
+    spots = await handle_tower_spots(_msg(q=1, r=2), 7)
+    assert spots["swaps"] == {"3,2": "HUT"}
+    resp = await handle_tower_move(_msg(from_q=1, from_r=2, q=3, r=2), 7)
+    assert resp["success"] is True, resp
+    assert empire.hex_map["3,2"] == "ARROW"
+    assert building_anchor(empire.hex_map, "HUT") == (1, 2)
+
+
+@pytest.mark.asyncio
+async def test_move_onto_a_different_footprint_is_rejected(svc):
+    await handle_new_item(_msg(iid="HUT", q=1, r=2), 7)
+    await handle_new_item(_msg(iid="LONGHOUSE", q=4, r=2), 7)
+    resp = await handle_building_move(_msg(iid="HUT", q=4, r=2), 7)
+    assert resp["success"] is False and "occupied" in resp["error"]

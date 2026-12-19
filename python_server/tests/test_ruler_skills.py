@@ -64,3 +64,11 @@ def test_summary_info_per_skill_and_change_lock():
     assert info["can_change"] is True and info["at_max_level"] is False
     empire.ruler.r = 1
     assert _ruler_skill_info(empire, svc)["can_change"] is False
+
+
+def test_summary_info_without_ruler_has_no_free_points():
+    """No ruler chosen: no unspent point, so clients show no level-up marker."""
+    svc = MagicMock()
+    svc.empire_service.ruler_level_from_xp.return_value = 1
+    svc.empire_service.ruler_xp_for_level.return_value = 100.0
+    assert _ruler_skill_info(Empire(uid=1, name="E"), svc)["free_points"] == 0

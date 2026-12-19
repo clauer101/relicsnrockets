@@ -23,6 +23,9 @@ if TYPE_CHECKING:
     from gameserver.engine.upgrade_provider import UpgradeProvider
     from gameserver.util.events import EventBus
 
+from gameserver.engine.building_boost import (
+    BOOST_EFFECT_KEYS, boost_by_cell, boost_building_effects, building_boosters, find_boosters,
+)
 from gameserver.loaders.game_config_loader import GameConfig, RulerLevelCurve
 from gameserver.models.empire import Empire
 from gameserver.util.eras import ERA_ORDER
@@ -267,8 +270,8 @@ class EmpireService:
 
     # -- Resource generation ---------------------------------------------
 
-    def _generate_resources(self, empire: Empire, dt: float) -> None:
-        """Generate gold and culture based on citizens and effects."""
+    def income_per_second(self, empire: Empire) -> dict[str, float]:
+        """Current gold, culture and life income per second (also sent to the client)."""
         eff_citizen_effect = self.effective_citizen_effect(empire)
 
         # Gold: base * modifier + offset
@@ -282,27 +285,38 @@ class EmpireService:
         gold_offset = empire.get_effect("gold_offset", 0.0)
         # gold_interest is a %/hour rate on the current balance, so divide by 3600 (s/h)
         # to get the per-second gain applied each tick — e.g. 0.01 = +1% of current gold per hour.
-        gold_interest_gain = empire.resources["gold"] * empire.get_effect("gold_interest", 0.0) / 3600.0
-        empire.resources["gold"] += ((self._base_gold + gold_offset) * (1 + gold_modifier) + gold_interest_gain) * dt
+        gold_interest_gain = empire.resources.get("gold", 0.0) * empire.get_effect("gold_interest", 0.0) / 3600.0
 
         # Culture: base * modifier + offset
         culture_modifier = artist_count * eff_citizen_effect
         culture_modifier += empire.get_effect("culture_modifier", 0.0)
         culture_offset = empire.get_effect("culture_offset", 0.0)
         # culture_interest works like gold_interest: %/hour of the current balance.
-        culture_interest_gain = empire.resources["culture"] * empire.get_effect("culture_interest", 0.0) / 3600.0
-        empire.resources["culture"] += ((self._base_culture + culture_offset) * (1 + culture_modifier) + culture_interest_gain) * dt
+        culture_interest_gain = empire.resources.get("culture", 0.0) * empire.get_effect("culture_interest", 0.0) / 3600.0
 
-        life_regen_modifier = empire.get_effect("life_regen_modifier", 0.0)
-        if life_regen_modifier > 0:
-            regen = life_regen_modifier
-            battle_boost = empire.get_effect("restore_life_during_battle_modifier", 0.0)
-            if battle_boost > 0:
-                from gameserver.network.handlers._core import _active_battles
-                if empire.uid in _active_battles:
-                    regen += battle_boost
+        # Life: regeneration only, boosted while the empire is in a battle
+        life_regen = max(0.0, empire.get_effect("life_regen_modifier", 0.0))
+        battle_boost = empire.get_effect("restore_life_during_battle_modifier", 0.0)
+        if life_regen > 0 and battle_boost > 0:
+            from gameserver.network.handlers._core import _active_battles
+            if empire.uid in _active_battles:
+                life_regen += battle_boost
+
+        return {
+            "life": life_regen,
+            "gold": (self._base_gold + gold_offset) * (1 + gold_modifier) + gold_interest_gain,
+            "culture": (self._base_culture + culture_offset) * (1 + culture_modifier) + culture_interest_gain,
+        }
+
+    def _generate_resources(self, empire: Empire, dt: float) -> None:
+        """Generate gold, culture and life based on citizens and effects."""
+        income = self.income_per_second(empire)
+        empire.resources["gold"] += income["gold"] * dt
+        empire.resources["culture"] += income["culture"] * dt
+
+        if income["life"] > 0:
             empire.resources["life"] = min(
-                empire.resources.get("life", 0.0) + regen * dt,
+                empire.resources.get("life", 0.0) + income["life"] * dt,
                 empire.max_life,
             )
 
@@ -359,8 +373,11 @@ class EmpireService:
         per_army = self._siege_construction_per_army - empire.get_effect("siege_construction_speed_per_army_modifier", 0.0)
         per_army = max(0.0, per_army)
         raw = siege_count * per_army
-        max_penalty = empire.get_effect("max_siege_construction_speed_modifier", 0.0)
-        return min(raw, max_penalty) if max_penalty > 0 else raw
+        max_penalty = empire.effects.get("max_siege_construction_speed_modifier")
+        if max_penalty is None:  # no cap configured
+            return raw
+        # Buildings (and their boosts) lower the cap; at or below zero nothing is left to disrupt.
+        return min(raw, max(0.0, max_penalty))
 
     def _progress_knowledge(self, empire: Empire, dt: float) -> None:
         """Tick research progress for the single active research item.
@@ -548,9 +565,15 @@ class EmpireService:
         completed = {iid: r for iid, r in empire.buildings.items() if r <= 0}
         # A completed successor already carries its predecessors' effects (get_effects).
         replaced = self._upgrades.superseded_buildings(completed)
+        boosters = find_boosters(empire.hex_map, empire.buildings, self._upgrades)
+        boosted = building_boosters(empire.hex_map, boosters)
+        empire.boost_cells = boost_by_cell(boosters)
         for iid in completed:
             if iid not in replaced:
-                effects = self._upgrades.get_effects(iid)
+                boost = sum(b.building_value for b in boosted.get(iid, []))
+                effects = boost_building_effects(self._upgrades.get_effects(iid), boost)
+                for key in BOOST_EFFECT_KEYS:
+                    effects.pop(key, None)  # spatial, not empire-wide effects
                 for key, value in effects.items():
                     empire.effects[key] = empire.effects.get(key, 0.0) + value
         for iid, remaining in empire.knowledge.items():

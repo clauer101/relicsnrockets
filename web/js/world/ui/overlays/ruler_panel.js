@@ -14,7 +14,7 @@ import { rest } from '../../../rest.js';
 import { escHtml, escAttr } from '../../../lib/html.js';
 import { fmtStat } from '../../../lib/format.js';
 import {
-  rulerName, xpProgress, skillView, auraView, rulerCard, codexEntry, rulerUnlockSource,
+  rulerName, xpProgress, skillView, auraView, rulerCard, codexEntry,
 } from '../../../lib/ruler_model.js';
 import { icon } from '../icons.js';
 import { apiCall, onStateEvents, LOADING_HTML, lockedHtml, msgHtml } from './dock_panel.js';
@@ -53,9 +53,9 @@ export function mountRulerTab(el, { overlays }) {
     if (!ruler?.type) {
       if (!unlocked) {
         // Rulers come with a building (or research): tell the player which one is missing
-        const src = rulerUnlockSource(items);
+        const src = ruler?.unlock_source;
         el.innerHTML = src
-          ? `<div class="emp-intro">${lockedHtml(`Rulers are not available yet. ${src.kind === 'building' ? 'Build' : 'Research'} the ${src.name} first.`)}
+          ? `<div class="emp-intro">${lockedHtml(`You need the ${src.name} first. ${src.kind === 'building' ? 'Build' : 'Research'} it to unlock rulers.`)}
               <button type="button" class="btn btn--sm" data-action="open-source">${src.kind === 'building' ? 'Open Buildings' : 'Open Research'}</button>
             </div>`
           : lockedHtml('Rulers are not available yet.');

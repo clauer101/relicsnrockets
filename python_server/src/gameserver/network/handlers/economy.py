@@ -189,6 +189,10 @@ async def handle_item_request(
             "branch": item.branch,
             "branch_label": item.branch_label,
             "advances_era": _advances_era(item),
+            "unlocks": [
+                {"iid": u.iid, "name": u.name, "item_type": u.item_type.value}
+                for u in up.unlocked_by(item.iid, completed)
+            ],
         }
 
     # Structures (towers) — available based on research
@@ -424,8 +428,14 @@ def _write_building(
     )
     remove_building(empire.hex_map, iid)
     place_building(empire.hex_map, iid, footprint_cells(footprint, q, r), (q, r), predecessors or ())
+    _refresh_after_move(svc, empire, battle, label="building")
+
+
+def _refresh_after_move(svc: Any, empire: Any, battle: Any, label: str) -> None:
+    """Refresh index, effects and battle after tiles of buildings or towers changed."""
     svc.empire_service.invalidate_tile_index()
-    _sync_active_battle(svc, battle, empire.hex_map, label="building")
+    svc.empire_service.recalculate_effects(empire)  # building boosts depend on positions
+    _sync_active_battle(svc, battle, empire.hex_map, label=label)
 
 
 def _frozen_response(kind: str) -> Optional[dict[str, Any]]:
@@ -466,7 +476,7 @@ async def handle_building_spots(
         return {"success": False, "error": error}
 
     from gameserver.engine.building_placement import (
-        building_anchor, built_over, placed_predecessors, placement_spots,
+        add_swaps, building_anchor, built_over, placed_predecessors, placement_spots,
     )
     battle = _get_active_battles().get(target_uid)
     current = building_anchor(empire.hex_map, iid)
@@ -477,6 +487,8 @@ async def handle_building_spots(
     chained = bool(item.builds_on) and iid not in empire.buildings
     predecessors = placed_predecessors(empire.hex_map, item.builds_on, empire.buildings) if chained else None
     spots = placement_spots(empire.hex_map, iid, item.footprint, _battle_path_cells(battle), predecessors)
+    if current is not None:
+        add_swaps(spots, empire.hex_map, item.footprint, current, _battle_path_cells(battle))
     return {
         "success": True,
         "iid": iid,
@@ -513,9 +525,12 @@ async def handle_building_move(
     if q is None or r is None:
         return {"success": False, "error": "Position required"}
 
-    from gameserver.engine.building_placement import building_anchor, built_over, check_placement
+    from gameserver.engine.building_placement import (
+        REASON_OCCUPIED, building_anchor, built_over, check_placement, swap_target, swap_tiles,
+    )
     async with svc.empire_service.mutation_lock(target_uid):
-        placed = building_anchor(empire.hex_map, iid) is not None
+        source = building_anchor(empire.hex_map, iid)
+        placed = source is not None
         if not placed and iid not in empire.buildings:
             return {"success": False, "error": f"Building {iid} has not been built"}
         if not placed and iid in built_over(empire.buildings, svc.upgrade_provider.items):
@@ -523,9 +538,16 @@ async def handle_building_move(
         battle = _get_active_battles().get(target_uid)
         # Paid for already: the chain was checked at the first placement, not again here
         reason = check_placement(empire.hex_map, iid, item.footprint, q, r, _battle_path_cells(battle))
-        if reason:
+        swapped = None
+        if reason == REASON_OCCUPIED and source is not None:
+            swapped = swap_target(empire.hex_map, item.footprint, source, q, r, _battle_path_cells(battle))
+        if swapped and source is not None:
+            swap_tiles(empire.hex_map, item.footprint, source, (q, r))
+            _refresh_after_move(svc, empire, battle, label="building_swap")
+        elif reason:
             return {"success": False, "error": f"Cannot place building: {reason}"}
-        _write_building(svc, empire, battle, iid, item.footprint, q, r)
+        else:
+            _write_building(svc, empire, battle, iid, item.footprint, q, r)
         path_data = _current_path_data(battle, empire.hex_map)
     return {"success": True, "iid": iid, "path": path_data, "tiles": empire.hex_map}
 
@@ -553,7 +575,7 @@ async def handle_tower_spots(
     With ``(q, r)``: a placed tower that is moved (its own tile counts as free).
     Same response shape as :func:`handle_building_spots`.
     """
-    from gameserver.engine.building_placement import new_tower_spots, tower_spots
+    from gameserver.engine.building_placement import add_swaps, new_tower_spots, tower_spots
     from gameserver.models.items import ItemType
     svc = _svc()
     target_uid = sender_uid if sender_uid > 0 else message.sender
@@ -575,6 +597,7 @@ async def handle_tower_spots(
         return {"success": False, "error": error}
     assert q is not None and r is not None
     spots = tower_spots(empire.hex_map, q, r, _battle_path_cells(battle))
+    add_swaps(spots, empire.hex_map, "single", (q, r), _battle_path_cells(battle))
     return {
         "success": True,
         "footprint": [[0, 0]],
@@ -597,7 +620,9 @@ async def handle_tower_move(
     frozen = _frozen_response("tower_move_response")
     if frozen:
         return frozen
-    from gameserver.engine.building_placement import PlacementChecker, map_without_tower
+    from gameserver.engine.building_placement import (
+        REASON_OCCUPIED, PlacementChecker, map_without_tower, swap_target, swap_tiles,
+    )
     svc = _svc()
     target_uid = sender_uid if sender_uid > 0 else message.sender
     empire = svc.empire_service.get(target_uid)
@@ -621,13 +646,17 @@ async def handle_tower_move(
         battle = _get_active_battles().get(target_uid)
         checker = PlacementChecker(map_without_tower(empire.hex_map, from_q, from_r), "single", _battle_path_cells(battle))
         reason = checker.reason(q, r)
-        if reason:
+        swapped = None
+        if reason == REASON_OCCUPIED:
+            swapped = swap_target(empire.hex_map, "single", (from_q, from_r), q, r, _battle_path_cells(battle))
+        if swapped:
+            swap_tiles(empire.hex_map, "single", (from_q, from_r), (q, r))
+        elif reason:
             return {"success": False, "error": f"Cannot place tower: {reason}"}
-
-        empire.hex_map[f"{from_q},{from_r}"] = "empty"
-        empire.hex_map[f"{q},{r}"] = tile
-        svc.empire_service.invalidate_tile_index()
-        _sync_active_battle(svc, battle, empire.hex_map, label="tower_move")
+        else:
+            empire.hex_map[f"{from_q},{from_r}"] = "empty"
+            empire.hex_map[f"{q},{r}"] = tile
+        _refresh_after_move(svc, empire, battle, label="tower_move")
         path_data = _current_path_data(battle, empire.hex_map)
     return {"success": True, "path": path_data, "tiles": empire.hex_map}
 

@@ -102,8 +102,8 @@ test('map — real mouse clicks hit the projected tile, drags do not click', asy
     const w = window.__world;
     const pick = (type) => [...w.state.tiles].find(([, t]) => t.type === type)?.[0];
     const tower = [...w.state.tiles].find(([, t]) => !['empty', 'void', 'path', 'castle', 'spawnpoint'].includes(t.type))[0];
-    // Overlay each tile type opens (harness maps are locked: empty tiles open nothing)
-    return [[pick('castle'), 'base'], [pick('spawnpoint'), 'base'], [pick('void'), 'buy-tile'],
+    // Overlay each tile type opens (harness maps are locked: empty and void tiles open nothing)
+    return [[pick('castle'), 'base'], [pick('spawnpoint'), 'base'], [pick('void'), null],
       [pick('empty'), null], [tower, 'tower']].filter(([key]) => key).map(([key, overlay]) => {
       const [q, r] = key.split(',').map(Number);
       return { q, r, overlay, ...w.picker.projectHex(q, r) };

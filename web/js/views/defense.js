@@ -84,6 +84,8 @@ function _applyStructUpgrades(s, iid) {
 let grid = null;
 
 let _pendingAttackId = null;
+/** Attack whose "Fight now" was sent: status messages must not bring the button back. */
+let _fightSentAttackId = null;
 let _spectateDefenderUid = null;
 /** uid → empire name, populated once on init */
 let _uidToEmpireName = {};
@@ -279,6 +281,7 @@ function _makeBattleUiCtx() {
       _battleState = obj;
     },
     getPendingAttackId: () => _pendingAttackId,
+    getFightSentAttackId: () => _fightSentAttackId,
     getSpectateUid: () => _spectateDefenderUid,
     addDebugLog: _addDebugLog,
     acquireWakeLock: _acquireWakeLock,
@@ -299,6 +302,7 @@ function _makeWsCtx() {
     getSt: () => st,
     getContainer: () => container,
     getPendingAttackId: () => _pendingAttackId,
+    getFightSentAttackId: () => _fightSentAttackId,
     getSpectateUid: () => _spectateDefenderUid,
     getBattleState: () => _battleState,
     onMessage(msg) {
@@ -923,35 +927,29 @@ function init(el, _api, _state) {
   });
 
   container.querySelector('#fight-now-btn').addEventListener('click', async () => {
+    const attackId = _pendingAttackId;
+    if (!attackId) return;
+    const item = container.querySelector('#fight-now-item');
     const btn = container.querySelector('#fight-now-btn');
-    btn.disabled = true;
-    btn.style.opacity = '0.5';
-    if (!_pendingAttackId) return;
-    btn.textContent = 'Sending...';
+    // Optimistic: the button is gone at once and only comes back if the server refuses
+    _fightSentAttackId = attackId;
+    item.style.display = 'none';
+    let error;
     try {
-      const resp = await rest.skipSiege(_pendingAttackId);
-      if (resp.success) {
-        btn.textContent = '✓ Siege ended!';
-        setTimeout(() => {
-          btn.textContent = '⚔ Fight now!';
-          btn.disabled = false;
-          btn.style.opacity = '';
-        }, 3000);
-      } else {
-        btn.textContent = `✗ ${resp.error || 'Error'}`;
-        setTimeout(() => {
-          btn.textContent = '⚔ Fight now!';
-          btn.disabled = false;
-          btn.style.opacity = '';
-        }, 2500);
-      }
+      const resp = await rest.skipSiege(attackId);
+      if (resp.success) return;
+      error = resp.error || 'Error';
     } catch (err) {
-      btn.textContent = '✗ Request failed';
-      setTimeout(() => {
-        btn.textContent = '⚔ Fight now!';
-        btn.disabled = false;
-      }, 2500);
+      error = 'Request failed';
     }
+    _fightSentAttackId = null;
+    item.style.display = '';
+    btn.disabled = true;
+    btn.textContent = `✗ ${error}`;
+    setTimeout(() => {
+      btn.textContent = '⚔ Fight now!';
+      btn.disabled = false;
+    }, 2500);
   });
 
   container.querySelector('#map-save').addEventListener('click', () => _placement?.saveMap());

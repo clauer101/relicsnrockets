@@ -12,6 +12,8 @@
 
 // Per-effect display metadata: [icon, label, valueFn, description]
 const EFFECT_META = {
+  building_boost_effect:          ['✨', 'Boosts nearby economy',    (v) => `+${(v * 100).toFixed(0)}%`, 'Boosts the effects of neighboring buildings'],
+  tower_boost_effect:             ['✨', 'Boosts nearby defense',    (v) => `+${(v * 100).toFixed(0)}%`, 'Boosts damage, fire rate, burn and slow of neighboring towers'],
   gold_offset:                    ['💰', 'Gold income',              (v) => `${v > 0 ? '+' : ''}${(v * 3600).toLocaleString('de-DE', { maximumFractionDigits: 1 })}/h`, 'Increases gold production by a fixed amount'],
   gold_modifier:                  ['💰', 'Gold bonus',               (v) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(0)}%`,                                              'Increases gold production by a multiplier'],
   gold_modifier_per_building:     ['💰', 'Gold per building',        (v) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}% per building`,                                'Increases gold production by a percentage for each completed building'],
@@ -71,8 +73,7 @@ const EFFECT_META = {
   increase_critter_speed:         ['⚡', 'Aura: Speed boost',    (v) => `+${(v * 100).toFixed(0)}% speed`,                                                           'Boosts speed of nearby friendly critters'],
   slow_tower_modifier:            ['❄', 'Aura: Tower slow',      (v) => `-${(v * 100).toFixed(0)}% reload`,                                                    'Slows reload speed of nearby enemy towers'],
   reduce_tower_damage:            ['💢', 'Aura: Tower damage',   (v) => `-${(v * 100).toFixed(0)}% damage`,                                                    'Reduces damage of nearby enemy towers'],
-  gold_steal_ratio:               ['💰', 'Gold plunder',             (v) => `${(v * 100).toFixed(1)}% of gold`,                                                        'Steals a percentage of the defender\'s gold on a successful attack'],
-  gold_steal_ratio_ruler_reached: ['💰', 'Gold plunder (ruler)',     (v) => `${(v * 100).toFixed(1)}% of gold`,                                                        'Steals a percentage of the defender\'s gold whenever your ruler reaches the castle, regardless of battle result'],
+  ruler_reached_gold_steal_ratio: ['💰', 'Gold plunder (ruler)',     (v) => `${(v * 100).toFixed(1)}% of gold`,                                                        'Steals a percentage of the defender\'s gold every time your ruler reaches the enemy base, regardless of battle result'],
   artifact_retention_time:            ['⚜',  'Artifact protection',      (v) => `${Math.round(v / 3600)}h`,                                                           'Newly acquired artifacts cannot be stolen for this duration'],
   // -- Combat
   restore_life_during_battle_modifier: ['❤️', 'Battle life regen',   (v) => `+${v}/s`,                                                                              'Adds to life regeneration while in battle'],
@@ -252,6 +253,11 @@ export function fmtStat(value, digits = 2) {
   return String(Number((value ?? 0).toFixed(digits)));
 }
 
+/** Mark a value raised by a building boost: green with an up triangle. `html` must be escaped. */
+export function fmtBuffed(html) {
+  return `<span class="buffed" style="color:#6edc5a">${html} ▲</span>`;
+}
+
 export function fmtTowerEffects(effects) {
   if (!effects || Object.keys(effects).length === 0) return '';
   return Object.entries(effects)
@@ -280,6 +286,12 @@ export function fmtRes(value) {
     return (d >= 100 ? Math.floor(d) : d >= 10 ? d.toFixed(1) : d.toFixed(2)) + 'k';
   }
   return String(v);
+}
+
+/** Format an hourly gain: one decimal below 100 (life regenerates slowly), else like fmtRes. */
+export function fmtRate(perHour) {
+  const v = perHour ?? 0;
+  return v < 100 ? String(Math.round(v * 10) / 10) : fmtRes(v);
 }
 
 /** Byte count → "512 B", "1.5 KB", "3.2 MB" (download progress). */

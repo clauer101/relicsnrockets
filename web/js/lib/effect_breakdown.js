@@ -9,7 +9,7 @@
  * .value, .prod-overlay-section). Item and ruler names are escaped here.
  */
 
-import { fmtHoursMins } from './format.js';
+import { fmtBuffed, fmtHoursMins } from './format.js';
 import { escHtml } from './html.js';
 import { calcBuildSpeed, calcResearchSpeed } from './speed.js';
 
@@ -57,7 +57,9 @@ export function sourceRows(sources, key, fmt, { rulerName = '', items } = {}) {
   let html = '';
   const each = (bucket, color, prefix) => {
     for (const [iid, v] of Object.entries(bucket || {})) {
-      if (v > MIN) html += row(fmt(v), `${prefix}${itemName(iid, items)}`, color);
+      if (v <= MIN) continue;
+      const buffed = bucket === src.buildings && src.boosted?.includes(iid);
+      html += row(buffed ? fmtBuffed(fmt(v)) : fmt(v), `${prefix}${itemName(iid, items)}`, color);
     }
   };
   each(src.buildings, '', '');

@@ -1,21 +1,21 @@
 /**
  * Tower details (F7, F10): server-computed stats, target mode (single tower or
- * all towers of the type), Move (re-enters the placement mode, free of charge) and
+ * all towers of the type) and
  * selling with the server-computed refund.
  */
 
 import { escHtml, escAttr } from '../../../lib/html.js';
 import { ERA_ROMAN, ERA_LABEL_EN } from '../../../lib/eras.js';
-import { fmtStat, fmtTowerEffects, fmtRes } from '../../../lib/format.js';
+import { fmtStat, fmtTowerEffects, fmtRes, fmtBuffed } from '../../../lib/format.js';
+import { state as store } from '../../../state.js';
 
 const SELECT_LABELS = { first: '▶ First', last: '◀ Last', random: '⁇ Random' };
 
 /**
  * @param {import('../overlay_manager.js').OverlayManager} overlays
  * @param {import('../../controllers/editor.js').EditorController} editor
- * @param {{startTower:(hex:{q:number, r:number}) => Promise<void>}} placement
  */
-export function registerTowerOverlay(overlays, editor, placement) {
+export function registerTowerOverlay(overlays, editor) {
   overlays.register('tower', {
     title: 'Tower',
     mount(body, { q, r }, ctl) {
@@ -27,7 +27,13 @@ export function registerTowerOverlay(overlays, editor, placement) {
       ctl.setTitle(info.name || tile.type);
       const level = eff.upgrade_level || 0;
       const current = tile.select || info.select || 'first';
-      const effects = fmtTowerEffects(eff.effects);
+      // Server values of a tower standing in the boost area of a building
+      const boost = store.summary?.boosts?.towers?.[`${q},${r}`];
+      const stats = boost || eff;
+      const mark = (html, buffed = !!boost) => (buffed ? fmtBuffed(html) : html);
+      const effects = Object.entries(stats.effects || {})
+        .map(([k, v]) => mark(escHtml(fmtTowerEffects({ [k]: v })), !!boost && (k === 'burn_dps' || k === 'slow_ratio')))
+        .join(', ');
 
       body.innerHTML = `
         <div class="tower-head">
@@ -39,10 +45,11 @@ export function registerTowerOverlay(overlays, editor, placement) {
         </div>
         <dl class="kv kv--tiles">
           ${info.costs?.gold ? `<dt>Cost</dt><dd>💰 ${fmtRes(info.costs.gold)}</dd>` : ''}
-          <dt>Damage</dt><dd>${fmtStat(eff.damage)}</dd>
+          <dt>Damage</dt><dd>${mark(fmtStat(stats.damage))}</dd>
           <dt>Range</dt><dd>🎯 ${fmtStat(eff.range)} hex</dd>
-          <dt>Reload</dt><dd>${fmtStat(eff.reload_time_ms / 1000)} s</dd>
-          ${effects ? `<dt>Effects</dt><dd>${escHtml(effects)}</dd>` : ''}
+          <dt>Reload</dt><dd>${mark(`${fmtStat(stats.reload_time_ms / 1000)} s`)}</dd>
+          ${effects ? `<dt>Effects</dt><dd>${effects}</dd>` : ''}
+          ${boost ? `<dt>Boost</dt><dd>${fmtBuffed(`+${Math.round(boost.value * 100)}%`)}</dd>` : ''}
           <dt>Hex</dt><dd>${q}, ${r}</dd>
         </dl>
         <div class="menu-section">Target</div>
@@ -52,7 +59,6 @@ export function registerTowerOverlay(overlays, editor, placement) {
             `<button type="button" class="segmented__btn${v === current ? ' is-active' : ''}" data-select="${v}">${label}</button>`).join('')}
         </div>
         <label class="check"><input type="checkbox" data-apply-all /> Apply to all ${escHtml(info.name || '')}</label>
-        <button type="button" class="btn btn--block" data-action="move">Move</button>
         <button type="button" class="btn btn--danger btn--block" data-action="sell">
           🗑 Empty tile${t?.sell_refund ? ` (💰 ${fmtRes(t.sell_refund)} refund)` : ''}
         </button>`}`;
@@ -61,10 +67,6 @@ export function registerTowerOverlay(overlays, editor, placement) {
         editor.setSelect(q, r, btn.dataset.select, body.querySelector('[data-apply-all]').checked);
         body.querySelectorAll('[data-select]').forEach((b) => b.classList.toggle('is-active', b === btn));
       }));
-      body.querySelector('[data-action="move"]')?.addEventListener('click', () => {
-        ctl.close();
-        placement.startTower({ q, r });
-      });
       body.querySelector('[data-action="sell"]')?.addEventListener('click', () => {
         editor.clear(q, r);
         ctl.close();

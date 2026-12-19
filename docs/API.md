@@ -250,10 +250,12 @@ The **primary polling endpoint**. Returns the full state of the authenticated em
   },
   "max_life": 10.0,
   "citizens": { "merchant": 3, "scientist": 2, "artist": 1 },
+  "income_per_hour": { "gold": 3600.0, "culture": 1800.0, "life": 3.6 }, // current gain, same formula as the game tick
   "citizen_price": 204.0,     // culture cost for the next citizen upgrade
   "citizen_effect": 0.03,     // bonus per citizen per tick
   "building_gold_modifier": 0.12, // completed buildings × gold_modifier_per_building (added to gold modifier)
   "tile_price": 150.0,        // gold cost for the next hex tile expansion
+  "map_rev": "9f1c2a7b4e0d3c58", // changes with the map; reload GET /api/map then
   "army_price": 500.0,        // gold cost for the next army
   "wave_price": 100.0,        // gold cost for the next wave slot
   "critter_slot_price": 10.0, // reference slot cost at 1 slot
@@ -356,6 +358,8 @@ The **primary polling endpoint**. Returns the full state of the authenticated em
 
 ### `GET /api/empire/items`  🔐
 Returns the full item catalog (buildings, knowledge, structures, critters, artifacts) with unlock status, costs, and effects. Use this to know what to build/research next.
+
+Each `knowledge` entry has `unlocks`: the buildings, research, structures and critters that become available once it is completed (it is their last missing requirement), as `[{ "iid", "name", "item_type" }]`.
 
 **Response**
 ```json

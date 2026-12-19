@@ -17,6 +17,7 @@ import { pickWatchedAttack } from '../../lib/attacks.js';
 import { createBattleWs } from '../../views/defense/ws.js';
 import { _ERA_COLORS } from '../../views/defense/era_data.js';
 import { isTowerType } from '../rules/map_rules.js';
+import { resetArmyColors } from '../ui/army_colors.js';
 
 const SUMMARY_DELAY_MS = 1500;   // classic: battle units stay visible briefly after the end
 const SETUP_CHECK_MS = 1500;     // re-request setup if it produced no path
@@ -36,6 +37,7 @@ export class BattleController {
    * @param {import('../ui/overlay_manager.js').OverlayManager} d.overlays
    * @param {import('../scene/picking.js').Picker} d.picker
    * @param {import('../ui/flying_icons.js').FlyingIcons} d.flying
+   * @param {import('../ui/wave_timeline.js').WaveTimeline} [d.waveTimeline]
    * @param {import('../ui/battle_status.js').BattleStatus} d.status
    * @param {import('../ui/map_banner.js').MapBanner} d.banner
    * @param {(summary:object) => void} d.onHudSummary  HUD refresh
@@ -50,6 +52,7 @@ export class BattleController {
     this.spectateUid = d.spectateUid ?? null;
     this.attackId = d.attackId ?? null;
     this.replay = !!d.replay;
+    this.waveTimeline = d.replay ? null : d.waveTimeline ?? null;
     this._summaryTimer = null;
     this.meta = { attackerLabel: '', defenderName: null, defenderUid: null, elapsedMs: 0, elapsedAt: 0, timeSinceStartS: 0 };
     this._stopTicker = null;
@@ -199,6 +202,7 @@ export class BattleController {
   _onUpdate(msg) {
     clearTimeout(this._setupTimer);
     const { removed, newShots } = this.battle.applyUpdate(msg);
+    this._renderWaves();
     if (this.battle.phase !== 'in_battle' && this.battle.critters.size) this._setPhase('in_battle');
     this.shots.sync(); // before the critters layer drops the dead: their position is still needed
     for (const shot of newShots) this.structures.fire(this.shots.towerKey(shot));
@@ -278,6 +282,7 @@ export class BattleController {
     this.battle.phase = phase;
     this.editor.inBattle = phase === 'in_battle';
     this._renderStatus();
+    this._renderWaves();
     if (phase === 'in_battle') this._ensureTicker();
   }
 
@@ -288,11 +293,25 @@ export class BattleController {
     this.status.show({ phase, foreign: this._foreign });
   }
 
+  /** Upcoming waves, only while the battle runs (none in a replay). */
+  _renderWaves() {
+    if (this.battle.phase !== 'in_battle') resetArmyColors();
+    this.waveTimeline?.update(this.battle.phase === 'in_battle' ? this.battle.waveQueue : []);
+  }
+
   /** "Fight now": end the siege of an army early (own defense only; default: the followed attack). */
   async fightNow(attackId = this.attackId) {
-    if (attackId == null) return;
-    const resp = await rest.skipSiege(attackId);
-    if (resp?.success === false) this.banner.show(`⚠️ ${resp.error || 'Could not start the battle'}`, { level: 'error' });
+    if (attackId == null) return false;
+    let error;
+    try {
+      const resp = await rest.skipSiege(attackId);
+      if (resp?.success !== false) return true;
+      error = resp.error;
+    } catch (err) {
+      error = err.message;
+    }
+    this.banner.show(`⚠️ ${error || 'Could not start the battle'}`, { level: 'error' });
+    return false;
   }
 
   _ensureTicker() {

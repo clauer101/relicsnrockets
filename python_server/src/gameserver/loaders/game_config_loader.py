@@ -184,7 +184,7 @@ class GameConfig:
         "renaissance": [3000, 4200],
         "industrial": [3900, 5100],
         "modern": [4800, 6000],
-        "future": [7200, 7200],
+        "future": [7200, 9000],
     })
     # Completing one of these items never triggers an AI attack
     ai_no_attack_items: list[str] = field(default_factory=lambda: ["BASE_CAMP"])

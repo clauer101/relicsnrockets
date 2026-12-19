@@ -8,6 +8,19 @@
 #   chain (also a requirement: the building is only available once all of them are built): same function, strictly earlier era, at most one building per era per chain.
 #   Only unambiguous fits are chained; buildings without a clear fit and buildings with
 #   `excludes` are in no chain.
+# building_boost_neighbor: tiles around the building that it boosts, by one of two effects
+#   (e.g. 0.2 = +20%; several boosters add up, but along a chain a successor's value
+#   replaces its predecessor's):
+#     effects.building_boost_effect  buildings: all effects (not unlocks or map vision)
+#     effects.tower_boost_effect     towers: damage, fire rate, burn DPS and slow
+#   Tiles are numbered around the building (chart: docs/boost_tiles.png): a1.. = first ring,
+#   b1.. = second ring. Number 1 lies straight north of the top tile of the leftmost column,
+#   then clockwise. How many numbers exist depends on the footprint. A successor inherits
+#   the list only if it has the same footprint.
+#   Example:
+#     building_boost_neighbor: [a1, a2, a3, b1]
+#     effects:
+#       building_boost_effect: 0.2
 # footprint: named hex shape (see gameserver/models/footprints.py)
 # placement: tile (default, footprint on the hex map) | border (walls: no tile, they stand on
 #   the outline of the empire; one wall level at a time, a successor replaces its predecessor)
@@ -29,7 +42,7 @@ BASE_CAMP:
   name: "Base Camp"
   description: "Starting structure. Foundation for all empire development."
   effort: 30  # was 30
-  costs: {gold: 5}
+  costs: {}
   requirements: []
   excludes: []
   effects:
@@ -68,12 +81,15 @@ MAIN_HOUSE:
   image: assets/sprites/buildings/main_house
   model: assets/3d/buildings/main_house.glb
   name: "Main House"
-  description: "Basic residential structure. Requires gold investment."
+  description: "Basic residential structure. Requires gold investment. Boosts the economy on nearby tiles."
   effort: 1000
   costs: {"gold": 200}
   requirements: [BASE_CAMP]
+  building_boost_neighbor: [a1]
   effects:
     gold_offset: 0.1
+    building_boost_effect: 0.1
+
 
 EARTH_WALL:
   era: stone
@@ -166,8 +182,8 @@ BASE_STONE:
   model: assets/3d/bases/stone.glb
   name: "Stone Age Base"
   description: "Era base of the Stone Age."
-  effort: 20
-  costs: {gold: 5}
+  effort: 1
+  costs: {}
   requirements: []
 
 # ============================================================
@@ -306,13 +322,15 @@ TRIBAL_COUNCIL:
   image: assets/sprites/buildings/tribal_council
   model: assets/3d/buildings/tribal_council.glb
   name: "Tribal Council"
-  description: "A gathering place where the tribe elects a leader to guide and represent the people. Unlocks the ruler system."
+  description: "A gathering place where the tribe elects a leader to guide and represent the people. Unlocks the ruler system. Boosts the economy on nearby tiles."
   effort: 8400
   costs: {gold: 1500}
   requirements: [TRIBAL_LEADERSHIP]
   builds_on: MAIN_HOUSE
+  building_boost_neighbor: [a1, a4]
   effects:
     ruler_unlock: 1
+    building_boost_effect: 0.15
 
 WARRIORS_LODGE :
   era: neolithic
@@ -334,10 +352,13 @@ BASE_NEOLITHIC:
   model: assets/3d/bases/neolithic.glb
   name: "Neolithic Base"
   description: "Era base of the Neolithic. Can be built once the empire reaches this era."
-  effort: 200
-  costs: {gold: 20}
+  effort: 10000
+  costs: {}
   requirements: [NEOLITHIC]
   builds_on: BASE_STONE
+  effects:
+    gold_offset: 0.1
+    culture_offset: 0.1
 
 # ============================================================
 #   BRONZE_AGE  (Effort 1.500 – 8.000)
@@ -350,14 +371,16 @@ WATCH_TOWER:
   image: assets/sprites/buildings/watch_tower
   model: assets/3d/buildings/watch_tower.glb
   name: "Watch Tower"
-  description: "Advanced defensive tower. Requires bronze metallurgy."
+  description: "Advanced defensive tower. Requires bronze metallurgy. Boosts the defense on nearby tiles."
   effort: 7388
   costs: {gold: 1000}
   requirements: [COPPER_BRONZE]
+  building_boost_neighbor: [a2, a6, a4]
   effects:
     siege_offset: 900
     wave_delay_offset: 1000
     map_vision_radius_offset: 1
+    tower_boost_effect: 0.2
 
 SCRIBAL_SCHOOL:
   era: bronze
@@ -486,15 +509,16 @@ TOWN_GUARD:
   image: assets/sprites/buildings/town_guard
   model: assets/3d/buildings/town_guard.glb
   name: "Town Guard"
-  description: "Local militia defending settlements. Requires military training."
+  description: "Local militia defending settlements. Requires military training. Boosts the defense on nearby tiles."
   effort: 23639
   costs: {gold: 3200}
   requirements: [DRILL]
   builds_on: BASE_CAMP
-  effects: 
+  building_boost_neighbor: [a1, a4]
+  effects:
     siege_offset: 900
     spy_workshop: 1  # only true or false
-    max_siege_construction_speed_modifier: -0.03 
+    tower_boost_effect: 0.2
 
 CHURCH:
   era: bronze
@@ -545,10 +569,13 @@ BASE_BRONZE:
   model: assets/3d/bases/bronze.glb
   name: "Bronze Age Base"
   description: "Era base of the Bronze Age. Can be built once the empire reaches this era."
-  effort: 1500
-  costs: {gold: 100}
+  effort: 30000
+  costs: {}
   requirements: [BRONZE_AGE]
   builds_on: BASE_NEOLITHIC
+  effects:
+    gold_offset: 0.2
+    culture_offset: 0.1
 
 # ============================================================
 #   IRON_AGE  (Effort 8.000 – 30.000)
@@ -769,10 +796,13 @@ BASE_IRON:
   model: assets/3d/bases/iron.glb
   name: "Iron Age Base"
   description: "Era base of the Iron Age. Can be built once the empire reaches this era."
-  effort: 8000
-  costs: {gold: 400}
+  effort: 100000
+  costs: {}
   requirements: [IRON_AGE]
   builds_on: BASE_BRONZE
+  effects:
+    gold_offset: 0.4
+    culture_offset: 0.2
 
 # ============================================================
 #   MEDIEVAL  (Effort 30.000 – 130.000)
@@ -799,15 +829,16 @@ SOVEREIGN_GUARD:
   image: assets/sprites/buildings/sovereign_guard
   model: assets/3d/buildings/sovereign_guard.glb
   name: "Sovereign Guard"
-  description: "Elite military facility. Requires advanced command structure."
+  description: "Elite military facility. Requires advanced command structure. Boosts the defense on nearby tiles."
   effort: 100507
   costs: {gold: 35000}
   requirements: [COMMAND_CHAIN]
-  builds_on: TOWN_GUARD
+  builds_on: [TOWN_GUARD, WATCH_TOWER]
+  building_boost_neighbor: [a1, a2, a3, a4, a5, a6, a7, a8]
   effects:
     siege_offset: 900
-    siege_construction_speed_per_army_modifier: 0.02
     spy_ruler: 1  # only true or false
+    tower_boost_effect: 0.3
 
 MONASTERY:
   era: medieval
@@ -943,15 +974,14 @@ COURTHOUSE:
   image: assets/sprites/buildings/courthouse
   model: assets/3d/buildings/courthouse.glb
   name: "Courthouse"
-  description: "Legal center administering justice and law."
+  description: "Legal center administering justice and law. Boosts the economy on nearby tiles."
   effort: 241219
   costs: {gold: 216000}
   requirements: [LAWS, FEUDALISM]
   builds_on: TRIBAL_COUNCIL
-  effects: 
-    artifact_steal_victory_modifier: 0.1
-    artifact_steal_defeat_modifier: 0.01
-    siege_construction_speed_per_army_modifier: 0.01
+  building_boost_neighbor: [a1, a3, a5]
+  effects:
+    building_boost_effect: 0.3
 
 PARADE_GROUND:
   era: medieval
@@ -1043,10 +1073,13 @@ BASE_MEDIEVAL:
   model: assets/3d/bases/medieval.glb
   name: "Medieval Base"
   description: "Era base of the Medieval. Can be built once the empire reaches this era."
-  effort: 30000
-  costs: {gold: 1500}
+  effort: 300000
+  costs: {}
   requirements: [MEDIEVAL]
   builds_on: BASE_IRON
+  effects:
+    gold_offset: 1.2
+    culture_offset: 0.5
 
 # ============================================================
 #   RENAISSANCE  (Effort 130.000 – 500.000)
@@ -1173,14 +1206,14 @@ HIGH_COURT:
   image: assets/sprites/buildings/high_court
   model: assets/3d/buildings/high_court.glb
   name: "High Court"
-  description: "Supreme judicial authority. Requires constitutional law."
+  description: "Supreme judicial authority. Requires constitutional law. Boosts the economy on nearby tiles."
   effort: 255928
   costs: {gold: 294000}
   requirements: [CONSTITUTION, STATE_ADMINISTRATION]
   builds_on: COURTHOUSE
-  effects: 
-    max_life_modifier: 5
-    max_siege_construction_speed_modifier: -0.05
+  building_boost_neighbor: [a2, a3, a5, a6]
+  effects:
+    building_boost_effect: 0.35
 
 PARLIAMENT:
   era: renaissance
@@ -1203,14 +1236,16 @@ EMPERORS_PALACE:
   image: assets/sprites/buildings/emperors_palace
   model: assets/3d/buildings/emperors_palace.glb
   name: "Emperor's Palace"
-  description: "Ultimate seat of imperial power and authority."
+  description: "Ultimate seat of imperial power and authority. Boosts the economy on nearby tiles."
   effort: 277940
   costs: {gold: 294000}
   requirements: [CONSTITUTION, STATE_ADMINISTRATION]
-  builds_on: THE_KINGS_LAIR
+  builds_on: MANOR
+  building_boost_neighbor: [a1, a3, a5, a7]
   effects:
     culture_offset: 0.8
     gold_offset: 3
+    building_boost_effect: 0.35
 
 PATENT_OFFICE:
   era: renaissance
@@ -1248,10 +1283,13 @@ BASE_RENAISSANCE:
   model: assets/3d/bases/renaissance.glb
   name: "Renaissance Base"
   description: "Era base of the Renaissance. Can be built once the empire reaches this era."
-  effort: 130000
-  costs: {gold: 6000}
+  effort: 360000
+  costs: {}
   requirements: [RENAISSANCE]
   builds_on: BASE_MEDIEVAL
+  effects:
+    gold_offset: 1.1
+    culture_offset: 0.6
 
 # ============================================================
 #   INDUSTRIAL  (Effort 500.000 – 2.000.000)
@@ -1452,13 +1490,15 @@ CENSUS_BUREAU:
   image: assets/sprites/buildings/census_bureau
   model: assets/3d/buildings/census_bureau.glb
   name: "Census Bureau"
-  description: "Systematic population records and civil registration. Requires bureaucratic reform."
+  description: "Systematic population records and civil registration. Requires bureaucratic reform. Boosts the economy on nearby tiles."
   effort: 470000
   costs: {gold: 610000}
   requirements: [BUREAUCRATIC_REFORM]
-  builds_on: [HIGH_COURT, EMPERORS_PALACE]
+  builds_on: [EMPERORS_PALACE]
+  building_boost_neighbor: [a1, a2, a3, a4, a5, a6, a7, a8, a9, a10]
   effects:
     citizen_effect_modifier: 0.01
+    building_boost_effect: 0.4
 
 DEFENSE_MINISTRY:
   era: industrial
@@ -1466,13 +1506,14 @@ DEFENSE_MINISTRY:
   image: assets/sprites/buildings/defense_ministry
   model: assets/3d/buildings/defense_ministry.glb
   name: "Defense Ministry"
-  description: "Centralized command overseeing mobilization and wartime logistics. Requires bureaucratic reform."
+  description: "Centralized command overseeing mobilization and wartime logistics. Requires bureaucratic reform. Boosts the defense on nearby tiles."
   effort: 476000
   costs: {gold: 520000}
   requirements: [BUREAUCRATIC_REFORM]
   builds_on: PARADE_GROUND
+  building_boost_neighbor: [a1, a2, a3, a5, a6, a7]
   effects:
-    wave_delay_offset: 1000
+    tower_boost_effect: 0.4
 
 RESEARCH_VAULT:
   era: industrial
@@ -1527,10 +1568,13 @@ BASE_INDUSTRIAL:
   model: assets/3d/bases/industrial.glb
   name: "Industrial Base"
   description: "Era base of the Industrial. Can be built once the empire reaches this era."
-  effort: 500000
-  costs: {gold: 25000}
+  effort: 550000
+  costs: {}
   requirements: [INDUSTRIAL]
   builds_on: BASE_RENAISSANCE
+  effects:
+    gold_offset: 1.3
+    culture_offset: 0.65
 
 # ============================================================
 #   MODERN  (Effort 2.000.000 – 5.300.000)
@@ -1542,15 +1586,14 @@ DEFENSE_DEPARTMENT:
   image: assets/sprites/buildings/defense_department
   model: assets/3d/buildings/defense_department.glb
   name: "Defense Department"
-  description: "Military command center for strategic defense."
+  description: "Military command center for strategic defense. Boosts the defense on nearby tiles."
   effort: 408675
   costs: {gold: 650080}
   requirements: [STRATEGIC_WARFARE, CIVIL_ENGINEERING]
   builds_on: DEFENSE_MINISTRY
-  effects: 
-    siege_offset: 900
-    wave_delay_offset: 1000
-    max_siege_construction_speed_modifier: -0.05
+  building_boost_neighbor: [a1, a2, a4, a5, a7, a8, b5, b10, b15]
+  effects:
+    tower_boost_effect: 0.45
 
 CRYPTOGRAPHERS_GUILD:
   era: modern
@@ -1625,14 +1668,16 @@ ECHELON_DEFENSE_FACILITY:
   image: assets/sprites/buildings/echelon_defense_facility
   model: assets/3d/buildings/echelon_defense_facility.glb
   name: "Echelon Defense Facility"
-  description: "Classified military surveillance and defense complex."
+  description: "Classified military surveillance and defense complex. Boosts the defense on nearby tiles."
   effort: 555253
   costs: {gold: 1736091}
-  requirements: [STEALTH_SECRECY, COMPUTER_TECHNOLOGY]
-  builds_on: WATCH_TOWER
-  effects: 
+  requirements: [STEALTH_SECRECY, COMPUTER_TECHNOLOGY]  
+  building_boost_neighbor: [a1, a3, a5, a7, a9]
+  effects:
     siege_offset: 1800
     wave_delay_offset: 1000
+    max_siege_construction_speed_modifier: -0.1
+    tower_boost_effect: 0.45
 
 SOCIAL_SECURITY_SYSTEM:
   era: modern
@@ -1766,15 +1811,17 @@ INTELLIGENCE_AGENCY:
   image: assets/sprites/buildings/intelligence_agency
   model: assets/3d/buildings/intelligence_agency.glb
   name: "Intelligence Agency"
-  description: "Covert operations and espionage headquarters."
+  description: "Covert operations and espionage headquarters. Boosts the economy on nearby tiles."
   effort: 702329
   costs: {gold: 2170114}
   requirements: [STEALTH_SECRECY, SPECIAL_FORCES]
   builds_on: CENSUS_BUREAU
+  building_boost_neighbor: [a1, a2, a3, a4, a5, a6, a7, a8, a9, b10, b5, b15]
   effects: 
     siege_offset: 900
     artifact_steal_victory_modifier: 0.1
     artifact_steal_defeat_modifier: 0.01
+    building_boost_effect: 0.4
 
 ELITE_ACADEMY:
   era: modern
@@ -1782,13 +1829,15 @@ ELITE_ACADEMY:
   image: assets/sprites/buildings/elite_academy
   model: assets/3d/buildings/elite_academy.glb
   name: "Elite Academy"
-  description: "Ultimate officer training and leadership development."
+  description: "Ultimate officer training and leadership development. Boosts the defense on nearby tiles."
   effort: 826270
   costs: {gold: 2800149}
   requirements: [COMMAND_CHAIN, CRYPTOLOGY]
   builds_on: SOVEREIGN_GUARD
+  building_boost_neighbor: [a1, a3, a5, a7]
   effects:
     research_speed_offset: 1
+    tower_boost_effect: 0.3
 
 # RECRUITING_OFFICE:
 #   era: modern
@@ -1809,9 +1858,12 @@ BASE_MODERN:
   name: "Modern Base"
   description: "Era base of the Modern. Can be built once the empire reaches this era."
   effort: 2000000
-  costs: {gold: 100000}
+  costs: {}
   requirements: [MODERN]
   builds_on: BASE_INDUSTRIAL
+  effects:
+    gold_offset: 1.3
+    culture_offset: 0.35
 
 # ============================================================
 #   FUTURE  (Effort 40.000.000 – 80.000.000)
@@ -1825,9 +1877,12 @@ BASE_FUTURE:
   name: "Future Base"
   description: "Era base of the Future. Can be built once the empire reaches this era."
   effort: 40000000
-  costs: {gold: 400000}
+  costs: {}
   requirements: [FUTURE]
   builds_on: BASE_MODERN
+  effects:
+    gold_offset: 1.9
+    culture_offset: 1.1
 
 MECH_WARRIOR_LAB:
   era: future
@@ -1920,13 +1975,15 @@ CYBER_COMMAND:
   image: assets/sprites/buildings/cyber_command
   model: assets/3d/buildings/cyber_command.glb
   name: "Cyber Command"
-  description: "Digital warfare and cyber operations headquarters."
+  description: "Digital warfare and cyber operations headquarters. Boosts the defense on nearby tiles."
   effort: 1184974
   costs: {gold: 3873746}
   requirements: [COMPUTER_TECHNOLOGY, BIONICS]
   builds_on: ECHELON_DEFENSE_FACILITY
-  effects: 
+  building_boost_neighbor: [a1, a2, a3, a4, a5, a6, a7, a8, a9]
+  effects:
     max_siege_construction_speed_modifier: -0.08
+    tower_boost_effect: 0.5
 
 FUSION_REACTOR:
   era: future
@@ -1959,4 +2016,4 @@ AGI:
     research_speed_modifier: 0.3
     build_speed_modifier: 0.3
     workshop_cost_modifier: 0.3
-    critter_slot_cost_modifier: 0.3
+    wave_slot_cost_modifier: 0.3

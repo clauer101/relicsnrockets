@@ -20,20 +20,6 @@ function shortLabel(key, value) {
   return formatEffect(key, value).replace(/ \(.*\)$/, '');
 }
 
-/**
- * The item that unlocks the ruler system (it carries the `ruler_unlock` effect),
- * looked up in the item catalog so no item name is hardcoded here.
- * @param {{buildings?:object, knowledge?:object}|null} items  state.items
- * @returns {{kind:'building'|'research', name:string}|null}
- */
-export function rulerUnlockSource(items) {
-  for (const [category, kind] of [['buildings', 'building'], ['knowledge', 'research']]) {
-    const hit = Object.entries(items?.[category] || {}).find(([, info]) => (info?.effects?.ruler_unlock ?? 0) > 0);
-    if (hit) return { kind, name: hit[1].name || hit[0] };
-  }
-  return null;
-}
-
 /** Display name of the ruler. */
 export function rulerName(ruler, catalog) {
   return catalog?.[ruler?.type]?.name || ruler?.name || ruler?.type || '';

@@ -31,6 +31,8 @@ export class BattleState {
     this.phase = 'waiting';
     /** {wave_info, receivedAt} for the next-wave countdown (lib/battle_time.js), or null */
     this.waveSnapshot = null;
+    /** Server `wave_infos`: all unstarted waves of all armies (ui/wave_timeline.js) */
+    this.waveQueue = [];
     /** Playback speed multiplier for critter smoothing (replay; live = 1). */
     this.playbackSpeed = 1;
     /** @type {Record<string, object>} shot key → projectile entry (battle_setup.shots) */
@@ -98,6 +100,7 @@ export class BattleState {
     if (msg.debuffed_sids != null) this.debuffedSids = new Set(msg.debuffed_sids);
     if (msg.focus_targets != null) this.focusTargets = msg.focus_targets;
     if ('wave_info' in msg) this.setWaveInfo(msg.wave_info, now);
+    if (msg.wave_infos != null) this.waveQueue = msg.wave_infos;
     return { removed, newShots };
   }
 

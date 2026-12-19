@@ -4,12 +4,19 @@ Contains authentication, signup, and empire-creation handlers.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 from typing import Any, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from gameserver.main import Services
 
+from gameserver.engine.building_boost import (
+    BOOST_EFFECT_KEYS, boost_building_effects, boost_tower_stats, building_boosters, find_boosters, is_boostable,
+)
+from gameserver.engine.structure_stats import effective_structure_stats
+from gameserver.models.items import ItemType
 from gameserver.models.messages import GameMessage
 from gameserver.models.tile_types import BUILDING_TILE, CASTLE_TILE_TYPE, tile_kind
 import gameserver.engine.global_state as _gs
@@ -101,10 +108,21 @@ def _ruler_skill_info(empire: Any, svc: Any) -> dict[str, Any]:
         "level_progress": min(1.0, max(0.0, (r.xp - xp_start) / xp_step)) if xp_step > 0 else 1.0,
         "max_level": MAX_RULER_LEVEL,
         "at_max_level": level >= MAX_RULER_LEVEL,
-        "free_points": free_points(level, levels),
+        # No ruler chosen yet: there is nobody to spend a point on
+        "free_points": free_points(level, levels) if r.type else 0,
         "skill_up": skill_up,
         "can_change": r.r == 0,  # locked once the R skill was learned (see ruler/change)
     }
+
+
+def _ruler_unlock_source(svc: Any) -> "dict[str, str] | None":
+    """The building or research that unlocks rulers (also while it is not available yet)."""
+    from gameserver.models.items import ItemType
+    for item_type, kind in ((ItemType.BUILDING, "building"), (ItemType.KNOWLEDGE, "research")):
+        for item in svc.upgrade_provider.get_by_type(item_type) if svc.upgrade_provider else []:
+            if item.effects.get("ruler_unlock", 0) > 0:
+                return {"kind": kind, "name": item.name}
+    return None
 
 
 def _ruler_combat_stats(empire: Any, svc: Any) -> "dict[str, Any] | None":
@@ -176,6 +194,12 @@ def _build_session_state(uid: int) -> dict[str, Any]:
     return {
         "active_battles": active_battles,
     }
+
+
+def map_revision(hex_map: Optional[dict[str, Any]]) -> str:
+    """Fingerprint of a hex map; a client reloads its map when this changes."""
+    data = json.dumps(hex_map or {}, sort_keys=True)
+    return hashlib.sha1(data.encode(), usedforsecurity=False).hexdigest()[:16]
 
 
 def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
@@ -331,14 +355,21 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
     # Show base price for first slot as reference
     base_critter_slot_price = svc.empire_service._critter_slot_price(1)
 
+    boosts = _boost_info(empire)
+
     return {
         "type": "summary_response",
+        "boosts": boosts,
         "uid": empire.uid,
         "name": empire.name,
         "resources": {k: round(v, 2) for k, v in empire.resources.items()},
+        "income_per_hour": {
+            k: round(v * 3600.0, 2) for k, v in svc.empire_service.income_per_second(empire).items()
+        },
         "citizens": dict(empire.citizens),
         "citizen_price": round(next_citizen_price, 2),
         "tile_price": round(next_tile_price, 2),
+        "map_rev": map_revision(empire.hex_map),
         "army_price": round(next_army_price, 2),
         "wave_price": round(next_wave_price, 2),
         "critter_slot_price": round(base_critter_slot_price, 2),
@@ -408,6 +439,7 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
             "aura_effects": _ruler_aura_effects(svc),
             "combat_stats": _ruler_combat_stats(empire, svc),
             **_ruler_skill_info(empire, svc),
+            "unlock_source": _ruler_unlock_source(svc),
         },
         "ruler_effects": svc.empire_service.get_ruler_effects(empire),
         "season_number": _gs.get_season_number(),
@@ -444,11 +476,17 @@ def handle_effect_sources_request(uid: int) -> dict[str, Any]:
 
     upgrades = svc.empire_service._upgrades
 
-    # Buildings
-    for iid, remaining in empire.buildings.items():
-        if remaining <= 0:
-            for key, value in upgrades.get_effects(iid).items():
-                _add(key, "buildings", value, iid)
+    # Buildings (same values as recalculate_effects: replaced ones count through their successor)
+    boosted = building_boosters(empire.hex_map, find_boosters(empire.hex_map, empire.buildings, upgrades))
+    completed = {iid for iid, remaining in empire.buildings.items() if remaining <= 0}
+    for iid in completed:
+        boost = sum(b.building_value for b in boosted.get(iid, []))
+        for key, value in upgrades.get_effects(iid).items():
+            if key in BOOST_EFFECT_KEYS:
+                continue
+            _add(key, "buildings", value * (1.0 + boost) if is_boostable(key) else value, iid)
+            if boost and value and is_boostable(key):
+                result[key].setdefault("boosted", []).append(iid)
 
     # Knowledge / research
     for iid, remaining in empire.knowledge.items():
@@ -501,6 +539,52 @@ def handle_effect_sources_request(uid: int) -> dict[str, Any]:
         _add("research_speed_modifier", "citizens", scientist * citizen_effect)
 
     return result
+
+
+def _boost_info(empire: Any) -> dict[str, Any]:
+    """Building boosts with all boosted values, so the client derives nothing.
+
+    ``sources``: boost area per boosting building. ``buildings`` / ``towers``:
+    boosted values per building IID / per tower tile ``"q,r"``.
+    """
+    from gameserver.network.handlers._core import _tile_type
+
+    svc = _svc()
+    assert svc.empire_service is not None
+    upgrades = svc.empire_service._upgrades
+    su = svc.game_config.structure_upgrades if svc.game_config else None
+    boosters = find_boosters(empire.hex_map, empire.buildings, upgrades)
+
+    buildings: dict[str, Any] = {}
+    for iid, hits in building_boosters(empire.hex_map, boosters).items():
+        value = sum(b.building_value for b in hits)
+        own = upgrades.get_effects(iid)
+        effects = {k: v for k, v in boost_building_effects(own, value).items() if is_boostable(k)}
+        if effects:
+            buildings[iid] = {"value": value, "sources": [b.iid for b in hits], "effects": effects}
+
+    towers: dict[str, Any] = {}
+    for key, tile in empire.hex_map.items():
+        item = upgrades.items.get(_tile_type(tile))
+        if item is None or item.item_type != ItemType.STRUCTURE:
+            continue
+        q, r = (int(v) for v in key.split(","))
+        hits = [b for b in boosters if b.active and b.tower_value > 0 and (q, r) in b.cells]
+        if not hits:
+            continue
+        value = sum(b.tower_value for b in hits)
+        stats = effective_structure_stats(item, empire.item_upgrades.get(item.iid, {}), su)
+        towers[key] = {
+            "value": value, "sources": [b.iid for b in hits], **boost_tower_stats(stats, value),
+        }
+
+    return {
+        "sources": {
+            b.iid: {"active": b.active, "cells": sorted(b.cells)} for b in boosters
+        },
+        "buildings": buildings,
+        "towers": towers,
+    }
 
 
 async def _create_empire_for_new_user(uid: int, username: str, empire_name: str) -> None:

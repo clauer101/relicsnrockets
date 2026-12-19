@@ -1,7 +1,6 @@
 /**
  * Overlay of a placed building (click on one of its tiles): state, costs, build
- * progress and effects, the era next to the title, Build to continue an unfinished building and — unless the map is
- * locked — Move, which re-enters the placement mode.
+ * progress and effects, the era next to the title and Build to continue an unfinished building.
  *
  * Every value is a server value (items.catalog / items.buildings, summary).
  */
@@ -10,7 +9,7 @@ import { state as store } from '../../../state.js';
 import { rest } from '../../../rest.js';
 import { escHtml, escAttr } from '../../../lib/html.js';
 import { ERA_ROMAN, ERA_YAML_TO_KEY } from '../../../lib/eras.js';
-import { fmtRes, fmtSecs, fmtEffectRow, fmtEffectValue } from '../../../lib/format.js';
+import { fmtRes, fmtSecs, fmtBuffed, fmtEffectLabel, fmtEffectRow, fmtEffectValue } from '../../../lib/format.js';
 import { QUEUES, queueProgress, goldDiscount, discountedCost } from '../../../lib/queue_progress.js';
 import { icon } from '../icons.js';
 import { apiCall, onStateEvents } from './dock_panel.js';
@@ -32,6 +31,12 @@ function effectSourcesHtml(sources, key) {
   if (parts.length < 2) return '';
   const text = parts.map(([src, fx]) => `${escHtml(nameOf(src))} ${escHtml(fmtEffectValue(key, fx[key]))}`).join(' · ');
   return `<div class="building-effect-sources">${text}</div>`;
+}
+
+/** Effect row; a value raised by a neighbor's boost (server `boosts`) is marked. */
+function effectRowHtml(key, value, boosted) {
+  if (boosted === undefined) return fmtEffectRow(key, value);
+  return `<span class="tt-dp-label">${escHtml(fmtEffectLabel(key))}:</span>${fmtBuffed(escHtml(fmtEffectValue(key, boosted)))}`;
 }
 
 function nameOf(iid) {
@@ -66,9 +71,8 @@ function costsHtml(info, wasStarted) {
 /**
  * @param {import('../overlay_manager.js').OverlayManager} overlays
  * @param {import('../../controllers/editor.js').EditorController} editor
- * @param {{start:(iid:string, opts:{moving:boolean}) => Promise<void>}} placement
  */
-export function registerBuildingOverlay(overlays, editor, placement) {
+export function registerBuildingOverlay(overlays, editor) {
   overlays.register('building', {
     title: 'Building',
     mount(body, { q, r, iid: given }, ctl) {
@@ -88,7 +92,13 @@ export function registerBuildingOverlay(overlays, editor, placement) {
         const state = constructionOf(iid);
         const prog = progressOf(iid, info);
         const pct = state.done ? 100 : Math.floor(prog.pct);
-        const effects = Object.entries(info.effects || {}).map(([k, v]) => fmtEffectRow(k, v) + effectSourcesHtml(info.effect_sources, k)).join('');
+        const boost = store.summary?.boosts?.buildings?.[iid];
+        let effects = Object.entries(info.effects || {})
+          .map(([k, v]) => effectRowHtml(k, v, boost?.effects[k]) + effectSourcesHtml(info.effect_sources, k)).join('');
+        if (boost) {
+          effects += `<span class="tt-dp-label">⬆ Boosted by ${escHtml(boost.sources.map(nameOf).join(', '))}:</span>`
+            + fmtBuffed(`+${Math.round(boost.value * 100)}%`);
+        }
         const costs = costsHtml(info, prog.wasStarted && !state.done);
         let action = '';
         if (!state.done && !state.active) action = '<button type="button" class="btn btn--primary btn--block" data-action="build">Build</button>';
@@ -106,13 +116,8 @@ export function registerBuildingOverlay(overlays, editor, placement) {
           </div>
           ${effects ? `<div class="building-effects"><div class="building-props">${effects}</div></div>` : ''}
           <p class="overlay-msg" data-msg></p>
-          ${action}
-          ${editor.locked || given ? '' : '<button type="button" class="btn btn--block" data-action="move">Move</button>'}`;
+          ${action}`;
 
-        body.querySelector('[data-action="move"]')?.addEventListener('click', () => {
-          ctl.close();
-          placement.start(iid, { moving: true });
-        });
         body.querySelector('[data-action="build"]')?.addEventListener('click', (ev) => act(ev.currentTarget, () => rest.buildItem(iid)));
         body.querySelector('[data-action="pause"]')?.addEventListener('click', (ev) => act(ev.currentTarget, () => rest.cancelBuild()));
       };

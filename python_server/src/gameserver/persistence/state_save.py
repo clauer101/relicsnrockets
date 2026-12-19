@@ -381,6 +381,6 @@ def _serialize_battle(battle: BattleState) -> dict[str, Any]:
         "critters_reached_slots": battle.critters_reached_slots,
         "kills_era_xp_sum": battle.kills_era_xp_sum,
         "ruler_reached_goal": battle.ruler_reached_goal,
-        "ruler_reached_uid": battle.ruler_reached_uid,
+        "ruler_reached_uids": list(battle.ruler_reached_uids),
         "defender_gold_earned": battle.defender_gold_earned,
     }
