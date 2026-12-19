@@ -19,9 +19,10 @@ function init(el, _api, _state) {
   st = _state;
 
   container.innerHTML = `
-    <div class="login-wrapper">
+    <div class="lp-auth">
+      <a href="#login" class="lp-brand">Relics<span>’n’</span>Rockets</a>
       <div class="login-card">
-        <h2 class="battle-title">✨ Create Account</h2>
+        <h2 class="battle-title">Create your Empire</h2>
         <div id="signup-error" class="error-msg" hidden></div>
         <div class="form-group">
           <label for="signup-empire">Empire Name</label>
@@ -44,7 +45,7 @@ function init(el, _api, _state) {
           <label for="signup-pwd2">Confirm Password</label>
           <input type="password" id="signup-pwd2" autocomplete="new-password" placeholder="Repeat password">
         </div>
-        <button id="signup-btn" style="width:100%;justify-content:center">Sign Up</button>
+        <button id="signup-btn" class="lp-btn lp-btn--gold">Sign Up</button>
         <p class="dsgvo-notice">
           By registering, your name and (optional) e-mail address will be processed to
           manage your account (Art.&nbsp;6(1)(b) GDPR).

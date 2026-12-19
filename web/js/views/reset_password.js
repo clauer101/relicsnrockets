@@ -23,13 +23,20 @@ function enter() {
   const token = _tokenFromHash();
 
   container.innerHTML = `
-    <div style="max-width:360px;margin:64px auto;padding:24px;background:var(--surface);border-radius:var(--radius);display:flex;flex-direction:column;gap:12px;">
-      <div style="font-weight:600;font-size:1.1em;">Reset Password</div>
-      <input type="password" id="rp-new" placeholder="New password" autocomplete="new-password" style="width:100%;box-sizing:border-box;" />
-      <input type="password" id="rp-new2" placeholder="Repeat new password" autocomplete="new-password" style="width:100%;box-sizing:border-box;" />
-      <div id="rp-msg" style="font-size:0.85em;min-height:16px;"></div>
-      <button id="rp-confirm" style="width:100%;">Set New Password</button>
-      <a href="#login" style="text-align:center;font-size:0.85em;color:var(--text-dim);">Back to login</a>
+    <div class="lp-auth">
+      <a href="#login" class="lp-brand">Relics<span>’n’</span>Rockets</a>
+      <div class="login-card">
+        <h2>Reset Password</h2>
+        <div class="form-group">
+          <input type="password" id="rp-new" placeholder="New password" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <input type="password" id="rp-new2" placeholder="Repeat new password" autocomplete="new-password">
+        </div>
+        <div id="rp-msg" style="font-size:0.85em;min-height:16px;margin-bottom:8px;"></div>
+        <button id="rp-confirm" class="lp-btn lp-btn--gold">Set New Password</button>
+        <p class="form-footer"><a href="#login">Back to login</a></p>
+      </div>
     </div>
   `;
 
