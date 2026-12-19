@@ -81,7 +81,6 @@ function wavesText(a) {
 }
 
 const SIEGE_ICON = 'M5 21V8h3V5h2v3h4V5h2v3h3v13zM10 21v-4h4v4';
-const TRAVEL_ICON = 'M5 12h14M13 6l6 6-6 6';
 /** Timeline scales: [range in minutes, labels at each third]. AI armies travel minutes, players hours. */
 const TIMELINE_SCALES = [
   [15, ['now', '5m', '10m', '15m']],
@@ -232,6 +231,7 @@ export class BattleStatus {
     if (signature === this._armiesSignature) return;
     this._armiesSignature = signature;
     const armyHtml = ({ a, dir }) => {
+      const siegeSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="${SIEGE_ICON}"/></svg>`;
       const waves = wavesText(a);
       const label = entryLabel(a, dir);
       const siege = a.phase === 'in_siege' && dir === 'in'; // only our own siege can be ended by us
@@ -240,7 +240,7 @@ export class BattleStatus {
       return `
       <li class="battle-status__army" data-attack="${a.attack_id}" data-phase="${a.phase}" data-dir="${dir}"${this._openArmies.has(a.attack_id) ? ' data-open' : ''}>
         <div class="battle-status__army-line">
-          <svg class="battle-status__army-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="${a.phase === 'in_siege' || a.phase === 'in_battle' ? SIEGE_ICON : TRAVEL_ICON}"/></svg>
+          <span class="battle-status__army-icon">${a.phase === 'traveling' ? icon('swords', { size: 18 }) : siegeSvg}</span>
           <span class="battle-status__army-name">${escHtml(label)}</span>
           ${dir === 'in' ? '<span class="battle-status__army-color" data-f="army-color" hidden></span>' : ''}
           <span class="battle-status__army-phase">${STAGE_TEXT[a.phase]}</span>
@@ -295,7 +295,9 @@ export class BattleStatus {
     }
     // The socket reports "waiting" while the army still travels: name the summary's phase.
     const phase = s.phase === 'waiting' && this.watched ? this.watched.phase : s.phase;
-    title.textContent = PHASE_LABELS[phase] || phase;
+    // Own empire with no army on its way (e.g. after a battle): say so instead of the battle phase
+    const idle = !s.foreign && !this.incoming.length && (phase === 'waiting' || phase === 'finished');
+    title.textContent = idle ? 'No armies incoming' : PHASE_LABELS[phase] || phase;
   }
 
   /** Count pill of the head (incoming armies). */
@@ -307,7 +309,7 @@ export class BattleStatus {
   }
 
   /**
-   * Timeline: a dot per incoming army (red siege, gold traveling), a blue marker per own attack.
+   * Timeline: a swords badge per incoming army (red siege, gold traveling), a blue marker per own attack.
    * The axis is the shortest scale that holds the latest arrival (at most 3 h).
    */
   _renderTimeline(inLeft, outLeft) {
@@ -322,7 +324,8 @@ export class BattleStatus {
         const left = x((i * range * 60) / 3);
         return `<span class="tl-tick" style="left:${left}"></span><span class="tl-label" style="left:${left}">${label}</span>`;
       }),
-      ...inLeft.map(({ a, secs }) => `<span class="tl-dot" data-phase="${a.phase}" style="left:${x(secs)}" title="${escAttr(armyLabel(a))} · ${fmtSecs(secs)}"></span>`),
+      // Latest first: the army that arrives next lies on top
+      ...[...inLeft].sort((p, q) => q.secs - p.secs).map(({ a, secs }) => `<span class="tl-army" data-phase="${a.phase}" style="left:${x(secs)}" title="${escAttr(armyLabel(a))} · ${fmtSecs(secs)}">${icon('swords', { size: 15 })}</span>`),
       ...outLeft.map(({ a, secs }) => `<span class="tl-own" style="left:${x(secs)}" title="${escAttr(ownAttackLabel(a))} · ${fmtSecs(secs)}"></span>`),
     ].join('');
     if (html !== this._timelineHtml) {

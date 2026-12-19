@@ -4194,16 +4194,6 @@
           "password": {
             "type": "string",
             "title": "Password"
-          },
-          "fingerprint": {
-            "type": "string",
-            "title": "Fingerprint",
-            "default": ""
-          },
-          "device_id": {
-            "type": "string",
-            "title": "Device Id",
-            "default": ""
           }
         },
         "type": "object",

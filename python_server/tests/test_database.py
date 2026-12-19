@@ -790,3 +790,30 @@ class TestAllianceDeclarations:
 
         assert await db.get_all_mutual_alliances() == {}
         assert await db.get_alliance_declarations_for(1) == (set(), set())
+
+
+# ---------------------------------------------------------------------------
+# Account deletion
+# ---------------------------------------------------------------------------
+
+class TestDeleteUserData:
+    async def test_removes_linked_data_and_keeps_others(self, db: Database):
+        alice = await db.create_user("alice", "hash", empire_name="Alicia")
+        bob = await db.create_user("bob", "hash", empire_name="Bobland")
+        await db.record_login(alice, "1.1.1.1", "")
+        await db.record_login(bob, "2.2.2.2", "")
+        await db.send_message(alice, bob, "hi")
+        await db.send_message(bob, alice, "yo")
+
+        assert await db.delete_user("alice") is True
+
+        assert db._conn is not None
+        async with db._conn.execute("SELECT uid FROM login_events") as cursor:
+            assert [row[0] for row in await cursor.fetchall()] == [bob]
+        async with db._conn.execute("SELECT COUNT(*) FROM messages") as cursor:
+            row = await cursor.fetchone()
+        assert row is not None and row[0] == 0
+        assert await db.get_user("bob") is not None
+
+    async def test_unknown_user(self, db: Database):
+        assert await db.delete_user("nobody") is False

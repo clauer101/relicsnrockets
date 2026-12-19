@@ -68,9 +68,7 @@ const html = `<!DOCTYPE html>
   <link rel="icon" href="/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/fonts/fonts.css">
 
   <script type="application/ld+json">
 ${JSON.stringify({
@@ -180,7 +178,7 @@ ${bodyHtml}
   <a href="/">← Back to the Game</a>
   <a href="/devlog.html">Devlog</a>
   <a href="/api.html">API for AI devs</a>
-  <a href="/dsgvo.html">Privacy / GDPR</a>
+  <a href="/legal.html">Privacy / GDPR</a>
 </footer>
 
 </body>

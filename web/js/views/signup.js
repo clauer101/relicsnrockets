@@ -49,7 +49,7 @@ function init(el, _api, _state) {
         <p class="dsgvo-notice">
           By registering, your name and (optional) e-mail address will be processed to
           manage your account (Art.&nbsp;6(1)(b) GDPR).
-          <a href="/dsgvo.html" target="_blank" rel="noopener">More info</a>
+          <a href="/legal.html" target="_blank" rel="noopener">More info</a>
         </p>
         <p class="form-footer">Already have an account? <a href="#login">Log in</a></p>
       </div>

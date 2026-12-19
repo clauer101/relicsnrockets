@@ -20,8 +20,6 @@ from pydantic import BaseModel, Field
 class LoginRequest(BaseModel):
     username: str
     password: str
-    fingerprint: str = ""
-    device_id: str = ""
 
 
 class LoginResponse(BaseModel):

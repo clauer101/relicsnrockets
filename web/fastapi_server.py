@@ -2116,6 +2116,12 @@ async def api_docs_redirect():
     return RedirectResponse("/api.html", status_code=301)
 
 
+@app.get("/dsgvo.html", include_in_schema=False)
+async def dsgvo_redirect():
+    """The old registration privacy page is now part of the legal page."""
+    return RedirectResponse("/legal.html", status_code=301)
+
+
 # In production mode, dist/ only contains bundled JS/CSS — serve non-bundled dirs raw
 if _BUILD_MODE == "production":
     app.mount(

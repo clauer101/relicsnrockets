@@ -16,6 +16,7 @@ const PATHS = {
   workshop: '<path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
   pause: '<path d="M9 5v14M15 5v14"/>',
   chevron: '<path d="M6 15l6-6 6 6"/>',
+  swords: '<path d="M3 3h2.5L17 14.5 14.5 17 3 5.5zM21 3h-2.5L7 14.5 9.5 17 21 5.5z" fill="currentColor" stroke-width="1"/><path d="M12.5 19l6.5-6.5M11.5 19L5 12.5M16 16l4.5 4.5M8 16l-4.5 4.5"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',

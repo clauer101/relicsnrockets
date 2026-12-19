@@ -94,9 +94,7 @@ Authenticate with username + password. Returns a JWT token valid for the session
 ```json
 {
   "username": "myuser",
-  "password": "s3cret",
-  "fingerprint": "",   // optional device fingerprint
-  "device_id": ""      // optional device ID
+  "password": "s3cret"
 }
 ```
 

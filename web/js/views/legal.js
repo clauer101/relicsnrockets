@@ -36,45 +36,61 @@ function enter() {
       </div>
 
       <div id="legal-en">
-        <p>When you register, we collect your <strong>username</strong>, your <strong>e-mail address</strong> (optional), and an encrypted password.</p>
+        <p>There are no cookies, no tracking and no advertising. The person responsible for processing is named in the Impressum above.</p>
 
-        <h4 style="margin:18px 0 6px;">Legal basis</h4>
-        <p>Your data is processed on the basis of <strong>Art. 6(1)(b) GDPR</strong> (performance of a contract). Without a username the game account cannot be created or managed. No separate consent is required under this legal basis.</p>
-
-        <h4 style="margin:18px 0 6px;">Purpose of processing</h4>
+        <h4 style="margin:18px 0 6px;">What we process</h4>
         <ul style="padding-left:20px;line-height:1.8;">
-          <li>Creating and managing your user account</li>
-          <li>Authentication at login</li>
-          <li>Account recovery (e-mail, if provided)</li>
-          <li>Delivery of web push notifications (if subscribed)</li>
+        <li><strong>Account:</strong> username, encrypted password, empire name and e-mail address (optional)</li>
+        <li><strong>Game data:</strong> your progress, messages to other players and spy reports</li>
+        <li><strong>Logins:</strong> IP address and time of each login</li>
+        <li><strong>Bot detection:</strong> browser type, request timing and reaction times</li>
+        <li><strong>Server logs:</strong> IP address, time and requested page</li>
+        <li><strong>Push notifications</strong> (only if you turn them on): the subscription address issued by your browser</li>
         </ul>
 
+        <h4 style="margin:18px 0 6px;">Purpose and legal basis</h4>
+        <p>Account, game data and notifications are needed to provide the game (<strong>Art. 6(1)(b) GDPR</strong>). Login data, bot detection and server logs serve security and fair play, such as finding multiple accounts and bots. This is our legitimate interest (<strong>Art. 6(1)(f) GDPR</strong>), and you may object to it.</p>
+
+        <h4 style="margin:18px 0 6px;">Recipients</h4>
+        <p>Password reset e-mails are sent through Resend (USA), which receives your e-mail address for this. Push notifications are delivered through your browser vendor's push service.</p>
+
+        <h4 style="margin:18px 0 6px;">Storage on your device</h4>
+        <p>Your browser's local and session storage keeps your login and display settings, and caches game graphics. This is technically necessary for the game.</p>
+
         <h4 style="margin:18px 0 6px;">Retention</h4>
-        <p>Your data is stored for as long as your account is active. After deletion it is removed without undue delay.</p>
+        <p>Server log files are deleted after 14 days. All other personal data is kept as long as your account exists and removed when the account is deleted.</p>
 
         <h4 style="margin:18px 0 6px;">Your rights</h4>
-        <p>Under the GDPR you have the right of <strong>access</strong>, <strong>rectification</strong>, <strong>erasure</strong>, <strong>restriction of processing</strong>, and <strong>data portability</strong>. Contact: <a href="mailto:lauer.christoph@gmail.com" style="color:var(--accent);">lauer.christoph@gmail.com</a></p>
+        <p>Under the GDPR you have the right of <strong>access</strong>, <strong>rectification</strong>, <strong>erasure</strong>, <strong>restriction of processing</strong>, <strong>data portability</strong> and <strong>objection</strong>, and you may complain to a data protection supervisory authority. Contact: <a href="mailto:lauer.christoph@gmail.com" style="color:var(--accent);">lauer.christoph@gmail.com</a></p>
       </div>
 
       <div id="legal-de" style="display:none;">
-        <p>Bei der Registrierung erheben wir deinen <strong>Benutzernamen</strong>, deine <strong>E-Mail-Adresse</strong> (optional) sowie ein verschlüsseltes Passwort.</p>
+        <p>Es gibt keine Cookies, kein Tracking und keine Werbung. Verantwortlich für die Verarbeitung ist die im Impressum genannte Person.</p>
 
-        <h4 style="margin:18px 0 6px;">Rechtsgrundlage</h4>
-        <p>Die Verarbeitung erfolgt auf Grundlage von <strong>Art. 6 Abs. 1 lit. b DSGVO</strong> (Vertragserfüllung). Ohne Benutzernamen kann das Spielkonto nicht angelegt oder verwaltet werden. Eine gesonderte Einwilligung ist nach dieser Rechtsgrundlage nicht erforderlich.</p>
-
-        <h4 style="margin:18px 0 6px;">Zweck der Verarbeitung</h4>
+        <h4 style="margin:18px 0 6px;">Welche Daten wir verarbeiten</h4>
         <ul style="padding-left:20px;line-height:1.8;">
-          <li>Anlage und Verwaltung deines Benutzerkontos</li>
-          <li>Authentifizierung beim Login</li>
-          <li>Kontowiederherstellung (E-Mail, sofern angegeben)</li>
-          <li>Zustellung von Web-Push-Benachrichtigungen (bei Anmeldung)</li>
+        <li><strong>Konto:</strong> Benutzername, verschlüsseltes Passwort, Name des Reichs und E-Mail-Adresse (freiwillig)</li>
+        <li><strong>Spieldaten:</strong> dein Spielstand, Nachrichten an andere Spieler und Spionageberichte</li>
+        <li><strong>Anmeldungen:</strong> IP-Adresse und Zeitpunkt jeder Anmeldung</li>
+        <li><strong>Bot-Erkennung:</strong> Browsertyp, zeitliche Abfolge der Anfragen und Reaktionszeiten</li>
+        <li><strong>Server-Logs:</strong> IP-Adresse, Zeitpunkt und aufgerufene Seite</li>
+        <li><strong>Push-Benachrichtigungen</strong> (nur wenn du sie einschaltest): die von deinem Browser vergebene Abonnement-Adresse</li>
         </ul>
 
+        <h4 style="margin:18px 0 6px;">Zweck und Rechtsgrundlage</h4>
+        <p>Konto, Spieldaten und Benachrichtigungen sind nötig, um das Spiel bereitzustellen (<strong>Art. 6 Abs. 1 lit. b DSGVO</strong>). Anmeldedaten, Bot-Erkennung und Server-Logs dienen der Sicherheit und dem fairen Spiel, etwa um Mehrfach-Accounts und Bots zu finden. Das ist unser berechtigtes Interesse (<strong>Art. 6 Abs. 1 lit. f DSGVO</strong>), dem du widersprechen kannst.</p>
+
+        <h4 style="margin:18px 0 6px;">Empfänger</h4>
+        <p>E-Mails zum Zurücksetzen des Passworts werden über Resend (USA) verschickt; dafür erhält Resend deine E-Mail-Adresse. Push-Benachrichtigungen werden über den Push-Dienst deines Browser-Herstellers zugestellt.</p>
+
+        <h4 style="margin:18px 0 6px;">Speicherung auf deinem Gerät</h4>
+        <p>Im lokalen Speicher und Sitzungsspeicher deines Browsers liegen deine Anmeldung und Anzeigeeinstellungen; außerdem werden Spielgrafiken zwischengespeichert. Das ist für das Spiel technisch notwendig.</p>
+
         <h4 style="margin:18px 0 6px;">Speicherdauer</h4>
-        <p>Deine Daten werden gespeichert, solange dein Konto aktiv ist. Nach Löschung werden sie ohne unangemessene Verzögerung entfernt.</p>
+        <p>Server-Logdateien werden nach 14 Tagen gelöscht. Alle anderen personenbezogenen Daten werden gespeichert, solange dein Konto besteht, und mit dem Löschen des Kontos entfernt.</p>
 
         <h4 style="margin:18px 0 6px;">Deine Rechte</h4>
-        <p>Du hast nach der DSGVO das Recht auf <strong>Auskunft</strong>, <strong>Berichtigung</strong>, <strong>Löschung</strong>, <strong>Einschränkung der Verarbeitung</strong> sowie <strong>Datenübertragbarkeit</strong>. Kontakt: <a href="mailto:lauer.christoph@gmail.com" style="color:var(--accent);">lauer.christoph@gmail.com</a></p>
+        <p>Du hast nach der DSGVO das Recht auf <strong>Auskunft</strong>, <strong>Berichtigung</strong>, <strong>Löschung</strong>, <strong>Einschränkung der Verarbeitung</strong> <strong>Datenübertragbarkeit</strong> und <strong>Widerspruch</strong> und kannst dich bei einer Datenschutz-Aufsichtsbehörde beschweren. Kontakt: <a href="mailto:lauer.christoph@gmail.com" style="color:var(--accent);">lauer.christoph@gmail.com</a></p>
       </div>
 
     </div>

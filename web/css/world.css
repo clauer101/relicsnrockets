@@ -545,15 +545,19 @@ body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
 .battle-status .muted { color: var(--danger-text); }
 
 /* Timeline of arrivals (scale: ui/battle_status.js) */
-.battle-status__timeline { position: relative; height: 40px; margin: 0 4px; }
+.battle-status__timeline { position: relative; height: 48px; margin: 0 12px; }
 .battle-status__timeline[hidden] { display: none; }
 .battle-status__timeline > span { position: absolute; transform: translateX(-50%); }
-.tl-track { left: 0; right: 0; top: 15px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #5a1d18, #2a1f15 70%); transform: none !important; }
-.tl-tick { top: 12px; width: 1px; height: 10px; background: #3a2c1c; }
-.tl-label { top: 24px; font-size: 9px; color: #8a7a5c; }
-.tl-dot { top: 11px; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 2px solid #1a140d; background: var(--danger); }
-.tl-dot[data-phase="traveling"] { background: var(--gold); }
-.tl-own { top: 2px; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid #8fb3e8; }
+.tl-track { left: 0; right: 0; top: 19px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #5a1d18, #2a1f15 70%); transform: none !important; }
+.tl-tick { top: 16px; width: 1px; height: 10px; background: #3a2c1c; }
+.tl-label { top: 36px; font-size: 9px; color: #8a7a5c; }
+.tl-army {
+  top: 8px; width: 26px; height: 26px; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 2px solid #f0c9a0; color: #fff3e6;
+  background: radial-gradient(circle at 35% 30%, #e0645a, #7a1f18); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.tl-army[data-phase="traveling"] { border-color: #f3dfae; color: #2a1a08; background: radial-gradient(circle at 35% 30%, #f0d494, #a9782f); }
+.tl-own { top: 0; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid #8fb3e8; }
 
 /* Army colors: lines and counts on the wave timeline, patch in the attack list */
 [data-army="0"] { --army: #52d965; }
@@ -605,7 +609,7 @@ body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
 .battle-status__army { display: flex; flex-direction: column; gap: 5px; padding: 6px 4px 7px; border-radius: 6px; }
 .battle-status__army[data-open] { background: #241a10; }
 .battle-status__army-line { display: flex; align-items: center; gap: 8px; }
-.battle-status__army-icon { color: var(--danger); }
+.battle-status__army-icon { display: flex; flex-shrink: 0; color: var(--danger); }
 .battle-status__army[data-phase="traveling"] .battle-status__army-icon, .battle-status__army[data-phase="traveling"] .battle-status__army-phase { color: var(--gold); }
 .battle-status__army-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .battle-status__army-phase { margin-left: auto; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--danger); }

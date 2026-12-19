@@ -191,6 +191,24 @@ CREATE TABLE IF NOT EXISTS ai_battle_log (
 """
 
 
+# Tables (and their uid columns) that are purged when a user is deleted
+_USER_DATA_COLUMNS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("login_events", ("uid",)),
+    ("password_resets", ("uid",)),
+    ("push_subscriptions", ("uid",)),
+    ("messages", ("from_uid", "to_uid")),
+    ("bot_signals", ("uid",)),
+    ("empire_stats", ("uid",)),
+    ("player_trophies", ("uid",)),
+    ("artifact_holds", ("uid",)),
+    ("alliance_declarations", ("from_uid", "to_uid")),
+    ("spy_reports", ("attacker_uid", "defender_uid")),
+    ("attacker_win_log", ("attacker_uid", "defender_uid")),
+    ("skip_siege_log", ("attacker_uid", "defender_uid")),
+    ("event_window_log", ("key_uid",)),
+)
+
+
 class Database:
     """Async SQLite database wrapper.
 
@@ -396,17 +414,34 @@ class Database:
         await self._conn.commit()
 
     async def delete_user(self, username: str) -> bool:
-        """Delete a user by username. Returns True if deleted."""
+        """Delete a user and all data linked to them. Returns True if deleted.
+
+        era_firsts is kept: it holds only the internal uid (never reused), and
+        removing a row would hand the historic "first" to another player.
+        """
         assert self._conn is not None
         async with self._conn.execute(
-            "DELETE FROM users WHERE username = ?",
+            "SELECT uid, empire_name FROM users WHERE username = ?",
             (username,),
         ) as cursor:
-            deleted = cursor.rowcount > 0
+            user = await cursor.fetchone()
+        if user is None:
+            return False
+        uid = user["uid"]
+        for table, columns in _USER_DATA_COLUMNS:
+            where = " OR ".join(f"{column} = ?" for column in columns)
+            await self._conn.execute(
+                f"DELETE FROM {table} WHERE {where}", (uid,) * len(columns)
+            )
+        # The AI battle log has no uid column, only the defender's display name
+        await self._conn.execute(
+            "DELETE FROM ai_battle_log WHERE defender_name IN (?, ?)",
+            (username, user["empire_name"] or username),
+        )
+        await self._conn.execute("DELETE FROM users WHERE uid = ?", (uid,))
         await self._conn.commit()
-        if deleted:
-            log.info("Deleted user %s", username)
-        return deleted
+        log.info("Deleted user %s", username)
+        return True
 
     async def rename_empire(self, uid: int, empire_name: str) -> bool:
         """Update the empire_name for a user by uid. Returns True if updated."""

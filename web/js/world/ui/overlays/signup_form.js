@@ -43,7 +43,7 @@ export function renderSignUpForm(body, { onBack, onCreated }) {
     <p class="login-form__legal">
       By registering, your name and (optional) e-mail address will be processed to
       manage your account (Art.&nbsp;6(1)(b) GDPR).
-      <a href="/dsgvo.html" target="_blank" rel="noopener">More info</a>
+      <a href="/legal.html" target="_blank" rel="noopener">More info</a>
     </p>`;
 
   const form = body.querySelector('form');
