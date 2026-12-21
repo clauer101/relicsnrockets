@@ -220,8 +220,10 @@ class BattleService:
 
             self.tick(battle, dt_ms)
 
-            if battle.should_broadcast():
+            # The finishing tick is always sent: it carries the last hits and the final life
+            if battle.should_broadcast() or battle.is_finished:
                 await self._broadcast(battle, send_fn)
+                battle.reset_broadcast()
 
             if battle.is_finished:
                 break  # Caller (_run_battle_task) sends summary after computing loot

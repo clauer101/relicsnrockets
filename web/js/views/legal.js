@@ -52,7 +52,7 @@ function enter() {
         <p>Account, game data and notifications are needed to provide the game (<strong>Art. 6(1)(b) GDPR</strong>). Login data, bot detection and server logs serve security and fair play, such as finding multiple accounts and bots. This is our legitimate interest (<strong>Art. 6(1)(f) GDPR</strong>), and you may object to it.</p>
 
         <h4 style="margin:18px 0 6px;">Recipients</h4>
-        <p>Password reset e-mails are sent through Resend (USA), which receives your e-mail address for this. Push notifications are delivered through your browser vendor's push service.</p>
+        <p>Password reset e-mails are sent through Resend (USA), which receives your e-mail address for this. This transfer is safeguarded by EU Standard Contractual Clauses. Push notifications are delivered through your browser vendor's push service.</p>
 
         <h4 style="margin:18px 0 6px;">Storage on your device</h4>
         <p>Your browser's local and session storage keeps your login and display settings, and caches game graphics. This is technically necessary for the game.</p>
@@ -81,7 +81,7 @@ function enter() {
         <p>Konto, Spieldaten und Benachrichtigungen sind nötig, um das Spiel bereitzustellen (<strong>Art. 6 Abs. 1 lit. b DSGVO</strong>). Anmeldedaten, Bot-Erkennung und Server-Logs dienen der Sicherheit und dem fairen Spiel, etwa um Mehrfach-Accounts und Bots zu finden. Das ist unser berechtigtes Interesse (<strong>Art. 6 Abs. 1 lit. f DSGVO</strong>), dem du widersprechen kannst.</p>
 
         <h4 style="margin:18px 0 6px;">Empfänger</h4>
-        <p>E-Mails zum Zurücksetzen des Passworts werden über Resend (USA) verschickt; dafür erhält Resend deine E-Mail-Adresse. Push-Benachrichtigungen werden über den Push-Dienst deines Browser-Herstellers zugestellt.</p>
+        <p>E-Mails zum Zurücksetzen des Passworts werden über Resend (USA) verschickt; dafür erhält Resend deine E-Mail-Adresse. Die Übermittlung ist durch EU-Standardvertragsklauseln abgesichert. Push-Benachrichtigungen werden über den Push-Dienst deines Browser-Herstellers zugestellt.</p>
 
         <h4 style="margin:18px 0 6px;">Speicherung auf deinem Gerät</h4>
         <p>Im lokalen Speicher und Sitzungsspeicher deines Browsers liegen deine Anmeldung und Anzeigeeinstellungen; außerdem werden Spielgrafiken zwischengespeichert. Das ist für das Spiel technisch notwendig.</p>

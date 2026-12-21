@@ -17,6 +17,7 @@ import { eraOf } from '../../../lib/eras.js';
 import { groupByEra } from '../../../lib/workshop_model.js';
 import { fmtRes, fmtWorkshopValue } from '../../../lib/format.js';
 import { drawSpriteThumbs } from '../../../lib/sprite_thumbs.js';
+import { renderUrl } from '../../../lib/render_image.js';
 import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML, lockedHtml, msgHtml } from './dock_panel.js';
 
@@ -26,6 +27,8 @@ export function registerWorkshopPanel(overlays) {
 }
 
 function thumbHtml(item) {
+  const render = renderUrl(state.items?.catalog?.[item.iid]?.model);
+  if (render) return `<span class="ws-thumb ws-thumb--render" style="background-image:url('${render}')"></span>`;
   if (item.kind === 'structure') {
     return item.sprite ? `<span class="ws-thumb" style="background-image:url('/${escAttr(item.sprite)}')"></span>` : '<span class="ws-thumb"></span>';
   }

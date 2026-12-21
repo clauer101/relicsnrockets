@@ -6,6 +6,7 @@
  * CSS: "Rankings" in css/world.css.
  */
 
+import { artifactIconHtml } from '../../../lib/artifact_icon.js';
 import { rest } from '../../../rest.js';
 import { state } from '../../../state.js';
 import { escHtml, escAttr } from '../../../lib/html.js';
@@ -100,7 +101,8 @@ function artifacts(e) {
   const total = e.artifact_count || 0;
   if (!total) return '';
   const safe = e.artifact_protected_count || 0;
-  return `<span class="rk-art" title="${total} artifacts, ${safe} protected">${'<span class="rk-art--safe">⚜</span>'.repeat(safe)}${'⚜'.repeat(total - safe)}</span>`;
+  const marks = artifactIconHtml({ isProtected: true, size: 18 }).repeat(safe) + artifactIconHtml({ size: 18 }).repeat(total - safe);
+  return `<span class="rk-art" title="${total} artifacts, ${safe} protected">${marks}</span>`;
 }
 
 function empireRow(e, i, list, armyEnabled) {

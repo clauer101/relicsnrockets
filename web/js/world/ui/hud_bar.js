@@ -5,13 +5,15 @@
  * Era crest, empire name and era, gold / culture / life from the server
  * summary (gold, culture and life count up with the income_per_hour it sends), plus the
  * round Tech tree and Settings buttons that toggle their panels. The crest and
- * the empire name open the empire panel (era, ruler, citizens).
+ * the empire name open the empire panel (citizens, artifacts, ruler). The artifact icons
+ * behind the name (one per artifact, a count above three) open it at the artifacts.
  */
 
 import { ERA_LABEL_EN, ERA_ROMAN } from '../../lib/eras.js';
 import { fmtRes, fmtRate } from '../../lib/format.js';
 import { isGameFrozen, setEndRally } from '../../lib/game_state.js';
 import { icon } from './icons.js';
+import { artifactIconHtml } from '../../lib/artifact_icon.js';
 import { empireBadges, badgeDotHtml } from './empire_badges.js';
 
 /** Round ribbon buttons → the panel each one toggles. */
@@ -31,9 +33,12 @@ export class HudBar {
     el.innerHTML = `
       <div class="hud-bar__brand">
         <button type="button" class="hud-bar__crest" data-f="crest" data-open="empire" aria-pressed="false"
-          aria-label="Empire: era effects, ruler and citizens" title="Empire">–</button>
+          aria-label="Empire: citizens, artifacts and ruler" title="Empire">–</button>
         <div class="hud-bar__titles">
-          <button type="button" class="hud-bar__empire" data-open="empire" aria-pressed="false" title="Empire"><span data-f="empire-name"></span>${badgeDotHtml('empire')}</button>
+          <div class="hud-bar__name">
+            <button type="button" class="hud-bar__empire" data-open="empire" aria-pressed="false" title="Empire"><span data-f="empire-name"></span>${badgeDotHtml('empire')}</button>
+            <button type="button" class="hud-bar__artifacts" data-f="artifacts" hidden></button>
+          </div>
           <div class="hud-bar__era hud-stat" data-stat="era"><b>–</b></div>
         </div>
       </div>
@@ -54,6 +59,7 @@ export class HudBar {
     this.msgBtn.hidden = true; // unlocked by the Bulletin Board (enable_messages)
     el.querySelectorAll('[data-open]').forEach((btn) =>
       btn.addEventListener('click', () => overlays.toggle(btn.dataset.open)));
+    el.querySelector('[data-f="artifacts"]').addEventListener('click', () => overlays.open('empire', { section: 'artifacts' }));
     overlays.onChange((panel) => {
       for (const { action, panel: target } of NAV) {
         el.querySelector(`[data-action="${action}"]`).setAttribute('aria-pressed', String(panel === target));
@@ -62,9 +68,10 @@ export class HudBar {
     });
     const dot = el.querySelector('[data-badge="empire"]');
     const paint = () => {
-      const newRuler = empireBadges.pending.ruler; // title dot: ruler level-up only
-      dot.hidden = !newRuler;
-      this.el.querySelector('.hud-bar__empire').title = newRuler ? 'Empire — ruler level up' : 'Empire';
+      const { citizens, ruler } = empireBadges.pending;
+      const news = [citizens && 'new citizen available', ruler && 'ruler level up'].filter(Boolean);
+      dot.hidden = news.length === 0;
+      this.el.querySelector('.hud-bar__empire').title = ['Empire', news.join(', ')].filter(Boolean).join(' — ');
     };
     empireBadges.onChange(paint);
     paint();
@@ -86,6 +93,7 @@ export class HudBar {
     const era = summary.current_era;
     this.el.querySelector('[data-f="empire-name"]').textContent = summary.name || '';
     this.el.querySelector('[data-f="crest"]').textContent = ERA_ROMAN[era] || '–';
+    this._paintArtifacts(summary);
     this._set('era', ERA_LABEL_EN[era] || era || '–');
     this._tick();
     this.msgBtn.hidden = !((summary.effects?.enable_messages ?? 0) > 0);
@@ -93,6 +101,19 @@ export class HudBar {
     const badge = this.msgBtn.querySelector('.hud-round__badge');
     badge.hidden = unread === 0;
     badge.textContent = unread > 9 ? '9+' : String(unread);
+  }
+
+  /** @param {object} summary  one mark per owned artifact (blue: protected), a count above three */
+  _paintArtifacts(summary) {
+    const owned = summary.artifacts || [];
+    const btn = this.el.querySelector('[data-f="artifacts"]');
+    btn.hidden = owned.length === 0;
+    btn.innerHTML = owned.length > 3
+      ? `${artifactIconHtml({ size: 21 })}<span class="hud-bar__artifact-count">${owned.length}</span>`
+      : owned.map((iid) => artifactIconHtml({ isProtected: !!summary.artifact_protected?.[iid], size: 21 })).join('');
+    const label = `${owned.length} artifact${owned.length === 1 ? '' : 's'}`;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
   }
 
   /** Live amounts plus the hourly gain. */

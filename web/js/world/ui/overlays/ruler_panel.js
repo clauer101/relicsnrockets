@@ -1,5 +1,5 @@
 /**
- * Empire panel · Ruler tab, plus its dialogs (center overlays):
+ * Empire panel · Ruler section, plus its dialogs (center overlays):
  *   ruler-picker  choose a ruler (first time) or replace the current one
  *   aura-choice   pick which aura effect the ruler radiates in battle
  *   ruler-codex   read-only comparison of every ruler, per skill level
@@ -38,7 +38,7 @@ export function registerRulerOverlays(overlays) {
 }
 
 /** @param {HTMLElement} el  @param {{overlays: import('../overlay_manager.js').OverlayManager}} ctx */
-export function mountRulerTab(el, { overlays }) {
+export function mountRulerSection(el, { overlays }) {
   let msg = '';
   let busy = false;
 

@@ -13,6 +13,30 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <title>Relics & Rockets — World</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>" />
+  <!-- Inline so the page stays dark and can recover when CSS or JS does not arrive; world.css overrides it -->
+  <style>
+    html, body { background: #120d08; color: #b8a582; font-family: system-ui, sans-serif; }
+    #boot-status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  </style>
+  <script>
+    (function () {
+      function offerReload() {
+        var el = document.getElementById('boot-status');
+        if (!el) return;
+        el.textContent = 'Loading failed. Tap to reload.';
+        el.className = 'boot-status--reload';
+        el.hidden = false;
+        el.onclick = function () { window.location.reload(); };
+      }
+      // A script or the app stylesheet failed to load (resource errors only reach the capture phase)
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && t.matches && t.matches('script[src], link[rel="stylesheet"][href*="world"]')) offerReload();
+      }, true);
+      // main.js never ran (stalled or aborted download); once it runs it has its own watchdog
+      setTimeout(function () { if (!window.rnrBooted) offerReload(); }, 25000);
+    })();
+  </script>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="css/world.css" />
 </head>

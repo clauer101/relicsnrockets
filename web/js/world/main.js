@@ -30,6 +30,15 @@ import { registerWorkshopPanel } from './ui/overlays/workshop_panel.js';
 import { registerArmyPanel } from './ui/overlays/army_panel.js';
 import { registerEmpirePanel } from './ui/overlays/empire_panel.js';
 
+// Tells the fallback in world.html that the app code arrived; takes back its prompt if it was late
+window.rnrBooted = true;
+const bootStatus = document.getElementById('boot-status');
+if (bootStatus?.classList.contains('boot-status--reload')) {
+  bootStatus.classList.remove('boot-status--reload');
+  bootStatus.onclick = null;
+  bootStatus.textContent = 'Loading…';
+}
+
 startViewportFit(); // before anything renders, so the first layout already fits the visible area
 
 const SUMMARY_REFRESH_MS = 10000; // also how fast a starting attack is noticed

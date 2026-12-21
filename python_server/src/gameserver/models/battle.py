@@ -138,4 +138,8 @@ class BattleState:
         return self.broadcast_timer_ms <= 0
 
     def reset_broadcast(self) -> None:
-        pass
+        """Schedule the next broadcast one interval after the one that was due.
+
+        Keeps the average rate exact; after a stall it does not catch up with a burst.
+        """
+        self.broadcast_timer_ms = max(self.broadcast_timer_ms + self.broadcast_interval_ms, 0.0)

@@ -25,12 +25,9 @@ export function activeSpy(outgoing = []) {
   return outgoing.find((a) => a.is_spy) ?? null;
 }
 
-/** The army's own attack and the spy disguised as it. */
-export function armyAttacks(outgoing = [], army) {
-  return {
-    real: outgoing.find((a) => !a.is_spy && a.army_aid === army.aid) ?? null,
-    spy: outgoing.find((a) => a.is_spy && a.army_name === army.name) ?? null,
-  };
+/** The army's own running attack, if any. A spy disguised as it does not occupy it. */
+export function armyAttack(outgoing = [], army) {
+  return outgoing.find((a) => !a.is_spy && a.army_aid === army.aid) ?? null;
 }
 
 /**

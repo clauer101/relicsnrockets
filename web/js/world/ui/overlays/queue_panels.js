@@ -11,12 +11,13 @@ import { state } from '../../../state.js';
 import { rest } from '../../../rest.js';
 import { escHtml, escAttr } from '../../../lib/html.js';
 import { ERA_ROMAN, ERA_YAML_TO_KEY } from '../../../lib/eras.js';
-import { fmtRes, fmtSecs, fmtEffectsInline } from '../../../lib/format.js';
+import { fmtRes, fmtSecs, formatEffect } from '../../../lib/format.js';
 import { isGameFrozen } from '../../../lib/game_state.js';
 import {
   QUEUES, queueProgress, effortPct, goldDiscount, discountedCost,
   completedAndExcluded, queueItemStatus, sortedQueueEntries,
 } from '../../../lib/queue_progress.js';
+import { splashUrl } from '../../../lib/splash_image.js';
 import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML } from './dock_panel.js';
 import { mountTechTree } from './techtree_view.js';
@@ -37,8 +38,8 @@ const PANELS = {
 };
 /** Splash image of an item as the box background (same file as the classic queue views). */
 function splash(info) {
-  if (!info?.image) return { cls: '', style: '' };
-  const url = `/${info.image}/${info.image.split('/').pop()}.webp`;
+  const url = splashUrl(info);
+  if (!url) return { cls: '', style: '' };
   return { cls: ' has-bg', style: ` style="--item-bg:url('${escAttr(url)}')"` };
 }
 
@@ -285,7 +286,9 @@ function itemHtml({ iid, info, status }, summary, q, panel, discount, placement)
     return `<span class="cost${short ? ' text-danger' : ''}${paid ? ' cost--paid' : ''}" title="${escAttr(r)}">${RES_ICON[r] ? icon(RES_ICON[r], { size: 13 }) : escHtml(r)} ${fmtRes(c)}</span>`;
   }).join('');
   const era = info.era ? ERA_ROMAN[ERA_YAML_TO_KEY[info.era]] || '' : '';
-  const effects = fmtEffectsInline(info.effects);
+  const effects = Object.entries(info.effects || {})
+    .map(([k, v]) => `<li>${escHtml(formatEffect(k, v))}</li>`)
+    .join('');
   const unlocks = (info.unlocks || []).map((u) => u.name || u.iid).join(', ');
   let action = `<span class="status-badge status-badge--${status}">${status}</span>`;
   if (status === 'available' && placement?.iid === iid) {
@@ -312,7 +315,7 @@ function itemHtml({ iid, info, status }, summary, q, panel, discount, placement)
       <div class="queue-item__meta">${costs}<span class="muted">${fmtSecs(prog.remainSecs)}</span></div>
       ${buildsOnHtml(iid, info, summary)}
       ${paused}
-      ${effects ? `<div class="queue-item__effects muted">${escHtml(effects)}</div>` : ''}
+      ${effects ? `<ul class="queue-item__effects muted">${effects}</ul>` : ''}
       ${unlocks ? `<div class="queue-item__unlocks">Unlocks: <b>${escHtml(unlocks)}</b></div>` : ''}
       <p class="overlay-msg" data-msg></p>
     </li>`;

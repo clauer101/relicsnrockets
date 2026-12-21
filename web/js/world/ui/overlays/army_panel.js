@@ -24,7 +24,7 @@ import { loadEmpires, empireName, bindEmpireAutocomplete } from '../../../lib/em
 import { initWaveDragDrop } from '../../../lib/wave_drag.js';
 import { armyEffectsHtml } from '../../../lib/army_effects.js';
 import {
-  MAX_ERA_INDEX, eraOf, activeSpy, armyAttacks, attackStatus, waveTile, pickerOptions, spawnOnDeathText,
+  MAX_ERA_INDEX, eraOf, activeSpy, armyAttack, attackStatus, waveTile, pickerOptions, spawnOnDeathText,
 } from '../../../lib/army_model.js';
 import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML, lockedHtml, msgHtml } from './dock_panel.js';
@@ -331,16 +331,14 @@ function spyCardHtml(armies, outgoing, travel, msg) {
 }
 
 function armyCardHtml(a, { outgoing, gold, travel, tileCtx, hasSiegeCorruption, renaming, error }) {
-  const { real, spy } = armyAttacks(outgoing, a);
+  const real = armyAttack(outgoing, a);
   const inBattle = real?.phase === 'in_battle';
   const isRenaming = renaming?.aid === a.aid;
 
   let status;
-  if (real || spy) {
-    const atk = real || spy;
-    const { label, countdown } = attackStatus(atk);
-    const head = real ? `${label}${spy ? ' · Spy' : ''}` : 'Spy';
-    status = `<span class="army-status"><b>${head} → ${escHtml(empireName(atk.defender_uid))}</b>${countdown ? countdownHtml(countdown) : ''}</span>`;
+  if (real) {
+    const { label, countdown } = attackStatus(real);
+    status = `<span class="army-status"><b>${label} → ${escHtml(empireName(real.defender_uid))}</b>${countdown ? countdownHtml(countdown) : ''}</span>`;
   } else {
     status = `<button type="button" class="btn btn--attack" data-action="attack" data-aid="${a.aid}"><span>Attack</span>${travel ? `<small>${fmtTravelTime(travel)}</small>` : ''}</button>`;
   }

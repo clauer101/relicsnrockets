@@ -8,6 +8,7 @@ import { escHtml, escAttr } from '../../../lib/html.js';
 import { ERA_ROMAN, ERA_LABEL_EN } from '../../../lib/eras.js';
 import { fmtStat, fmtTowerEffects, fmtRes, fmtBuffed } from '../../../lib/format.js';
 import { state as store } from '../../../state.js';
+import { renderUrl } from '../../../lib/render_image.js';
 
 const SELECT_LABELS = { first: '▶ First', last: '◀ Last', random: '⁇ Random' };
 
@@ -37,7 +38,7 @@ export function registerTowerOverlay(overlays, editor) {
 
       body.innerHTML = `
         <div class="tower-head">
-          <span class="tower-head__thumb" style="background-image:url('/${escAttr(info.sprite || '')}')"></span>
+          <span class="tower-head__thumb" style="background-image:url('${escAttr(renderUrl(info.model || cat.model) || `/${info.sprite || ''}`)}')"></span>
           <div>
             <div><span class="era-badge">${ERA_ROMAN[info.era] || ''}</span> ${escHtml(ERA_LABEL_EN[info.era] || info.era || '')}</div>
             ${level ? `<div class="upgrade-badge">⬆ Lv ${level}</div>` : ''}

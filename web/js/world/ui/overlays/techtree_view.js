@@ -21,6 +21,8 @@ import { isGameFrozen } from '../../../lib/game_state.js';
 import { layoutTree, techStatus, unlocksOf, UNLOCK_TYPES } from '../../../lib/tech_layout.js';
 import { ERA_YAML_TO_KEY } from '../../../lib/eras.js';
 import { onStateEvents, apiCall } from './dock_panel.js';
+import { renderUrl } from '../../../lib/render_image.js';
+import { splashUrl } from '../../../lib/splash_image.js';
 
 const NODE_W = 80;
 const NODE_H = 92;
@@ -138,8 +140,11 @@ function propRows(iid, catalog, summary) {
 function infoHtml(iid, catalog, summary) {
   const info = catalog[iid];
   const rows = propRows(iid, catalog, summary);
+  const render = renderUrl(info.model);
+  const props = `<dl class="tt-detail__props">${rows.map(([k, v]) => `<dt>${escHtml(k)}</dt><dd${typeof v === 'object' ? ' class="tt-detail__badges"' : ''}>${typeof v === 'object' ? v.html : escHtml(v)}</dd>`).join('')}</dl>`;
+  // The picture takes its height from the values beside it, so it never makes the strip longer
   return `${info.description ? `<p class="tt-detail__desc">${escHtml(info.description)}</p>` : ''}
-    <dl class="tt-detail__props">${rows.map(([k, v]) => `<dt>${escHtml(k)}</dt><dd${typeof v === 'object' ? ' class="tt-detail__badges"' : ''}>${typeof v === 'object' ? v.html : escHtml(v)}</dd>`).join('')}</dl>`;
+    ${render ? `<div class="tt-detail__info">${props}<div class="tt-detail__render"><img src="${escAttr(render)}" alt=""></div></div>` : props}`;
 }
 
 /** Unlock entries of a knowledge item: its bonus, then buildings, towers, units. */
@@ -166,11 +171,12 @@ export function mountTechTree(el) {
   el.innerHTML = `
     <div class="tt-lens" role="group" aria-label="Show unlocks"></div>
     <div class="tt-scroll"><div class="tt-canvas"></div></div>
-    <div class="tt-detail"></div>`;
+    <div class="tt-detail"><div class="tt-detail__backdrop" aria-hidden="true"></div><div class="tt-detail__body"></div></div>`;
   const lensEl = el.querySelector('.tt-lens');
   const scrollEl = el.querySelector('.tt-scroll');
   const canvasEl = el.querySelector('.tt-canvas');
-  const detailEl = el.querySelector('.tt-detail');
+  const detailBox = el.querySelector('.tt-detail'); // holds the background, does not scroll
+  const detailEl = el.querySelector('.tt-detail__body');
 
   // A tap on the selected research hides the details, another tap (on it or any other) brings them back
   const select = (iid) => {
@@ -303,6 +309,18 @@ export function mountTechTree(el) {
     renderDetail(catalog, status[sel], unlocks, status[sel] === 'research' ? researchProgress(summary, catalog[sel], sel) : null);
   };
 
+  /**
+   * Picture behind the detail strip: the splash picture of research and buildings
+   * (as in the building list), else the tower / unit picture, blown up and blurred.
+   */
+  const setDetailBg = (info) => {
+    const splash = splashUrl(info);
+    const render = splash ? '' : renderUrl(info.model);
+    detailBox.classList.toggle('has-bg', !!splash);
+    detailBox.classList.toggle('has-blur', !!render);
+    if (splash || render) detailBox.style.setProperty('--item-bg', `url('${splash || render}')`);
+  };
+
   const closeBtn = '<button type="button" class="tt-detail__close" data-close aria-label="Close details">&times;</button>';
   /** Jump to an item: research opens in the tree (scrolled into view), anything else in the detail strip. */
   const goTo = (iid) => {
@@ -330,7 +348,7 @@ export function mountTechTree(el) {
   };
 
   const renderDetail = (catalog, st, unlocks, prog) => {
-    detailEl.hidden = !ui.detail;
+    detailBox.hidden = !ui.detail;
     if (!ui.detail) {
       detailEl.innerHTML = '';
       return;
@@ -344,6 +362,7 @@ export function mountTechTree(el) {
     const iid = ui.sel;
     const info = catalog[iid];
     const list = itemsOf(iid, catalog, unlocks);
+    setDetailBg(info);
     const assumed = new Set([...completedAndExcluded(state.summary, catalog, ['completed_research', 'completed_buildings']).completed, iid]);
     const action = {
       avail: { label: 'Research', run: () => rest.buildItem(iid) },
@@ -392,6 +411,7 @@ export function mountTechTree(el) {
   const renderUnlockDetail = (catalog, iid) => {
     const info = catalog[iid];
     const type = TYPES[UNLOCK_TYPES[info.item_type]] || TYPES.x;
+    setDetailBg(info);
     detailEl.innerHTML = `
       <div class="tt-detail__head">
         <button type="button" class="btn btn--sm tt-detail__back" data-back aria-label="Back to ${escAttr(catalog[ui.sel]?.name || ui.sel)}">←</button>

@@ -1,12 +1,11 @@
 /**
- * Unread badges of the Empire panel: a red dot on the Citizens tab while a new
- * citizen can be bought (Grow Settlement), and on the Ruler tab while the ruler
- * has an unspent level-up. The ruler dot also shows on the empire name in the
- * HUD bar (the citizen dot does not). The ruler dot stays until the level-up
+ * Unread badges of the Empire panel: pending while a new citizen can be bought
+ * (Grow Settlement) or the ruler has an unspent level-up. Both show as one red
+ * dot on the empire name in the HUD bar. The ruler dot stays until the level-up
  * points are spent. Ruler XP alone never lights a dot.
  *
  *  - Citizens: pending while the culture covers the next citizen; read when the
- *    tab is visited; it re-arms when the empire can no longer afford one.
+ *    panel is opened; it re-arms when the empire can no longer afford one.
  *  - Ruler: pending while `summary.ruler.free_points` > 0 (server value).
  *
  * The decision data (price, free points) are server values from the summary.

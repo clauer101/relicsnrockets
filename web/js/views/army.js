@@ -14,7 +14,7 @@ import { loadEmpires, empireName, bindEmpireAutocomplete } from '../lib/empire_a
 import { initWaveDragDrop } from '../lib/wave_drag.js';
 import { armyEffectsHtml } from '../lib/army_effects.js';
 import {
-  MAX_ERA_INDEX, eraOf, activeSpy, armyAttacks, attackStatus, waveTile, pickerOptions, spawnOnDeathText,
+  MAX_ERA_INDEX, eraOf, activeSpy, armyAttack, attackStatus, waveTile, pickerOptions, spawnOnDeathText,
 } from '../lib/army_model.js';
 
 /** @type {import('../state.js').StateStore} */
@@ -817,8 +817,8 @@ function _spyTileHtml(armies) {
     <div class="army-separator"></div>`;
 }
 
-/** Attack button content of an army: its attack/spy status, else "Attack" with the travel time. */
-function _attackBtnHtml(real, spy, travelLabel) {
+/** Attack button content of an army: its attack status, else "Attack" with the travel time. */
+function _attackBtnHtml(real, travelLabel) {
   const twoLine = (line1, line2) =>
     `<span style="display:flex;flex-direction:column;align-items:center;gap:1px;"><span>${line1}</span>${line2}</span>`;
   const statusLines = (atk) => {
@@ -832,8 +832,6 @@ function _attackBtnHtml(real, spy, travelLabel) {
     const { label } = attackStatus(atk);
     return label === 'In Siege' ? '🏰 In Siege' : `⚔ ${label}`;
   };
-  if (real && spy) return twoLine(`${phaseLabel(real)} · 🕵`, statusLines(real));
-  if (spy) return twoLine('🕵 Spy', statusLines(spy));
   if (real) return twoLine(phaseLabel(real), statusLines(real));
   return travelLabel
     ? twoLine('⚔ Attack', `<span style="font-size:0.75em;opacity:0.7;">✈ ${travelLabel}</span>`)
@@ -873,7 +871,7 @@ function renderArmies(data) {
   el.classList.add('armies-container');
   el.innerHTML = _spyTileHtml(armies) + armies
     .map((a, idx) => {
-      const { real, spy } = armyAttacks(st.military?.attacks_outgoing, a);
+      const real = armyAttack(st.military?.attacks_outgoing, a);
       const armyInBattle = real?.phase === 'in_battle';
       const btnDisabled = !!real;
       return `
@@ -886,7 +884,7 @@ function renderArmies(data) {
         <button class="army-attack-btn" data-aid="${a.aid}" title="Launch attack"
           style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.2;${btnDisabled ? 'opacity:0.5;cursor:default;' : ''}"
           ${btnDisabled ? 'disabled' : ''}>
-          ${_attackBtnHtml(real, spy, travelLabel)}
+          ${_attackBtnHtml(real, travelLabel)}
         </button>
       </div>
       ${a.steal_multiplier != null && a.steal_multiplier < 1.0 ? `<div style="font-size:10px;color:#555;margin-top:-4px;margin-bottom:4px;">Trash army factor ${a.steal_multiplier.toFixed(2)}: reduced artifact steal chance</div>` : ''}

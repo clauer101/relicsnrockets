@@ -32,14 +32,17 @@ export async function showLandingPage() {
     ?.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
   document.body.innerHTML = '<div id="shell"><div id="main-col"><main id="app"></main></div></div>';
 
+  const router = new Router(document.getElementById('app'), null, state);
   window.addEventListener('hashchange', () => {
     if (window.location.hash !== '#status' || !state.auth.authenticated) return; // set by a successful sign-in
+    // The router's listener runs after this one: it would see the emptied hash as
+    // "login while signed in", set #status again and so reload over and over.
+    router.stop();
     history.replaceState(null, '', window.location.pathname + window.location.search + deepLink);
     window.location.reload();
   });
 
   rest.logout(); // drop an expired token
-  const router = new Router(document.getElementById('app'), null, state);
   [loginView, signupView, resetPasswordView, legalView].forEach((view) => router.register(view));
   router.start();
 

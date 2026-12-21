@@ -630,7 +630,7 @@ test('world HUD — the era crest and the empire name open the empire panel and 
   expect(errors).toEqual([]);
 });
 
-test('world empire — tab order is Citizens, Ruler, Era; without a ruler the Tribal Council is named', async ({ page, request }) => {
+test('world empire — one page with citizens, artifacts, ruler and folded effects; without a ruler the Tribal Council is named', async ({ page, request }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // Rulers are locked and none is chosen; the summary names the unlocking building
@@ -643,20 +643,18 @@ test('world empire — tab order is Citizens, Ruler, Era; without a ruler the Tr
   await page.locator('#hud-bar .hud-bar__crest').click();
   const panel = page.locator('[data-overlay="empire"]');
 
-  await expect(panel.locator('[role="tab"]')).toHaveText(['Citizens', 'Ruler', 'Era']);
-  await expect(panel.locator('[role="tab"][aria-selected="true"]')).toHaveText('Citizens'); // first tab is the default
+  await expect(panel.locator('[role="tab"]')).toHaveCount(0);
+  await expect(panel.locator('.emp-fold summary')).toHaveText(['Economy', 'Defense', 'Army']);
+  await expect(panel.locator('.emp-fold[open]')).toHaveCount(0);
+  await panel.locator('.emp-fold summary').first().click();
+  await expect(panel.locator('.emp-fold[open] .prod-overlay-section').first()).toBeVisible();
 
-  await panel.locator('[data-tab="ruler"]').click();
   await expect(panel.locator('.panel-locked')).toContainText('You need the Tribal Council first');
   await expect(panel.locator('[data-action="pick"]')).toHaveCount(0);
   // The hint leads to the Buildings panel (one slot: it replaces the empire panel)
   await panel.locator('[data-action="open-source"]').click();
   await expect(page.locator('[data-overlay="buildings"]')).toBeVisible();
   await expect(panel).toHaveCount(0);
-
-  // Reopened, the empire panel remembers the Ruler tab
-  await page.locator('#hud-bar .hud-bar__empire').click();
-  await expect(page.locator('[data-overlay="empire"] [role="tab"][aria-selected="true"]')).toHaveText('Ruler');
   expect(errors).toEqual([]);
 });
 
@@ -681,7 +679,7 @@ test('world empire — era tab shows the effects of the era and an active end ra
   await expect(panel.locator('.era-rally')).toContainText('1h 30m');
 });
 
-test('world empire — ruler tab: server skill-up state, spending a point, locked change', async ({ page, request }) => {
+test('world empire — ruler section: server skill-up state, spending a point, locked change', async ({ page, request }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   let learned = 0;
@@ -720,7 +718,6 @@ test('world empire — ruler tab: server skill-up state, spending a point, locke
   await expectWorldReady(page);
   await page.locator('#hud-bar .hud-bar__empire').click();
   const panel = page.locator('[data-overlay="empire"]');
-  await panel.locator('[data-tab="ruler"]').click();
   await expect(panel.locator('.ruler-hero__title')).toContainText('Maja');
   await expect(panel.locator('.ruler-hero__xp')).toContainText('2340 XP');
   await expect(panel.locator('.ruler-hero__levelup')).toHaveText('level up');
@@ -750,7 +747,7 @@ test('world empire — ruler tab: server skill-up state, spending a point, locke
   expect(errors).toEqual([]);
 });
 
-test('world empire — citizens tab: slider by keyboard sends the distribution, grow button', async ({ page, request }) => {
+test('world empire — citizens section: slider by keyboard sends the distribution, grow button', async ({ page, request }) => {
   await mockSummary(page, (body) => ({
     citizens: { merchant: 2, scientist: 1, artist: 0 }, citizen_price: 100,
     resources: { ...body.resources, culture: 300 },
@@ -769,14 +766,18 @@ test('world empire — citizens tab: slider by keyboard sends the distribution, 
   await expectWorldReady(page);
   await page.locator('#hud-bar .hud-bar__crest').click();
   const panel = page.locator('[data-overlay="empire"]');
-  await panel.locator('[data-tab="citizens"]').click();
 
   await expect(panel.locator('[data-count="merchant"]')).toHaveText('2');
   await expect(panel.locator('[data-count="scientist"]')).toHaveText('1');
+  // The group picture above the slider: one figure per citizen, dressed by role
+  const figures = panel.locator('.citizen-group img');
+  await expect(figures).toHaveCount(3);
+  await expect(panel.locator('.citizen-group img[data-role="merchant"]')).toHaveCount(2);
   const handle = panel.locator('.csl-h1');
   await handle.focus();
   await page.keyboard.press('ArrowRight'); // merchant/scientist boundary 2 → 3
   await expect(panel.locator('[data-count="merchant"]')).toHaveText('3');
+  await expect(panel.locator('.citizen-group img[data-role="merchant"]')).toHaveCount(3);
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toEqual({ merchant: 3, scientist: 0, artist: 0 });
 

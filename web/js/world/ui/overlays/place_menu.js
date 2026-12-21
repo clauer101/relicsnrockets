@@ -8,6 +8,7 @@ import { escHtml, escAttr } from '../../../lib/html.js';
 import { ERA_ROMAN } from '../../../lib/eras.js';
 import { fmtStat, fmtTowerEffects, fmtRes } from '../../../lib/format.js';
 import { state } from '../../../state.js';
+import { renderUrl } from '../../../lib/render_image.js';
 import { DOCK_PANEL_CLASS } from './dock_panel.js';
 import { buildSwitchHtml, wireBuildSwitch } from './build_switch.js';
 
@@ -91,7 +92,7 @@ function towerCard(iid) {
   return `
     <button type="button" class="build-card" data-type="${escAttr(iid)}" ${affordable ? '' : 'disabled'}
       title="${escAttr(t.name)}${affordable ? '' : ' — not enough gold'}">
-      <span class="build-card__thumb" style="background-image:url('/${escAttr(t.sprite || '')}')"></span>
+      <span class="build-card__thumb" style="background-image:url('${escAttr(renderUrl(t.model) || `/${t.sprite || ''}`)}')"></span>
       <span class="build-card__name">${escHtml(t.name)} <span class="era-badge">${ERA_ROMAN[t.era] || ''}</span></span>
       ${cost ? `<span class="build-card__cost${affordable ? '' : ' build-card__cost--short'}">💰 ${fmtRes(cost)}</span>` : ''}
       <span class="build-card__stats">

@@ -80,10 +80,12 @@ export function citizenSliderHtml(citizens, { icons = { merchant: '🫂', scient
 /**
  * Wire the slider inside `root`.
  * @param {HTMLElement} root  contains the markup of `citizenSliderHtml`
- * @param {{onChange:(dist:{merchant:number, scientist:number, artist:number}) => void}} opts
+ * @param {{onChange:(dist:{merchant:number, scientist:number, artist:number}) => void,
+ *   onInput?:(dist:{merchant:number, scientist:number, artist:number}) => void}} opts
+ *   onInput: every movement, at once; onChange: debounced, to be sent
  * @returns {{isDragging:() => boolean}|null} null when there is no slider (no citizens)
  */
-export function initCitizenSlider(root, { onChange }) {
+export function initCitizenSlider(root, { onChange, onInput }) {
   const wrap = root.querySelector('.csl-wrap');
   const total = wrap ? parseInt(wrap.dataset.total, 10) : 0;
   if (!wrap || total < 1) return null;
@@ -116,6 +118,7 @@ export function initCitizenSlider(root, { onChange }) {
     count('merchant').textContent = d.merchant;
     count('scientist').textContent = d.scientist;
     count('artist').textContent = d.artist;
+    onInput?.({ merchant: d.merchant, scientist: d.scientist, artist: d.artist });
     // Overlapping handles: at the far left (all artists) the right handle must be on
     // top so it can be dragged right; elsewhere the left one (left drag is natural).
     if (pos.steps1 === pos.steps2) {

@@ -1,10 +1,12 @@
 /**
  * Empire panel — the common view of everything about the empire itself that
- * the HUD does not show: ruler and citizens (and their effect breakdowns).
- * Opens from the empire name in the ribbon; the tab is remembered between opens
- * (the first time: Citizens).
+ * the HUD does not show. One scrolling page, top to bottom: citizens, owned
+ * artifacts, ruler, then "Production details" (Economy, Defense, Army), each
+ * collapsed until opened. Opens from the empire name in the ribbon; the artifact
+ * icons there open it scrolled to the artifacts.
  *
- * The Citizens tab lives here; Ruler (+ its dialogs) in ruler_panel.js.
+ * Citizens and the breakdowns live here; Ruler (+ its dialogs) in
+ * ruler_panel.js, Artifacts in artifacts_section.js.
  * Trophies moved to the Rankings panel. Display only: effects, prices and rules are
  * server values.
  */
@@ -13,25 +15,23 @@ import { state } from '../../../state.js';
 import { rest } from '../../../rest.js';
 import { fmtRes } from '../../../lib/format.js';
 import { citizenSliderHtml, initCitizenSlider } from '../../../lib/citizen_slider.js';
+import { createCitizenGroup } from '../../../lib/citizen_group.js';
 import { armyEffectsHtml } from '../../../lib/army_effects.js';
 import {
   buildSpeedHtml, siegeSpeedHtml, researchSpeedHtml, restoreLifeHtml, resourceIncomeHtml, defenseEffectsHtml, constructionGroupHtml,
 } from '../../../lib/effect_breakdown.js';
 import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML, msgHtml } from './dock_panel.js';
-import { mountRulerTab, registerRulerOverlays } from './ruler_panel.js';
-import { empireBadges, badgeDotHtml } from '../empire_badges.js';
+import { mountRulerSection, registerRulerOverlays } from './ruler_panel.js';
+import { mountArtifactsSection } from './artifacts_section.js';
+import { empireBadges } from '../empire_badges.js';
 
-/** Tabs that can carry an unread dot (see empire_badges.js). */
-const BADGE_TABS = new Set(['citizens', 'ruler']);
-
-const TABS = [
-  { id: 'citizens', label: 'Citizens', mount: mountCitizensTab },
-  { id: 'ruler', label: 'Ruler', mount: mountRulerTab },
+/** Collapsible effect breakdowns at the bottom of the panel. */
+const FX_SECTIONS = [
+  { id: 'economy', label: 'Economy' },
+  { id: 'defense', label: 'Defense' },
+  { id: 'army', label: 'Army' },
 ];
-
-/** Selected tab — kept across panel opens. */
-const ui = { tab: TABS[0].id };
 
 /** @param {import('../overlay_manager.js').OverlayManager} overlays */
 export function registerEmpirePanel(overlays) {
@@ -43,44 +43,37 @@ export function registerEmpirePanel(overlays) {
 }
 
 function mountEmpirePanel(body, params, ctl, overlays) {
-  if (TABS.some((t) => t.id === params.tab)) ui.tab = params.tab;
-  let cleanup = null;
-
   body.innerHTML = `
-    <div class="segmented" role="tablist" aria-label="Empire">
-      ${TABS.map((t) => `<button type="button" role="tab" class="segmented__btn" data-tab="${t.id}">${t.label}${BADGE_TABS.has(t.id) ? badgeDotHtml(t.id) : ''}</button>`).join('')}
-    </div>
-    <div class="emp-body" role="tabpanel" data-tab-body></div>`;
-  const tabBody = body.querySelector('[data-tab-body]');
-
-  const show = (id) => {
-    cleanup?.();
-    ui.tab = id;
-    empireBadges.setViewing(id); // visiting a tab marks it read
-    body.querySelectorAll('[data-tab]').forEach((b) => {
-      const on = b.dataset.tab === id;
-      b.classList.toggle('is-active', on);
-      b.setAttribute('aria-selected', String(on));
-    });
-    tabBody.innerHTML = '';
-    // The ruler tab fills the panel down to its bottom edge (its image is the background)
-    const fill = id === 'ruler';
-    body.classList.toggle('overlay__body--fill', fill);
-    tabBody.classList.toggle('emp-body--fill', fill);
-    cleanup = TABS.find((t) => t.id === id).mount(tabBody, { overlays }) || null;
-  };
-  body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
-  const off = onStateEvents(['state:summary'], () => ctl.setTitle(state.summary?.name || 'Empire'));
-  const paintBadges = (p) => body.querySelectorAll('[data-badge]').forEach((dot) => { dot.hidden = !p[dot.dataset.badge]; });
-  const offBadges = empireBadges.onChange(paintBadges);
+    <div class="emp-body">
+      <section class="emp-section" data-section="citizens"></section>
+      <section class="emp-section" data-section="artifacts"></section>
+      <section class="emp-section">
+        <div class="emp-sub"><b>Ruler</b></div>
+        <div data-section="ruler"></div>
+      </section>
+      <section class="emp-section">
+        <div class="emp-sub"><b>Production details</b></div>
+        ${FX_SECTIONS.map((f) => `
+        <details class="emp-fold" data-fx="${f.id}">
+          <summary>${f.label}</summary>
+          <div class="emp-fx" data-fx-body></div>
+        </details>`).join('')}
+      </section>
+    </div>`;
+  const section = (id) => body.querySelector(`[data-section="${id}"]`);
+  const cleanups = [
+    mountCitizens(section('citizens')),
+    mountArtifactsSection(section('artifacts')),
+    mountRulerSection(section('ruler'), { overlays }),
+    mountEffects(body),
+    onStateEvents(['state:summary'], () => ctl.setTitle(state.summary?.name || 'Empire')),
+  ];
+  empireBadges.setViewing('citizens'); // the citizens are on top: seeing the panel marks them read
   ctl.setTitle(state.summary?.name || 'Empire');
-  show(ui.tab);
-  paintBadges(empireBadges.pending);
+  if (params.section) section(params.section)?.scrollIntoView({ block: 'start' });
   return () => {
     empireBadges.setViewing(null);
-    cleanup?.();
-    off();
-    offBadges();
+    cleanups.forEach((off) => off?.());
   };
 }
 
@@ -91,14 +84,6 @@ const ROLE_ICONS = {
   scientist: icon('research', { size: 14 }),
   artist: icon('culture', { size: 14 }),
 };
-
-/** Effect breakdown reached from the Citizens tab (under the citizen bars). */
-const FX_TABS = [
-  { id: 'economy', label: 'Economy' },
-  { id: 'army', label: 'Army' },
-  { id: 'defense', label: 'Defense' },
-];
-let fxTab = 'economy';
 
 /** What a siege does to construction; same text as the classic Build Speed Disrupted overlay. */
 const SIEGE_EXPLAINER_HTML = '<div style="color:#aaa;font-size:0.85em;line-height:1.4;margin-bottom:6px">'
@@ -138,7 +123,7 @@ function economyHtml(summary, items, sources) {
   ].join('');
 }
 
-/** HTML of one effect tab, from the summary and the effect sources. */
+/** HTML of one effect breakdown, from the summary and the effect sources. */
 async function effectsHtml(id) {
   const summary = state.summary || {};
   const items = state.items;
@@ -149,35 +134,24 @@ async function effectsHtml(id) {
   return defenseEffectsHtml({ sources, summary, items, rulerName: summary.ruler?.name || '' });
 }
 
-/**
- * Last breakdown per tab. A summary update re-renders the whole Citizens tab; with the
- * previous HTML in place the body keeps its height, so the scroll position survives.
- */
-const fxCache = new Map();
-
-/** Show the effect breakdown of `id`: cached HTML at once, the fresh one replaces it when loaded. */
-function showEffects(el, id) {
-  fxTab = id;
-  const body = el.querySelector('[data-fx-body]');
-  if (!body) return;
-  el.querySelectorAll('[data-fx-tab]').forEach((b) => {
-    const on = b.dataset.fxTab === id;
-    b.classList.toggle('is-active', on);
-    b.setAttribute('aria-selected', String(on));
-  });
-  body.innerHTML = fxCache.get(id) ?? LOADING_HTML;
-  effectsHtml(id).then((html) => {
-    const wrapped = `<div class="emp-fx-body">${html}</div>`;
-    fxCache.set(id, wrapped);
-    // Look the body up again: the tab may have been re-rendered or switched meanwhile
-    const current = el.querySelector('[data-fx-body]');
-    if (current && fxTab === id) current.innerHTML = wrapped;
-  });
+/** Fill a breakdown when it is opened, and keep the open ones current. */
+function mountEffects(root) {
+  const folds = [...root.querySelectorAll('[data-fx]')];
+  const load = async (fold) => {
+    if (!fold.open) return;
+    const target = fold.querySelector('[data-fx-body]');
+    if (!target.innerHTML) target.innerHTML = LOADING_HTML;
+    const html = await effectsHtml(fold.dataset.fx);
+    target.innerHTML = `<div class="emp-fx-body">${html}</div>`;
+  };
+  folds.forEach((fold) => fold.addEventListener('toggle', () => load(fold)));
+  return onStateEvents(['state:summary'], () => folds.forEach(load));
 }
 
-function mountCitizensTab(el) {
+function mountCitizens(el) {
   let msg = { text: '', error: false };
   let slider = null;
+  const group = createCitizenGroup();
 
   const render = () => {
     const summary = state.summary;
@@ -189,20 +163,20 @@ function mountCitizensTab(el) {
     const culture = summary.resources?.culture ?? 0;
     el.innerHTML = `
       <div class="emp-sub"><b>Citizens</b> <span class="muted">Merchants raise gold, scientists research speed, artists culture.</span></div>
+      <div class="citizen-row">
+        <div data-citizen-group></div>
+        ${culture >= price ? '<button type="button" class="citizen-grow" data-action="grow" aria-label="Grow Settlement" title="Grow Settlement"><b aria-hidden="true">+</b>Grow</button>' : ''}
+      </div>
       ${citizenSliderHtml(summary.citizens, { icons: ROLE_ICONS })}
       <div class="citizen-next">
         <span>Next citizen</span><span class="${culture >= price ? '' : 'muted'}">${icon('culture', { size: 14 })} ${fmtRes(price)} Culture</span>
       </div>
-      ${culture >= price ? '<button type="button" class="btn btn--primary btn--block" data-action="grow">Grow Settlement</button>' : ''}
-      ${msgHtml(msg.text, { error: msg.error })}
-      <div class="segmented" role="tablist" aria-label="Effects">
-        ${FX_TABS.map((t) => `<button type="button" role="tab" class="segmented__btn" data-fx-tab="${t.id}">${t.label}</button>`).join('')}
-      </div>
-      <div class="emp-fx" role="tabpanel" data-fx-body></div>`;
-    el.querySelectorAll('[data-fx-tab]').forEach((b) => b.addEventListener('click', () => showEffects(el, b.dataset.fxTab)));
-    showEffects(el, fxTab);
+      ${msgHtml(msg.text, { error: msg.error })}`;
 
+    el.querySelector('[data-citizen-group]').replaceWith(group.el);
+    group.set(summary.citizens, summary.current_era);
     slider = initCitizenSlider(el, {
+      onInput: (dist) => group.set(dist, summary.current_era),
       onChange: async (dist) => {
         try {
           await apiCall(rest.changeCitizen(dist));
@@ -229,5 +203,9 @@ function mountCitizensTab(el) {
 
   render();
   // Never re-render under a handle that is being dragged
-  return onStateEvents(['state:summary'], () => { if (!slider?.isDragging()) render(); });
+  const off = onStateEvents(['state:summary'], () => { if (!slider?.isDragging()) render(); });
+  return () => {
+    off();
+    group.destroy();
+  };
 }

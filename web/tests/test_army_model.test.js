@@ -4,7 +4,7 @@
  */
 
 import {
-  critterCountInWave, armyAttacks, attackStatus, waveTile, pickerOptions, spawnOnDeathText, eraOf,
+  critterCountInWave, armyAttack, attackStatus, waveTile, pickerOptions, spawnOnDeathText, eraOf,
 } from '../js/lib/army_model.js';
 
 let passed = 0, failed = 0;
@@ -32,14 +32,13 @@ test('eraOf maps index to roman + label', () => {
   eq(eraOf(8).roman, 'IX');
 });
 
-test('armyAttacks finds the real attack by aid and the spy by army name', () => {
+test('armyAttack finds the real attack by aid and ignores the disguised spy', () => {
   const out = [
     { is_spy: true, army_name: 'Alpha', attack_id: 1 },
     { is_spy: false, army_aid: 2, attack_id: 2 },
   ];
-  eq(armyAttacks(out, { aid: 2, name: 'Alpha' }).real.attack_id, 2);
-  eq(armyAttacks(out, { aid: 2, name: 'Alpha' }).spy.attack_id, 1);
-  eq(armyAttacks(out, { aid: 3, name: 'Beta' }), { real: null, spy: null });
+  eq(armyAttack(out, { aid: 2, name: 'Alpha' }).attack_id, 2);
+  eq(armyAttack(out, { aid: 1, name: 'Alpha' }), null);
 });
 
 test('attackStatus by phase', () => {

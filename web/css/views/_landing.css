@@ -81,7 +81,9 @@
 /* Signed-out pages use the whole window */
 /* minmax(0, …): the endless parade must not widen the column beyond the window */
 body.view-login #shell { padding: 0; gap: 0; grid-template-columns: minmax(0, 1fr); }
-body.view-login #main-col { position: relative; min-width: 0; }
+body.view-login #main-col { min-width: 0; }
+/* Desktop only: on phones #main-col stays fixed (_responsive.css), which bounds the scrolling #app */
+@media (min-width: 901px) { body.view-login #main-col { position: relative; } }
 body.view-login #app { padding: 0; background: var(--lp-bg); border-radius: 0; }
 #app.lp-view { padding: 0; }
 
