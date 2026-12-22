@@ -12,7 +12,7 @@
  */
 
 import { test, expect, TEST_USER, TEST_PASS, ensureTestUser } from './fixtures.js';
-import { API_URL, TOWER, api, adminApi, prepareE2eUser, clearTowers, openWorld } from './world_helpers.js';
+import { API_URL, TOWER, api, adminApi, prepareE2eUser, clearTowers, ensureEmptyTileByPath, openWorld } from './world_helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -41,7 +41,7 @@ test('battle — AI attack: fight now, critters, shots, icons, castle bar, summa
 
   // Map: castle + spawnpoint + one tower next to the path (all existing tiles stay).
   await clearTowers(request, token);
-  const map = await api(request, token, 'GET', '/api/map');
+  const map = await ensureEmptyTileByPath(request, token);
   const typeOf = (v) => (typeof v === 'string' ? v : v.type);
   // The empty tile closest to the path (other specs move the castle around).
   const dist = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[0] + a[1] - b[0] - b[1]));
@@ -63,6 +63,10 @@ test('battle — AI attack: fight now, critters, shots, icons, castle bar, summa
   });
 
   // The summary refresh (10 s) notices the attack and connects; siege → Fight now.
+  // "Fight now" sits in the details of the army entry, behind its chevron.
+  const toggle = page.locator('.battle-status [data-action="toggle-army"]').first();
+  await expect(toggle).toBeVisible({ timeout: 90000 });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
   const fight = page.locator('.battle-status [data-action="fight-army"]');
   await expect(fight).toBeVisible({ timeout: 90000 });
   await fight.click();

@@ -198,3 +198,25 @@ export async function mockSummary(page, patch) {
 export async function unlockDock(page) {
   await mockSummary(page, (body) => ({ effects: { ...(body.effects || {}), enable_army: 1, enable_workshop: 1 } }));
 }
+
+/**
+ * Make sure the map has an empty tile next to the path (the shared test empire may have
+ * used all of them): buys tiles around the path until one exists. Returns the fresh map.
+ */
+export async function ensureEmptyTileByPath(request, token) {
+  const isEmpty = (v) => typeOf(v) === 'empty';
+  let map = await api(request, token, 'GET', '/api/map');
+  if (Object.values(map.tiles).some(isEmpty)) return map;
+  const have = new Set(Object.keys(map.tiles));
+  for (const [pq, pr] of map.path || []) {
+    for (const [dq, dr] of NEIGHBORS) {
+      const [q, r] = [pq + dq, pr + dr];
+      if (have.has(`${q},${r}`)) continue;
+      const bought = await api(request, token, 'POST', '/api/map/buy-tile', { q, r });
+      if (bought.success === false) continue;
+      map = await api(request, token, 'GET', '/api/map');
+      if (Object.values(map.tiles).some(isEmpty)) return map;
+    }
+  }
+  throw new Error('could not get an empty tile next to the path');
+}
