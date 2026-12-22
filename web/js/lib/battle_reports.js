@@ -7,7 +7,7 @@ import { fmtSentAt } from './format.js';
  * (network/handlers/battle_task.py). The first line is the result, a line
  * starting with ⚔ or 🛡 names the opponent, and a "Attacker(s): AI" line marks
  * an AI attack. Parsing lives here so the 3D messages panel reads the same way
- * the classic Social view does.
+ * as the battle report list.
  */
 
 /**

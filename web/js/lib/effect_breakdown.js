@@ -1,11 +1,10 @@
 /**
- * Effect breakdowns shared by the classic Status (economy), the classic Defense
- * view and the 3D Empire panel: per effect the contributing items, ruler,
+ * Effect breakdowns for the 3D Empire panel: per effect the contributing items, ruler,
  * artifacts, trophies, alliance, end rally and era, and the resulting total.
  * Values come from the summary and GET /api/empire/effect-sources
  * (handle_effect_sources_request).
  *
- * Every function returns HTML with the classic classes (.panel-row, .label,
+ * Every function returns HTML with the shared classes (.panel-row, .label,
  * .value, .prod-overlay-section). Item and ruler names are escaped here.
  */
 

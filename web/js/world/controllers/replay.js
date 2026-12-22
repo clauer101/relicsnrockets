@@ -4,8 +4,7 @@
  * battle controller in replay mode, timed by the shared replay clock.
  *
  * The speed (0.5–4×) also scales the critter interpolation and walk clips
- * (battle.playbackSpeed). Shared with the classic replay view (no duplicate
- * algorithms): lib/replay_clock.js, lib/replay_fetch.js, lib/battle_time.js.
+ * (battle.playbackSpeed). Shared helpers: lib/replay_clock.js, lib/replay_fetch.js, lib/battle_time.js.
  */
 
 import { ReplayClock } from '../../lib/replay_clock.js';

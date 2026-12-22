@@ -1,7 +1,7 @@
 /**
  * Empire details overlay (centered, opened from a 🏰 button in the Rankings panel).
  *
- * Port of the classic Empire Details page (views/empire.js): identity and points,
+ * Empire details: identity and points,
  * send spy, alliance actions with confirmation, alliance bonus and the last spy
  * report. All values come from the server. The alliance culture cost is shown as
  * a percentage only; the amounts are not derived in the frontend.

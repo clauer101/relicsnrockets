@@ -1,11 +1,10 @@
 /**
  * Army effects breakdown (travel time, siege corruption, artifact steal, spy
- * intel) with the contributing items — shared by the classic army view and the
- * 3D army panel, each in its own dialog. Values come from the summary and
+ * intel) with the contributing items — used by the 3D army panel, in its own dialog. Values come from the summary and
  * GET /api/empire/effect-sources.
  *
  * Markup classes: .prod-overlay-section / .prod-overlay-title / .panel-row
- * (.label, .value) — styled by the classic CSS and css/world.css.
+ * (.label, .value) — styled by css/world.css.
  */
 
 import { rest } from '../rest.js';

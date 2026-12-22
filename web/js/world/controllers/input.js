@@ -1,7 +1,7 @@
 /**
  * Pointer input on the 3D map → tile clicks and hover.
  *
- * Same click semantics as the classic map (lib/hex_grid.js):
+ * Click semantics:
  *   - mouse: a drag beyond 3 px is a pan and suppresses the click
  *   - touch: a tap is < 15 px movement and < 300 ms
  *   - clicks on the same hex within 400 ms are de-duplicated

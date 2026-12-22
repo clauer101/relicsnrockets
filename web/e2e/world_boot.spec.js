@@ -1,5 +1,5 @@
 /**
- * 3D app boot (world.html): the steps between sign-in and a running app that
+ * 3D app boot (index.html): the steps between sign-in and a running app that
  * used to end on a white "Loading…" page on phones.
  */
 

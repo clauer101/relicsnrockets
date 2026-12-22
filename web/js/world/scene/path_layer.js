@@ -1,8 +1,8 @@
 /**
  * Path layer: critter paths as textured ribbons on the tiles.
  *
- * Uses the classic path texture (a 1:8 vertical strip) repeated along the
- * path length, so the 3D path matches the 2D look. One layer draws the own
+ * Uses the path texture (a 1:8 vertical strip) repeated along the
+ * path length, so the path looks like a road. One layer draws the own
  * path, another the enemy paths clipped to the fog-free hexes (F24).
  *
  * Path points on covered hexes (own buildings, also those under construction,

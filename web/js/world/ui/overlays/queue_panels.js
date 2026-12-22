@@ -1,10 +1,9 @@
 /**
- * Buildings and Research panels (dock) — the classic queue views in the HUD
+ * Buildings and Research panels (dock) — the build and research queues in the HUD
  * panel slot: the active item with progress and Pause, then the startable
  * items with costs, duration and effects.
  *
- * Status, progress and cost discount come from lib/queue_progress.js (shared
- * with lib/queue_view.js); costs and effort are server values.
+ * Status, progress and cost discount come from lib/queue_progress.js ; costs and effort are server values.
  */
 
 import { state } from '../../../state.js';
@@ -36,7 +35,7 @@ const PANELS = {
     barClass: 'bar--research', cancel: () => rest.cancelResearch(),
   },
 };
-/** Splash image of an item as the box background (same file as the classic queue views). */
+/** Splash image of an item as the box background . */
 function splash(info) {
   const url = splashUrl(info);
   if (!url) return { cls: '', style: '' };

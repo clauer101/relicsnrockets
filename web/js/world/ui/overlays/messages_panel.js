@@ -1,6 +1,6 @@
 /**
- * Messages panel (ribbon button) — the battle reports of the classic Social
- * view, in the dock. Same data (GET /api/messages battle_reports), same filters
+ * Messages panel (ribbon button) — the battle reports
+ * in the dock. Same data (GET /api/messages battle_reports), same filters
  * (opponent, outcome) and the same 3-day window. Opening the panel marks the
  * reports read. Bodies are server text; parsing lives in lib/battle_reports.js
  * and timestamps in lib/format.js.
@@ -17,7 +17,7 @@ import { registerDockPanel, LOADING_HTML, msgHtml } from './dock_panel.js';
 const POLL_MS = 8000;
 const WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
-/** Filter groups; labels and values mirror the classic Social view. */
+/** Filter groups; labels and values follow the report types. */
 const FILTERS = {
   opponent: { values: ['both', 'player', 'ai'], labels: ['Any opponent', 'vs. Player', 'vs. AI'] },
   outcome: { values: ['both', 'victory', 'defeat', 'spy'], labels: ['Any outcome', 'Victory', 'Defeat', 'Spy Attacks'] },
@@ -82,7 +82,7 @@ function mountMessages(body) {
 /** @param {HTMLElement} list  @param {object[]} all */
 function render(list, all) {
   // Mark every unread report read, even those outside the display window, so
-  // the ribbon badge clears (same rule as the classic view).
+  // the ribbon badge clears.
   all.filter((m) => !m.read).forEach((m) => {
     rest.markMessageRead(Number(m.id)).catch(() => {});
     m.read = true;

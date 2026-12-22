@@ -1,8 +1,5 @@
 /**
- * Entry point of the 3D app (world.html).
- *
- * Served at `/` only when the webserver runs with APP_SHELL=world (dev). The
- * classic app is then reachable at `/classic`. See tasks/3D_MAP_MIGRATION.md.
+ * Entry point of the 3D app (index.html, served at `/`). See tasks/3D_MAP_MIGRATION.md.
  *
  * Boot: REST base URL → auth (stored token, else the landing page) → summary/items →
  * HUD (ribbon, overview, dock, panels) → 3D scene (three.js is loaded only
@@ -31,7 +28,7 @@ import { registerWorkshopPanel } from './ui/overlays/workshop_panel.js';
 import { registerArmyPanel } from './ui/overlays/army_panel.js';
 import { registerEmpirePanel } from './ui/overlays/empire_panel.js';
 
-// Tells the fallback in world.html that the app code arrived; takes back its prompt if it was late
+// Tells the fallback in index.html that the app code arrived; takes back its prompt if it was late
 window.rnrBooted = true;
 const bootStatus = document.getElementById('boot-status');
 if (bootStatus?.classList.contains('boot-status--reload')) {

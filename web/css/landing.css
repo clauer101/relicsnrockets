@@ -1,9 +1,5 @@
 /* Landing page (signed-out start page): login, sign-up, password reset.
-   Generated from the former split stylesheets, reduced to what these views use. */
-/* ==== _base ==== */
-/* ───────────────────────────────────────────────────────────
-   E3 — Dark Flat Design
-   ─────────────────────────────────────────────────────────── */
+   Base, form and landing rules; nothing else uses this file. */
 
 /* ── Reset & Base ────────────────────────────────────────── */
 *,
@@ -77,7 +73,6 @@ body::before {
   pointer-events: none;
   z-index: 0;
 }
-/* ==== _layout ==== */
 /* ── App Shell — 3-column grid ───────────────────────────── */
 #shell {
   position: relative;
@@ -90,9 +85,6 @@ body::before {
   height: 100dvh;
   padding: var(--gap);
 }
-
-/* ── Left: Navigation ────────────────────────────────────── */
-/* Fallback for overflow:hidden containers where background-clip:text is clipped */
 
 /* ── Center: Main Content ────────────────────────────────── */
 #main-col {
@@ -112,15 +104,10 @@ body::before {
   flex: 1;
 }
 
-/* Strip #app padding for full-bleed views */
-
 /* Login view: remove padding but keep scroll (for sticky topnav) */
 #app.lp-view {
   padding: 0;
 }
-
-/* Hide page-header on login view */
-
 
 /* individual view wrappers */
 .view {
@@ -135,10 +122,6 @@ body::before {
     padding-bottom: max(16px, env(safe-area-inset-bottom));
   }
 }
-/* ==== _components ==== */
-/* ── Panels (reusable card) ──────────────────────────────── */
-
-/* ── Connection indicator ────────────────────────────────── */
 
 /* ── Headings ────────────────────────────────────────────── */
 h2 {
@@ -148,22 +131,6 @@ h2 {
   margin-bottom: 20px;
   letter-spacing: 0.3px;
 }
-
-/* ── Tables ──────────────────────────────────────────────── */
-
-/* items table (buildings/research) */
-
-/* semi-transparent dark backdrop behind item text, costs and effects for readability */
-
-/* responsive mobile layout for items table */
-
-/* status badges in tables */
-
-/* Empire-row 🏰 detail button, when that empire has sent an alliance
-   request awaiting our reply (status.js + globalempires.js leaderboards). */
-
-/* Unlock category badges */
-/* dim completed unlock badges */
 
 /* ── Buttons ─────────────────────────────────────────────── */
 button,
@@ -201,10 +168,6 @@ button:disabled {
   opacity: 0.35;
   cursor: not-allowed;
 }
-
-/* ── Select-Mode Buttons (tower targeting strategy) ─────── */
-
-/* ── Toggle Switch ───────────────────────────────────────── */
 
 /* ── Inputs ──────────────────────────────────────────────── */
 input[type='text'],
@@ -254,16 +217,6 @@ label {
   line-height: 1.4;
 }
 
-/* Workshop upgrade buttons — override global button defaults so inline styles win in all browsers */
-
-/* ── Global Map view ─────────────────────────────────────── */
-
-/* ── Season Results view ─────────────────────────────────── */
-
-/* Podium */
-
-/* Awards */
-/* ==== views/_landing ==== */
 /* ── Login Page ──────────────────────────────────────────── */
 
 .login-card {
@@ -329,7 +282,6 @@ label {
   --lp-display: 'Cinzel', 'Trajan Pro', Georgia, serif;
 }
 
-/* Signed-out pages use the whole window */
 /* minmax(0, …): the endless parade must not widen the column beyond the window */
 body.view-login #shell { padding: 0; gap: 0; grid-template-columns: minmax(0, 1fr); }
 body.view-login #main-col { min-width: 0; grid-column: 1 / -1; top: 0; }
@@ -788,18 +740,6 @@ button.lp-rulers-arrow {
 @media (prefers-reduced-motion: reduce) {
   .lp-scroll-hint::before { animation: none; }
 }
-/* ==== _ui ==== */
-/* ── End-Rally Banner ────────────────────────────────────── */
-
-/* ── Game Over Banner ────────────────────────────────────── */
-
-/* ── Season Reset Banner ─────────────────────────────────── */
-
-/* ── Era Overlay ─────────────────────────────────────────── */
-
-/* ── Toast Notifications ─────────────────────────────────── */
-
-/* ── Progress bar ────────────────────────────────────────── */
 
 /* ── Cards (army, message, etc.) ─────────────────────────── */
 .card {
@@ -812,30 +752,6 @@ button.lp-rulers-arrow {
 .card:hover {
   background: var(--surface-hover);
 }
-
-/* ── Armies Container (Army Groups with Wave Tiles) ──────── */
-
-/* ── Army Group ──────────────────────────────────────────── */
-
-/* ── Waves Container (wrapping grid) ──────────────────────── */
-
-/* ── Wave Tile (small cards for individual waves) ────────── */
-
-/* Critter button fills the tile body — sprite + count overlay */
-
-/* count badge overlay — bottom-right of the sprite button */
-
-/* bottom row: slots label + "+" buy button */
-
-/* ── Wave Tile Add (plus button) ────────────────────────── */
-
-/* ── Wave Critter Picker Button (old standalone — superseded) ── */
-
-/* ── Critter Picker Overlay Grid ────────────────────────── */
-
-/* ── Army Separator ────────────────────────────────────────– */
-
-/* ── Empty state ─────────────────────────────────────────── */
 
 /* ── Error messages ──────────────────────────────────────── */
 .error-msg {
@@ -860,10 +776,6 @@ button.lp-rulers-arrow {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
 }
-
-/* ── Debug Toggle ────────────────────────────────────────── */
-/* ==== _responsive ==== */
-/* ── Responsive: Tablets & Mobile ────────────────────────── */
 
 /* Tablet & smaller desktop (< 1200px) */
 @media (max-width: 1200px) {
@@ -913,11 +825,6 @@ button.lp-rulers-arrow {
     gap: 0;
   }
 
-  /* Nav bar: fixed at top, known height */
-
-  /* Banners: fixed beneath nav */
-  /* On login/signup view the nav is hidden and lp-topnav takes its place */
-
   /* Push login/signup scroll content below the fixed banner.
      top:0 is set as inline style by router.js on login/signup;
      padding-top shifts content down only when a banner is active. */
@@ -964,11 +871,6 @@ button.lp-rulers-arrow {
     font-size: 14px;
   }
 
-  /* Small square icon buttons in empire leaderboard rows (⚔ attack, 🏰 detail)
-     stay fixed-size on mobile — the generic touch-target min-height above
-     would otherwise stretch only the <button> one (attack) taller than the
-     <a> one (detail), which isn't matched by `button, .btn`. */
-
   /* Larger form inputs for touch */
   input[type='text'],
   input[type='password'],
@@ -995,10 +897,6 @@ button.lp-rulers-arrow {
     margin-bottom: 16px;
   }
 
-  /* Stack form rows vertically */
-
-  /* Responsive tables */
-
   /* Login card full width on mobile */
   .login-card {
     padding: 24px 20px;
@@ -1007,16 +905,11 @@ button.lp-rulers-arrow {
     margin: 0 12px;
   }
 
-  /* Toast notifications */
-
-  /* Armies & waves */
-
   /* Cards more compact */
   .card {
     padding: 12px;
   }
 
-  /* Debug toggle smaller */
 }
 
 /* Small mobile phones (< 400px) */
@@ -1037,88 +930,4 @@ button.lp-rulers-arrow {
     font-size: 13px;
   }
 }
-/* ==== views/_defense ==== */
-/* ── Hex Map Editor ──────────────────────────────────────── */
 
-/* ── Palette ─────────────────────────────────────────────── */
-
-/* ── Canvas area ─────────────────────────────────────────── */
-
-/* ── Properties panel ────────────────────────────────────── */
-
-/* ── Hex editor responsive ───────────────────────────────── */
-
-/* ── Tile Properties Overlay (Mobile) ────────────────────── */
-
-/* Hide overlay on desktop (props panel visible) */
-
-/* Critter picker overlay — shown via JS toggle class (needs !important to beat .tile-overlay rule) */
-
-/* ── Build & Research Message Feedback ────────────────────── */
-
-/* ───────────────────────────────────────────────────────────
-   Battle View — Full-screen Battle Display
-   ─────────────────────────────────────────────────────────── */
-
-/* Battle Body (Canvas + Props Layout) */
-
-/* ── Tile Placement Menu ────────────────────────────────── */
-
-/* Path items: horizontal row */
-
-/* Tower items: responsive grid */
-
-/* Compact variant used in battle palette */
-
-/* Tower Properties Panel (Desktop) */
-
-/* Battle Summary Overlay */
-
-/* ── Defense: full-screen on mobile ─────────────────────────── */
-
-/* Battle View: On mobile stack canvas + props panel vertically */
-
-/* Battle View Responsive */
-/* ==== views/_trophies ==== */
-/* ── Trophy progress (fraction shown in .trophy-condition, bar below it) ── */
-/* ==== _dashboard ==== */
-/* ── Attacks status bar (dashboard) ─────────────────── */
-
-/* ── Flying HUD icons (coin / heart) ─────────────────────── */
-
-/* ── Message tab buttons ─────────────────────────────── */
-
-/* ── Tech Tree ──────────────────────────────────────────── */
-
-/* SVG connector lines */
-
-/* Era sections */
-
-/* Era background tints */
-
-/* Era layout: shared 3-column grid (left | main | right), one row per depth
-   level. All three cells of a level share the same grid row, so the row
-   stretches to the tallest node in it and branch nodes stay aligned with the
-   main-column node they depend on. */
-
-/* Node rows (mobile flow still uses .tt-row) */
-
-/* Knowledge nodes */
-
-/* Unlocks strip under each node */
-
-/* Detail overlay */
-
-/* Tech Tree responsive */
-
-/* ── Dashboard grid (moved from status.js) ───────────────── */
-
-/* ── Age bars (tower era distribution) ── */
-
-/* ── Trophy tile grid ────────────────────────────── */
-
-/* Trophy overlay: extra horizontal margin so nav arrows don't cover text */
-
-/* Trophy overlay nav arrows */
-
-/* Overlay image placeholder */

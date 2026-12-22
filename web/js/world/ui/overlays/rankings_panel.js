@@ -1,5 +1,5 @@
 /**
- * Rankings panel (ribbon button) — the leaderboards of the classic app in one
+ * Rankings panel (ribbon button) — the leaderboards in one
  * dock panel: Empires (known empires by culture, alliance blocks, attack
  * shortcut), Stats (sortable battle statistics), Eternal (all-time culture
  * across every season) and Trophies (the empire's achievements, trophies_tab.js). Ranks, culture and statistics are server values.

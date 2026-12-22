@@ -1,5 +1,5 @@
 /**
- * Battle summary overlay (F21) — reuses the classic summary HTML builder.
+ * Battle summary overlay (F21) — uses the shared summary HTML builder.
  */
 
 import { buildBattleSummaryHtml } from '../../../lib/battle_summary_html.js';
@@ -10,7 +10,7 @@ export function registerBattleSummaryOverlay(overlays) {
   overlays.register('battle-summary', {
     title: 'Battle',
     placement: 'center',
-    // observer: replays show no "Gold Earned" section for the viewer (classic behavior)
+    // observer: replays show no "Gold Earned" section for the viewer
     mount(body, { msg, defenderUid, defenderName, observer = false }, ctl) {
       const { titleText, titleColor, bodyHtml } = buildBattleSummaryHtml(msg, store.items?.catalog || {}, {
         myUid: observer ? undefined : store.auth?.uid,

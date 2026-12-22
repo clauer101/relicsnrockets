@@ -7,8 +7,8 @@
  * Phones: the card only shows while the empire is attacked (an army traveling,
  * in siege or in battle) and starts collapsed: icon, the next army as
  * "army (empire)" on the progress bar and "n incoming armies" below it.
- * Expanded it lists every incoming army with its own bar, sorted like the
- * classic dashboard (lib/attacks.js sortIncoming); an army in siege has its own
+ * Expanded it lists every incoming army with its own bar, sorted by
+ * lib/attacks.js sortIncoming; an army in siege has its own
  * chevron that opens its wave count, first wave and "Fight now".
  * The incoming armies come from the summary (`setAttacks`); wider screens keep
  * the plain card.
@@ -212,7 +212,7 @@ export class BattleStatus {
     });
   }
 
-  /** List entries in display order: incoming armies (classic order), then own attacks. */
+  /** List entries in display order: incoming armies, then own attacks. */
   _entries() {
     return [
       ...sortIncoming(this.incoming).map((a) => ({ a, dir: 'in' })),
@@ -221,7 +221,7 @@ export class BattleStatus {
   }
 
   /**
-   * One entry with its own bar per incoming army, in classic order. Rebuilt only
+   * One entry with its own bar per incoming army. Rebuilt only
    * when armies, their phase or their label change: a rebuild would restart the
    * bars from zero (the summary refresh calls this every 10 s).
    */
@@ -235,7 +235,7 @@ export class BattleStatus {
       const waves = wavesText(a);
       const label = entryLabel(a, dir);
       const siege = a.phase === 'in_siege' && dir === 'in'; // only our own siege can be ended by us
-      // Own army at a defender's walls or in battle: open the defender's map (classic: same phases)
+      // Own army at a defender's walls or in battle: open the defender's map
       const observe = dir === 'out' && (a.phase === 'in_siege' || a.phase === 'in_battle');
       return `
       <li class="battle-status__army" data-attack="${a.attack_id}" data-phase="${a.phase}" data-dir="${dir}"${this._openArmies.has(a.attack_id) ? ' data-open' : ''}>

@@ -4,7 +4,7 @@
  *
  * The tile GLB has one mesh per primitive (grass top, dirt sides); each becomes
  * an InstancedMesh, so the whole map costs two draw calls. Tile categories are
- * shown through instance colors (same tints as the classic map: own green,
+ * shown through instance colors (own green,
  * enemy red, the outer vision ring darkened by fog). Void tiles (buyable ring
  * around the own tiles) keep the plain grass; only bought tiles get the own tint.
  */
@@ -23,7 +23,7 @@ const WHITE = new THREE.Color(0xffffff);
 const COLORS = {
   neutral: WHITE,
   own: WHITE.clone().lerp(new THREE.Color(40 / 255, 200 / 255, 70 / 255), 0.5),
-  // Instance colors multiply the grass texture, so the overlays need more weight than on the classic map.
+  // Instance colors multiply the grass texture, so the overlays need more weight than a plain tint would.
   enemy: WHITE.clone().lerp(new THREE.Color(230 / 255, 50 / 255, 50 / 255), 0.5),
 };
 const FOG_COLOR = new THREE.Color(15 / 255, 15 / 255, 25 / 255);

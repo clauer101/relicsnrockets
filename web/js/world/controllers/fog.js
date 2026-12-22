@@ -2,7 +2,7 @@
  * Fog of war & neighbors (F23–F24): loads the viewport-bounded neighbor tiles
  * (GET /api/map/neighbors) into the map state.
  *
- * Refetches 250 ms after the camera settles (same debounce as the classic map)
+ * Refetches 250 ms after the camera settles (debounce)
  * and whenever the set of own hexes changes (load, bought tile, spectated map).
  * Responses that arrive out of order are dropped.
  */

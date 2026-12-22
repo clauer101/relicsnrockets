@@ -207,6 +207,18 @@ export class PlacementController {
     return parseSpots({ current: [hex.q, hex.r], anchors, reasons });
   }
 
+  /** The floating confirm/cancel label that follows the placement. */
+  _addLabel() {
+    const labelEl = document.createElement('div');
+    labelEl.className = 'placement-label';
+    labelEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action="confirm"]')) this._confirm();
+    });
+    const label = new CSS2DObject(labelEl);
+    this.world.scene.add(label);
+    return label;
+  }
+
   /**
    * Create the ghost and the session for a building or tower.
    * @param {{iid:string, moving:boolean, spots:object, anchor:{q:number,r:number}, tower:{q:number,r:number}|null}} args
@@ -217,13 +229,7 @@ export class PlacementController {
     this.world.scene.add(ghost);
     showBuildingModel(this.models, ghost, store.items?.catalog?.[iid]?.model, spots.footprint)
       .then((shown) => shown && this.world.requestRender());
-    const labelEl = document.createElement('div');
-    labelEl.className = 'placement-label';
-    labelEl.addEventListener('click', (e) => {
-      if (e.target.closest('[data-action="confirm"]')) this._confirm();
-    });
-    const label = new CSS2DObject(labelEl);
-    this.world.scene.add(label);
+    const label = this._addLabel();
 
     this._session = {
       iid, moving, tower, base, spots, anchor, ghost, label, dragging: false, grab: null, pointer: null, quick: false,
@@ -239,13 +245,7 @@ export class PlacementController {
 
   /** Walls: the outline shows the wall, nothing to drag. */
   _startWall(iid) {
-    const labelEl = document.createElement('div');
-    labelEl.className = 'placement-label';
-    labelEl.addEventListener('click', (e) => {
-      if (e.target.closest('[data-action="confirm"]')) this._confirm();
-    });
-    const label = new CSS2DObject(labelEl);
-    this.world.scene.add(label);
+    const label = this._addLabel();
     this._session = { iid, wall: true, moving: false, label, dragging: false, busy: false, error: '' };
     document.addEventListener('keydown', this._onKey);
     placementBridge.setActive({ iid, moving: false });

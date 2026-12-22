@@ -1,6 +1,6 @@
 /**
  * Wave reordering by drag and drop (desktop) and long-press drag (touch).
- * Shared by the classic army composer and the 3D army panel.
+ * Used by the 3D army panel.
  *
  * Visual model: the dragged tile becomes an invisible placeholder (the
  * `draggingClass`, styled opacity:0) in its original DOM position. All other

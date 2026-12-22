@@ -6,8 +6,7 @@
  *   detail    one item: its stat rows with current → next value and an Upgrade
  *             button with the price; the back arrow returns to the overview
  *
- * Everything comes from GET /api/empire/workshop (server computed); the
- * classic workshop view (views/workshop.js) shows the same data.
+ * Everything comes from GET /api/empire/workshop (server computed).
  */
 
 import { state } from '../../../state.js';

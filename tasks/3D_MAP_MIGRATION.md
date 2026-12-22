@@ -1,4 +1,4 @@
-> **Status: active** — migration of the hex battle map to a new 3D app (dev only). P0–P6 done 2026-11-28; P7 code done, budgets need model changes (see P7 notes); HUD v2 (Burgfried) in, all four dock panels native (army + workshop 2026-11-29), empire panel (era / ruler / citizens / trophies) 2026-12-01.
+> **Status: done (2026-12-22)** — the 3D app is the only app. `web/index.html` is the 3D entry; `world.html`, `APP_SHELL`, `/classic` and the `/world.html` guard are gone, and the classic frontend code was removed (branch v2). The sections below are the historical migration record and still mention the classic app and `APP_SHELL`. Prod rollout checklist: section 8 (3D model upload, budgets, approval).
 
 # 3D World Migration Concept
 

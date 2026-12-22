@@ -85,13 +85,13 @@ const ROLE_ICONS = {
   artist: icon('culture', { size: 14 }),
 };
 
-/** What a siege does to construction; same text as the classic Build Speed Disrupted overlay. */
+/** What a siege does to construction; explains the Build Speed Disrupted effect. */
 const SIEGE_EXPLAINER_HTML = '<div style="color:#aaa;font-size:0.85em;line-height:1.4;margin-bottom:6px">'
   + 'Your empire is under siege. Besieging armies disrupt construction work and slow your builders. '
   + '<span style="color:#888">Some buildings reduce the siege disruption cap. '
   + 'End the siege phase early with the End Siege button in the Attacks panel.</span></div>';
 
-/** Economy: gold, culture and life income, build and research speed, restore after defeat (classic Status view). */
+/** Economy: gold, culture and life income, build and research speed, restore after defeat. */
 function economyHtml(summary, items, sources) {
   const effects = summary.effects || {};
   const citizens = summary.citizens || {};

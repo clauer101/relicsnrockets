@@ -1,6 +1,6 @@
 /**
- * Build/research queue progress — shared by the classic queue views
- * (lib/queue_view.js) and the 3D HUD (world/ui/overview.js, world overlays).
+ * Build/research queue progress — used by the 3D HUD
+ * (world/ui/overview.js, world overlays).
  *
  * The server reports the remaining effort per item in `summary[storedKey][iid]`.
  * A missing value, or one at/above the full effort, means "not started yet".

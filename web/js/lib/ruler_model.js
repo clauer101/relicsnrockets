@@ -1,7 +1,7 @@
 /**
  * Ruler view models — pure functions over the summary's ruler block and the
- * rulers catalog (items endpoint), shared by the classic ruler view and the 3D
- * empire panel. Each view renders its own markup from these; no DOM here
+ * rulers catalog (items endpoint), used by the 3D
+ * empire panel, which renders its own markup from these; no DOM here
  * (unit-tested in tests/test_ruler_model.test.js).
  *
  * Skill-up rules, free points, XP progress and the change lock are server

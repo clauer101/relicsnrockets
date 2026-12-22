@@ -1,5 +1,5 @@
 /**
- * Attack helpers shared by the classic views and the 3D world.
+ * Attack helpers for the 3D world.
  */
 
 /**

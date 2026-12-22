@@ -4,7 +4,7 @@
  *   aura-choice   pick which aura effect the ruler radiates in battle
  *   ruler-codex   read-only comparison of every ruler, per skill level
  *
- * Feature parity with the classic ruler view (views/ruler.js). Skill-up rules,
+ * Skill-up rules,
  * free points, XP progress and the change lock are server values on
  * summary.ruler; the display models live in lib/ruler_model.js.
  */

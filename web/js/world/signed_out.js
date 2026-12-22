@@ -1,7 +1,7 @@
 /**
- * Signed-out start page of the 3D app: `/` shows the same landing page as the
- * classic app (views/login.js, with sign-up, password reset and legal). After
- * sign-in the page reloads and boots the 3D app.
+ * Signed-out start page of the 3D app: `/` shows the landing page
+ * (js/landing: login, sign-up, password reset). After sign-in the page reloads
+ * and boots the 3D app.
  */
 
 import { rest } from '../rest.js';
@@ -20,7 +20,7 @@ export async function showLandingPage() {
   const deepLink = /^#(replay[=/]|spectate=)/.test(window.location.hash) ? window.location.hash : '';
   if (deepLink) history.replaceState(null, '', window.location.pathname + window.location.search);
 
-  // world.css styles the full-screen 3D page and clashes with the classic styles
+  // world.css styles the full-screen 3D page and clashes with the landing styles
   // (the self-hosted fonts stay: the landing page uses them too)
   document.querySelectorAll('link[rel="stylesheet"]').forEach((link) => {
     const url = new URL(link.href);

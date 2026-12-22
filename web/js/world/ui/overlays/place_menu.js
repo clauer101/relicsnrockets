@@ -22,7 +22,7 @@ const SPAWNPOINT_CARD = `
     <span class="build-card__name">Spawnpoint</span>
   </button>`;
 
-/** Tower iids the empire can build, newest era first (classic order). */
+/** Tower iids the empire can build, newest era first. */
 function buildableTowers() {
   return Object.keys(state.items?.structures || {}).reverse();
 }

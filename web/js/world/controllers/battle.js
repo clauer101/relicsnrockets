@@ -1,6 +1,5 @@
 /**
- * Live battle (F14–F22): connects the battle WebSocket (classic
- * views/defense/ws.js, reused) and turns its messages into battle state,
+ * Live battle (F14–F22): connects the battle WebSocket (lib/battle_ws.js) and turns its messages into battle state,
  * 3D layers, flying icons, the status widget and the summary overlay.
  *
  * Own defense: connects while the summary lists an active incoming attack.
@@ -111,8 +110,8 @@ export class BattleController {
   }
 
   /**
-   * Watch another incoming attack. The world stays open for hours (the classic
-   * view re-picks on every visit), so it follows the most urgent attack — e.g.
+   * Watch another incoming attack. The world stays open for hours (a page that
+   * re-picks on every visit would not), so it follows the most urgent attack — e.g.
    * from a traveling attack to one that just entered its siege — and re-registers
    * for its battle_setup. Never switches away from a running battle.
    */
@@ -184,7 +183,7 @@ export class BattleController {
     this.meta.defenderName = this._foreign ? msg.defender_name || null : null;
     this.meta.attackerLabel = msg.attacker_army_name || msg.attacker_name || '';
 
-    // Keep local edits that are not saved yet (classic behavior).
+    // Keep local edits that are not saved yet.
     if (msg.tiles && !this.editor.busy) this.mapState.setFromServer({ tiles: msg.tiles, path: msg.path });
     else if (msg.path) this.mapState.setPath(msg.path);
     this.battle.setStructures(msg.structures || []);

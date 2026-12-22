@@ -1,6 +1,6 @@
 /**
  * Army composer view models — pure functions over the server's military and
- * summary data, shared by the classic army view and the 3D army panel. Each
+ * summary data, used by the 3D army panel. The
  * view renders its own markup from these; no DOM here (unit-tested in
  * tests/test_army_model.test.js).
  */

@@ -1,6 +1,5 @@
 /**
- * Fog-of-war geometry shared by the classic hex map (lib/hex_grid.js) and the
- * 3D world (js/world/scene/fog_layer.js). Pure functions, no rendering.
+ * Fog-of-war geometry for the 3D world (js/world/scene/fog_layer.js). Pure functions, no rendering.
  *
  * Inputs:
  *   tiles      Map "q,r" → {type}: own tiles incl. the client-only void ring
@@ -68,8 +67,8 @@ export function ownerOf(key, tiles, neighbors) {
  *   own:   outline of the own empire plus the visible (inner) non-enemy hexes
  *   enemy: outline of each enemy cluster
  *
- * `ownHexes` / `enemyHexes` are the hexes the edges belong to — the classic
- * map clips its strokes to them so lines stay inside their own tiles.
+ * `ownHexes` / `enemyHexes` are the hexes the edges belong to — a renderer
+ * can clip its strokes to them so lines stay inside their own tiles.
  *
  * @param {Map<string, object>} tiles
  * @param {Map<string, {uid:number|null}>} neighbors

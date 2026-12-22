@@ -94,8 +94,9 @@ All game balance lives in YAML: `game.yaml` (timings, rates, era effects),
 ### Frontend (`web/`)
 
 Single-page app bundled with Vite (build required before deploy — see
-`.claude/rules/frontend.md`). `js/app.js` + `js/router.js` form the SPA shell;
-views in `js/views/`; API via `js/api.js` (WebSocket) and `js/rest.js` (HTTP).
+`.claude/rules/frontend.md`). The 3D app (three.js) is the only app: `index.html` →
+`js/world/main.js`; the signed-out landing page lives in `js/landing/`; API via
+`js/rest.js` (HTTP) and `js/lib/battle_ws.js` (battle WebSocket).
 Developer tools at `web/tools/`. Build scripts documented in `web/scripts/AGENTS.md`.
 
 ### AI Bot Players (`ai_players/`)

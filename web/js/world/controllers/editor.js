@@ -2,8 +2,7 @@
  * Map editor (F7–F13): what a tile click opens, placing/selling towers and
  * bases, target mode, buying void tiles, and saving the map.
  *
- * Mirrors the classic editor (views/defense.js, views/defense/placement.js):
- * edits are applied locally, then auto-saved after 800 ms via PUT /api/map;
+ * Edits are applied locally, then auto-saved after 800 ms via PUT /api/map;
  * the server response (tiles + path) replaces the local map. An invalid map
  * (no path) shows a persistent banner with a Save button.
  */
@@ -104,7 +103,7 @@ export class EditorController {
     return store.items?.catalog?.[iid] || null;
   }
 
-  /** Towers the empire can build, newest era first (classic order). */
+  /** Towers the empire can build, newest era first. */
   buildableTowers() {
     return Object.keys(store.items?.structures || {}).reverse();
   }
@@ -134,7 +133,7 @@ export class EditorController {
     // The tapped empty tile is the target of the next Buildings-menu pick; any other tap clears it
     const empty = !this.state.enemyAt(q, r) && this.state.getTile(q, r)?.type === 'empty';
     buildTarget.set(empty ? { q, r } : null);
-    // Enemy tiles win over the client-only void ring (classic behavior).
+    // Enemy tiles win over the client-only void ring.
     if (this.state.enemyAt(q, r)) {
       this.range.hide();
       this._openTileOverlay('enemy', q, r);

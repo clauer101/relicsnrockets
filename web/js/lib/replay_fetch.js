@@ -1,6 +1,6 @@
 /**
- * Download a battle replay with progress, shared by the classic replay view
- * (views/replay.js) and the 3D world (world/controllers/replay.js).
+ * Download a battle replay with progress, used by the 3D world
+ * (world/controllers/replay.js).
  *
  * GET /api/replays/{key} may answer with a gzip body (Content-Type gzip);
  * progress counts the compressed bytes against Content-Length.

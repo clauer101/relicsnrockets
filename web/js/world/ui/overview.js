@@ -9,8 +9,7 @@
  * and the own-attack pill; a tap expands the card again. On wider screens a
  * collapsed card keeps just its header. Phones start collapsed.
  *
- * Progress comes from lib/queue_progress.js (shared with the classic queue
- * views); between summary updates the bars tick locally and the next summary
+ * Progress comes from lib/queue_progress.js (shared helper); between summary updates the bars tick locally and the next summary
  * overwrites them.
  */
 

@@ -1,6 +1,5 @@
 /**
- * Battle clock and next-wave countdown, shared by the classic defense view
- * (views/defense/battle_ui.js) and the 3D world (world/ui/battle_status.js).
+ * Battle clock and next-wave countdown, of the 3D world (world/ui/battle_status.js).
  */
 
 /** "mm:ss"; negative values get a leading minus (time until arrival). */

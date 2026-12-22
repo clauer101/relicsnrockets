@@ -222,7 +222,7 @@ export async function startWorld({
   };
 }
 
-/** Enemy towers and paths are drawn see-through (classic: alpha 0.75). */
+/** Enemy towers and paths are drawn see-through. */
 const ENEMY_OPACITY = 0.75;
 const ENEMY_BANNER = '#b03030';
 

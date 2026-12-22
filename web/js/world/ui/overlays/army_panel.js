@@ -7,11 +7,11 @@
  * Dialogs (center overlays): critter picker per wave (critter / ruler, +slot,
  * wave era), new army name, army effects breakdown.
  *
- * Feature parity with the classic army view (views/army.js); the shared logic
+ * The shared logic
  * lives in lib/army_model.js, lib/empire_autocomplete.js, lib/wave_drag.js,
  * lib/sprite_thumbs.js and lib/army_effects.js. All prices and stats are
  * server values. Not here: the live spy report popup (the 3D app has no
- * WebSocket) — reports show in the classic view.
+ * WebSocket) — spy reports are listed in the Messages panel.
  */
 
 import { state } from '../../../state.js';

@@ -355,7 +355,7 @@ Run manually before committing:
 ### 8.1 WebSocket wire format is frozen
 
 Never change the WebSocket message types or field names without coordinating the frontend.
-The frontend `js/api.js` depends on the exact wire format.
+The frontend `js/lib/battle_ws.js` depends on the exact wire format.
 
 ### 8.2 Game balance YAMLs are content, not code
 

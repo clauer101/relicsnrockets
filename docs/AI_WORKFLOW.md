@@ -33,9 +33,10 @@ Browser static requests -> webserver -> Vite-built SPA (web/dist/)
   models, persistence, API/network layer, YAML loaders, and game configuration.
   The game loop advances on a 1000 ms tick. Package-level `INTERFACES.md` files
   describe backend public surfaces.
-- `web/` contains a vanilla-JavaScript SPA. `app.js` and `router.js` provide the
-  shell, views live in `js/views/`, REST and WebSocket clients live in `js/`,
-  and Vite builds the deployable bundle into `web/dist/`.
+- `web/` contains the 3D app (vanilla JavaScript + three.js). `index.html` loads
+  `js/world/main.js`, the landing page lives in `js/landing/`, the REST client is
+  `js/rest.js`, the battle socket `js/lib/battle_ws.js`, and Vite builds the
+  deployable bundle into `web/dist/`.
 - Prod and dev are separate Docker Compose stacks with separate ports, state,
   and database paths. nginx sends API/WebSocket traffic to the gameserver and
   static traffic to the webserver.

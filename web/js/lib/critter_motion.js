@@ -1,6 +1,5 @@
 /**
- * Battle state helpers shared by the classic hex map (lib/hex_grid.js) and the
- * 3D world: merging critter/shot updates from `battle_update` and smoothing
+ * Battle state helpers for the 3D world: merging critter/shot updates from `battle_update` and smoothing
  * critter movement between server ticks.
  *
  * Smoothing: each critter keeps a `_renderProgress` that advances at the

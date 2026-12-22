@@ -2,7 +2,7 @@
  * 3D app shell (`index.html`, served at `/`).
  *
  * Covers P1 of tasks/3D_MAP_MIGRATION.md: sign-in on the landing page, HUD bar, 3D canvas,
- * dev debug hook, link to the classic app and logout (Settings panel), plus
+ * dev debug hook, and logout (Settings panel), plus
  * the HUD v2 ribbon, dock and panel slot.
  */
 
@@ -201,7 +201,7 @@ test('world HUD — phone: attack section only while attacked, count + next arri
   // Only the army in siege has a "Fight now" button, and it sits behind the chevron
   await expect(card.locator('[data-action="fight-army"]')).toHaveCount(1);
   await expect(card.locator('[data-action="fight-army"]')).toBeHidden();
-  // One entry with its own bar per army, in classic order: traveling before siege
+  // One entry with its own bar per army, traveling before siege
   const armies = card.locator('.battle-status__army');
   await expect(armies).toHaveCount(2);
   await expect(armies.nth(0)).toContainText('Far Raiders (');

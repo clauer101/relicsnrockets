@@ -1,6 +1,6 @@
 /**
- * Replay playback clock, shared by the classic replay view (views/replay.js)
- * and the 3D world (world/controllers/replay.js).
+ * Replay playback clock, used by the 3D world
+ * (world/controllers/replay.js).
  *
  * Replay events carry `t` (ms since battle start) and are sorted by it. The
  * clock maps wall time (`now`, e.g. performance.now()) to replay time with

@@ -2,7 +2,7 @@
  * sprite_grid.js — Sprite-sheet grid detection.
  *
  * Every sheet has 4 rows (forward, left, right, backward), but the number of
- * frames per row varies: the classic layout has 4 columns, newer sheets have 8.
+ * frames per row varies: older sheets have 4 columns, newer sheets have 8.
  * The column count is detected from the pixels: a sheet has N columns when the
  * vertical seams between N equal-width frames are (almost) pure background.
  * Frame aspect ratios differ between sheets (square, 2:3, landscape), so the

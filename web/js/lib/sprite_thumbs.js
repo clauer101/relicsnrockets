@@ -1,6 +1,6 @@
 /**
  * Sprite thumbnails — draw the first frame (top-left) of a critter sprite sheet
- * into canvases. Shared by the classic army composer and the 3D army panel.
+ * into canvases. Used by the 3D army panel.
  *
  * Each canvas names its image by data-sprite (exact path) or data-animation
  * (folder, file = folder name), else data-iid (assets/sprites/critters/<iid>/).

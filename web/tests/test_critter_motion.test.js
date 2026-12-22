@@ -1,6 +1,6 @@
 /**
  * Tests for lib/critter_motion.js — battle_update merging and critter smoothing.
- * These pin the behavior the classic hex map had before the helpers were extracted.
+ * These pin the behavior of the battle merging and smoothing helpers.
  * Run with: node tests/test_critter_motion.test.js
  */
 

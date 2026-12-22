@@ -17,7 +17,7 @@ Wie neue Effects hinzugefügt werden und wie das bestehende System funktioniert.
 | `models/critter.py` → `Critter` | Status-Felder (`slow_*`, `burn_*`) |
 | `engine/battle_service.py` | Shot-Effects & Empire-Modifikatoren anwenden |
 | `engine/empire_service.py` | `recalculate_effects()`, Life-Regen |
-| `web/js/views/defense.js` | Effects-Anzeige in Tower-Details |
+| `web/js/world/ui/overlays/tower_panel.js` | Effects-Anzeige in Tower-Details |
 
 ---
 
@@ -283,13 +283,13 @@ if "my_effect_duration" in effects or "my_effect_value" in effects:
     return _VISUAL_MY_EFFECT
 ```
 
-Der Shot-Type wird an den Client gesendet; `hex_grid.js` kann ihn für Farbe/Sprite des Projektils nutzen.
+Der Shot-Type wird an den Client gesendet; `web/js/world/scene/shots.js` kann ihn für Farbe/Sprite des Projektils nutzen.
 
 ---
 
 ### 7. Effect in Tower-Details anzeigen (optional)
 
-`web/js/views/defense.js` — im Effects-Block der `_showTileDetails`-Funktion.
+`web/js/world/ui/overlays/tower_panel.js` — Effects-Block der Tower-Details.
 
 Die bestehende Anzeige gibt alle Effect-Keys automatisch aus:
 ```js
@@ -308,7 +308,7 @@ my_new_effect: ['🔧', 'My label', (v) => `+${(v * 100).toFixed(0)}%`, 'Descrip
 
 Format: `[icon, label, valueFn, description]`
 
-`i18n.js` re-exportiert nur `formatEffect` als Legacy-Shim — **alle Effect-Beschreibungen gehören in `format.js`**, nicht in `i18n.js`.
+**All effect descriptions belong in `format.js`.**
 
 
 ### 9. Testing

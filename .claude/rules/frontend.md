@@ -57,5 +57,4 @@ All formatting logic lives in `web/js/lib/format.js`. Do not inline formatting e
 | `fmtEffectsInline(effects)` | Compact comma string — for card previews |
 | `fmtTowerEffects(effects)` | Tower combat effects: burn / slow / splash |
 
-Shared UI lib: `js/lib/item_overlay.js` (item detail overlay), `js/lib/eras.js`
-(era constants).
+Shared UI lib: `js/lib/eras.js` (era constants), `js/lib/html.js` (escaping).

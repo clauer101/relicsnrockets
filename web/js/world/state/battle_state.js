@@ -3,8 +3,7 @@
  * life, debuffs, wave info). Fed by the battle controller from WS messages or
  * replay events; read by the critter/shot/HUD layers every frame.
  *
- * Merging and smoothing use the helpers shared with the classic map
- * (lib/critter_motion.js).
+ * Merging and smoothing use the helpers in lib/critter_motion.js.
  */
 
 import { mergeCritter, shotFromUpdate, shotKey } from '../../lib/critter_motion.js';

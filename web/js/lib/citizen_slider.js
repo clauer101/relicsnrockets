@@ -1,7 +1,7 @@
 /**
  * Citizen assignment slider — one track split into merchant / scientist /
  * artist by two draggable handles (integer steps out of the citizen total).
- * Shared by the classic status view and the 3D empire panel.
+ * Used by the 3D empire panel.
  *
  * Markup (`citizenSliderHtml`) uses the .csl-* classes; each view styles them.
  * `initCitizenSlider` wires dragging (mouse + touch) and reports the new

@@ -1,7 +1,7 @@
 /**
  * Empire autocomplete for target inputs — matches name, username or uid of
- * the known empires (rest.getEmpires()). Shared by the classic army composer
- * and the 3D army panel; each brings its own dropdown styling.
+ * the known empires (rest.getEmpires()). Used by the 3D army panel,
+ * which brings its own dropdown styling.
  *
  * Markup: the dropdown element is filled with
  *   <div class="empire-ac-item [empire-ac-item--active]"> … </div>

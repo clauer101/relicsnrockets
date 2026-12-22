@@ -1,5 +1,5 @@
 /**
- * Map tile helpers shared by the classic hex map (lib/hex_grid.js) and the 3D
+ * Map tile helpers for the 3D
  * world (js/world/state/map_state.js).
  *
  * Tiles are kept in a Map keyed "q,r" → tile data `{type, select?, ...}`.
