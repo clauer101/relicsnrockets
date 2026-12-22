@@ -24,6 +24,7 @@ import signal
 import sys
 import os
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
@@ -547,7 +548,7 @@ async def start_network(services: Services, state_file: str = "state.yaml") -> N
 
 
     async def _backup_loop(_state_file: str = state_file) -> None:
-        """Rolling backups: 24 hourly slots (overwritten) + daily snapshots (kept forever) for state.yaml and gameserver.db."""
+        """Rolling backups: 24 hourly slots (overwritten) + daily state.yaml snapshots (kept forever) and daily gameserver.db copies (last 7 days)."""
         import shutil
         from datetime import datetime, timezone
 
@@ -585,13 +586,14 @@ async def start_network(services: Services, state_file: str = "state.yaml") -> N
                 log.info("Hourly backup written: slot %s", slot)
                 hour_slot = (hour_slot + 1) % 24
 
-                # Daily backup, one per calendar date, kept forever (never overwritten or deleted)
+                # Daily backup, one per calendar date; the DB copies are pruned after DAILY_DB_KEEP_DAYS
                 today = now.strftime("%Y-%m-%d")
                 if today != last_daily_date:
                     shutil.copy2(_state_file, daily_dir / f"state_{today}.yaml")
                     if db_path and Path(db_path).exists():
                         shutil.copy2(db_path, str(daily_dir / f"gameserver_{today}.db"))
                     await services.telemetry.vacuum_into(daily_dir / "telemetry_latest.db")
+                    prune_daily_db_backups(daily_dir, now.date())
                     log.info("Daily backup written: %s", today)
                     last_daily_date = today
 
@@ -600,6 +602,37 @@ async def start_network(services: Services, state_file: str = "state.yaml") -> N
                 log.exception("Backup loop error — continuing")
 
     services._backup_task = asyncio.create_task(_backup_loop())
+
+
+
+DAILY_DB_KEEP_DAYS = 7
+
+
+def prune_daily_db_backups(daily_dir: Path, today: date, keep_days: int = DAILY_DB_KEEP_DAYS) -> list[str]:
+    """Delete ``gameserver_YYYY-MM-DD.db`` copies older than ``keep_days`` days.
+
+    The daily ``state_*.yaml`` files stay: they are the source for the telemetry
+    backfill. Files whose name carries no date (e.g. ``gameserver_day4.db``) are
+    never touched. Returns the names of the deleted files.
+    """
+    import re
+
+    cutoff = today - timedelta(days=keep_days)
+    removed: list[str] = []
+    for path in sorted(daily_dir.glob("gameserver_????-??-??.db")):
+        match = re.fullmatch(r"gameserver_(\d{4}-\d{2}-\d{2})\.db", path.name)
+        if match is None:
+            continue
+        try:
+            stamp = date.fromisoformat(match.group(1))
+        except ValueError:
+            continue
+        if stamp < cutoff:
+            path.unlink(missing_ok=True)
+            removed.append(path.name)
+    if removed:
+        log.info("Pruned %d daily DB backups older than %d days", len(removed), keep_days)
+    return removed
 
 
 
