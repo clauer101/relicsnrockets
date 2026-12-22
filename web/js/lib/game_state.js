@@ -1,5 +1,15 @@
 /** Shared game-phase state — imported by views without circular dependency. */
 
+/**
+ * Epoch ms of a server timestamp. The server sends UTC without a zone suffix
+ * ("2026-12-19T14:00:00"), which `new Date()` would read as local time.
+ * @param {string|null|undefined} iso
+ * @returns {number} 0 for an empty value
+ */
+export function utcMs(iso) {
+  return iso ? new Date(iso.endsWith('Z') || iso.includes('+') ? iso : `${iso}Z`).getTime() : 0;
+}
+
 let _endRally = null;
 let _seasonResetActive = false;
 

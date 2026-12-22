@@ -15,6 +15,7 @@ import { eventBus } from '../events.js';
 import { OverlayManager } from './ui/overlay_manager.js';
 import { HudBar } from './ui/hud_bar.js';
 import { Dock } from './ui/dock.js';
+import { SeasonNotice } from './ui/season_notice.js';
 import { Overview } from './ui/overview.js';
 import { registerQueuePanels } from './ui/overlays/queue_panels.js';
 import { registerRankingsPanel } from './ui/overlays/rankings_panel.js';
@@ -56,10 +57,10 @@ function spectateFromHash() {
   return { uid, attackId: Number.isInteger(attackId) && attackId > 0 ? attackId : null };
 }
 
-/** `#replay=<key>` → play back a recorded battle. */
+/** `#replay=<key>` (or the older `#replay/<key>` of stored battle reports) → play back a recorded battle. */
 function replayFromHash() {
-  const key = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('replay');
-  return key && /^[A-Za-z0-9_-]+$/.test(key) ? key : null;
+  const match = /^#replay[=/]([A-Za-z0-9_-]+)(?:&|$)/.exec(window.location.hash);
+  return match ? match[1] : null;
 }
 
 function setBootStatus(text, isError = false) {
@@ -87,7 +88,9 @@ function setLoadingStatus(text) {
 }
 
 async function ensureLoggedIn() {
-  if (await rest.tryAutoLogin()) return;
+  // A password-reset link shows its form even when a login is stored (the landing page drops that login)
+  const resetLink = /^#reset-password\//.test(window.location.hash);
+  if (!resetLink && await rest.tryAutoLogin()) return;
   setBootStatus('');
   const { showLandingPage } = await import('./signed_out.js');
   await showLandingPage(); // stays until sign-in reloads the page
@@ -142,6 +145,9 @@ async function boot() {
   startEmpireBadges(summary);
   startViewportDebug();
   hud.update(summary);
+  const seasonNotice = new SeasonNotice(overlays);
+  seasonNotice.update(summary);
+  eventBus.on('state:summary', (fresh) => seasonNotice.update(fresh));
   new Overview(document.getElementById('hud-left'), overlays);
   const dock = new Dock(document.getElementById('hud-dock'), overlays);
   dock.update(summary);

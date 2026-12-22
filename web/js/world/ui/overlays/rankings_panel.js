@@ -14,6 +14,8 @@ import { fmtEffort } from '../../../lib/format.js';
 import { registerDockPanel, LOADING_HTML, msgHtml } from './dock_panel.js';
 import { setArmyTarget } from './army_panel.js';
 import { mountTrophiesTab } from './trophies_tab.js';
+import { mountSeasonTab } from './season_tab.js';
+import { seasonPhase } from '../../../lib/season_notice.js';
 
 const TABS = [
   { id: 'empires', label: 'Empires', mount: mountEmpires },
@@ -21,6 +23,8 @@ const TABS = [
   { id: 'eternal', label: 'Eternal', mount: mountEternal },
   { id: 'trophies', label: 'Trophies', mount: mountTrophiesTab },
 ];
+/** Only between the end of the rally and the wipe: the endpoint serves live per-empire numbers. */
+const SEASON_TAB = { id: 'season', label: 'Season', mount: mountSeasonTab };
 
 /** Selected tab and stats sort order — kept across panel opens. */
 const ui = { tab: TABS[0].id, sortKey: 'critters_killed', sortDir: 'desc' };
@@ -31,14 +35,17 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
 export function registerRankingsPanel(overlays) {
   registerDockPanel(overlays, 'rankings', {
     title: 'Rankings',
-    mount: (body) => mountRankings(body, overlays),
+    mount: (body, params) => mountRankings(body, overlays, params),
   });
 }
 
-function mountRankings(body, overlays) {
+function mountRankings(body, overlays, params = {}) {
+  const tabs = seasonPhase(state.summary) === 'over' ? [...TABS, SEASON_TAB] : TABS;
+  if (params.tab) ui.tab = params.tab;
+  if (!tabs.some((t) => t.id === ui.tab)) ui.tab = TABS[0].id;
   body.innerHTML = `
     <div class="segmented" role="tablist" aria-label="Rankings">
-      ${TABS.map((t) => `<button type="button" role="tab" class="segmented__btn" data-tab="${t.id}">${t.label}</button>`).join('')}
+      ${tabs.map((t) => `<button type="button" role="tab" class="segmented__btn" data-tab="${t.id}">${t.label}</button>`).join('')}
     </div>
     <div class="rk-body" role="tabpanel" data-tab-body></div>`;
   body.classList.add('overlay__body--fill');
@@ -59,7 +66,7 @@ function mountRankings(body, overlays) {
       b.setAttribute('aria-selected', String(on));
     });
     tabBody.innerHTML = LOADING_HTML;
-    cleanup = TABS.find((t) => t.id === id).mount(tabBody, ctx) || null;
+    cleanup = tabs.find((t) => t.id === id).mount(tabBody, ctx) || null;
   };
   body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
   show(ui.tab);

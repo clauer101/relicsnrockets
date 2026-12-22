@@ -18,7 +18,7 @@ import legalView from '../views/legal.js';
  */
 export async function showLandingPage() {
   // Links into the app (#replay=…, #spectate=…) are restored after sign-in
-  const deepLink = /^#(replay|spectate)=/.test(window.location.hash) ? window.location.hash : '';
+  const deepLink = /^#(replay[=/]|spectate=)/.test(window.location.hash) ? window.location.hash : '';
   if (deepLink) history.replaceState(null, '', window.location.pathname + window.location.search);
 
   // world.css styles the full-screen 3D page and clashes with the classic styles

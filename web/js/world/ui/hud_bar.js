@@ -11,7 +11,7 @@
 
 import { ERA_LABEL_EN, ERA_ROMAN } from '../../lib/eras.js';
 import { fmtRes, fmtRate } from '../../lib/format.js';
-import { isGameFrozen, setEndRally } from '../../lib/game_state.js';
+import { isGameFrozen, setEndRally, setSeasonResetActive } from '../../lib/game_state.js';
 import { icon } from './icons.js';
 import { artifactIconHtml } from '../../lib/artifact_icon.js';
 import { empireBadges, badgeDotHtml } from './empire_badges.js';
@@ -88,6 +88,7 @@ export class HudBar {
       this._summary = summary;
       this._summaryTs = Date.now();
       if (summary.end_rally) setEndRally(summary.end_rally);
+      setSeasonResetActive(!!summary.game_frozen);
     }
     const res = summary.resources || {};
     const era = summary.current_era;
