@@ -135,6 +135,13 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
         declared = await services.database.toggle_alliance_declaration(uid, body.target_uid)
         declared_to, declared_by = await services.database.get_alliance_declarations_for(uid)
         status = _alliance_status(body.target_uid, declared_to, declared_by)
+        if status == "allied":
+            change = "formed"
+        elif was_allied:
+            change = "broken"
+        else:
+            change = "declared" if declared else "withdrawn"
+        services.telemetry.emit("alliance", uid, other_uid=body.target_uid, category=change)
 
         if services.empire_service is not None:
             empire = services.empire_service.get(uid)
@@ -148,11 +155,15 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
                 partner.resources["culture"] += empire_payment
                 partner.resources["culture"] -= partner_payment
                 empire.resources["culture"] += partner_payment
+                services.telemetry.spend(uid, "alliance", empire_payment, resource="culture")
+                services.telemetry.spend(
+                    body.target_uid, "alliance", partner_payment, resource="culture")
             elif was_allied and not declared and cost_ratio > 0 and empire is not None:
                 # This player broke a previously-active alliance: they alone
                 # pay the cost again, destroyed (not sent to the ex-partner).
                 penalty = empire.resources.get("culture", 0.0) * cost_ratio
                 empire.resources["culture"] -= penalty
+                services.telemetry.spend(uid, "alliance", penalty, resource="culture")
 
             # Keep the in-memory allied_uids cache (used for ally ruler
             # effects) in sync with the DB, and recompute effects for both

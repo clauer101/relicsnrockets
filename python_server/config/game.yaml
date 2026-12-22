@@ -356,3 +356,21 @@ debug_port: 9000
 uid_game_server: 0
 uid_game_engine: 1
 uid_ai: 2
+
+# Season telemetry (docs/TELEMETRY.md): time series, events and battle facts in
+# data/<env>/telemetry.db. Admin evaluation only; no effect on gameplay.
+telemetry:
+  enabled: true
+  sample_interval_s: 600     # one state row per empire this often
+  flush_interval_s: 15       # buffered rows are written this often
+  max_buffer_rows: 20000     # oldest rows are dropped beyond this
+  epic:                      # each player's 3-7 most epic battles per season
+    weight_size: 1.0         # army + tower value relative to the era median
+    weight_coalition: 1.0    # per human attacker beyond the first
+    weight_closeness: 1.5    # how narrowly it was decided (0..1)
+    weight_relics: 2.0       # per stolen relic
+    ai_battle_factor: 0.75   # AI-only battles rank below equal PvP battles
+    per_player_min: 3
+    per_player_max: 7
+    quality_percentile: 0.9  # season-wide score a battle needs to add a slot
+    candidate_buffer: 2      # extra replays kept per player until season end

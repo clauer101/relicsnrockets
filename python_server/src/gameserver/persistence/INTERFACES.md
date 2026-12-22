@@ -82,6 +82,10 @@ record(timestamp_ms, event_dict) -> None
 async save(path=None) -> None
 ```
 
+### Telemetry
+- `TelemetryStore` (`telemetry_store.py`): async writer for `telemetry.db`; `write()`, `fetch_all()`, `replace_epic_battles()`, `vacuum_into()`
+- `telemetry_queries.py`: read-only aggregation (`build_report()`, `pick_epic()`), shared by the admin endpoint and `scripts/telemetry_report.py`
+
 ## Datenfluss
 
 ```

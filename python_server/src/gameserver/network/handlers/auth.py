@@ -642,6 +642,7 @@ async def _create_empire_for_new_user(uid: int, username: str, empire_name: str)
         },
     )
     svc.empire_service.register(empire)
+    svc.telemetry.player_joined(uid, empire.name)
 
 
 async def handle_auth_request(

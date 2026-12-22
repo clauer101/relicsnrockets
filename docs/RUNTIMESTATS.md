@@ -2,6 +2,9 @@
 
 Per-empire lifetime statistics, stored in SQLite and updated at event time (no polling).
 
+For values over time (culture, gold spent, eras, relics, battles) see
+[TELEMETRY.md](TELEMETRY.md).
+
 ---
 
 ## Storage

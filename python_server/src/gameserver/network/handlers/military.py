@@ -222,6 +222,7 @@ async def handle_new_army(
 
     # Deduct gold
     empire.resources['gold'] -= army_price
+    svc.telemetry.spend(target_uid, "army", army_price)
 
     # Get globally unique army ID
     new_aid = svc.empire_service.next_army_id()
@@ -337,6 +338,8 @@ async def handle_new_attack(
         }
 
     # result is an Attack object
+    launched = next((a for a in attacker_empire.armies if a.aid == army_aid), None) if attacker_empire else None
+    svc.telemetry.attack_launched(target_uid, defender_uid, launched)
     log.info("[new_attack] SUCCESS uid=%d → defender=%d army=%d attack_id=%d ETA=%.1fs total=%.1fs",
              target_uid, defender_uid, army_aid, result.attack_id, result.eta_seconds, result.total_eta_seconds)
     return {
@@ -624,6 +627,7 @@ async def handle_spy_attack(
         "eta_ms": 0,
     }
 
+    svc.telemetry.attack_launched(attacker_uid, defender_uid, first_army, spy=True)
     log.info("[spy_attack] uid=%d → defender=%d army=%d attack_id=%d ETA=%.1fs",
              attacker_uid, defender_uid, first_army.aid, result.attack_id, result.eta_seconds)
     if svc.database is not None:
@@ -1096,6 +1100,7 @@ async def handle_buy_wave_request(
 
     # Deduct gold
     empire.resources['gold'] -= wave_price
+    svc.telemetry.spend(target_uid, "wave", wave_price)
 
     # Create new wave with default critter (SLAVE) and 1 slot
     import gameserver.network.handlers._core as _core_mod
@@ -1188,6 +1193,7 @@ async def handle_buy_critter_slot_request(
 
     # Deduct gold
     empire.resources['gold'] -= slot_price
+    svc.telemetry.spend(target_uid, "critter_slot", slot_price, key=wave.iid)
 
     # Increase slot count
     old_slots = wave.slots
@@ -1245,6 +1251,7 @@ async def handle_buy_wave_era_request(
         return {"type": "buy_wave_era_response", "success": False, "error": f"Not enough gold (need {era_price:.1f}, have {current_gold:.1f})"}
 
     empire.resources['gold'] -= era_price
+    svc.telemetry.spend(target_uid, "wave_era", era_price, key=wave.iid)
     old_era = wave.max_era
     wave.max_era += 1
 

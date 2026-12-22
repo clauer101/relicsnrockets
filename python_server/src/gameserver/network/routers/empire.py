@@ -14,7 +14,7 @@ from gameserver.engine.global_state import (
     is_season_reset_triggered,
 )
 from gameserver.models.hex import HexCoord
-from gameserver.models.tile_types import NON_TOWER_TILE_TYPES, tile_kind
+from gameserver.models.tile_types import tile_kind
 from gameserver.network.rest_models import (
     BuildRequest,
     BuyTileRequest,
@@ -856,8 +856,8 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
     @router.get("/api/season-results")
     async def get_season_results(uid: int = Depends(get_current_uid)) -> dict[str, Any]:
         """Return end-of-season leaderboard stats for all player empires."""
+        from gameserver.engine import empire_metrics
         from gameserver.engine.ai_service import AI_UID
-        import math
 
         upgrades = empire_service._upgrades.items  # iid → ItemDetails
 
@@ -866,64 +866,16 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
             if e.uid == AI_UID:
                 continue
 
-            # Tower gold: sum gold costs of all structures placed on the hex map
-            # hex_map values are plain strings (the IID / tile type)
-            tower_gold = 0.0
-            for tile_val in e.hex_map.values():
-                iid = tile_val.get("type") if isinstance(tile_val, dict) else tile_val
-                if iid and iid not in NON_TOWER_TILE_TYPES and iid in upgrades:
-                    tower_gold += upgrades[iid].costs.get("gold", 0.0)
-
-            # Army gold: sum critter value × estimated critter count per wave
-            army_gold = 0.0
-            for army in e.armies:
-                for wave in army.waves:
-                    item = upgrades.get(wave.iid)
-                    if item:
-                        slot_cost = item.slots if item.slots > 0 else 1.0
-                        count = math.floor(wave.slots / slot_cost)
-                        army_gold += item.value * count
-
-            # Workshop: total gold invested (base_cost × Σn² for n=1..N per item)
-            costs_list = empire_service._gc.item_upgrade_base_costs if empire_service._gc else []
-            from gameserver.models.items import ItemType as _ItemType
-            workshop_gold = 0.0
-            max_tower_upgrade_sum = 0
-            max_tower_upgrade_name = ""
-            max_critter_upgrade_sum = 0
-            max_critter_upgrade_name = ""
-            for iid, stats in e.item_upgrades.items():
-                n = sum(stats.values())
-                if n <= 0:
-                    continue
-                era_idx = empire_service._item_era_index.get(iid, 0)
-                base_cost = costs_list[era_idx] if era_idx < len(costs_list) else (costs_list[-1] if costs_list else 0.0)
-                workshop_gold += base_cost * n * (n + 1) * (2 * n + 1) / 6
-                item_def = upgrades.get(iid)
-                if item_def is not None:
-                    if item_def.item_type == _ItemType.STRUCTURE and n > max_tower_upgrade_sum:
-                        max_tower_upgrade_sum = n
-                        max_tower_upgrade_name = item_def.name or iid
-                    elif item_def.item_type == _ItemType.CRITTER and n > max_critter_upgrade_sum:
-                        max_critter_upgrade_sum = n
-                        max_critter_upgrade_name = item_def.name or iid
-
-
-            # Research: total effort and count of completed knowledge items
-            completed_knowledge = [iid for iid, v in e.knowledge.items() if v == 0.0 and iid in upgrades]
-            research_effort = sum(upgrades[iid].effort for iid in completed_knowledge)
-            research_count = len(completed_knowledge)
-
-            # Buildings: total effort and count of completed buildings
-            completed_buildings = [iid for iid, v in e.buildings.items() if v == 0.0 and iid in upgrades]
-            buildings_effort = sum(upgrades[iid].effort for iid in completed_buildings)
-            buildings_count = len(completed_buildings)
-
-            # Tile count: non-void, non-empty tiles (actual owned territory)
-            tile_count = sum(
-                1 for v in e.hex_map.values()
-                if (v.get("type") if isinstance(v, dict) else v) not in ("void", "empty", None, "")
+            tower_gold = empire_metrics.tower_gold(
+                empire_metrics.placed_tower_iids(e, upgrades), upgrades)
+            army_gold = empire_metrics.army_gold(e.armies, upgrades)
+            workshop = empire_metrics.workshop_totals(
+                e, upgrades, empire_service._item_era_index,
+                empire_service._gc.item_upgrade_base_costs if empire_service._gc else [],
             )
+            research_effort, research_count = empire_metrics.completed_effort(e.knowledge, upgrades)
+            buildings_effort, buildings_count = empire_metrics.completed_effort(e.buildings, upgrades)
+            tile_count = empire_metrics.territory_tiles(e)
 
             results.append({
                 "uid": e.uid,
@@ -933,11 +885,11 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
                 "tower_gold": round(tower_gold, 1),
                 "army_gold": round(army_gold, 1),
                 "tile_count": tile_count,
-                "workshop_gold": round(workshop_gold),
-                "max_tower_upgrade_sum": max_tower_upgrade_sum,
-                "max_tower_upgrade_name": max_tower_upgrade_name,
-                "max_critter_upgrade_sum": max_critter_upgrade_sum,
-                "max_critter_upgrade_name": max_critter_upgrade_name,
+                "workshop_gold": round(workshop.gold),
+                "max_tower_upgrade_sum": workshop.max_tower_levels,
+                "max_tower_upgrade_name": workshop.max_tower_name,
+                "max_critter_upgrade_sum": workshop.max_critter_levels,
+                "max_critter_upgrade_name": workshop.max_critter_name,
                 "research_effort": round(research_effort),
                 "research_count": research_count,
                 "buildings_effort": round(buildings_effort),

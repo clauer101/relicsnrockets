@@ -13,6 +13,7 @@ the task routes below; the catalog groups the same files by subject.
 | Changing game effects, config attributes, or balance | [EFFECTSGUIDE.md](EFFECTSGUIDE.md) or [YAMLATTRIBUTEGUIDE.md](YAMLATTRIBUTEGUIDE.md) | [BALANCING.md](BALANCING.md) and the `balancing` skill when testing combat outcomes |
 | Changing seasonal resets, trophies, or carry-over | [SEASONENDFLOW.md](SEASONENDFLOW.md) | Relevant season-end tests in `python_server/tests/` |
 | Investigating telemetry or interaction logs | [RUNTIMESTATS.md](RUNTIMESTATS.md) | Runtime implementation and tests |
+| Season statistics, culture or gold history, epic battles | [TELEMETRY.md](TELEMETRY.md) | `engine/telemetry.py` and its tests |
 | Editing public changelog/devlog output | [DEVLOG.md](DEVLOG.md) | `CHANGELOG.md` and the frontend build rules |
 | Evaluating player strategy or fair-play policy | [FAIRPLAY.md](FAIRPLAY.md) | [BALANCING.md](BALANCING.md) and bot strategy specifications, if relevant |
 
@@ -41,6 +42,7 @@ the task routes below; the catalog groups the same files by subject.
 | Document | Use it for |
 |---|---|
 | [RUNTIMESTATS.md](RUNTIMESTATS.md) | Runtime statistics and empire-interaction logging |
+| [TELEMETRY.md](TELEMETRY.md) | Season telemetry: time series, events, epic battles, dashboard and report |
 | [SERVER_MEMORY.md](SERVER_MEMORY.md) | Server freezes, memory limits, earlyoom, and how to diagnose OOM incidents |
 | [AI_WORKFLOW.md](AI_WORKFLOW.md) | Deployment process, environment boundaries, test safety, and agent guardrails |
 

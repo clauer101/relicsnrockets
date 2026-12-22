@@ -123,6 +123,12 @@ unlocked_by(iid, completed) -> list[ItemDetails]   # items whose last missing re
 available_critters(completed) -> list[ItemDetails]
 ```
 
+### TelemetryService
+Records season facts (samples, events, battles) into `telemetry.db`; never affects gameplay.
+`NullTelemetry` has the same hooks for the disabled case. See `docs/TELEMETRY.md`.
+- `spend()`, `gain()`, `player_joined()`, `attack_launched()`, `artifact_transfer()`, `on_item_completed()`, `record_battle()`
+- `run()` (flush and sample loop), `archive(results_dir, season)`, `close()`, `status()`
+
 ## Kommunikation zwischen Services
 
 Services kommunizieren **nicht direkt** miteinander. Zwei Wege:

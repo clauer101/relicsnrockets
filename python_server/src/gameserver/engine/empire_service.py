@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from gameserver.engine.upgrade_provider import UpgradeProvider
     from gameserver.util.events import EventBus
 
+from gameserver.engine.telemetry import NullTelemetry
 from gameserver.engine.building_boost import (
     BOOST_EFFECT_KEYS, boost_by_cell, boost_building_effects, building_boosters, find_boosters,
 )
@@ -118,6 +119,7 @@ class EmpireService:
         self._rulers: dict[str, Any] = rulers or {}
         self._next_aid: int = 1  # global army ID counter
         self._database: Any | None = None
+        self._telemetry: Any = NullTelemetry()
         self._attack_service: Any | None = None
 
         # World-space tile ownership index: (world_q, world_r) -> owner uid.
@@ -533,6 +535,7 @@ class EmpireService:
         import datetime as _dt
         now = _dt.datetime.now(_dt.timezone.utc)
         empire.artifact_acquired_at[artifact_iid] = now.isoformat()
+        self._telemetry.artifact_transfer(artifact_iid, None, empire.uid, "era3_grant")
         self.recalculate_effects(empire)
         log.info("Artifact granted for era3: uid=%d artifact=%s", empire.uid, artifact_iid)
         if self._database is not None:
@@ -741,6 +744,7 @@ class EmpireService:
                 for res, cost in item.costs.items():
                     actual_cost = cost * max(0.0, 1.0 - gold_discount) if res == "gold" else cost
                     empire.resources[res] -= actual_cost
+                    self._telemetry.spend(empire.uid, "building", actual_cost, key=iid, resource=res)
             # Enqueue (replace current build queue item)
             # Only set effort if not already started (not in dict or already completed)
             if is_new_start:
@@ -762,6 +766,7 @@ class EmpireService:
                         return f"Not enough {res} (need {cost}, have {current:.1f})"
                 for res, cost in item.costs.items():
                     empire.resources[res] -= cost
+                    self._telemetry.spend(empire.uid, "knowledge", cost, key=iid, resource=res)
             # Enqueue (replace current research queue item)
             # Only set effort if not already started (not in dict or already completed)
             if is_new_start:

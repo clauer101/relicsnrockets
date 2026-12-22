@@ -35,6 +35,7 @@ from gameserver.engine.battle_service import BattleService
 from gameserver.engine.empire_service import EmpireService
 from gameserver.engine.game_loop import GameLoop
 from gameserver.engine.statistics import StatisticsService
+from gameserver.engine.telemetry import NullTelemetry, TelemetryService
 from gameserver.engine.upgrade_provider import UpgradeProvider
 from gameserver.engine.trophy_service import TrophyService
 from gameserver.loaders.ai_loader import load_ai_waves
@@ -47,6 +48,7 @@ from gameserver.network.auth import AuthService
 from gameserver.network.router import Router
 from gameserver.network.server import Server
 from gameserver.persistence.database import Database
+from gameserver.persistence.telemetry_store import TelemetryStore
 from gameserver.persistence.state_load import load_state
 from gameserver.engine.global_state import set_season, set_season_reset_triggered, set_this_season_start_date, set_season_snapshot_done, set_season_wipe_done, set_season_leadtime
 from gameserver.persistence.state_save import save_state
@@ -112,6 +114,7 @@ class Services:
     database: Optional[Database] = None
     bot_detector: Optional[BotDetector] = None
     trophy_service: Optional[TrophyService] = None
+    telemetry: Any = field(default_factory=NullTelemetry)
     # shot key → projectile entry (config/shots.yaml); battle_setup sends it
     shot_catalog: dict[str, Any] = field(default_factory=dict)
     # Set during start_network — present after startup
@@ -119,6 +122,7 @@ class Services:
     _rest_task: Optional[asyncio.Task[None]] = None
     _cleanup_task: Optional[asyncio.Task[None]] = None
     _backup_task: Optional[asyncio.Task[None]] = None
+    _telemetry_task: Optional[asyncio.Task[None]] = None
 
 
 # ===================================================================
@@ -402,6 +406,42 @@ def create_services(config: Configuration, database: Database, state_file: str =
     return svc
 
 
+async def init_telemetry(services: Services, data_dir: Path) -> None:
+    """Open telemetry.db and hand the recorder to the services that report to it.
+
+    Call after the empires have been restored. On failure the server runs on
+    with the no-op recorder.
+    """
+    gc = services.game_config
+    if gc is None or not gc.telemetry.enabled:
+        return
+    assert services.empire_service is not None
+
+    async def _online_uids() -> set[int]:
+        online = set(services.server.connected_uids) if services.server else set()
+        if services.database is not None:
+            from gameserver.network.rest_api import _is_recently_active
+            for row in await services.database.list_users():
+                if _is_recently_active(row.get("last_seen", ""), 60):
+                    online.add(row["uid"])
+        return online
+
+    try:
+        telemetry = TelemetryService(
+            TelemetryStore(str(data_dir / "telemetry.db")), gc,
+            services.empire_service, services.attack_service, online_uids=_online_uids,
+        )
+        await telemetry.start()
+    except Exception:
+        log.exception("Telemetry unavailable — continuing without it")
+        return
+    services.telemetry = telemetry
+    services.empire_service._telemetry = telemetry
+    if services.game_loop is not None:
+        services.game_loop._telemetry = telemetry
+    services._telemetry_task = asyncio.create_task(telemetry.run())
+
+
 # ===================================================================
 # 4. Wire up event handlers
 # ===================================================================
@@ -437,6 +477,10 @@ def wire_events(services: Services) -> None:
     # Item completed → statistics
     bus.on(ItemCompleted, lambda evt: _statistics.on_item_completed(evt)
            if hasattr(_statistics, "on_item_completed") else None)
+
+    # Item completed → telemetry (looked up per event: it is set up later)
+    bus.on(ItemCompleted, lambda evt: services.telemetry.on_item_completed(
+        evt.empire_uid, evt.iid))
 
     # Item completed → AI scripted wave triggers
     if services.ai_service is not None:
@@ -547,6 +591,7 @@ async def start_network(services: Services, state_file: str = "state.yaml") -> N
                     shutil.copy2(_state_file, daily_dir / f"state_{today}.yaml")
                     if db_path and Path(db_path).exists():
                         shutil.copy2(db_path, str(daily_dir / f"gameserver_{today}.db"))
+                    await services.telemetry.vacuum_into(daily_dir / "telemetry_latest.db")
                     log.info("Daily backup written: %s", today)
                     last_daily_date = today
 
@@ -645,6 +690,9 @@ async def start_game_loop(services: Services, state_file: str = "state.yaml") ->
     cleanup_task = getattr(services, "_cleanup_task", None)
     if cleanup_task is not None:
         cleanup_task.cancel()
+    if services._telemetry_task is not None:
+        services._telemetry_task.cancel()
+    await services.telemetry.close()
     if services.database is not None:
         await services.database.close()
         log.info("  database closed")
@@ -763,6 +811,9 @@ async def _start(config_dir: str = "config", state_file: str = "state.yaml", db_
         ai_empire = Empire(uid=AI_UID, name="AI")
         services.empire_service.register(ai_empire)
         log.info("AI empire pre-registered (uid=%d)", AI_UID)
+
+    # Telemetry reads the restored empires, so it starts after them
+    await init_telemetry(services, Path(state_file).parent)
 
     # Resume battles that were in-progress at last shutdown
     if saved_state is not None and saved_state.battles:

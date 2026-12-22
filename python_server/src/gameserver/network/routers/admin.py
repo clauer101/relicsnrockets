@@ -257,6 +257,7 @@ def make_router(services: "Services") -> APIRouter:
             "empires": empires_out,
             "attacks": attacks_out,
             "speedup": services.game_loop.speedup if services.game_loop else 1.0,
+            "telemetry": services.telemetry.status(),
         }
 
     @router.get("/api/admin/trophies")
@@ -1553,6 +1554,33 @@ def make_router(services: "Services") -> APIRouter:
             "era_firsts": era_firsts,
             "this_season_start_date": get_this_season_start_date(),
         }
+
+    @router.get("/api/admin/telemetry/report")
+    async def get_telemetry_report(
+        season: int | None = None, _uid: int = Depends(require_admin),
+    ) -> dict[str, Any]:
+        """Aggregated season telemetry for tools/telemetry.html."""
+        from pathlib import Path
+        from gameserver.persistence.telemetry_queries import build_report, list_seasons
+
+        if services.telemetry.db_path is None or services.game_config is None:
+            raise HTTPException(status_code=404, detail="Telemetry is disabled")
+        db_path = Path(services.telemetry.db_path)
+        history = db_path.with_name("telemetry_history.db")
+        epic = services.game_config.telemetry.epic
+
+        def _build() -> dict[str, Any]:
+            seasons = list_seasons(db_path, history)
+            chosen = season if season is not None else (seasons[-1] if seasons else 0)
+            report = build_report(
+                db_path, chosen, history,
+                per_player_min=epic.per_player_min, per_player_max=epic.per_player_max,
+                quality_percentile=epic.quality_percentile,
+            )
+            report["seasons"] = seasons
+            return report
+
+        return await asyncio.get_running_loop().run_in_executor(None, _build)
 
     @router.get("/api/admin/ai-battle-log")
     async def get_ai_battle_log(limit: int = 500, _uid: int = Depends(require_admin)) -> dict[str, Any]:

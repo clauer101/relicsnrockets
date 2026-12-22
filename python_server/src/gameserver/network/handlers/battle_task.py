@@ -408,6 +408,12 @@ async def _run_battle_task(
             replay_key = battle.recorder.replay_key or ""
             if not saved_path:
                 log.warning("[battle] bid=%d replay not saved — sending inbox messages anyway", bid)
+        else:
+            saved_path = None
+        svc.telemetry.record_battle(
+            battle, loot, stolen_artifacts, replay_path=saved_path, replay_key=replay_key,
+            pvp_gold_bonus=pvp_gold_bonus, critter_gold_bonus=critter_gold_bonus, crashed=_crashed,
+        )
         if svc.database:
             def_name = battle.defender.name if battle.defender else "?"
             total_waves = sum(len(a.waves) for a in battle.armies.values())

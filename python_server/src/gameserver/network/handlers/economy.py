@@ -1056,6 +1056,7 @@ async def handle_map_save_request(
     }
     old_tiles = empire.hex_map or {}
     total_gold_cost = 0.0
+    placed_costs: dict[str, float] = {}
     for tile_key, tile_val in tiles.items():
         tile_type = _tile_type(tile_val)
         if tile_type in structure_iids:
@@ -1065,6 +1066,8 @@ async def handle_map_save_request(
                 item = svc.upgrade_provider.get(tile_type)
                 if item:
                     total_gold_cost += item.costs.get("gold", 0.0)
+                    placed_costs[tile_type] = (
+                        placed_costs.get(tile_type, 0.0) + item.costs.get("gold", 0.0))
     if total_gold_cost > 0:
         current_gold = empire.resources.get("gold", 0.0)
         if current_gold < total_gold_cost:
@@ -1074,6 +1077,8 @@ async def handle_map_save_request(
                 "error": f"Not enough gold (need {total_gold_cost:.0f}, have {current_gold:.0f})",
             }
         empire.resources["gold"] -= total_gold_cost
+        for placed_iid, amount in placed_costs.items():
+            svc.telemetry.spend(target_uid, "tower", amount, key=placed_iid)
         _towers_placed = sum(
             1 for tile_key, tile_val in tiles.items()
             if _tile_type(tile_val) in structure_iids
@@ -1102,6 +1107,7 @@ async def handle_map_save_request(
                     total_refund += item.costs.get("gold", 0.0) * refund_rate
     if total_refund > 0:
         empire.resources["gold"] = empire.resources.get("gold", 0.0) + total_refund
+        svc.telemetry.gain(target_uid, "tower_refund", total_refund)
         _towers_sold = sum(
             1 for tile_key, old_val in old_tiles.items()
             if _tile_type(old_val) in structure_iids
@@ -1226,6 +1232,7 @@ async def handle_buy_tile_request(
 
         # Deduct gold
         empire.resources['gold'] -= tile_price
+        svc.telemetry.spend(target_uid, "tile", tile_price, key=tile_key)
 
         # Convert void tile to empty land
         hex_map[tile_key] = 'empty'
@@ -1277,6 +1284,7 @@ async def handle_buy_item_upgrade(
         return {"success": False, "error": f"Not enough gold (need {price:.1f}, have {current_gold:.1f})"}
 
     empire.resources["gold"] -= price
+    svc.telemetry.spend(sender_uid, "workshop", price, key=iid)
     iid_upgrades = empire.item_upgrades.setdefault(iid, {})
     iid_upgrades[stat] = iid_upgrades.get(stat, 0) + 1
     new_level = iid_upgrades[stat]

@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Season Telemetry</title>
+<style>
+  :root {
+    --bg: #0d0d14; --surface: #14141f; --surface-alt: #1a1a28; --border: #2a2a3a;
+    --accent: #4fc3f7; --danger: #ef5350; --text: #e0e0e6; --text-dim: #9999a8;
+    --muted: #4a4a5c;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font: 13px 'Inter', 'Segoe UI', system-ui, sans-serif; }
+  #topbar { position: sticky; top: 38px; z-index: 90; background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 10px 20px; }
+  #topbar h1 { font-size: 1rem; color: var(--accent); flex: 1; }
+  #status-msg.err { color: var(--danger); }
+  select, button { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border);
+    border-radius: 4px; padding: 4px 10px; font: inherit; cursor: pointer; }
+  #content { max-width: 1400px; margin: 0 auto; padding: 20px 16px 60px; display: flex; flex-direction: column; gap: 22px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+  .card-header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 14px;
+    border-bottom: 1px solid var(--border); background: var(--surface-alt); font-weight: 600; }
+  .card-body { padding: 12px 14px; overflow-x: auto; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+  .chip[aria-pressed="false"] { color: var(--text-dim); }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; color: var(--text-dim); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  svg { display: block; }
+  svg text { fill: var(--text-dim); font-size: 11px; }
+  svg .grid { stroke: var(--border); stroke-width: 1; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--text-dim); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  a { color: var(--accent); }
+  .heat { display: grid; grid-template-columns: 40px repeat(24, minmax(16px, 1fr)); gap: 2px; min-width: 620px; }
+  .heat div { height: 18px; font-size: 10px; color: var(--text-dim); }
+  .empty { color: var(--text-dim); }
+  #tooltip { position: fixed; z-index: 10000; pointer-events: none; display: none; background: var(--surface-alt);
+    border: 1px solid var(--border); border-radius: 4px; padding: 6px 9px; font-size: 12px; white-space: pre; }
+</style>
+</head>
+<body>
+<script src="nav.js"></script>
+
+<div id="topbar">
+  <h1>📡 Season Telemetry</h1>
+  <label>Season <select id="season"></select></label>
+  <button id="reload">Reload</button>
+  <span id="status-msg">Loading…</span>
+</div>
+
+<div id="content">
+  <div class="card">
+    <div class="card-header">Players <span class="empty">(up to 8 highlighted)</span><div class="chips" id="chips"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header">Over time <select id="metric"></select></div>
+    <div class="card-body" id="line"></div>
+  </div>
+  <div class="card"><div class="card-header">Latest values</div><div class="card-body" id="standings"></div></div>
+  <div class="card"><div class="card-header">Gold spent by category</div><div class="card-body" id="spend"></div></div>
+  <div class="card"><div class="card-header">Era timeline</div><div class="card-body" id="eras"></div></div>
+  <div class="card"><div class="card-header">Relic ownership</div><div class="card-body" id="relics"></div></div>
+  <div class="card"><div class="card-header">Epic battles</div><div class="card-body" id="epic"></div></div>
+  <div class="card"><div class="card-header">Online heatmap (weekday × hour, UTC)</div><div class="card-body" id="heat"></div></div>
+  <div class="card"><div class="card-header">Activity</div><div class="card-body" id="activity"></div></div>
+  <div class="card"><div class="card-header">Rivalries (attacker → defender)</div><div class="card-body" id="rivalries"></div></div>
+</div>
+<div id="tooltip"></div>
+
+<script>
+(function () {
+  const METRICS = [
+    ['culture', 'Culture'], ['gold', 'Gold held'], ['spent', 'Gold spent (cumulative)'],
+    ['kills', 'Critters killed (cumulative)'], ['buildings_done', 'Buildings'],
+    ['knowledge_done', 'Research'], ['towers', 'Towers'], ['tiles', 'Tiles'],
+    ['tower_value', 'Tower value'], ['army_value', 'Army value'], ['culture_rank', 'Culture rank'],
+  ];
+  const SPEND = [
+    ['building', 'Buildings'], ['knowledge', 'Research'], ['tower', 'Towers'],
+    ['workshop', 'Workshop'], ['tile', 'Tiles'], ['army', 'Army'],
+  ];
+  const ARMY_CATEGORIES = ['army', 'wave', 'critter_slot', 'wave_era'];
+  const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MAX_HIGHLIGHT = 8;
+  const NS = 'http://www.w3.org/2000/svg';
+
+  let data = null;
+  const slots = new Map(); // uid -> color slot (1..8); a player keeps it while selected
+
+  const $ = (id) => document.getElementById(id);
+  const tooltip = $('tooltip');
+
+  function el(tag, props, ...children) {
+    const node = document.createElement(tag);
+    Object.assign(node, props || {});
+    node.append(...children);
+    return node;
+  }
+  function svg(tag, attrs, parent) {
+    const node = document.createElementNS(NS, tag);
+    for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, value);
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  function swatch(color) {
+    const node = el('span', { className: 'swatch' });
+    if (color) node.style.background = color;
+    return node;
+  }
+  function empty(target, message) {
+    $(target).replaceChildren(el('div', { className: 'empty', textContent: message || 'No data yet.' }));
+  }
+  function hover(node, text) {
+    node.addEventListener('mousemove', (ev) => showTip(ev, text));
+    node.addEventListener('mouseleave', hideTip);
+  }
+  function showTip(ev, text) {
+    tooltip.textContent = text;
+    tooltip.style.display = 'block';
+    const width = tooltip.offsetWidth;
+    tooltip.style.left = Math.min(ev.clientX + 12, window.innerWidth - width - 8) + 'px';
+    tooltip.style.top = ev.clientY + 12 + 'px';
+  }
+  function hideTip() { tooltip.style.display = 'none'; }
+
+  const name = (uid) => (data.players[uid] ? data.players[uid].name : `#${uid}`);
+  const color = (uid) => (slots.has(String(uid)) ? `var(--s${slots.get(String(uid))})` : 'var(--muted)');
+  const fmt = (n) => {
+    if (n == null) return '–';
+    const abs = Math.abs(n);
+    if (abs >= 1e12) return n.toExponential(1); // dev accounts can hold absurd amounts
+    if (abs >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+    if (abs >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+    return String(Math.round(n * 10) / 10);
+  };
+  const fmtTime = (ts) => new Date(ts * 1000).toISOString().slice(5, 16).replace('T', ' ');
+  const fmtDays = (s) => (s >= 86400 ? (s / 86400).toFixed(1) + ' d' : (s / 3600).toFixed(1) + ' h');
+  const pct = (x) => (x == null ? '–' : Math.round(x * 100) + ' %');
+
+  function table(target, headers, rows) {
+    if (!rows.length) return empty(target);
+    const head = el('tr', null, ...headers.map(([label, num]) => el('th', { textContent: label, className: num ? 'num' : '' })));
+    const body = rows.map((cells) => el('tr', null, ...cells.map((cell, i) => {
+      const td = el('td', { className: headers[i][1] ? 'num' : '' });
+      td.append(cell instanceof Node ? cell : String(cell));
+      return td;
+    })));
+    $(target).replaceChildren(el('table', null, el('thead', null, head), el('tbody', null, ...body)));
+  }
+  const playerCell = (uid) => el('span', { className: 'chip' }, swatch(color(uid)), name(uid));
+
+  function timeRange(timestamps) {
+    let min = Infinity, max = -Infinity;
+    for (const ts of timestamps) { if (ts < min) min = ts; if (ts > max) max = ts; }
+    return [min, max > min ? max : min + 1];
+  }
+  function timeAxis(root, x, t0, t1, width, height) {
+    const ticks = Math.max(2, Math.floor(width / 160));
+    for (let i = 0; i <= ticks; i++) {
+      const ts = t0 + ((t1 - t0) * i) / ticks;
+      const anchor = i === 0 ? 'start' : i === ticks ? 'end' : 'middle';
+      svg('text', { x: x(ts), y: height - 4, 'text-anchor': anchor }, root).textContent = fmtTime(ts);
+    }
+  }
+  const chartWidth = (target) => Math.max(640, $(target).clientWidth - 28);
+
+  function seriesFor(metric) {
+    if (metric === 'spent') return pointsOf(data.spend_series, 'spent');
+    if (metric === 'kills') return pointsOf(data.kill_series, 'kills');
+    return pointsOf(data.series, metric);
+  }
+  function pointsOf(source, field) {
+    return Object.entries(source)
+      .map(([uid, rows]) => ({ uid, points: rows.filter((r) => r[field] != null).map((r) => [r.ts, r[field]]) }))
+      .filter((s) => s.points.length);
+  }
+
+  function renderLine() {
+    const metric = $('metric').value;
+    const series = seriesFor(metric);
+    if (!series.length) return empty('line');
+    const rank = metric === 'culture_rank';
+    const width = chartWidth('line'), height = 340, left = 52, right = 130, top = 8, bottom = 22;
+    const [t0, t1] = timeRange(series.flatMap((s) => s.points.map((p) => p[0])));
+    let max = 1;
+    for (const s of series) for (const p of s.points) if (p[1] > max) max = p[1];
+    const x = (ts) => left + ((ts - t0) / (t1 - t0)) * (width - left - right);
+    const y = rank
+      ? (v) => top + ((v - 1) / Math.max(1, max - 1)) * (height - top - bottom) // rank 1 on top
+      : (v) => height - bottom - (v / max) * (height - top - bottom);
+
+    const root = svg('svg', { width, height });
+    for (let i = 0; i <= 4; i++) {
+      const value = rank ? 1 + ((max - 1) * i) / 4 : (max * i) / 4;
+      svg('line', { x1: left, x2: width - right, y1: y(value), y2: y(value), class: 'grid' }, root);
+      svg('text', { x: left - 6, y: y(value) + 4, 'text-anchor': 'end' }, root).textContent = fmt(rank ? Math.round(value) : value);
+    }
+    timeAxis(root, x, t0, t1, width - right, height);
+
+    // Highlighted players are drawn last, on top of the gray ones.
+    series.sort((a, b) => slots.has(a.uid) - slots.has(b.uid));
+    for (const s of series) {
+      const d = s.points.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
+      svg('path', { d, fill: 'none', stroke: color(s.uid), 'stroke-width': slots.has(s.uid) ? 2 : 1,
+        'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, root);
+      const [ts, v] = s.points[s.points.length - 1];
+      if (slots.has(s.uid)) {
+        svg('circle', { cx: x(ts), cy: y(v), r: 4, fill: color(s.uid), stroke: 'var(--surface)', 'stroke-width': 2 }, root);
+      }
+    }
+
+    // End labels for up to four highlighted lines, pushed apart vertically.
+    const ends = series.filter((s) => slots.has(s.uid))
+      .map((s) => ({ uid: s.uid, y: y(s.points[s.points.length - 1][1]) }))
+      .sort((a, b) => a.y - b.y);
+    if (ends.length <= 4) {
+      let last = -Infinity;
+      for (const end of ends) {
+        last = Math.max(end.y, last + 13);
+        svg('text', { x: width - right + 8, y: last + 4 }, root).textContent = name(end.uid).slice(0, 18);
+      }
+    }
+
+    const cross = svg('line', { y1: top, y2: height - bottom, class: 'grid', visibility: 'hidden' }, root);
+    const hit = svg('rect', { x: left, y: top, width: width - left - right, height: height - top - bottom, fill: 'transparent' }, root);
+    hit.addEventListener('mousemove', (ev) => {
+      const px = ev.clientX - root.getBoundingClientRect().left;
+      const ts = t0 + ((px - left) / (width - left - right)) * (t1 - t0);
+      cross.setAttribute('x1', px);
+      cross.setAttribute('x2', px);
+      cross.setAttribute('visibility', 'visible');
+      const rows = [];
+      for (const s of series) {
+        if (!slots.has(s.uid)) continue;
+        let value = null;
+        for (const p of s.points) { if (p[0] > ts) break; value = p[1]; }
+        if (value != null) rows.push([value, name(s.uid)]);
+      }
+      rows.sort((a, b) => (rank ? a[0] - b[0] : b[0] - a[0]));
+      showTip(ev, [fmtTime(ts) + ' UTC', ...rows.map((r) => `${fmt(r[0])}  ${r[1]}`)].join('\n'));
+    });
+    hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+    $('line').replaceChildren(root);
+  }
+
+  function lastSample(uid) {
+    const rows = data.series[uid];
+    return rows && rows.length ? rows[rows.length - 1] : {};
+  }
+  const uidsByCulture = () => Object.keys(data.players)
+    .sort((a, b) => (lastSample(b).culture || 0) - (lastSample(a).culture || 0));
+
+  function renderStandings() {
+    const last = (source, uid, field) => (source[uid] ? source[uid][source[uid].length - 1][field] : 0);
+    table('standings',
+      [['Player'], ['Culture', 1], ['Gold', 1], ['Gold spent', 1], ['Kills', 1], ['Buildings', 1], ['Research', 1], ['Towers', 1], ['Tiles', 1]],
+      uidsByCulture().map((uid) => {
+        const s = lastSample(uid);
+        return [playerCell(uid), fmt(s.culture), fmt(s.gold), fmt(last(data.spend_series, uid, 'spent')),
+          fmt(last(data.kill_series, uid, 'kills')), fmt(s.buildings_done), fmt(s.knowledge_done), fmt(s.towers), fmt(s.tiles)];
+      }));
+  }
+
+  function renderSpend() {
+    const rows = Object.entries(data.spend_totals).map(([uid, totals]) => {
+      const parts = SPEND.map(([key]) => (key === 'army' ? ARMY_CATEGORIES : [key])
+        .reduce((sum, category) => sum + (totals[category] || 0), 0));
+      return { uid, parts, total: parts.reduce((a, b) => a + b, 0) };
+    }).filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
+    if (!rows.length) return empty('spend');
+    const width = chartWidth('spend'), left = 130, right = 60, rowH = 24;
+    const root = svg('svg', { width, height: rows.length * rowH });
+    rows.forEach((row, i) => {
+      svg('text', { x: left - 8, y: i * rowH + 15, 'text-anchor': 'end' }, root).textContent = name(row.uid).slice(0, 18);
+      let offset = left;
+      row.parts.forEach((value, k) => {
+        if (!value) return;
+        const w = (value / rows[0].total) * (width - left - right);
+        const bar = svg('rect', { x: offset, y: i * rowH + 3, width: Math.max(1, w - 2), height: 16, rx: 2, fill: `var(--s${k + 1})` }, root);
+        hover(bar, `${name(row.uid)}\n${SPEND[k][1]}: ${fmt(value)} gold (${pct(value / row.total)})`);
+        offset += w;
+      });
+      svg('text', { x: offset + 4, y: i * rowH + 15 }, root).textContent = fmt(row.total);
+    });
+    const legend = el('div', { className: 'legend' },
+      ...SPEND.map(([, label], k) => el('span', null, swatch(`var(--s${k + 1})`), label)));
+    $('spend').replaceChildren(legend, root);
+  }
+
+  function renderEras() {
+    if (!data.eras.length) return empty('eras', 'No era changes recorded yet.');
+    const byUid = new Map();
+    for (const e of data.eras) {
+      if (!byUid.has(String(e.uid))) byUid.set(String(e.uid), []);
+      byUid.get(String(e.uid)).push(e);
+    }
+    const uids = uidsByCulture().filter((uid) => byUid.has(uid));
+    const width = chartWidth('eras'), left = 130, right = 80, rowH = 24, height = uids.length * rowH + 20;
+    const [t0, t1] = timeRange([...data.eras.map((e) => e.ts),
+      ...uids.map((uid) => data.players[uid].joined_at).filter(Boolean)]);
+    const x = (ts) => left + ((ts - t0) / (t1 - t0)) * (width - left - right);
+    const root = svg('svg', { width, height });
+    uids.forEach((uid, i) => {
+      const cy = i * rowH + 12;
+      svg('text', { x: left - 8, y: cy + 4, 'text-anchor': 'end' }, root).textContent = name(uid).slice(0, 18);
+      svg('line', { x1: left, x2: width - right, y1: cy, y2: cy, class: 'grid' }, root);
+      const list = byUid.get(uid);
+      list.forEach((e) => {
+        const dot = svg('circle', { cx: x(e.ts), cy, r: 5, fill: color(uid), stroke: 'var(--surface)', 'stroke-width': 2 }, root);
+        hover(dot, `${name(uid)}\n${e.era}\n${fmtTime(e.ts)} UTC`);
+      });
+      const latest = list[list.length - 1];
+      svg('text', { x: x(latest.ts) + 9, y: cy + 4 }, root).textContent = latest.era;
+    });
+    timeAxis(root, x, t0, t1, width - right, height);
+    $('eras').replaceChildren(root);
+  }
+
+  function renderRelics() {
+    if (!data.relics.length) return empty('relics', 'No relic holdings recorded yet.');
+    const artifacts = [...new Set(data.relics.map((r) => r.artifact))].sort();
+    const width = chartWidth('relics'), left = 170, right = 16, rowH = 22, height = artifacts.length * rowH + 20;
+    const now = Date.now() / 1000;
+    const [t0, t1] = timeRange(data.relics.flatMap((r) => [r.from, r.to || now]));
+    const x = (ts) => left + ((ts - t0) / (t1 - t0)) * (width - left - right);
+    const root = svg('svg', { width, height });
+    artifacts.forEach((artifact, i) => {
+      svg('text', { x: left - 8, y: i * rowH + 15, 'text-anchor': 'end' }, root).textContent = artifact;
+    });
+    for (const r of data.relics) {
+      const y = artifacts.indexOf(r.artifact) * rowH + 3;
+      const x0 = x(r.from), x1 = x(r.to || now);
+      const bar = svg('rect', { x: x0, y, width: Math.max(2, x1 - x0 - 2), height: 16, rx: 2, fill: color(r.uid) }, root);
+      hover(bar, `${name(r.uid)}: ${r.artifact}\n${fmtTime(r.from)} → ${r.to ? fmtTime(r.to) : 'now'} (${fmtDays(r.seconds)})\n` +
+        `gained: ${r.gained}${r.lost ? `, lost: ${r.lost}` : ''}`);
+    }
+    timeAxis(root, x, t0, t1, width, height);
+
+    const totals = new Map();
+    for (const r of data.relics) totals.set(String(r.uid), (totals.get(String(r.uid)) || 0) + r.seconds);
+    const summary = el('div', { className: 'legend' }, ...[...totals].sort((a, b) => b[1] - a[1])
+      .map(([uid, seconds]) => el('span', null, swatch(color(uid)), `${name(uid)}: ${fmtDays(seconds)}`)));
+    $('relics').replaceChildren(summary, root);
+  }
+
+  function renderEpic() {
+    const rows = data.epic_picks.slice()
+      .sort((a, b) => name(a.uid).localeCompare(name(b.uid)) || a.rank - b.rank)
+      .map((pick) => {
+        const b = data.epic_battles[pick.battle_key];
+        const attackers = b.attackers.map((a) => (a.ai ? 'AI' : name(a.uid))).join(', ');
+        const replay = b.replay_key
+          ? el('a', { href: `/#replay/${encodeURIComponent(b.replay_key)}`, target: '_blank', textContent: 'replay' })
+          : '–';
+        return [playerCell(pick.uid), pick.rank, fmtTime(b.ended_at), name(b.defender_uid), attackers,
+          b.defender_won ? 'defender' : 'attacker', fmt(b.epic_score), fmt(b.size_score), b.coalition,
+          pct(b.closeness), b.relics_stolen, replay];
+      });
+    table('epic', [['Player'], ['#', 1], ['Ended (UTC)'], ['Defender'], ['Attackers'], ['Winner'],
+      ['Score', 1], ['Size', 1], ['Coalition', 1], ['Closeness', 1], ['Relics', 1], ['Replay']], rows);
+  }
+
+  function renderHeat() {
+    if (!data.online_heatmap.length) return empty('heat');
+    const cells = new Map(data.online_heatmap.map((c) => [`${c.weekday}-${c.hour}`, c]));
+    const max = Math.max(...data.online_heatmap.map((c) => c.online_share || 0)) || 1;
+    const grid = el('div', { className: 'heat' }, el('div'));
+    for (let hour = 0; hour < 24; hour++) grid.append(el('div', { textContent: hour % 3 ? '' : String(hour) }));
+    for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+      grid.append(el('div', { textContent: WEEKDAYS[day] }));
+      for (let hour = 0; hour < 24; hour++) {
+        const cell = cells.get(`${day}-${hour}`);
+        const node = el('div');
+        const share = cell ? cell.online_share || 0 : 0;
+        // One blue ramp: the closer to the surface, the fewer players online.
+        node.style.background = cell
+          ? `color-mix(in oklab, #6aabf1 ${Math.round((share / max) * 100)}%, var(--surface-alt))`
+          : 'transparent';
+        hover(node, `${WEEKDAYS[day]} ${hour}:00 UTC\n${cell ? pct(share) + ' online' : 'no samples'}`);
+        grid.append(node);
+      }
+    }
+    $('heat').replaceChildren(el('div', { className: 'legend', textContent: `Brightest = ${pct(max)} of players online` }), grid);
+  }
+
+  function renderActivity() {
+    table('activity',
+      [['Player'], ['Online', 1], ['Build idle', 1], ['Research idle', 1], ['Samples at rank 1', 1], ['Avg gold', 1], ['Under attack', 1]],
+      data.activity.slice().sort((a, b) => b.online_share - a.online_share).map((a) => [
+        playerCell(a.uid), pct(a.online_share), pct(a.build_idle_share), pct(a.research_idle_share),
+        a.samples_at_rank_1 || 0, fmt(a.avg_gold), pct(a.under_attack_share)]));
+    table('rivalries', [['Attacker'], ['Defender'], ['Battles', 1]],
+      data.rivalries.map((r) => [playerCell(r.attacker), playerCell(r.defender), r.battles]));
+  }
+
+  function renderChips() {
+    $('chips').replaceChildren(...uidsByCulture().map((uid) => {
+      const chip = el('button', { className: 'chip', type: 'button' },
+        swatch(slots.has(uid) ? color(uid) : ''), name(uid));
+      chip.setAttribute('aria-pressed', String(slots.has(uid)));
+      chip.addEventListener('click', () => {
+        if (slots.has(uid)) {
+          slots.delete(uid);
+        } else {
+          const used = new Set(slots.values());
+          for (let slot = 1; slot <= MAX_HIGHLIGHT; slot++) {
+            if (!used.has(slot)) { slots.set(uid, slot); break; }
+          }
+        }
+        render();
+      });
+      return chip;
+    }));
+  }
+
+  function render() {
+    renderChips();
+    renderLine();
+    renderStandings();
+    renderSpend();
+    renderEras();
+    renderRelics();
+    renderEpic();
+    renderHeat();
+    renderActivity();
+  }
+
+  async function load() {
+    const status = $('status-msg');
+    status.textContent = 'Loading…';
+    status.className = '';
+    const season = $('season').value;
+    try {
+      const res = await fetch(`/api/admin/telemetry/report${season ? `?season=${encodeURIComponent(season)}` : ''}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('e3_jwt_token') || ''}` },
+      });
+      if (!res.ok) throw new Error(res.status === 403 ? 'Admin only' : `HTTP ${res.status}`);
+      data = await res.json();
+    } catch (err) {
+      status.textContent = err.message;
+      status.className = 'err';
+      return;
+    }
+    $('season').replaceChildren(...data.seasons.map((s) => el('option', { value: s, textContent: s })));
+    $('season').value = String(data.season);
+    // Drop players of another season, then fill up with the current leaders.
+    for (const uid of [...slots.keys()]) if (!data.players[uid]) slots.delete(uid);
+    if (!slots.size) uidsByCulture().slice(0, 4).forEach((uid, i) => slots.set(uid, i + 1));
+    status.textContent = `${Object.keys(data.players).length} players, ${data.battle_count} battles`;
+    render();
+  }
+
+  $('metric').replaceChildren(...METRICS.map(([value, label]) => el('option', { value, textContent: label })));
+  $('metric').addEventListener('change', renderLine);
+  $('season').addEventListener('change', load);
+  $('reload').addEventListener('click', load);
+  window.addEventListener('resize', () => { if (data) render(); });
+  load();
+})();
+</script>
+</body>
+</html>

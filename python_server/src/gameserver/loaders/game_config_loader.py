@@ -84,6 +84,30 @@ class Prices:
 
 
 @dataclass
+class EpicConfig:
+    """Scoring and selection of each player's most epic battles."""
+    weight_size: float = 1.0
+    weight_coalition: float = 1.0
+    weight_closeness: float = 1.5
+    weight_relics: float = 2.0
+    ai_battle_factor: float = 0.75
+    per_player_min: int = 3
+    per_player_max: int = 7
+    quality_percentile: float = 0.9
+    candidate_buffer: int = 2
+
+
+@dataclass
+class TelemetryConfig:
+    """Season telemetry (see docs/TELEMETRY.md)."""
+    enabled: bool = True
+    sample_interval_s: float = 600.0
+    flush_interval_s: float = 15.0
+    max_buffer_rows: int = 20000
+    epic: EpicConfig = field(default_factory=EpicConfig)
+
+
+@dataclass
 class GameConfig:
     """All tunable gameplay constants.
 
@@ -91,6 +115,7 @@ class GameConfig:
     """
 
     # -- Timing ------------------------------------------------------
+    telemetry: TelemetryConfig = field(default_factory=TelemetryConfig)
     step_length_ms: float = 1000.0
     # Game-time multiplier: 10 = the game loop ticks 10x faster and each
     # tick advances 10x as much game time. Default 1 (real time).
@@ -427,6 +452,11 @@ def load_game_config(path: str = DEFAULT_GAME_CONFIG_PATH) -> GameConfig:
     if "end_ralley_duration" in raw:
         raw["end_rally_duration"] = raw.pop("end_ralley_duration")
 
+    # -- telemetry (optional, defaults if absent) -------------------------
+    telemetry_raw = dict(raw.pop("telemetry", None) or {})
+    epic = EpicConfig(**(telemetry_raw.pop("epic", None) or {}))
+    telemetry = TelemetryConfig(**telemetry_raw, epic=epic)
+
     # -- required flat scalar keys ---------------------------------------
     _REQUIRED_SCALAR_KEYS = [
         "base_gold_per_sec", "base_culture_per_sec", "citizen_effect",
@@ -446,6 +476,7 @@ def load_game_config(path: str = DEFAULT_GAME_CONFIG_PATH) -> GameConfig:
 
     cfg = GameConfig(
         prices=prices,
+        telemetry=telemetry,
         era_effects=era_effects_dict,
         barbarians_aggressiveness=barbarians_aggressiveness,
         ai_generator=ai_generator,
