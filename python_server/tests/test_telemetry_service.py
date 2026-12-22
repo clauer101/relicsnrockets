@@ -105,3 +105,25 @@ async def test_season_after_wipe_and_paused_sampler(tmp_path):
     assert await service._store.fetch_all("SELECT * FROM empire_samples") == []
     assert [e["season"] for e in await _events(service, "player_joined")] == [7]
     await service.close()
+
+
+def test_report_reads_a_history_file_without_newer_columns(tmp_path):
+    import sqlite3
+
+    from gameserver.persistence.telemetry_queries import build_report
+    from gameserver.persistence.telemetry_store import SCHEMA
+
+    live = sqlite3.connect(tmp_path / "telemetry.db")
+    live.executescript(SCHEMA)
+    live.commit()
+    live.close()
+    old = sqlite3.connect(tmp_path / "telemetry_history.db")
+    old.executescript(SCHEMA)
+    old.execute("ALTER TABLE empire_samples DROP COLUMN ruler_xp")
+    old.execute("INSERT INTO empire_samples (season, ts, uid, culture) VALUES (1, 1000.0, 4, 5.0)")
+    old.commit()
+    old.close()
+
+    report = build_report(tmp_path / "telemetry.db", 1, tmp_path / "telemetry_history.db")
+    assert report["series"][4][0]["culture"] == 5.0
+    assert report["series"][4][0]["ruler_xp"] is None
