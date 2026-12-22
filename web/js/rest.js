@@ -1,9 +1,8 @@
 /**
  * RestClient — HTTP/REST communication with the game server.
  *
- * Handles all economy / non-realtime requests via REST endpoints,
- * while the WebSocket connection (ApiClient) remains for real-time
- * battle push messages.
+ * Handles all economy / non-realtime requests via REST endpoints; the battle
+ * socket (lib/battle_ws.js) carries the real-time battle messages.
  *
  * Token management:
  *   - JWT token stored in localStorage
@@ -284,16 +283,6 @@ class RestClient {
   }
 
   /**
-   * Fetch empires with their world-positioned tiles for the global map.
-   * @param {{q0:number,r0:number,q1:number,r1:number}} [bounds] World-space
-   *   viewport bounds; when given the response is clipped to that rectangle.
-   * @returns {Promise<{empires: Array}>}
-   */
-  async getGlobalMap(bounds) {
-    return this._get('/api/global-map' + _boundsQuery(bounds));
-  }
-
-  /**
    * Fetch non-owned fog/enemy tiles near the empire border.
    * @param {{q0:number,r0:number,q1:number,r1:number}} [bounds] Defender-local
    *   viewport bounds; when given only tiles inside that rectangle are returned.
@@ -328,7 +317,7 @@ class RestClient {
         const resp = await this.getEmpires();
         const found = (resp.empires || []).find((e) => e.uid === uid);
         return { uid, name: found ? found.name : `UID ${uid}` };
-      } catch (_) {
+      } catch {
         return { uid, name: `UID ${uid}` };
       }
     }
@@ -361,27 +350,6 @@ class RestClient {
   }
 
   /**
-   * Send a message to another player.
-   * @param {number} toUid
-   * @param {string} body
-   * @returns {Promise<{success: boolean, message?: object, error?: string}>}
-   */
-  async sendMessage(toUid, body) {
-    // toUid=null/0 → global chat
-    return this._post('/api/messages', { to_uid: toUid || 0, body });
-  }
-
-  /**
-   * Submit AI battle difficulty feedback (too_easy / too_hard).
-   * Sends a message from AI UID 0 to admin UID 4.
-   * @param {string} armyName
-   * @param {'too_easy'|'too_hard'} rating
-   */
-  async battleFeedback(armyName, rating) {
-    return this._post('/api/battle-feedback', { army_name: armyName, rating });
-  }
-
-  /**
    * Mark a message as read.
    * @param {number} msgId
    * @returns {Promise<{success: boolean}>}
@@ -393,23 +361,6 @@ class RestClient {
   // ── Replays ───────────────────────────────────────────────
 
   /**
-   * Fetch a battle replay by replay key (e.g. '20260101_120000_42').
-   * @param {string} replayKey
-   * @returns {Promise<{bid: number, replay_key: string, defender_uid: number, attacker_uid: number, events: Array}>}
-   */
-  async getReplay(replayKey) {
-    return this._get(`/api/replays/${replayKey}`);
-  }
-
-  /**
-   * List available replays (metadata only).
-   * @returns {Promise<{replays: Array}>}
-   */
-  async getReplays() {
-    return this._get('/api/replays');
-  }
-
-  /**
    * Immediately end siege phase for an incoming attack (defender only).
    * @param {number} attackId
    * @returns {Promise<{success: boolean, attack_id?: number, phase?: string, error?: string}>}
@@ -419,14 +370,6 @@ class RestClient {
   }
 
   // ── Era Map (public, no auth) ────────────────────────────
-
-  /**
-   * Fetch era groupings for all item categories.
-   * @returns {Promise<{eras: string[], labels_en: object, knowledge: object, buildings: object, structures: object, critters: object}>}
-   */
-  async getEraMap() {
-    return this._get('/api/era-map');
-  }
 
   async getSeasonResults() {
     return this._get('/api/season-results');
@@ -590,15 +533,6 @@ class RestClient {
    */
   async setArmySiegeCorruption(aid, enabled) {
     return this._put(`/api/army/${aid}/siege-corruption`, { enabled });
-  }
-
-  /**
-   * Add a wave to an army.
-   * @param {number} aid
-   * @returns {Promise<object>}
-   */
-  async addWave(aid) {
-    return this._post(`/api/army/${aid}/wave`, {});
   }
 
   /**

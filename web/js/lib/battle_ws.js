@@ -2,13 +2,13 @@
  * Battle WebSocket module.
  *
  * Usage:
- *   import { createBattleWs } from './defense/ws.js';
+ *   import { createBattleWs } from './battle_ws.js';
  *   const ws = createBattleWs(ctx);
  *   ws.connectIfNeeded();
  *   ws.disconnect();
  *
  * ctx = {
- *   rest                → rest client (optional; classic falls back to window._restModule)
+ *   rest                → rest client
  *   getSt()             → current state store snapshot
  *   getContainer()      → current container HTMLElement
  *   getPendingAttackId() → number | null
@@ -34,15 +34,6 @@ export function createBattleWs(ctx) {
   let _setupReceivedTimer = null;
   let _setupReceived = false;
 
-  function _updateWsIndicator(online) {
-    const el = document.getElementById('ws-status-indicator');
-    if (el) {
-      el.classList.toggle('connected', online);
-      el.classList.toggle('disconnected', !online);
-      el.title = online ? 'Battle WS: connected' : 'Battle WS: disconnected';
-    }
-  }
-
   function send(msg) {
     if (_ws && _ws.readyState === WebSocket.OPEN) {
       const st = ctx.getSt();
@@ -58,8 +49,7 @@ export function createBattleWs(ctx) {
 
     _wsIntentionalClose = false;
 
-    const { rest } = window._defenseWsRestRef || {};
-    const restMod = ctx.rest || rest || window._restModule;
+    const restMod = ctx.rest;
     if (!restMod) {
       console.warn('[BattleWs] rest module not available');
       return;
@@ -93,7 +83,6 @@ export function createBattleWs(ctx) {
       _wsConnected = true;
       _setupReceived = false;
       ctx.addDebugLog('🟢 WS connected');
-      _updateWsIndicator(true);
 
       const st = ctx.getSt();
       const pendingId = ctx.getPendingAttackId();
@@ -119,7 +108,7 @@ export function createBattleWs(ctx) {
       let msg;
       try {
         msg = JSON.parse(ev.data);
-      } catch (err) {
+      } catch {
         console.warn('[Battle.WS] invalid JSON:', ev.data);
         return;
       }
@@ -131,7 +120,6 @@ export function createBattleWs(ctx) {
       if (_ws !== ws) return;
       clearTimeout(_wsConnectTimeout);
       _wsConnected = false;
-      _updateWsIndicator(false);
       ctx.addDebugLog(`🔴 WS closed (code=${ev.code} reason=${ev.reason || 'none'})`);
 
       if (!_wsIntentionalClose) {
@@ -216,7 +204,6 @@ export function createBattleWs(ctx) {
       _ws = null;
       _wsConnected = false;
       ctx.addDebugLog('🔌 WS disconnected (intentional)');
-      _updateWsIndicator(false);
     }
   }
 

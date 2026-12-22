@@ -21,10 +21,6 @@ export function setSeasonResetActive(value) {
   _seasonResetActive = value;
 }
 
-export function isSeasonResetActive() {
-  return _seasonResetActive;
-}
-
 /** True when end-criterion was triggered AND the rally has expired — game is frozen. */
 export function isGameFrozen() {
   if (_seasonResetActive) return true;

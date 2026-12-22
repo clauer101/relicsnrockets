@@ -17,7 +17,7 @@ test('landing — sign up creates an account and returns to the sign-in form', a
   await page.fill('#signup-pwd2', pass);
   await page.click('#signup-btn');
   // A re-run without teardown (no ADMIN_PASS) finds the account already there; that is fine too.
-  await expect(page.locator('#login-user, #signup-error:not([hidden])').first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#login-user:visible, #signup-error:not([hidden])').first()).toBeVisible({ timeout: 15000 });
 });
 
 test('landing — forgot-password overlay opens and closes', async ({ page }) => {

@@ -3,7 +3,7 @@
  * No shared state — safe to import from anywhere.
  */
 
-import { ERA_KEYS, ERA_LABEL_EN } from '../../lib/eras.js';
+import { ERA_KEYS, ERA_LABEL_EN } from './eras.js';
 
 // Colors keyed by canonical lowercase era key (matches structures.yaml `era:`)
 export const _ERA_COLORS = {
@@ -19,28 +19,6 @@ export const _ERA_COLORS = {
 };
 
 export const _NON_TOWER = new Set(['castle', 'spawnpoint', 'path', 'empty', 'void', 'building', '']);
-
-export const _ERA_CASTLE_SPRITES = {
-  stone: '/assets/sprites/bases/stone/stone.webp',
-  neolithic: '/assets/sprites/bases/neolithic/neolithic.webp',
-  bronze: '/assets/sprites/bases/bronze/bronze.webp',
-  iron: '/assets/sprites/bases/iron/iron.webp',
-  medieval: '/assets/sprites/bases/medieval/medieval.webp',
-  industrial: '/assets/sprites/bases/industrial/industrial.webp',
-  modern: '/assets/sprites/bases/modern/modern.webp',
-  future: '/assets/sprites/bases/future/future.webp',
-};
-
-export const _ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
-
-export const STRUCTURE_COLORS = [
-  { color: '#3a5a4a', stroke: '#4a7a5a' },
-  { color: '#4a4a6a', stroke: '#5a5a8a' },
-  { color: '#5a3a3a', stroke: '#7a4a4a' },
-  { color: '#3a4a5a', stroke: '#4a6a7a' },
-  { color: '#5a4a3a', stroke: '#7a6a4a' },
-  { color: '#4a5a4a', stroke: '#6a7a6a' },
-];
 
 export function _buildEraStatsHTML(tiles, pathLength, catalog) {
   if (!tiles) return '';

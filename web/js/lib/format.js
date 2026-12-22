@@ -234,20 +234,6 @@ export function fmtAllianceStatus(status) {
   }
 }
 
-/**
- * Fixed-size square action button style for empire leaderboard rows
- * (⚔ attack / 🏰 detail buttons in status.js and globalempires.js).
- * A shared fixed box (not padding-based) keeps both buttons the exact same
- * size regardless of the visual width of the glyph/emoji inside, and
- * regardless of whether the element is a <button> or an <a>.
- */
-export const EMPIRE_ROW_ACTION_BTN_STYLE =
-  'font-size:11px;font-family:inherit;line-height:1;margin:0;padding:0;' +
-  'width:24px;height:24px;box-sizing:border-box;box-shadow:none;color:#fff;' +
-  'text-decoration:none;display:inline-flex;align-items:center;justify-content:center;' +
-  'border-radius:var(--radius,4px);';
-
-/** Tower combat effects: burn / slow / splash */
 /** Format a stat value: at most `digits` decimals, trailing zeros dropped (2.10 → 2.1). */
 export function fmtStat(value, digits = 2) {
   return String(Number((value ?? 0).toFixed(digits)));
@@ -258,6 +244,7 @@ export function fmtBuffed(html) {
   return `<span class="buffed" style="color:#6edc5a">${html} ▲</span>`;
 }
 
+/** Tower combat effects: burn / slow / splash */
 export function fmtTowerEffects(effects) {
   if (!effects || Object.keys(effects).length === 0) return '';
   return Object.entries(effects)
@@ -356,28 +343,6 @@ export function fmtTravelTime(seconds) {
   const h = Math.floor(m / 60);
   const rm = m % 60;
   return rm ? `${h}h ${rm}m` : `${h}h`;
-}
-
-export function showIconLegend() {
-  document.querySelector('.icon-legend-overlay')?.remove();
-  const ov = document.createElement('div');
-  ov.className = 'icon-legend-overlay tt-overlay visible';
-  ov.innerHTML = `
-    <div class="tt-panel">
-      <button class="tt-close">&times;</button>
-      <div class="tt-dp-name">Player Icons</div>
-      <div class="tt-dp-desc" style="margin-top:10px;font-style:normal;line-height:1.9;font-size:0.92em">
-        <div>🥇🥈🥉 &nbsp;Top 3 of the <strong>last season</strong></div>
-        <div>🎖️ &nbsp;Winner of a <strong>past season</strong></div>
-        <div>🤖 &nbsp;AI-controlled empire</div>
-        <div>⚜ &nbsp;Artifact — a powerful item that can be conquered from other empires</div>
-        <div><span style="color:#4fc3f7;text-shadow:0 0 8px #4fc3f7;">⚜</span> &nbsp;Artifact with <strong>steal protection</strong> — cannot currently be conquered</div>
-      </div>
-    </div>`;
-  ov.addEventListener('click', e => {
-    if (e.target === ov || e.target.classList.contains('tt-close')) ov.remove();
-  });
-  document.body.appendChild(ov);
 }
 
 /**

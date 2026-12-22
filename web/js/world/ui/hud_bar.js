@@ -90,7 +90,6 @@ export class HudBar {
       if (summary.end_rally) setEndRally(summary.end_rally);
       setSeasonResetActive(!!summary.game_frozen);
     }
-    const res = summary.resources || {};
     const era = summary.current_era;
     this.el.querySelector('[data-f="empire-name"]').textContent = summary.name || '';
     this.el.querySelector('[data-f="crest"]').textContent = ERA_ROMAN[era] || '–';

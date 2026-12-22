@@ -1,32 +1,29 @@
 /**
- * Hash-based router for single-page navigation.
+ * Hash router of the signed-out landing page (login, sign-up, password reset).
  *
  * Each view module must export:
  *   {
  *     id:    string,            // route name (used in hash)
  *     title: string,            // page title
- *     init:  (container, api, state) => void,  // build DOM (called once)
+ *     init:  (container) => void,  // build DOM (called once)
  *     enter: () => void,        // called on every navigation to this view
  *     leave: () => void,        // called when navigating away
  *   }
  *
  * Usage:
- *   const router = new Router(containerEl, api, state);
- *   router.register(dashboardView);
+ *   const router = new Router(containerEl, state);
  *   router.register(loginView);
  *   router.start();                // reads current hash, activates view
- *   router.navigate('status');  // programmatic navigation
+ *   router.navigate('signup');  // programmatic navigation
  */
 
 class Router {
   /**
    * @param {HTMLElement} container  DOM element where views are rendered
-   * @param {import('./api.js').ApiClient} api
-   * @param {import('./state.js').StateStore} state
+   * @param {import('../state.js').StateStore} state
    */
-  constructor(container, api, state) {
+  constructor(container, state) {
     this._container = container;
-    this._api = api;
     this._state = state;
     /** @type {Map<string, object>} route id → view module */
     this._views = new Map();
@@ -40,7 +37,7 @@ class Router {
     /** @type {string|null} route the user wanted before auth redirect */
     this.pendingRoute = null;
     /** @type {string[]} routes that don't require auth */
-    this.publicRoutes = ['login', 'signup', 'legal', 'reset-password'];
+    this.publicRoutes = ['login', 'signup', 'reset-password'];
 
     this._onHashChange = this._onHashChange.bind(this);
   }
@@ -61,7 +58,7 @@ class Router {
     this._viewElements.set(view.id, el);
 
     // Let the view build its DOM structure
-    view.init(el, this._api, this._state);
+    view.init(el);
   }
 
   /**
@@ -93,13 +90,13 @@ class Router {
    */
   currentRoute() {
     const hash = window.location.hash.replace('#', '');
-    // Support parameterized routes like #replay/123
+    // Support parameterized routes like #reset-password/<token>
     const slashIdx = hash.indexOf('/');
     return (slashIdx > 0 ? hash.substring(0, slashIdx) : hash) || this.defaultRoute;
   }
 
   /**
-   * Get the parameter portion of a parameterized route (e.g. "123" from #replay/123).
+   * Get the parameter portion of a parameterized route (e.g. the token of #reset-password/<token>).
    * @returns {string|null}
    */
   routeParam() {
@@ -118,7 +115,7 @@ class Router {
       return;
     }
 
-    // If already on login and authenticated, go to status
+    // Signed in on the landing page: #status is the signal that signed_out.js reloads on
     if (routeId === 'login' && this._state.auth.authenticated) {
       this.navigate('status');
       return;
@@ -160,27 +157,9 @@ class Router {
     document.title = viewId === 'login'
       ? "Relics'n'Rockets — Free Strategy MMO Tower Defense"
       : `Relics'n'Rockets — ${view.title}`;
-    const nav = document.getElementById('main-nav');
-    const shell = document.getElementById('shell');
-    const mainCol = document.getElementById('main-col');
-    const pageHeader = document.getElementById('page-header');
-    if (shell) {
-      const isLogin = viewId === 'login' || viewId === 'signup' || viewId === 'reset-password';
-      if (nav) nav.style.display = isLogin ? 'none' : '';
-      if (pageHeader) pageHeader.style.display = isLogin ? 'none' : '';
-      if (mainCol) mainCol.style.gridColumn = isLogin ? '1 / -1' : '';
-      // On mobile, #main-col is fixed at top:52px (nav height). With nav hidden, collapse that gap.
-      if (mainCol) mainCol.style.top = isLogin ? '0' : '';
-      // On login/signup, ensure no leftover banner space from a previous authenticated session.
-      if (isLogin) document.documentElement.style.setProperty('--rally-banner-h', '0px');
-      document.body.classList.toggle('view-login', isLogin);
-    }
+    document.body.classList.add('view-login');
     view.enter();
 
-    // Update nav active state
-    document.querySelectorAll('[data-route]').forEach((navEl) => {
-      navEl.classList.toggle('active', navEl.dataset.route === viewId);
-    });
   }
 }
 

@@ -135,79 +135,7 @@ function cubeRound(fq, fr) {
   return { q, r };
 }
 
-// ── A* Pathfinding on hex grid ──────────────────────────────
-
-/**
- * A* pathfinding on hex grid.
- *
- * @param {{q:number,r:number}} start
- * @param {{q:number,r:number}} goal
- * @param {(q:number, r:number) => boolean} isWalkable  Returns true if tile can be walked.
- * @returns {Array<{q:number,r:number}>|null}  Path from start to goal (inclusive), or null.
- */
-export function hexAStar(start, goal, isWalkable) {
-  const sk = hexKey(start.q, start.r);
-  const gk = hexKey(goal.q, goal.r);
-
-  const openSet = new Map(); // key → { q, r, g, f, parent }
-  const closedSet = new Set();
-
-  const h = (a) => hexDistance(a, goal);
-
-  openSet.set(sk, { q: start.q, r: start.r, g: 0, f: h(start), parent: null });
-
-  while (openSet.size > 0) {
-    // Pick node with lowest f
-    let bestKey = null,
-      bestF = Infinity;
-    for (const [key, node] of openSet) {
-      if (node.f < bestF) {
-        bestF = node.f;
-        bestKey = key;
-      }
-    }
-
-    const current = openSet.get(bestKey);
-    if (bestKey === gk) {
-      // Reconstruct path
-      const path = [];
-      let n = current;
-      while (n) {
-        path.unshift({ q: n.q, r: n.r });
-        n = n.parent;
-      }
-      return path;
-    }
-
-    openSet.delete(bestKey);
-    closedSet.add(bestKey);
-
-    for (const nb of hexNeighbors(current.q, current.r)) {
-      const nk = hexKey(nb.q, nb.r);
-      if (closedSet.has(nk)) continue;
-      if (!isWalkable(nb.q, nb.r)) continue;
-
-      const g = current.g + 1;
-
-      const existing = openSet.get(nk);
-      if (existing && g >= existing.g) continue;
-
-      openSet.set(nk, {
-        q: nb.q,
-        r: nb.r,
-        g,
-        f: g + h(nb),
-        parent: current,
-      });
-    }
-  }
-
-  return null; // No path found
-}
-
-// ── Critter position & world-space distance ─────────────────
-
-const _SQRT3 = Math.sqrt(3);
+// ── Critter position ────────────────────────────────────────
 
 /**
  * Interpolated continuous hex-coordinate of a critter on its path.
@@ -230,33 +158,4 @@ export function critterHexPos(path, path_progress) {
   const a = path[idx];
   const b = path[idx + 1];
   return { q: a.q + (b.q - a.q) * frac, r: a.r + (b.r - a.r) * frac };
-}
-
-/**
- * Euclidean distance between two positions in hex-world space.
- *
- * Works for any combination of integer tile coords and fractional critter
- * positions.  1 unit = distance between two adjacent tile centers
- * (flat-top hex layout, independent of canvas hexSize).
- *
- * Formula:  hexToPixel maps (q,r) → (1.5q, √3/2·q + √3·r) at size=1.
- * All six neighbors are exactly √3 pixels away → hex_dist = px_dist / √3.
- *
- * Examples:
- *   hexWorldDistance(0,0, 1,0)  === 1   (E neighbor)
- *   hexWorldDistance(0,0, 0,1)  === 1   (SE neighbor)
- *   hexWorldDistance(0,0, 2,0)  === 2
- *
- * @param {number} q1
- * @param {number} r1
- * @param {number} q2
- * @param {number} r2
- * @returns {number}  Distance in hex units.
- */
-export function hexWorldDistance(q1, r1, q2, r2) {
-  const dq = q2 - q1;
-  const dr = r2 - r1;
-  const dx = 1.5 * dq;
-  const dy = 0.5 * _SQRT3 * dq + _SQRT3 * dr;
-  return Math.sqrt(dx * dx + dy * dy) / _SQRT3;
 }

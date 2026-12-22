@@ -14,12 +14,12 @@ import { rest } from '../../rest.js';
 import { state as store } from '../../state.js';
 import { hexKey } from '../../lib/hex.js';
 import { pickWatchedAttack } from '../../lib/attacks.js';
-import { createBattleWs } from '../../views/defense/ws.js';
-import { _ERA_COLORS } from '../../views/defense/era_data.js';
+import { createBattleWs } from '../../lib/battle_ws.js';
+import { _ERA_COLORS } from '../../lib/era_data.js';
 import { isTowerType } from '../rules/map_rules.js';
 import { resetArmyColors } from '../ui/army_colors.js';
 
-const SUMMARY_DELAY_MS = 1500;   // classic: battle units stay visible briefly after the end
+const SUMMARY_DELAY_MS = 1500;   // battle units stay visible briefly after the end
 const SETUP_CHECK_MS = 1500;     // re-request setup if it produced no path
 
 export class BattleController {

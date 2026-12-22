@@ -6,11 +6,10 @@
 
 import { rest } from '../rest.js';
 import { state } from '../state.js';
-import { Router } from '../router.js';
-import loginView from '../views/login.js';
-import signupView from '../views/signup.js';
-import resetPasswordView from '../views/reset_password.js';
-import legalView from '../views/legal.js';
+import { Router } from '../landing/router.js';
+import loginView from '../landing/login.js';
+import signupView from '../landing/signup.js';
+import resetPasswordView from '../landing/reset_password.js';
 
 /**
  * Replaces the 3D app's page with the landing page. The returned promise never
@@ -27,12 +26,12 @@ export async function showLandingPage() {
     const url = new URL(link.href);
     if (url.origin === window.location.origin && !url.pathname.startsWith('/fonts/')) link.disabled = true;
   });
-  await import('../../css/style.css');
+  await import('../../css/landing.css');
   document.querySelector('meta[name="viewport"]')
     ?.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
   document.body.innerHTML = '<div id="shell"><div id="main-col"><main id="app"></main></div></div>';
 
-  const router = new Router(document.getElementById('app'), null, state);
+  const router = new Router(document.getElementById('app'), state);
   window.addEventListener('hashchange', () => {
     if (window.location.hash !== '#status' || !state.auth.authenticated) return; // set by a successful sign-in
     // The router's listener runs after this one: it would see the emptied hash as
@@ -43,7 +42,7 @@ export async function showLandingPage() {
   });
 
   rest.logout(); // drop an expired token
-  [loginView, signupView, resetPasswordView, legalView].forEach((view) => router.register(view));
+  [loginView, signupView, resetPasswordView].forEach((view) => router.register(view));
   router.start();
 
   return new Promise(() => {});

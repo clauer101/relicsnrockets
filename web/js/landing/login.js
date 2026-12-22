@@ -5,13 +5,8 @@
  */
 
 import { rest } from '../rest.js';
-import { formatEffect } from '../i18n.js';
-import { fmtEffectValue } from '../lib/format.js';
+import { formatEffect, fmtEffectValue } from '../lib/format.js';
 
-/** @type {import('../api.js').ApiClient} */
-let api;
-/** @type {import('../state.js').StateStore} */
-let st;
 /** @type {HTMLElement} */
 let container;
 
@@ -35,7 +30,7 @@ async function _loadRulers() {
   try {
     const resp = await rest.getPublicRulers();
     rulers = Object.entries(resp?.rulers || {});
-  } catch (_) {
+  } catch {
     rulers = [];
   }
   // Nothing to show (offline, or config empty): drop the whole section rather
@@ -111,10 +106,8 @@ function _galleryEl([image, caption]) {
     </button>`;
 }
 
-function init(el, _api, _state) {
+function init(el) {
   container = el;
-  api = _api;
-  st = _state;
 
   container.innerHTML = `
     <!-- ── Top nav (moved above #app while the view is active) ── -->
@@ -234,7 +227,7 @@ function init(el, _api, _state) {
         <a href="/devlog.html" class="lp-footer-link">Devlog</a>
         <a href="/fairplay.html" class="lp-footer-link">Fair Play</a>
         <a href="/api.html" class="lp-footer-link" title="Public REST API — build your own AI bot">API for AI devs</a>
-        <a href="#legal" class="lp-footer-link">Legal</a>
+        <a href="/legal.html" class="lp-footer-link">Legal</a>
       </footer>
     </div>
   `;

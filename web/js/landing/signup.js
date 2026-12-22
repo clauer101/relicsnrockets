@@ -4,19 +4,13 @@
 
 import { rest } from '../rest.js';
 
-/** @type {import('../api.js').ApiClient} */
-let api;
-/** @type {import('../state.js').StateStore} */
-let st;
 /** @type {HTMLElement} */
 let container;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function init(el, _api, _state) {
+function init(el) {
   container = el;
-  api = _api;
-  st = _state;
 
   container.innerHTML = `
     <div class="lp-auth">

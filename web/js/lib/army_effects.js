@@ -35,8 +35,6 @@ export async function armyEffectsHtml({ summary = {}, items = {} }) {
   let sources = {};
   try { sources = await rest.getEffectSources(); } catch { /* show without sources */ }
   const effects = summary.effects || {};
-  const name = (iid) => escHtml(items?.buildings?.[iid]?.name || items?.knowledge?.[iid]?.name
-    || items?.catalog?.[iid]?.name || iid);
 
   const sourceRows = (key, fmt) => orNone(sourceRowsOf(sources, key, fmt, { rulerName: summary.ruler?.name || '', items }));
 

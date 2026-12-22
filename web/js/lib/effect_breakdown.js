@@ -185,35 +185,6 @@ export function restoreLifeHtml({ sources, effects, baseRestore, rulerName, item
 }
 
 /**
- * Income of a resource (life has no citizens or modifiers). The backend sends the
- * aggregated effects, so nothing is summed over the buildings here.
- */
-export function calcIncome(resourceType, effects, citizens, citizenEffect, baseAmount, currentStock, buildingGoldMod) {
-  baseAmount = baseAmount ?? 0;
-  if (resourceType === 'life') {
-    return baseAmount + (effects?.life_regen_modifier || 0);
-  }
-  const effCe = citizenEffect || 0; // the backend already includes citizen_effect_modifier
-  if (resourceType === 'gold') {
-    const offset = baseAmount + (effects?.gold_offset || 0);
-    const modifier =
-      (citizens?.merchant || 0) * effCe
-      + ((citizens?.artist || 0) + (citizens?.scientist || 0)) * (effects?.other_citizen_gold_modifier || 0)
-      + (effects?.gold_modifier || 0)
-      + (buildingGoldMod || 0); // backend: completed buildings × gold_modifier_per_building
-    // gold_interest is a %/hour rate — divide by 3600 to get the per-second contribution.
-    const interest = (effects?.gold_interest || 0) * (currentStock || 0) / 3600;
-    return offset * (1 + modifier) + interest;
-  }
-  // culture
-  const offset = baseAmount + (effects?.culture_offset || 0);
-  const modifier = (citizens?.artist || 0) * effCe + (effects?.culture_modifier || 0);
-  // culture_interest is a %/hour rate on the current culture, like gold_interest.
-  const interest = (effects?.culture_interest || 0) * (currentStock || 0) / 3600;
-  return offset * (1 + modifier) + interest;
-}
-
-/**
  * Income breakdown of gold, culture or life: base, sources, citizens, buildings and
  * the interest of gold, with the total per hour.
  * @param {'gold'|'culture'|'life'} resourceType
