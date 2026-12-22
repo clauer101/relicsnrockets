@@ -709,6 +709,7 @@ body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
 .panel-stack .overlay-msg { margin: 0; }
 .panel-locked { display: flex; gap: 8px; align-items: flex-start; }
 .overlay--picker { width: min(680px, calc(100% - 32px)); }
+.overlay--ruler-carousel { width: min(1000px, calc(100% - 32px)); }
 
 .army-target {
   position: relative; display: flex; align-items: center; gap: 8px; height: 44px;
@@ -1016,16 +1017,41 @@ body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
 .ruler-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ruler-warning { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--danger-frame); border-radius: 6px; background: var(--danger-bg); color: var(--danger-text); font-size: 12px; line-height: 1.5; }
 
-.ruler-cards { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); margin-bottom: 12px; }
+.ruler-carousel { --vis: 3; display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+@media (max-width: 700px) { .ruler-carousel { --vis: 1; gap: 6px; } }
+.ruler-carousel__viewport { flex: 1; min-width: 0; overflow: hidden; touch-action: pan-y; }
+.ruler-carousel__track {
+  display: flex; align-items: flex-start; width: calc(var(--n) * 100% / var(--vis));
+  transform: translateX(calc(-1 * (var(--idx) - (var(--vis) - 1) / 2) * 100% / var(--n)));
+  transition: transform .25s ease;
+}
+.ruler-slot { flex: 0 0 calc(100% / var(--n)); box-sizing: border-box; padding: 0 5px; display: flex; }
+.ruler-slot .ruler-card { width: 100%; opacity: .6; transition: opacity .2s; }
+.ruler-slot .ruler-card.is-selected { opacity: 1; }
+@media (max-width: 700px) { .ruler-slot .ruler-card { opacity: 1; } }
+.ruler-carousel__arrow {
+  flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%; padding: 0 0 4px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent, #ffa726); color: #111; border: 2px solid #fff; font-size: 32px; font-weight: 700; line-height: 1;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .7);
+}
+.ruler-carousel__arrow:disabled { opacity: .3; cursor: default; }
+@media (max-width: 700px) { .ruler-carousel__arrow { width: 44px; height: 44px; font-size: 28px; } }
+.ruler-carousel__dots { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
+.ruler-carousel__dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; border: 0; background: #555; cursor: pointer; }
+.ruler-carousel__dot.is-on { background: var(--accent, #ffa726); }
 .ruler-card {
-  display: flex; flex-direction: column; gap: 6px; padding: 0 0 10px; overflow: hidden; text-align: left; cursor: pointer;
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 0; padding: 0; overflow: hidden;
+  text-align: left; cursor: pointer; height: clamp(300px, 100dvh - 330px, 470px);
   background: var(--inset); border: 2px solid var(--border); border-radius: 8px; color: var(--text); font: inherit;
 }
 .ruler-card:hover { border-color: var(--frame); }
-.ruler-card.is-selected { border-color: var(--accent); background: rgba(200, 161, 101, 0.08); }
-.ruler-card > :not(img) { padding: 0 10px; }
-.ruler-card > :first-child:not(img) { padding-top: 10px; }
-.ruler-card__img { width: 100%; max-height: 180px; object-fit: cover; object-position: top; display: block; }
+.ruler-card.is-selected { border-color: var(--accent); }
+.ruler-card__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.ruler-card__body {
+  position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px; max-height: 100%; overflow-y: auto;
+  background: rgba(0, 0, 0, .68);
+}
 .ruler-card__name { font: 700 14px/1.3 var(--font-display); }
 .ruler-card__desc, .ruler-card__skill, .ruler-card__fx { font-size: 11px; line-height: 1.4; }
 .ruler-card__skill { display: flex; flex-direction: column; gap: 1px; }
@@ -1197,7 +1223,7 @@ body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
 .tt-detail__body > * { flex-shrink: 0; } /* the whole strip scrolls, nothing shrinks or gets cut */
 .tt-detail__backdrop { display: none; }
 /* Towers and units: their picture, blown up and blurred (larger than the strip, so the blur has no pale rim) */
-.tt-detail.has-blur .tt-detail__backdrop { display: block; position: absolute; inset: -40px; background: var(--item-bg) center / cover; filter: blur(18px) brightness(0.55); pointer-events: none; }
+.tt-detail.has-blur .tt-detail__backdrop { display: block; position: absolute; inset: -40px; background: var(--item-bg) center / cover; filter: blur(8px) brightness(0.55); pointer-events: none; }
 .tt-detail.has-blur { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
 .tt-detail__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tt-detail__hex { width: 16px; height: 18px; flex-shrink: 0; }

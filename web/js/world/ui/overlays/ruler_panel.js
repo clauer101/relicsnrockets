@@ -24,7 +24,7 @@ const COMBAT_LABELS = [['health', '❤', 'Health'], ['armour', '🛡', 'Armour']
 /** @param {import('../overlay_manager.js').OverlayManager} overlays */
 export function registerRulerOverlays(overlays) {
   overlays.register('ruler-picker', {
-    title: 'Choose your ruler', placement: 'center', className: 'overlay--picker',
+    title: 'Choose your ruler', placement: 'center', className: 'overlay--picker overlay--ruler-carousel',
     mount: (body, params, ctl) => mountPicker(body, params, ctl),
   });
   overlays.register('aura-choice', {
@@ -139,57 +139,107 @@ export function mountRulerSection(el, { overlays }) {
   return onStateEvents(['state:summary', 'state:items'], () => { if (!busy) render(); });
 }
 
-/** Ruler picker: card grid; nothing changes until "Choose" / "Replace" is pressed. */
+/**
+ * Ruler picker: carousel (3 cards on desktop, 1 on mobile; arrows, swipe, keys).
+ * The centered card is the selection; nothing changes until "Choose" / "Replace".
+ */
 function mountPicker(body, { replace = false }, ctl) {
   const catalog = state.items?.rulers || {};
   const cards = Object.entries(catalog).map(([iid, def]) => rulerCard(iid, def));
-  let selected = cards[0]?.iid ?? null;
+  // Desktop starts on the 2nd ruler so three are visible right away; mobile on the 1st.
+  let idx = window.matchMedia('(min-width: 701px)').matches && cards.length > 1 ? 1 : 0;
   let error = '';
   let busy = false;
   const label = replace ? 'Replace ruler' : 'Choose';
+  const n = cards.length;
 
-  const render = () => {
-    body.innerHTML = `
-      ${replace ? `<p class="ruler-warning" role="alert">Replacing your ruler <b>permanently resets XP, level and all skill points</b>, and any army wave using your current ruler is switched back to Slaves. Nothing changes until you press “${label}”.</p>` : ''}
-      <div class="picker-grid ruler-cards" role="listbox" aria-label="Rulers">
-        ${cards.map((c) => `
-        <button type="button" role="option" class="ruler-card${c.iid === selected ? ' is-selected' : ''}" data-iid="${escAttr(c.iid)}" aria-selected="${c.iid === selected}">
+  const cardHtml = (c) => `
+        <div class="ruler-slot"><button type="button" role="option" class="ruler-card" data-iid="${escAttr(c.iid)}">
           ${c.splash ? `<img class="ruler-card__img" src="${escAttr(c.splash)}" alt="" loading="lazy">` : ''}
+          <span class="ruler-card__body">
           <span class="ruler-card__name">${escHtml(c.name)}</span>
           ${c.description ? `<span class="muted ruler-card__desc">${escHtml(c.description)}</span>` : ''}
           ${c.skills.map((s) => `<span class="ruler-card__skill"><b>${escHtml(s.name)}</b>${s.description ? ` <span class="muted">${escHtml(s.description)}</span>` : ''}${s.lines.map((l) => `<span class="ruler-card__fx">${escHtml(l.label)}: ${l.value}</span>`).join('')}</span>`).join('')}
           ${c.combat ? `<span class="ruler-card__combat">${COMBAT_LABELS.map(([k, glyph, lbl]) => `<span title="${lbl}">${glyph} ${c.combat[k]}</span>`).join('')}</span>` : ''}
-        </button>`).join('')}
+          </span>
+        </button></div>`;
+
+  // Built once; navigation only updates classes / a CSS variable (no re-render, no flicker).
+  body.innerHTML = `
+      ${replace ? `<p class="ruler-warning" role="alert">Replacing your ruler <b>permanently resets XP, level and all skill points</b>, and any army wave using your current ruler is switched back to Slaves. Nothing changes until you press “${label}”.</p>` : ''}
+      <div class="ruler-carousel" style="--n:${n};--idx:0">
+        <button type="button" class="ruler-carousel__arrow ruler-carousel__arrow--prev" data-nav="-1" aria-label="Previous ruler">&#8249;</button>
+        <div class="ruler-carousel__viewport" role="listbox" aria-label="Rulers">
+          <div class="ruler-carousel__track">${cards.map(cardHtml).join('')}</div>
+        </div>
+        <button type="button" class="ruler-carousel__arrow ruler-carousel__arrow--next" data-nav="1" aria-label="Next ruler">&#8250;</button>
       </div>
-      ${msgHtml(error)}
+      <div class="ruler-carousel__dots">${cards.map((_, i) => `<button type="button" class="ruler-carousel__dot" data-dot="${i}" aria-label="Ruler ${i + 1}"></button>`).join('')}</div>
+      <div data-slot="msg"></div>
       <div class="ruler-foot">
         <button type="button" class="btn" data-action="cancel">Cancel</button>
-        <button type="button" class="btn btn--primary" data-action="confirm"${selected && !busy ? '' : ' disabled'}>${label}</button>
+        <button type="button" class="btn btn--primary" data-action="confirm">${label}</button>
       </div>`;
-    body.querySelectorAll('.ruler-card').forEach((b) => b.addEventListener('click', () => {
-      selected = b.dataset.iid;
-      render();
-      body.querySelector(`.ruler-card[data-iid="${selected}"]`)?.focus();
-    }));
-    body.querySelector('[data-action="cancel"]').addEventListener('click', () => ctl.close());
-    body.querySelector('[data-action="confirm"]').addEventListener('click', async () => {
-      busy = true;
-      error = '';
-      render();
-      try {
-        // The destructive step happens here and nowhere else (single atomic call)
-        await apiCall(replace ? rest.changeRuler(selected) : rest.chooseRuler(selected));
-        await rest.getSummary();
-        ctl.close();
-      } catch (err) {
-        error = err.message;
-        busy = false;
-        render();
-      }
+
+  const root = body.querySelector('.ruler-carousel');
+  const confirmBtn = body.querySelector('[data-action="confirm"]');
+  const prevBtn = body.querySelector('[data-nav="-1"]');
+  const nextBtn = body.querySelector('[data-nav="1"]');
+
+  const update = () => {
+    root.style.setProperty('--idx', idx);
+    body.querySelectorAll('.ruler-card').forEach((b, i) => {
+      b.classList.toggle('is-selected', i === idx);
+      b.setAttribute('aria-selected', String(i === idx));
     });
+    body.querySelectorAll('[data-dot]').forEach((d, i) => d.classList.toggle('is-on', i === idx));
+    prevBtn.disabled = idx === 0;
+    nextBtn.disabled = idx === n - 1;
+    confirmBtn.disabled = busy || !n;
+    body.querySelector('[data-slot="msg"]').innerHTML = msgHtml(error);
   };
+  const go = (i) => { idx = Math.max(0, Math.min(n - 1, i)); update(); };
+
+  prevBtn.addEventListener('click', () => go(idx - 1));
+  nextBtn.addEventListener('click', () => go(idx + 1));
+  body.querySelectorAll('[data-dot]').forEach((d) => d.addEventListener('click', () => go(Number(d.dataset.dot))));
+  body.querySelectorAll('.ruler-card').forEach((b, i) => b.addEventListener('click', () => go(i)));
+
+  // Swipe
+  const vp = body.querySelector('.ruler-carousel__viewport');
+  let x0 = null;
+  let y0 = 0;
+  vp.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  vp.addEventListener('touchend', (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    const dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(idx + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+  body.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') go(idx - 1);
+    else if (e.key === 'ArrowRight') go(idx + 1);
+  });
+
+  body.querySelector('[data-action="cancel"]').addEventListener('click', () => ctl.close());
+  confirmBtn.addEventListener('click', async () => {
+    busy = true;
+    error = '';
+    update();
+    try {
+      // The destructive step happens here and nowhere else (single atomic call)
+      await apiCall(replace ? rest.changeRuler(cards[idx].iid) : rest.chooseRuler(cards[idx].iid));
+      await rest.getSummary();
+      ctl.close();
+    } catch (err) {
+      error = err.message;
+      busy = false;
+      update();
+    }
+  });
   ctl.setTitle(replace ? 'Replace your ruler' : 'Choose your ruler');
-  render();
+  update();
 }
 
 function mountAuraChoice(body, ctl) {

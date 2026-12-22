@@ -592,7 +592,7 @@ export function showChooseRulerOverlay(rulersCatalog, onSuccess = null, opts = {
       </div>` : '';
 
     return `
-      <div class="ruler-choice-card" data-iid="${iid}" style="cursor:pointer;border:2px solid transparent;border-radius:8px;overflow:hidden;transition:border-color .15s;flex:0 0 260px;width:260px;position:relative;background:var(--panel-bg,#1a1a2a);scroll-snap-align:center">
+      <div class="ruler-choice-card" data-iid="${iid}" style="cursor:pointer;border:2px solid transparent;border-radius:8px;overflow:hidden;width:100%;position:relative;background:var(--panel-bg,#1a1a2a);">
         ${splash ? `<img src="${splash}" style="width:100%;display:block" alt="">` : ''}
         <div style="position:absolute;bottom:0;left:0;right:0;padding:10px 10px 8px;background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,0.7) 25%,rgba(0,0,0,0.92) 100%)">
           <div style="font-weight:700;font-size:0.9em;color:#fff;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${def.name || iid}</div>
@@ -603,74 +603,39 @@ export function showChooseRulerOverlay(rulersCatalog, onSuccess = null, opts = {
       </div>`;
   }
 
-  // Mobile: show one card at a time with prev/next buttons — no swipe/scroll conflict
+  // Carousel: desktop shows 3 cards, mobile 1. The centered card is the
+  // selection; arrows / swipe / keys / clicking a side card move it.
   const isMobile = () => window.innerWidth < 900;
-  let mobileIdx = rulers.findIndex(([iid]) => iid === selectedIid);
-  if (mobileIdx < 0) mobileIdx = 0;
+  let idx = 0; // index of the selected (centered) ruler
+  const n = rulers.length;
+
+  const arrowStyle = 'flex:0 0 auto;width:52px;height:52px;border-radius:50%;background:#ffa726;color:#111;border:2px solid #fff;font-size:2em;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,0.7);padding:0 0 4px';
 
   function _buildOverlayHtml() {
-    if (isMobile()) {
-      const [iid, def] = rulers[mobileIdx];
-      const splash = def.splash || '';
-      const skills = ['q', 'w', 'e', 'r'];
-      const skillRows = skills.map((sk) => {
-        const s = def.skills?.[sk];
-        if (!s || !s.name) return '';
-        const effects = _skillEffectLines(s);
-        return `<div style="margin-top:4px">
-          <div style="display:flex;gap:6px;align-items:baseline">
-            <span style="font-size:0.78em;color:#ffa726;font-weight:700;white-space:nowrap">${s.name}</span>
-            ${s.description ? `<span style="font-size:0.73em;color:#888;line-height:1.3">${s.description}</span>` : ''}
-          </div>
-          ${effects}
-        </div>`;
-      }).join('');
-      const dots = rulers.map((_, i) =>
-        `<span data-dot="${i}" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${i === mobileIdx ? '#ffa726' : '#555'};cursor:pointer;transition:background .2s"></span>`
-      ).join('');
-      return `
-        <div style="position:fixed;inset:0;display:flex;flex-direction:column;background:#000;z-index:1000;border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,0.08),0 8px 32px rgba(0,0,0,0.8)">
-          ${splash ? `<img src="${splash}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;opacity:0.7" alt="">` : ''}
-          <div style="position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,0.5) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,0) 50%,rgba(0,0,0,0.85) 100%)"></div>
-
-          <button class="prod-overlay-close" title="Close" style="position:absolute;top:12px;right:12px;z-index:2;background:rgba(0,0,0,0.5);border:none;color:#fff;font-size:1.2em;width:34px;height:34px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center">✕</button>
-
-          <div style="position:absolute;top:12px;left:0;right:0;text-align:center;z-index:2;font-size:0.8em;color:rgba(255,255,255,0.5);letter-spacing:1px;text-transform:uppercase">Choose Your Ruler</div>
-
-          <div style="position:absolute;bottom:0;left:0;right:0;z-index:2;padding:16px 16px 20px">
-            <div style="font-weight:700;font-size:1.3em;color:#fff;margin-bottom:8px">${def.name || iid}</div>
-            ${warningHtml}
-            <div style="font-size:0.82em">${skillRows}</div>
-            <div style="display:flex;justify-content:center;gap:8px;margin-top:12px">${dots}</div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px">
-              <button id="ruler-prev" style="background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:4px;padding:8px 18px;cursor:pointer;font-size:1.2em;backdrop-filter:blur(4px)">‹</button>
-              <div style="display:flex;gap:8px">
-                <button id="ruler-choose-cancel" style="background:rgba(0,0,0,0.5);color:#ccc;border:1px solid #555;border-radius:4px;padding:8px 18px;cursor:pointer;backdrop-filter:blur(4px)">Cancel</button>
-                <button id="ruler-choose-confirm" style="background:#ffa726;color:#111;border:none;border-radius:4px;padding:8px 18px;font-weight:700;cursor:pointer">${confirmLabel}</button>
-              </div>
-              <button id="ruler-next" style="background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:4px;padding:8px 18px;cursor:pointer;font-size:1.2em;backdrop-filter:blur(4px)">›</button>
-            </div>
-            <div id="ruler-choose-error" style="color:#ef9a9a;font-size:0.85em;margin-top:8px;min-height:1em;text-align:center"></div>
-          </div>
-        </div>`;
-    }
+    const mobile = isMobile();
+    const slots = rulers.map(([iid, def]) =>
+      `<div class="ruler-slot" style="flex:0 0 ${100 / n}%;box-sizing:border-box;padding:0 6px;display:flex;align-items:flex-start">${_rulerCardHtml(iid, def)}</div>`
+    ).join('');
+    const viewport = `
+      <div id="ruler-viewport" style="flex:1;min-width:0;overflow:hidden;touch-action:pan-y;position:relative">
+        <div id="ruler-track" style="display:flex;width:${n * 100 / (mobile ? 1 : 3)}%;transition:transform .25s ease">${slots}</div>
+      </div>`;
+    const prev = `<button id="ruler-carousel-prev" aria-label="Previous ruler" style="${arrowStyle}">&#8249;</button>`;
+    const next = `<button id="ruler-carousel-next" aria-label="Next ruler" style="${arrowStyle}">&#8250;</button>`;
+    const dots = `<div id="ruler-dots" style="display:flex;justify-content:center;gap:8px;margin-top:12px">${rulers.map((_, i) =>
+      `<span data-dot="${i}" style="width:10px;height:10px;border-radius:50%;background:#555;cursor:pointer"></span>`).join('')}</div>`;
     return `
-      <div class="prod-overlay-box" style="max-width:min(98vw,1600px);width:98vw;max-height:92vh;overflow-y:auto">
+      <div class="prod-overlay-box" style="max-width:${mobile ? '96vw' : 'min(96vw,1150px)'};width:${mobile ? '96vw' : '96vw'};max-height:94vh;overflow-y:auto;overflow-x:hidden">
         <button class="prod-overlay-close" title="Close">✕</button>
-        <div style="font-weight:bold;font-size:1.05em;margin-bottom:14px">${isReplace ? 'Replace Your Ruler' : 'Choose Your Ruler'}</div>
+        <div style="font-weight:bold;font-size:1.05em;margin-bottom:12px">${isReplace ? 'Replace Your Ruler' : 'Choose Your Ruler'}</div>
         ${warningHtml}
-        <div style="display:flex;align-items:center;gap:8px">
-          <button id="ruler-carousel-prev" style="flex:0 0 auto;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:#fff;font-size:2em;line-height:1;width:40px;height:60px;border-radius:6px;cursor:pointer">&#8249;</button>
-          <div id="ruler-cards-track" style="flex:1;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory">
-            <div id="ruler-cards" style="display:flex;flex-direction:row;gap:10px;align-items:stretch;flex-wrap:nowrap">
-              ${rulers.map(([iid, def]) => _rulerCardHtml(iid, def)).join('')}
-            </div>
-          </div>
-          <button id="ruler-carousel-next" style="flex:0 0 auto;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:#fff;font-size:2em;line-height:1;width:40px;height:60px;border-radius:6px;cursor:pointer">&#8250;</button>
+        <div style="display:flex;align-items:center;gap:${mobile ? 6 : 10}px">
+          ${prev}${viewport}${next}
         </div>
-        <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:10px">
-          <button id="ruler-choose-cancel" style="background:#333;color:#ccc;border:none;border-radius:4px;padding:7px 18px;cursor:pointer">Cancel</button>
-          <button id="ruler-choose-confirm" style="background:#ffa726;color:#111;border:none;border-radius:4px;padding:7px 18px;font-weight:700;cursor:pointer">${confirmLabel}</button>
+        ${dots}
+        <div style="margin-top:14px;display:flex;justify-content:flex-end;gap:10px">
+          <button id="ruler-choose-cancel" style="background:#333;color:#ccc;border:none;border-radius:4px;padding:8px 18px;cursor:pointer">Cancel</button>
+          <button id="ruler-choose-confirm" style="background:#ffa726;color:#111;border:none;border-radius:4px;padding:8px 18px;font-weight:700;cursor:pointer">${confirmLabel}</button>
         </div>
         <div id="ruler-choose-error" style="color:#e57373;font-size:0.85em;margin-top:8px;min-height:1em"></div>
       </div>`;
@@ -679,40 +644,64 @@ export function showChooseRulerOverlay(rulersCatalog, onSuccess = null, opts = {
   const overlay = document.createElement('div');
   overlay.className = 'choose-ruler-overlay prod-overlay';
 
-  function _rebuildOverlay() {
-    overlay.innerHTML = _buildOverlayHtml();
-    selectedIid = rulers[mobileIdx][0];
-    _updateSelection();
-    _bindOverlayEvents();
-    requestAnimationFrame(() => {
-      const track = overlay.querySelector('#ruler-cards-track');
-      const card = track?.querySelector(`.ruler-choice-card[data-iid="${selectedIid}"]`);
-      if (!track || !card) return;
-      // Scroll so the selected card is centered in the track
-      const offset = card.offsetLeft - (track.clientWidth / 2) + (card.offsetWidth / 2);
-      track.scrollLeft = offset;
+  function _updateSelection() {
+    const vis = isMobile() ? 1 : 3;
+    selectedIid = rulers[idx][0];
+    // Center the selected card; edge rulers leave empty space beside them.
+    const offset = idx - (vis - 1) / 2;
+    const track = overlay.querySelector('#ruler-track');
+    if (track) track.style.transform = `translateX(${-offset * 100 / n}%)`;
+    overlay.querySelectorAll('.ruler-choice-card').forEach((card) => {
+      const sel = card.dataset.iid === selectedIid;
+      card.style.borderColor = sel ? '#ffa726' : 'transparent';
+      card.style.opacity = sel || vis === 1 ? '1' : '0.6';
     });
+    overlay.querySelectorAll('[data-dot]').forEach((d) => {
+      d.style.background = Number(d.dataset.dot) === idx ? '#ffa726' : '#555';
+    });
+    const prev = overlay.querySelector('#ruler-carousel-prev');
+    const next = overlay.querySelector('#ruler-carousel-next');
+    if (prev) { prev.disabled = idx === 0; prev.style.opacity = idx === 0 ? '0.3' : '1'; }
+    if (next) { next.disabled = idx === n - 1; next.style.opacity = idx === n - 1 ? '0.3' : '1'; }
   }
 
-  function _updateSelection() {
-    overlay.querySelectorAll('.ruler-choice-card').forEach((card) => {
-      card.style.borderColor = card.dataset.iid === selectedIid ? '#ffa726' : 'transparent';
-      card.style.background = card.dataset.iid === selectedIid ? 'rgba(255,167,38,0.08)' : '';
-    });
+  function _go(i) {
+    idx = Math.max(0, Math.min(n - 1, i));
+    _updateSelection();
+  }
+
+  function _rebuildOverlay() {
+    overlay.innerHTML = _buildOverlayHtml();
+    // No animation on the initial placement.
+    const track = overlay.querySelector('#ruler-track');
+    if (track) track.style.transition = 'none';
+    _updateSelection();
+    if (track) { void track.offsetWidth; track.style.transition = 'transform .25s ease'; }
+    _bindOverlayEvents();
   }
 
   function _bindOverlayEvents() {
-    const track = overlay.querySelector('#ruler-cards-track');
-    const cardScrollWidth = () => {
-      const card = track?.querySelector('.ruler-choice-card');
-      return card ? card.getBoundingClientRect().width + 10 : 230;
-    };
-    overlay.querySelector('#ruler-carousel-prev')?.addEventListener('click', () =>
-      track?.scrollBy({ left: -cardScrollWidth(), behavior: 'smooth' })
-    );
-    overlay.querySelector('#ruler-carousel-next')?.addEventListener('click', () =>
-      track?.scrollBy({ left: cardScrollWidth(), behavior: 'smooth' })
-    );
+    overlay.querySelector('#ruler-carousel-prev')?.addEventListener('click', () => _go(idx - 1));
+    overlay.querySelector('#ruler-carousel-next')?.addEventListener('click', () => _go(idx + 1));
+    overlay.querySelectorAll('[data-dot]').forEach((d) =>
+      d.addEventListener('click', () => _go(parseInt(d.dataset.dot, 10))));
+    overlay.querySelectorAll('.ruler-choice-card').forEach((card) => {
+      card.addEventListener('click', () => _go(rulers.findIndex(([iid]) => iid === card.dataset.iid)));
+    });
+
+    // Swipe (touch) on the viewport
+    const vp = overlay.querySelector('#ruler-viewport');
+    let x0 = null;
+    let y0 = null;
+    vp?.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    vp?.addEventListener('touchend', (e) => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      const dy = e.changedTouches[0].clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) _go(idx + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+
     overlay.querySelector('#ruler-choose-cancel')?.addEventListener('click', () => overlay.remove());
     overlay.querySelector('#ruler-choose-confirm')?.addEventListener('click', async () => {
       const btn = overlay.querySelector('#ruler-choose-confirm');
@@ -729,18 +718,6 @@ export function showChooseRulerOverlay(rulersCatalog, onSuccess = null, opts = {
         else { errEl.textContent = resp?.error || 'Could not choose ruler'; btn.disabled = false; }
       } catch (err) { errEl.textContent = err.message; btn.disabled = false; }
     });
-    overlay.querySelector('#ruler-prev')?.addEventListener('click', () => {
-      mobileIdx = Math.max(0, mobileIdx - 1); _rebuildOverlay();
-    });
-    overlay.querySelector('#ruler-next')?.addEventListener('click', () => {
-      mobileIdx = Math.min(rulers.length - 1, mobileIdx + 1); _rebuildOverlay();
-    });
-    overlay.querySelectorAll('[data-dot]').forEach((dot) => {
-      dot.addEventListener('click', () => { mobileIdx = parseInt(dot.dataset.dot, 10); _rebuildOverlay(); });
-    });
-    overlay.querySelectorAll('.ruler-choice-card').forEach((card) => {
-      card.addEventListener('click', () => { selectedIid = card.dataset.iid; _updateSelection(); });
-    });
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay || e.target.classList.contains('prod-overlay-close')) overlay.remove();
     });
@@ -749,10 +726,28 @@ export function showChooseRulerOverlay(rulersCatalog, onSuccess = null, opts = {
   _rebuildOverlay();
   document.body.appendChild(overlay);
 
-  const _onResize = () => _rebuildOverlay();
+  // Only rebuild when crossing the mobile/desktop breakpoint; rebuilding on
+  // every resize event re-creates all images and makes the picker flicker.
+  let _wasMobile = isMobile();
+  const _onResize = () => {
+    const nowMobile = isMobile();
+    if (nowMobile === _wasMobile) return;
+    _wasMobile = nowMobile;
+    _rebuildOverlay();
+  };
+  const _onKey = (e) => {
+    if (e.key === 'ArrowLeft') _go(idx - 1);
+    else if (e.key === 'ArrowRight') _go(idx + 1);
+    else if (e.key === 'Escape') overlay.remove();
+  };
   window.addEventListener('resize', _onResize);
+  document.addEventListener('keydown', _onKey);
   const origRemove = overlay.remove.bind(overlay);
-  overlay.remove = () => { window.removeEventListener('resize', _onResize); origRemove(); };
+  overlay.remove = () => {
+    window.removeEventListener('resize', _onResize);
+    document.removeEventListener('keydown', _onKey);
+    origRemove();
+  };
 }
 
 function _showArtifactOverlay(iid) {
