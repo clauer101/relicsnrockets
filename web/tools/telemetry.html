@@ -82,7 +82,7 @@
     ['kills', 'Critters killed (cumulative)'], ['buildings_done', 'Buildings'],
     ['knowledge_done', 'Research'], ['towers', 'Towers'], ['tiles', 'Tiles'],
     ['tower_value', 'Tower value'], ['army_value', 'Army value'],
-    ['ruler_level', 'Ruler level'], ['ruler_xp', 'Ruler XP'], ['culture_rank', 'Culture rank'],
+    ['ruler_level', 'Ruler level'], ['ruler_xp', 'Ruler XP'], ['ai_heat', 'AI heat'], ['culture_rank', 'Culture rank'],
   ];
   const SPEND = [
     ['building', 'Buildings'], ['knowledge', 'Research'], ['tower', 'Towers'],
@@ -191,16 +191,17 @@
     const rank = metric === 'culture_rank';
     const width = chartWidth('line'), height = 340, left = 52, right = 130, top = 8, bottom = 22;
     const [t0, t1] = timeRange(series.flatMap((s) => s.points.map((p) => p[0])));
-    let max = 1;
-    for (const s of series) for (const p of s.points) if (p[1] > max) max = p[1];
+    let max = 1, min = 0; // values such as AI heat can be negative
+    for (const s of series) for (const p of s.points) { if (p[1] > max) max = p[1]; if (p[1] < min) min = p[1]; }
+    if (rank) min = 1;
     const x = (ts) => left + ((ts - t0) / (t1 - t0)) * (width - left - right);
     const y = rank
       ? (v) => top + ((v - 1) / Math.max(1, max - 1)) * (height - top - bottom) // rank 1 on top
-      : (v) => height - bottom - (v / max) * (height - top - bottom);
+      : (v) => height - bottom - ((v - min) / (max - min)) * (height - top - bottom);
 
     const root = svg('svg', { width, height });
     for (let i = 0; i <= 4; i++) {
-      const value = rank ? 1 + ((max - 1) * i) / 4 : (max * i) / 4;
+      const value = min + ((max - min) * i) / 4;
       svg('line', { x1: left, x2: width - right, y1: y(value), y2: y(value), class: 'grid' }, root);
       svg('text', { x: left - 6, y: y(value) + 4, 'text-anchor': 'end' }, root).textContent = fmt(rank ? Math.round(value) : value);
     }
