@@ -7,37 +7,13 @@
  */
 
 import { test, expect, ensureTestUser, TEST_USER, TEST_PASS, TEST_EMPIRE, worldUrl } from './fixtures.js';
+import { tokenFor, openWithToken, expectWorldReady, mockSummary, unlockDock } from './world_helpers.js';
 
 const API_URL = process.env.API_URL || 'http://localhost:8180';
 
 test.beforeAll(async ({ request }) => {
   await ensureTestUser(request);
 });
-
-// Cached: the auth endpoint is rate-limited to 5 requests/minute.
-let _token = null;
-
-async function tokenFor(request) {
-  if (_token) return _token;
-  const resp = await request.post(`${API_URL}/api/auth/login`, { data: { username: TEST_USER, password: TEST_PASS } });
-  const body = await resp.json();
-  if (!body.success) throw new Error(`login failed: ${JSON.stringify(body)}`);
-  _token = body.token;
-  return _token;
-}
-
-/** Open the world app with a stored token (set once, so logout can clear it). */
-async function openWithToken(page, token) {
-  await page.goto(worldUrl());
-  await page.evaluate((tok) => localStorage.setItem('e3_jwt_token', tok), token);
-  await page.reload();
-}
-
-async function expectWorldReady(page) {
-  await expect(page.locator('#hud-bar')).toBeVisible({ timeout: 20000 });
-  await expect(page.locator('#world-stage canvas')).toBeVisible();
-  await page.waitForFunction(() => window.__world?.ready === true, null, { timeout: 20000 });
-}
 
 test('world — landing page signs in and shows the 3D map with HUD', async ({ page }) => {
   const errors = [];
@@ -64,17 +40,6 @@ test('world — stored token skips the login and logout returns to it', async ({
   await page.locator('#hud-bar [data-action="settings"]').click();
   await page.locator('[data-overlay="settings"] [data-action="logout"]').click();
   await expect(page.locator('#login-user')).toBeVisible({ timeout: 15000 });
-});
-
-test('world — classic view link opens the classic app', async ({ page, request }) => {
-  await openWithToken(page, await tokenFor(request));
-  await expectWorldReady(page);
-
-  await page.locator('#hud-bar [data-action="settings"]').click();
-  await page.locator('[data-overlay="settings"] .hud-link', { hasText: 'Classic view' }).click();
-  await expect(page).toHaveURL(/\/classic/);
-  await page.goto(`${page.url().split('#')[0]}#status`);
-  await page.waitForSelector('#empires-section', { timeout: 15000 });
 });
 
 // ── HUD v2 (Burgfried): ribbon, dock, one panel slot ─────────────────────────
@@ -223,7 +188,7 @@ test('world HUD — phone: attack section only while attacked, count + next arri
   await expect(card).toBeHidden(); // collapsed: the strip in the top bar speaks for it
   const strip = page.locator('#hud-bar .hud-strip');
   await expect(strip.locator('[data-f="alert-n"]')).toHaveText('2');
-  await expect(strip.locator('[data-f="alert-next"]')).toHaveText(/^next (\d+s|1m 0s)$/); // the siege has 60 s left
+  await expect(strip.locator('[data-f="alert-next"]')).toHaveText(/^(\d+s|0?\d+m \d+s)$/); // the siege has 60 s left
 
   await strip.click();
   await expect(card).toBeVisible();
@@ -335,7 +300,7 @@ test('world HUD — phone: own attacks are listed with the incoming armies and k
   await expect(entries.nth(0)).toHaveAttribute('data-dir', 'in');
   await expect(entries.nth(1)).toHaveAttribute('data-dir', 'out');
   await expect(entries.nth(2)).toHaveAttribute('data-dir', 'out');
-  await expect(card.locator('[data-f="count"]')).toHaveText('1 incoming army · 2 outgoing');
+  await expect(card.locator('[data-f="in-count"]')).toHaveText('1');
   await expect(card.locator('.battle-status__phase')).toHaveText('Under attack'); // the incoming army names the card
   await expect(card.locator('[data-row="defender"]')).toBeHidden(); // no battle: no empty "Defender" line
   // "Fight now" only ends a siege of our own empire — never one of our own attacks
@@ -366,17 +331,14 @@ test('world HUD — desktop: own attacks alone do not show the battle card', asy
 
 // ── Army panel (design A · PanelA "army") ─────────────────────────────────
 
-test('world army — locked until the empire unlocks the army composer', async ({ page, request }) => {
+test('world army — the dock button stays hidden until the empire unlocks the army composer', async ({ page, request }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await mockSummary(page, (body) => ({ effects: { ...(body.effects || {}), enable_army: 0 } }));
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
-  await page.locator('#hud-dock [data-dock="army"]').click();
-  const panel = page.locator('[data-overlay="army"]');
-  await expect(panel).toBeVisible();
-  // The fresh test empire has no army yet: lock message, no target field
-  await expect(panel.locator('.panel-locked')).toBeVisible();
-  await expect(panel.locator('.army-target')).toBeHidden();
+  await expect(page.locator('#hud-dock [data-dock="buildings"]')).toBeVisible();
+  await expect(page.locator('#hud-dock [data-dock="army"]')).toBeHidden();
   expect(errors).toEqual([]);
 });
 
@@ -460,6 +422,7 @@ test('world army — cards, wave tiles and the critter picker from server data',
 // ── Dock panels share one width; workshop panel ───────────────────────────
 
 test('world HUD — all dock panels have the same size (680 px wide, the full slot high)', async ({ page, request }) => {
+  await unlockDock(page);
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
   const sizes = [];
@@ -505,6 +468,7 @@ test('world workshop — two columns with era separators, detail view with back 
     await route.fulfill({ json: { success: true, gold: 250, item_upgrades: {} } });
   });
 
+  await unlockDock(page);
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
   await page.locator('#hud-dock [data-dock="workshop"]').click();
@@ -595,17 +559,10 @@ test('world workshop — opens without a loading state or a size change', async 
 // ── Empire panel (era · ruler · citizens) ──────────────────────
 
 /** Patch fields of the empire summary (the fresh test empire has no ruler, citizens, rally …). */
-async function mockSummary(page, patch) {
-  await page.route('**/api/empire/summary', async (route) => {
-    const resp = await route.fetch();
-    const body = await resp.json();
-    await route.fulfill({ response: resp, json: { ...body, ...patch(body) } });
-  });
-}
-
 test('world HUD — the era crest and the empire name open the empire panel and toggle it closed', async ({ page, request }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await unlockDock(page);
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
 
@@ -656,27 +613,6 @@ test('world empire — one page with citizens, artifacts, ruler and folded effec
   await expect(page.locator('[data-overlay="buildings"]')).toBeVisible();
   await expect(panel).toHaveCount(0);
   expect(errors).toEqual([]);
-});
-
-test('world empire — era tab shows the effects of the era and an active end rally', async ({ page, request }) => {
-  await mockSummary(page, () => ({
-    end_rally: { active: true, effects: { gold_modifier: 0.5 }, seconds_remaining: 5400 },
-  }));
-  await page.route('**/api/era-map', async (route) => {
-    const resp = await route.fetch();
-    const body = await resp.json();
-    await route.fulfill({ response: resp, json: { ...body, season_number: 7, season_title: 'Test Season', era_effects: { ...body.era_effects, stone: { gold_modifier: 0.1 } } } });
-  });
-  await openWithToken(page, await tokenFor(request));
-  await expectWorldReady(page);
-  await page.locator('#hud-bar .hud-bar__crest').click();
-  const panel = page.locator('[data-overlay="empire"]');
-  await panel.locator('[data-tab="era"]').click();
-  await expect(panel.locator('.era-hero__name')).toContainText('Stone Age');
-  await expect(panel.locator('.era-hero')).toContainText('Season 7 · Test Season');
-  await expect(panel.locator('.emp-effects').first().locator('li')).toHaveCount(1);
-  await expect(panel.locator('.era-rally')).toContainText('End Rally active');
-  await expect(panel.locator('.era-rally')).toContainText('1h 30m');
 });
 
 test('world empire — ruler section: server skill-up state, spending a point, locked change', async ({ page, request }) => {

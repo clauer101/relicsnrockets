@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, worldUrl } from './fixtures.js';
+import { expect, worldUrl, TEST_USER, TEST_PASS } from './fixtures.js';
 
 export const API_URL = process.env.API_URL || 'http://localhost:8180';
 export const E2E_USER = 'world_e2e_user';
@@ -39,6 +39,33 @@ export async function adminApi(request, method, path, data) {
   return api(request, token, method, path, data);
 }
 
+const NEIGHBORS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+
+/**
+ * Anchor tile for a building, buying a tile next to the empire when none is free
+ * (a fresh empire has only path-blocked tiles). `null` for research, which needs none.
+ */
+async function anchorFor(request, token, iid) {
+  const spotsOf = () => api(request, token, 'GET', `/api/empire/building/spots?iid=${iid}`);
+  let spots = await spotsOf();
+  if (spots.success === false) return null;
+  if (spots.anchors?.length) return spots.anchors[0];
+
+  const owned = Object.keys((await api(request, token, 'GET', '/api/map')).tiles);
+  const have = new Set(owned);
+  const candidates = owned.flatMap((k) => {
+    const [q, r] = k.split(',').map(Number);
+    return NEIGHBORS.map(([dq, dr]) => [q + dq, r + dr]);
+  }).filter(([q, r]) => !have.has(`${q},${r}`));
+  for (const [q, r] of candidates) {
+    const bought = await api(request, token, 'POST', '/api/map/buy-tile', { q, r });
+    if (bought.success === false) continue;
+    spots = await spotsOf();
+    if (spots.anchors?.length) return spots.anchors[0];
+  }
+  throw new Error(`no free tile for ${iid}`);
+}
+
 /**
  * Log in (signing up if needed), unlock BASIC_TOWER and top up gold.
  * @param {{gold?:number, plusTilePrice?:boolean}} [opts]
@@ -56,7 +83,8 @@ export async function prepareE2eUser(request, { gold = 3000, plusTilePrice = fal
   for (const iid of UNLOCK_CHAIN) {
     if (items.structures?.[TOWER]) break;
     if (done(await api(request, token, 'GET', '/api/empire/summary')).has(iid)) continue;
-    await api(request, token, 'POST', '/api/empire/build', { iid });
+    const [q, r] = (await anchorFor(request, token, iid)) ?? [];
+    await api(request, token, 'POST', '/api/empire/build', q === undefined ? { iid } : { iid, q, r });
     await expect.poll(async () => done(await api(request, token, 'GET', '/api/empire/summary')).has(iid),
       { timeout: 8 * 60 * 1000, intervals: [5000] }).toBe(true);
     items = await api(request, token, 'GET', '/api/empire/items');
@@ -123,4 +151,50 @@ export async function ctrlDrag(page, from, to) {
     await page.mouse.up();
     await page.keyboard.up('Control');
   };
+}
+
+// Cached: the auth endpoint is rate-limited to 5 requests/minute.
+let _token = null;
+
+/** JWT of the smoke test account (log in once per run). */
+export async function tokenFor(request) {
+  if (_token) return _token;
+  const resp = await request.post(`${API_URL}/api/auth/login`, { data: { username: TEST_USER, password: TEST_PASS } });
+  const body = await resp.json();
+  if (!body.success) throw new Error(`login failed: ${JSON.stringify(body)}`);
+  _token = body.token;
+  return _token;
+}
+
+/** Open the world app with a stored token (set once, so logout can clear it). */
+export async function openWithToken(page, token) {
+  // Seed before any page script runs (a goto + evaluate + reload races the signed-out boot).
+  // The flag keeps a later logout from being undone by the next navigation.
+  await page.addInitScript((tok) => {
+    if (!sessionStorage.getItem('e2e_token_seeded')) {
+      sessionStorage.setItem('e2e_token_seeded', '1');
+      localStorage.setItem('e3_jwt_token', tok);
+    }
+  }, token);
+  await page.goto(worldUrl());
+}
+
+export async function expectWorldReady(page) {
+  await expect(page.locator('#hud-bar')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#world-stage canvas')).toBeVisible();
+  await page.waitForFunction(() => window.__world?.ready === true, null, { timeout: 20000 });
+}
+
+/** Change the summary the app receives: `patch(body)` returns the fields to override. */
+export async function mockSummary(page, patch) {
+  await page.route('**/api/empire/summary', async (route) => {
+    const resp = await route.fetch();
+    const body = await resp.json();
+    await route.fulfill({ response: resp, json: { ...body, ...patch(body) } });
+  });
+}
+
+/** Show the gated dock buttons (army, workshop) whatever the shared test empire has unlocked. */
+export async function unlockDock(page) {
+  await mockSummary(page, (body) => ({ effects: { ...(body.effects || {}), enable_army: 1, enable_workshop: 1 } }));
 }
