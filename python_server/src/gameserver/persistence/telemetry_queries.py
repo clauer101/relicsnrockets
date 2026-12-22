@@ -15,7 +15,7 @@ from typing import Any
 
 SERIES_FIELDS: tuple[str, ...] = (
     "culture", "gold", "culture_rank", "era_idx", "buildings_done", "knowledge_done",
-    "towers", "tiles", "tower_value", "army_value", "ruler_level", "ruler_xp",
+    "towers", "tiles", "tower_value", "army_value", "ruler_level", "ruler_xp", "ai_heat",
 )
 MAX_POINTS = 400
 
