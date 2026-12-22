@@ -176,9 +176,9 @@ ai_heat:
   clean_win: 1
   damaged_win: 0
   loss: -3
-  min: -5
-  max: 10
-  slot_factor: 0.08
+  min: -7
+  max: 18
+  slot_factor: 0.1
   era_change_factor: 0.5
 ai_travel_time:
   stone:
@@ -237,7 +237,7 @@ ai_generator:
     min_waves: 5
     max_waves: 8
     min_slots: 7
-    max_slots: 13
+    max_slots: 14
     min_previous_era: 1
     max_previous_era: 2
     min_next_era: 0
@@ -254,8 +254,8 @@ ai_generator:
   medieval:
     min_waves: 8
     max_waves: 11
-    min_slots: 11
-    max_slots: 18
+    min_slots: 15
+    max_slots: 24
     min_previous_era: 0
     max_previous_era: 3
     min_next_era: 0
@@ -263,8 +263,8 @@ ai_generator:
   renaissance:
     min_waves: 12
     max_waves: 15
-    min_slots: 16
-    max_slots: 26
+    min_slots: 19
+    max_slots: 32
     min_previous_era: 0
     max_previous_era: 3
     min_next_era: 0
@@ -272,8 +272,8 @@ ai_generator:
   industrial:
     min_waves: 13
     max_waves: 16
-    min_slots: 18
-    max_slots: 32
+    min_slots: 28
+    max_slots: 49
     min_previous_era: 1
     max_previous_era: 4
     min_next_era: 0
@@ -281,8 +281,8 @@ ai_generator:
   modern:
     min_waves: 14
     max_waves: 17
-    min_slots: 20
-    max_slots: 34
+    min_slots: 41
+    max_slots: 71
     min_previous_era: 0
     max_previous_era: 4
     min_next_era: 1
@@ -290,8 +290,8 @@ ai_generator:
   future:
     min_waves: 13
     max_waves: 18
-    min_slots: 20
-    max_slots: 34
+    min_slots: 45
+    max_slots: 76
     min_previous_era: 1
     max_previous_era: 3
     min_next_era: 0
@@ -299,49 +299,49 @@ ai_generator:
 maze_length:
   stone:
     min_length: 2
-    max_length: 3
+    max_length: 5
     min_towers: 1
-    max_towers: 3
+    max_towers: 6
   neolithic:
     min_length: 3
-    max_length: 6
-    min_towers: 3
-    max_towers: 10
+    max_length: 14
+    min_towers: 4
+    max_towers: 14
   bronze:
-    min_length: 5
-    max_length: 12
-    min_towers: 9
-    max_towers: 17
+    min_length: 7
+    max_length: 19
+    min_towers: 6
+    max_towers: 18
   iron:
-    min_length: 8
-    max_length: 18
-    min_towers: 14
-    max_towers: 23
-  medieval:
-    min_length: 12
-    max_length: 24
-    min_towers: 20
-    max_towers: 30
-  renaissance:
-    min_length: 15
+    min_length: 14
     max_length: 30
-    min_towers: 25
-    max_towers: 36
-  industrial:
-    min_length: 18
-    max_length: 36
+    min_towers: 13
+    max_towers: 34
+  medieval:
+    min_length: 19
+    max_length: 42
+    min_towers: 24
+    max_towers: 52
+  renaissance:
+    min_length: 27
+    max_length: 67
     min_towers: 31
-    max_towers: 43
+    max_towers: 78
+  industrial:
+    min_length: 30
+    max_length: 50
+    min_towers: 42
+    max_towers: 74
   modern:
-    min_length: 25
-    max_length: 40
-    min_towers: 38
-    max_towers: 49
+    min_length: 30
+    max_length: 62
+    min_towers: 41
+    max_towers: 76
   future:
-    min_length: 32
-    max_length: 44
+    min_length: 34
+    max_length: 67
     min_towers: 45
-    max_towers: 55
+    max_towers: 78
 empire_spawn_spacing: 11
 base_map_vision_radius: 1
 min_username_length: 2

@@ -6,6 +6,50 @@ and army should feel like, era to era. It's the spec that
 `.claude/skills/balancing/SKILL.md`) exists to check empirically: every goal
 below links to the flag combination that tests it.
 
+## Acceptance criteria (v2)
+
+`scripts/balance_check.py` evaluates these; numbers and reference data live in
+`scripts/balance_targets.yaml`. Win rate always means the defender's.
+
+| id | check | target |
+|---|---|---|
+| K0 | Reference maze (p50, heat 0) against main-branch armies reproduces the main live win rate | ±12 points |
+| K1 | Typical maze (p50 x 1.25, typical boosts, heat 0) | 55-70% |
+| K1 | Weak maze (p25) / strong maze (p75 x 1.5) | <=50% / >=75% |
+| K2 | Weak maze at heat minimum, no boosts | >=65% |
+| K3 | Strong maze at heat maximum, max boosts | <=55% |
+| K4 | K1 win rate of neighboring eras | <=15 points apart |
+| K4 | Era N maze against an era N+1 army | 15-40% |
+| K5 | Mean of each tower row / critter column of the counter matrix | 20-90% |
+| K6 | Kill gold of one won defense vs. price of one tile (report only) | <=100% |
+| K7 | Live dev, eras with >=100 battles (monitoring) | K1 band ±10, median heat -2..+5 |
+
+The acceptance run is `python3 scripts/balance_check.py` (n=40 x 2 seeds);
+use `--quick --eras ...` while tuning.
+
+### Reference mazes
+
+Quartiles of path length, tower count, life and upgrade levels of the main live
+game (2026-11-01 to 2026-12-21), with the tower mix (type and target mode) of
+the main-game maps. The maze band ×1.0 to ×1.5 covers v2, where tiles are 3-6x
+cheaper but buildings occupy many of them.
+
+Generated mazes are weaker per tile than real ones, so `calibration` scales them
+until K0 matches (1.0-1.3). **K0 is therefore a calibration, not an independent
+proof.** The independent evidence is that real main maps replayed in the engine
+reproduce the live win rate for bronze (44% vs 44%) and come close for
+industrial and later; iron to renaissance they were 14-23 points lower.
+
+Win rates react very steeply to maze size: at industrial, 34 instead of 42 towers
+moves the result from about 80% to 20%. Read single cells with that in mind.
+
+### When to recalibrate
+
+After changes to towers, critters, the maze generator or the army generator code:
+`balance_check.py --calibrate`, then `--solve` for the army sizes. Once v2 has
+enough live battles (`scripts/live_balance_stats.py`), replace the reference
+quantiles with v2 data.
+
 ## 1. Era progression
 
 - Each era's critters should be a noticeable step up from the previous era's.
@@ -80,7 +124,10 @@ already covered by goal 1).
 - An upgraded army should beat a stock (un-upgraded) maze of the same era.
 - An upgraded maze should beat a stock army of the same era.
 
-**Gap:** `scripts/sim_random_maze.py` currently battles everything at base
+The reference mazes of `balance_check.py` use the median live tower upgrade
+levels. Upgraded *armies* are still not simulated.
+
+**Gap:** the random mode of `scripts/sim_random_maze.py` battles everything at base
 stats — the sandbox `Empire` in `scripts/maze_pool.py` never populates
 `item_upgrades`, and `scripts/battle_sim.py::make_battle`'s attacker `Army`
 has no upgrade-level concept either. This goal **cannot be tested yet**.
@@ -158,3 +205,30 @@ Not in the original list — worth deciding whether to adopt:
 - "Catch-up after falling behind" (proposed goal) has no tooling yet — would
   need a multi-cycle simulation (grow the maze further mid-test), not a
   single-battle one.
+
+## v2 calibration results (2026-12-22)
+
+Baseline: `data/balancing/20261221_185454_check` (32 of 70 checks failed).
+Acceptance: `data/balancing/20261222_003848_check` (11 of 70 failed, n=40 x 2 seeds, dt 30 ms).
+Counter matrix (K5, n=6 per cell, noisy): `data/balancing/20261221_233706_check`.
+
+Changed: `ai_heat` (min -7, max 18, slot_factor 0.1), `ai_generator` slots for
+medieval through future, `maze_length` (v2 band), per-era `calibration` in
+`scripts/balance_targets.yaml`.
+
+Passing: K0, K1 (except stone), K2, K3 (except stone) for neolithic through future.
+
+Open items:
+
+- **Stone** is deliberately unchanged. Dev data shows half of all stone battles
+  have no towers; stronger armies would hit new players first.
+- **K4 next-era army** is 0% for every era. The critter step between eras is inherited
+  from main (not caused by v2). Fixing it needs critter stats, which also affect PvP.
+- **K4 stone to neolithic** step is 35 points (stone is easy by design).
+- **K5 counter matrix:** 17 of 63 cells outside 20-90%, mostly `slow` towers
+  (ignored by definition) and noisy single cells. Rerun with a larger `--matrix-n`
+  before touching `structures.yaml`/`critters.yaml`.
+- **Two simultaneous armies** against a typical iron maze give 0% defender wins.
+  Attack frequency was not allowed to change, so this is only reported.
+- **K0 is a calibration**, not independent proof (see above). Late eras (modern,
+  future) are slightly harder than main live by design of the 55-70% target.

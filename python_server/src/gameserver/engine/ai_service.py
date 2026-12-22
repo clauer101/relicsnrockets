@@ -9,7 +9,7 @@ scaled by the player's persistent AI heat, see :mod:`gameserver.engine.ai_heat`.
 Attacks are logged as::
 
     [AI_ATTACK] SEND  defender=<uid> heat=<n> army=<waves>
-    [AI_ATTACK] RESULT defender=<uid> result=<AI_WIN|DEFENDER_WIN> heat=<old>→<new>
+    [AI_ATTACK] RESULT defender=<uid> era=<key> result=<AI_WIN|DEFENDER_WIN> heat=<old>→<new>
 """
 
 from __future__ import annotations
@@ -133,8 +133,9 @@ class AIService:
             config=self._game_config,
         )
         log.info(
-            "[AI_ATTACK] RESULT defender=%d result=%s heat=%d→%d",
+            "[AI_ATTACK] RESULT defender=%d era=%s result=%s heat=%d→%d",
             defender.uid,
+            defender.ai_heat_era or "?",
             "AI_WIN" if battle.defender_won is False else "DEFENDER_WIN",
             old, new,
         )

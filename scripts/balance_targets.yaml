@@ -1,0 +1,77 @@
+# Balance acceptance criteria and reference data. Criteria K0-K6 are described in
+# docs/BALANCING.md; scripts/balance_check.py evaluates them.
+
+# Aggregates of the main-branch live game (ai_battle_log 2026-11-01 .. 2026-12-21,
+# battles with at least one tower). Values are [p25, p50, p75]. `path` is in path
+# steps, `life` is smoothed to be non-decreasing over the eras, `upgrades` are the
+# median tower upgrade levels of the empires in that era.
+reference:
+  stone:       {path: [1, 2, 3],    towers: [1, 3, 4],    life: [10, 10, 10], upgrades: {}}
+  neolithic:   {path: [2, 3, 7],    towers: [3, 5, 8],    life: [10, 10, 10], upgrades: {}}
+  bronze:      {path: [6, 9, 12],   towers: [6, 9, 12],   life: [10, 13, 13], upgrades: {}}
+  iron:        {path: [11, 14, 16], towers: [11, 15, 19], life: [13, 13, 15], upgrades: {damage: 1}}
+  medieval:    {path: [15, 19, 23], towers: [20, 24, 29], life: [14, 18, 25], upgrades: {damage: 2, reload: 3}}
+  renaissance: {path: [20, 23, 34], towers: [24, 32, 40], life: [20, 25, 40], upgrades: {damage: 2, reload: 5}}
+  industrial:  {path: [22, 23, 25], towers: [32, 34, 38], life: [25, 30, 50], upgrades: {damage: 5, reload: 5}}
+  modern:      {path: [26, 31, 37], towers: [37, 41, 46], life: [36, 53, 61], upgrades: {damage: 4, reload: 2}}
+  future:      {path: [33, 40, 44], towers: [45, 48, 52], life: [36, 53, 66], upgrades: {damage: 4, reload: 8, range: 1}}
+
+# Towers on the maps of the main game per era, "IID:target mode": count. The maze
+# generator only places the newest towers, which makes mazes that do not behave
+# like real ones; reference mazes draw their towers from this mix instead.
+tower_mix:
+  stone: {"SLING_TOWER:first": 17, "BASIC_TOWER:first": 9}
+  neolithic: {"SLING_TOWER:first": 17, "DOUBLE_SLING_TOWER:first": 11, "BASIC_TOWER:first": 5}
+  bronze: {"ARROW_TOWER:first": 21, "FIRE_TOWER:first": 18, "DOUBLE_SLING_TOWER:first": 18, "SPIKE_TRAP:first": 4, "BASIC_TOWER:first": 3, "SLING_TOWER:first": 2}
+  iron: {"CROSSBOW_TOWER:first": 53, "DOUBLE_SLING_TOWER:first": 32, "ARROW_TOWER:first": 31, "FIRE_TOWER:first": 22, "ARBELESTE_TOWER:first": 21, "SPIKE_TRAP:first": 15, "FIRE_TOWER:random": 8, "SPIKE_TRAP:last": 7, "FIRE_TOWER:last": 1}
+  medieval: {"ARBELESTE_TOWER:first": 63, "CROSSBOW_TOWER:first": 33, "CANNON_TOWER:first": 9, "FIRE_TOWER:first": 7, "TAR_TOWER:first": 7, "ARBELESTE_TOWER:random": 3, "FIRE_TOWER:last": 2, "BOILING_OIL:first": 2, "CATAPULTS:first": 1, "BASIC_TOWER:first": 1, "TAR_TOWER:last": 1, "FIRE_TOWER:random": 1, "ARBELESTE_TOWER:last": 1, "TAR_TOWER:random": 1, "BOILING_OIL:random": 1}
+  renaissance: {"HEAVY_TOWER:first": 53, "BOILING_OIL:first": 40, "TAR_TOWER:first": 33, "BOILING_OIL:random": 29, "CROSSBOW_TOWER:first": 26, "ARBELESTE_TOWER:first": 25, "COLD_TOWER:first": 23, "HEAVY_TOWER:random": 22, "BOMBARD_TOWER:first": 16, "FIRE_TOWER:first": 16, "TAR_TOWER:random": 15, "BOILING_OIL:last": 15, "CANNON_TOWER:first": 13, "RIFLE_TOWER:random": 11, "ICE_TOWER:first": 6, "FIRE_TOWER:random": 5, "TAR_TOWER:last": 4, "RIFLE_TOWER:first": 1, "FIRE_TOWER:last": 1}
+  industrial: {"GATLING_TOWER:first": 34, "BOILING_OIL:first": 32, "FLAME_THROWER:first": 28, "RIFLE_TOWER:first": 21, "ICE_TOWER:first": 21, "HEAVY_TOWER:first": 17, "STEAM_CANNON:first": 15, "SHOCK_TOWER:first": 6, "TAR_TOWER:first": 5, "BOILING_OIL:random": 5, "TAR_TOWER:random": 4, "TAR_TOWER:last": 3, "BOILING_OIL:last": 2, "ICE_TOWER:last": 1, "FLAME_THROWER:random": 1}
+  modern: {"MG_TOWER:first": 34, "NAPALM_THROWER:random": 16, "SHOCK_TOWER:first": 16, "FLAME_THROWER:random": 13, "FLAME_THROWER:first": 11, "SHOCK_TOWER:last": 7, "NAPALM_THROWER:first": 1}
+  future: {"LASER_TOWER:random": 53, "NAPALM_THROWER:random": 23, "SHOCK_TOWER:first": 16, "MG_TOWER:first": 9, "MG_TOWER:random": 6, "FLAME_THROWER:random": 3, "SHOCK_TOWER:random": 1, "RADAR_TOWER:random": 1, "LASER_TOWER:first": 1, "NAPALM_THROWER:first": 1}
+
+# K0: defender win rate of generator armies in the main live game.
+live_main:
+  army_generator_commit: fd6c9ef
+  tolerance: 12
+  win:
+    stone: 91
+    neolithic: 60
+    bronze: 44
+    iron: 39
+    medieval: 54
+    renaissance: 58
+    industrial: 67
+    modern: 83
+    future: 100
+
+# Factor on path and tower count of the reference mazes so that the simulation
+# behaves like the live game (`balance_check.py --calibrate`): generated mazes are
+# weaker per tile than real ones. K0 is therefore a calibration, checked on other
+# seeds. Stone is insensitive to maze size.
+calibration: {stone: 1.0, neolithic: 1.2, bronze: 1.1, iron: 1.2, medieval: 1.2,
+              renaissance: 1.3, industrial: 1.3, modern: 1.2, future: 1.0}
+
+# Remaining simulation error per era in points (sim minus live). The win rate
+# targets of K1-K3 are shifted by it. Filled from the K0 run.
+sim_bias: {}
+
+targets:
+  maze_scale: {typical: 1.25, weak: 1.0, strong: 1.5}
+  typical_win: [55, 70]        # K1: p50 x 1.25, typical boosts, heat 0
+  weak_max_win: 50             # K1: p25 x 1.0, typical boosts, heat 0
+  strong_min_win: 75           # K1: p75 x 1.5, typical boosts, heat 0
+  heat_floor_min_win: 65       # K2: p25 x 1.0, no boosts, heat min
+  heat_ceiling_max_win: 55     # K3: p75 x 1.5, max boosts, heat max
+  max_era_step: 15             # K4: K1 win rate of neighboring eras
+  next_era_army_win: [15, 40]  # K4: era N maze against an era N+1 army
+  matrix_win: [20, 90]         # K5: mean of a tower row / critter column
+  # Reported only: a maze of slow towers alone measures the wrong thing
+  # (docs/BALANCING.md, "Tower/critter counters").
+  matrix_ignore_towers: [slow]
+  # Single-boss armies do not occur in the game.
+  matrix_ignore_critters: [boss]
+
+# K6: tiles an empire on v2 owns in that era (main median, same gold spent).
+v2_tiles: {stone: 5, neolithic: 12, bronze: 30, iron: 46, medieval: 65, renaissance: 88,
+           industrial: 100, modern: 132, future: 161}

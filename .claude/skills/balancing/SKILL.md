@@ -96,6 +96,20 @@ Maze length per era (`min_length`/`max_length`) is a tunable in
 `python_server/config/game.yaml`'s `maze_length` section — adjust it there if
 a whole era's mazes are systematically too short/long, then re-run to verify.
 
+## Acceptance check and tools
+
+The targets (K0-K7) are defined in `docs/BALANCING.md`.
+
+```bash
+.venv/bin/python3 scripts/balance_check.py                      # acceptance run, about an hour
+.venv/bin/python3 scripts/balance_check.py --quick --eras iron  # while tuning
+.venv/bin/python3 scripts/balance_check.py --calibrate          # reference maze factors (K0)
+.venv/bin/python3 scripts/balance_check.py --solve              # army size needed per era
+.venv/bin/python3 scripts/sim_random_maze.py --reference p50 --maze-scale 1.25 --boost typical --armies 2 --era iron
+.venv/bin/python3 scripts/live_balance_stats.py battles --db data/dev/gameserver.db --since 2026-12-22
+.venv/bin/python3 scripts/live_balance_stats.py mazes --state data/dev/state.yaml
+```
+
 ## Noted, not implemented
 
 Investigated but out of scope for this pass — flag to the user if a

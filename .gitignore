@@ -17,6 +17,7 @@ certs/
 *.csr
 *.key
 .admin-token-*
+data/balancing
 data/dev
 data/backups
 data/backups/prod.tgz
@@ -30,6 +31,7 @@ data/prod/gameserver.db
 data/prod/results/*/gameserver.db
 data/prod/**/*.db.bak*
 data/prod/logs/
+data/prod/telemetry.db*
 data/prod/state.yaml
 data/prod/state.yaml.*
 data/prod/state.yaml__

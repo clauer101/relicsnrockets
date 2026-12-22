@@ -100,6 +100,9 @@ def make_battle(
     defender_name: str = "Defender",
     attacker_name: str = "AI",
     deep_copy: bool = True,
+    item_upgrades: dict[str, dict[str, int]] | None = None,
+    boost_cells: dict[tuple[int, int], float] | None = None,
+    extra_armies: list[Army] | None = None,
 ) -> BattleState:
     """Create a BattleState ready for simulation.
 
@@ -113,6 +116,10 @@ def make_battle(
         deep_copy:      If True, deep-copy army and structures so the originals
                         are not mutated (useful when running the same army
                         against multiple maps).
+        item_upgrades:  Defender's workshop levels {iid: {stat: level}}. Only
+                        applied if the BattleService was built with a game config.
+        boost_cells:    Tower boost per tile (see engine/building_boost.py).
+        extra_armies:   Further armies attacking at the same time.
 
     Returns:
         A fresh BattleState (multi-attacker model, single attacker in slot ATTACK_ID).
@@ -121,15 +128,21 @@ def make_battle(
     defender.resources["life"] = defender_life
     defender.max_life = defender_life
 
-    used_army = copy.deepcopy(army) if deep_copy else army
+    defender.item_upgrades = item_upgrades or {}
+    defender.boost_cells = boost_cells or {}
+
+    all_armies = [army, *(extra_armies or [])]
+    if deep_copy:
+        all_armies = copy.deepcopy(all_armies)
+    attack_ids = [ATTACK_ID + i for i in range(len(all_armies))]
     used_structures = copy.deepcopy(structures) if deep_copy else structures
 
     return BattleState(
         bid=0,
         defender=defender,
         attacker_uids=[ATTACKER_UID],
-        attack_ids=[ATTACK_ID],
-        armies={ATTACK_ID: used_army},
+        attack_ids=attack_ids,
+        armies=dict(zip(attack_ids, all_armies)),
         attacker_gains={ATTACKER_UID: {}},
         structures=used_structures,
         critter_path=critter_path,

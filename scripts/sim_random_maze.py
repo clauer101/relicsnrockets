@@ -48,6 +48,7 @@ from gameserver.util.eras import ERA_LABELS_EN, ERA_ORDER
 from gameserver.util.events import EventBus
 
 from scripts.army_pool import generate_random_army
+from scripts.balance_core import BOOST_PROFILES, QUANTILES, Cell, load_targets, run_trial
 from scripts.battle_sim import build_structures, make_battle, run_battle
 from scripts.maze_pool import generate_random_maze
 
@@ -80,6 +81,13 @@ def parse_args() -> argparse.Namespace:
                         "per-era maze_length range.")
     p.add_argument("--heat", type=int, default=0,
                    help="AI heat of the defender; scales army size like the live game (default: 0).")
+    p.add_argument("--reference", choices=QUANTILES, default=None,
+                   help="Use the live reference maze of that quantile (scripts/balance_targets.yaml) "
+                        "instead of game.yaml's maze_length.")
+    p.add_argument("--maze-scale", type=float, default=1.0, help="With --reference: factor on path and towers.")
+    p.add_argument("--boost", choices=BOOST_PROFILES, default="none",
+                   help="With --reference: tower boosts from buildings.")
+    p.add_argument("--armies", type=int, default=1, help="With --reference: armies attacking at once.")
     p.add_argument("--list-classes", action="store_true",
                    help="Print available tower_type/critter_type per era and exit — no battles run.")
     p.add_argument("--matrix", action="store_true",
@@ -244,6 +252,19 @@ def run_matrix(
     print()
 
 
+def run_reference(eras: list[str], args: argparse.Namespace) -> None:
+    """One line per era: win rate, life and kill gold against the reference maze."""
+    targets = load_targets()
+    print(f"{'era':<12}{'def win':>9}{'life left':>11}{'kill gold':>12}")
+    for era in eras:
+        cell = Cell(era, args.reference, args.maze_scale, args.boost, heat=args.heat, armies=args.armies,
+                    army_era=args.army_era, tower_type=args.tower_type, critter_type=args.critter_type)
+        base = args.seed if args.seed is not None else 1
+        trials = [run_trial(cell, base * 10_000 + i, targets) for i in range(args.n)]
+        print(f"{era:<12}{100 * sum(t.won for t in trials) / args.n:>8.0f}%"
+              f"{statistics.mean(t.life_pct for t in trials):>10.0f}%{statistics.mean(t.gold for t in trials):>12.0f}")
+
+
 def list_classes(items_dict: dict[str, ItemDetails], eras: list[str]) -> None:
     print()
     print("tower_type is cumulative (a maze may use any tower unlocked up to its era);")
@@ -286,6 +307,13 @@ def main() -> None:
     )
     svc = BattleService(items=items_dict)
     top_n = max(1, min(5, args.top_n))
+
+    if args.reference:
+        run_reference(eras, args)
+        return
+    if args.maze_scale != 1.0 or args.boost != "none" or args.armies != 1:
+        print("ERROR: --maze-scale, --boost and --armies need --reference.")
+        sys.exit(1)
 
     if args.matrix:
         run_matrix(eras[0], args.n, top_n, args.seed, config, items_dict, empire_service, svc, args.heat)
