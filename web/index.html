@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
-
+  <meta charset="UTF-8" />
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Relics &amp; Rockets — Multiplayer Tower Defense Strategy Game</title>
   <meta name="description" content="Rise from the Stone Age to the Future. Research technologies, build your empire, defend your hex-map fortress, and conquer rival empires in this browser-based multiplayer strategy game.">
   <meta name="keywords" content="multiplayer strategy game, tower defense, browser game, empire building, hex map, online strategy, MMO strategy">
@@ -61,85 +60,50 @@
   }
   </script>
 
+  <meta name="theme-color" content="#120d08" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="R&amp;R" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>" />
+  <!-- Inline so the page stays dark and can recover when CSS or JS does not arrive; world.css overrides it -->
+  <style>
+    html, body { background: #120d08; color: #b8a582; font-family: system-ui, sans-serif; }
+    #boot-status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  </style>
+  <script>
+    (function () {
+      function offerReload() {
+        var el = document.getElementById('boot-status');
+        if (!el) return;
+        el.textContent = 'Loading failed. Tap to reload.';
+        el.className = 'boot-status--reload';
+        el.hidden = false;
+        el.onclick = function () { window.location.reload(); };
+      }
+      // A script or the app stylesheet failed to load (resource errors only reach the capture phase)
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && t.matches && t.matches('script[src], link[rel="stylesheet"][href*="world"]')) offerReload();
+      }, true);
+      // main.js never ran (stalled or aborted download); once it runs it has its own watchdog
+      setTimeout(function () { if (!window.rnrBooted) offerReload(); }, 25000);
+    })();
+  </script>
   <link rel="stylesheet" href="/fonts/fonts.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
-  <link rel="manifest" href="/manifest.json">
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="R&amp;R">
-  <meta name="theme-color" content="#1e1e1e">
-  <link rel="stylesheet" href="css/style.css?v=20261219a">
+  <link rel="stylesheet" href="css/world.css" />
 </head>
 <body>
-
-  <div id="shell">
-
-    <!-- ── Left: Navigation ──────────────────────────────── -->
-    <nav id="main-nav">
-      <span class="nav-brand" id="nav-brand"></span>
-
-      <div class="nav-section">Empire</div>
-      <a data-route="status" href="#status" id="nav-dashboard">
-        <span class="nav-icon">◈</span> Status
-      </a>
-      <a data-route="buildings" href="#buildings">
-        <span class="nav-icon">🏛</span> Buildings
-      </a>
-      <a data-route="research" href="#research">
-        <span class="nav-icon">🔬</span> Research
-      </a>
-      <a data-route="techtree" href="#techtree" id="nav-techtree">
-        <span class="nav-icon">⬡</span> Tech Tree
-      </a>
-
-      <div class="nav-section">Military</div>
-      <a data-route="defense" href="#defense" id="nav-defense">
-        <span class="nav-icon">🛡</span> Defense
-      </a>
-      <a data-route="army" href="#army" id="nav-army">
-        <span class="nav-icon">⚔</span> Army
-      </a>
-      <a data-route="workshop" href="#workshop" id="nav-workshop">
-        <span class="nav-icon">⚙</span> Workshop
-      </a>
-      <a data-route="social" href="#social" id="nav-messages">
-        <span class="nav-icon">✉</span> Messages<span id="nav-msg-badge" style="display:none;margin-left:5px;background:var(--danger,#e53935);color:#fff;font-size:0.7em;font-weight:bold;padding:1px 5px;border-radius:8px;vertical-align:middle;"></span>
-      </a>
-
-      <div class="nav-spacer"></div>
-
-      <a id="nav-auth" data-route="login" href="#login">
-        <span class="nav-icon">⏻</span> <span id="nav-auth-label">Login</span>
-      </a>
-
-    </nav>
-
-    <!-- ── Center: Main Content ──────────────────────────── -->
-    <div id="main-col">
-      <div id="rally-banner" style="display:none"></div>
-      <div id="game-over-banner" style="display:none"></div>
-      <div id="season-reset-banner" style="display:none"></div>
-      <div id="page-header">
-        <span id="page-header-text"></span>
-        <button id="page-header-btn" class="prod-info-btn" style="display:none">🔍</button>
-        <div class="title-resources">
-          <span class="title-gold"></span>
-          <span class="title-culture"></span>
-          <span class="title-life"></span>
-        </div>
-      </div>
-      <main id="app"></main>
-    </div>
-
-    <!-- ── Right: Quick Status ───────────────────────────── -->
-    
-
-  </div>
-
-  <div id="toast-container"></div>
-
-  <script type="module" src="js/app.js?v=20260516a"></script>
-
+  <div id="world-stage"></div>
+  <header id="hud-bar" hidden></header>
+  <div id="hud-left"></div>
+  <div id="bottom-tint" aria-hidden="true"></div>
+  <nav id="hud-dock" class="dock" aria-label="Main menu" hidden></nav>
+  <div id="overlay-root"></div>
+  <div id="boot-status">Loading…</div>
+  <div id="loading-status" hidden></div>
+  <script type="module" src="js/world/main.js"></script>
 </body>
 </html>

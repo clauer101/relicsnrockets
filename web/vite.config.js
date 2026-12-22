@@ -12,14 +12,13 @@ export default defineConfig({
     rollupOptions: {
       input: {
         // SPA pages only — tools are developer-only and served raw
-        main: resolve(__dirname, 'index.html'),
+        // The 3D app. The key keeps the chunk names (world-*) the boot fallback and E2E rely on.
+        world: resolve(__dirname, 'index.html'),
         api: resolve(__dirname, 'api.html'),
         devlog: resolve(__dirname, 'devlog.html'),
         fairplay: resolve(__dirname, 'fairplay.html'),
         legal: resolve(__dirname, 'legal.html'),
         towerCritterChanges: resolve(__dirname, 'tower-critter-changes.html'),
-        // New 3D app — served only when the webserver runs with APP_SHELL=world (dev)
-        world: resolve(__dirname, 'world.html'),
       },
     },
 

@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 /**
- * Bundle gate for the 3D migration (tasks/3D_MAP_MIGRATION.md, section 5.1).
+ * Bundle gate (tasks/3D_MAP_MIGRATION.md, section 5.1).
  *
- * After `vite build`, verifies that the classic app (dist/index.html) is not
- * affected by the new 3D app:
- *   1. none of the JS the classic app loads contains three.js
- *   2. the classic app's JS (entry + modulepreloads, gzipped) grows by at most
+ * After `vite build`, verifies that the boot JS of dist/index.html stays small:
+ *   1. none of the JS the page loads eagerly contains three.js
+ *   2. that JS (entry + modulepreloads, gzipped) grows by at most
  *      MAX_GROWTH_BYTES over the recorded baseline
- * and that three.js exists in some chunk (the world app's lazy chunk).
+ * and that three.js exists in some chunk (the lazily loaded terrain chunk).
  *
  * Usage:
  *   node scripts/check-bundle.mjs                     # check dist/
@@ -37,19 +36,19 @@ function eagerJs(htmlFile) {
   return [...new Set(refs)];
 }
 
-const classicJs = eagerJs('index.html');
-if (!classicJs.length) {
+const bootJs = eagerJs('index.html');
+if (!bootJs.length) {
   console.error('check-bundle: no JS found in dist/index.html');
   process.exit(1);
 }
 
 let failed = false;
-let classicGzip = 0;
-for (const rel of classicJs) {
+let bootGzip = 0;
+for (const rel of bootJs) {
   const src = readFileSync(join(DIST, rel));
-  classicGzip += gzipSync(src).length;
+  bootGzip += gzipSync(src).length;
   if (src.includes(THREE_MARKER)) {
-    console.error(`check-bundle: classic app loads three.js via ${rel}`);
+    console.error(`check-bundle: boot JS loads three.js via ${rel}`);
     failed = true;
   }
 }
@@ -58,24 +57,24 @@ const threeChunks = readdirSync(join(DIST, 'assets'))
   .filter((f) => f.endsWith('.js') && readFileSync(join(DIST, 'assets', f)).includes(THREE_MARKER));
 
 if (UPDATE) {
-  writeFileSync(BASELINE_FILE, `${JSON.stringify({ classicJsGzipBytes: classicGzip }, null, 2)}\n`);
-  console.log(`check-bundle: baseline set to ${(classicGzip / 1024).toFixed(1)} KB gz`);
+  writeFileSync(BASELINE_FILE, `${JSON.stringify({ bootJsGzipBytes: bootGzip }, null, 2)}\n`);
+  console.log(`check-bundle: baseline set to ${(bootGzip / 1024).toFixed(1)} KB gz`);
   process.exit(0);
 }
 
 if (!threeChunks.length) {
-  console.error('check-bundle: no chunk contains three.js — is the world entry built?');
+  console.error('check-bundle: no chunk contains three.js — is the terrain chunk built?');
   failed = true;
 }
 
-const { classicJsGzipBytes: baseline } = JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
-const growth = classicGzip - baseline;
+const { bootJsGzipBytes: baseline } = JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
+const growth = bootGzip - baseline;
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 if (growth > MAX_GROWTH_BYTES) {
-  console.error(`check-bundle: classic JS grew by ${kb(growth)} (limit ${kb(MAX_GROWTH_BYTES)})`);
+  console.error(`check-bundle: boot JS grew by ${kb(growth)} (limit ${kb(MAX_GROWTH_BYTES)})`);
   failed = true;
 }
 
-console.log(`check-bundle: classic JS ${kb(classicGzip)} gz (baseline ${kb(baseline)}, ${growth >= 0 ? '+' : ''}${kb(growth)}), ` +
+console.log(`check-bundle: boot JS ${kb(bootGzip)} gz (baseline ${kb(baseline)}, ${growth >= 0 ? '+' : ''}${kb(growth)}), ` +
   `three.js only in: ${threeChunks.join(', ') || '—'}`);
 process.exit(failed ? 1 : 0);

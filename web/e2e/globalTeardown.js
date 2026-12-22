@@ -11,7 +11,7 @@
 const API_URL    = process.env.API_URL    || 'http://localhost:8180';
 const ADMIN_USER = process.env.ADMIN_USER || 'eem';
 const ADMIN_PASS = process.env.ADMIN_PASS || '';
-const TEST_USER  = 'smoke_test_user';
+const TEST_USERS = ['smoke_test_user', 'smoke_signup_user'];
 
 export default async function globalTeardown() {
   if (!ADMIN_PASS) {
@@ -32,16 +32,14 @@ export default async function globalTeardown() {
       return;
     }
 
-    // Delete test user
-    const delResp = await fetch(`${API_URL}/api/admin/users/${TEST_USER}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${loginBody.token}` },
-    });
-    const delBody = await delResp.json();
-    if (delBody.ok) {
-      console.log(`[teardown] Deleted smoke test user '${TEST_USER}'`);
-    } else {
-      console.warn(`[teardown] Could not delete '${TEST_USER}': ${JSON.stringify(delBody)}`);
+    for (const user of TEST_USERS) {
+      const delResp = await fetch(`${API_URL}/api/admin/users/${user}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${loginBody.token}` },
+      });
+      const delBody = await delResp.json().catch(() => ({}));
+      if (delBody.ok) console.log(`[teardown] Deleted smoke test user '${user}'`);
+      else console.warn(`[teardown] Could not delete '${user}': ${JSON.stringify(delBody)}`);
     }
   } catch (err) {
     console.warn(`[teardown] Cleanup error: ${err.message}`);

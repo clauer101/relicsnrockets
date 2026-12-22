@@ -55,7 +55,7 @@ export default defineConfig({
       testIgnore: '**/world*.spec.js',
     },
     {
-      // 3D app (world.html): software WebGL via SwiftShader.
+      // 3D app: software WebGL via SwiftShader.
       name: 'chromium-webgl',
       use: {
         ...devices['Desktop Chrome'],

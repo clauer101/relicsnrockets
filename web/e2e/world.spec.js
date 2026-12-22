@@ -1,5 +1,5 @@
 /**
- * 3D app shell (world.html) — dev only, served at `/` with APP_SHELL=world.
+ * 3D app shell (`index.html`, served at `/`).
  *
  * Covers P1 of tasks/3D_MAP_MIGRATION.md: sign-in on the landing page, HUD bar, 3D canvas,
  * dev debug hook, link to the classic app and logout (Settings panel), plus
