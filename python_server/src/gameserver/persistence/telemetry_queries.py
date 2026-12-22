@@ -89,10 +89,13 @@ def list_seasons(db_path: Path, history_path: Path | None = None) -> list[int]:
 
 
 def _series(con: sqlite3.Connection, season: int, bucket: int, before: float) -> list[dict[str, Any]]:
+    # Files written by an older version may lack newer sample columns: read those as NULL.
+    have = {row[1] for row in con.execute("PRAGMA table_info(empire_samples)")}
+    fields = ", ".join(f if f in have else f"NULL AS {f}" for f in SERIES_FIELDS)
     # SQLite takes the bare columns from the row that holds MAX(ts).
     return _rows(
         con,
-        f"SELECT uid, MAX(ts) AS ts, {', '.join(SERIES_FIELDS)} FROM empire_samples"
+        f"SELECT uid, MAX(ts) AS ts, {fields} FROM empire_samples"
         " WHERE season = ? AND ts < ? GROUP BY uid, CAST(ts / ? AS INTEGER) ORDER BY ts",
         (season, before, bucket),
     )
