@@ -432,6 +432,7 @@ class TelemetryService:
             "artists": empire.citizens.get("artist", 0),
             "artifacts": json.dumps(empire.artifacts),
             "ruler_level": self._empires.ruler_level_from_xp(empire.ruler.xp),
+            "ruler_xp": round(empire.ruler.xp, 1),
             "armies": len(empire.armies),
             "army_value": empire_metrics.army_gold(empire.armies, items),
             "workshop_levels": sum(sum(s.values()) for s in empire.item_upgrades.values()),

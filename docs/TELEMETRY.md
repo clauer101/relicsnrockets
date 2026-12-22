@@ -49,6 +49,10 @@ not spending; it is stored in `battles.loot`.
 `observed` relic events come from the sampler, which compares holdings with what
 it already knows and so covers every path without its own hook.
 
+Ruler level-ups have no event of their own. `empire_samples` holds `ruler_level`
+and `ruler_xp` every `sample_interval_s`, so a level-up is the first sample with
+the higher level (10 minute resolution).
+
 ## Epic battles
 
 Every player gets their 3 to 7 most epic battles of the season, counting
@@ -144,5 +148,5 @@ WHERE season = 7 GROUP BY defender_uid;
 4. Show it: extend `persistence/telemetry_queries.py`, then the report script
    and `web/tools/telemetry.html`.
 
-Columns added to `SAMPLE_COLUMNS` do not appear in an existing database by
-themselves (`CREATE TABLE IF NOT EXISTS`); add them with `ALTER TABLE`.
+Columns added to `SAMPLE_COLUMNS` are added to an existing database on the next
+start (`TelemetryStore._add_missing_columns`); older rows hold NULL there.
