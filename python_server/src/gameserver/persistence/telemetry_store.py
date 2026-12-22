@@ -18,7 +18,7 @@ SAMPLE_COLUMNS: tuple[str, ...] = (
     "season", "ts", "uid", "culture", "gold", "life", "max_life", "culture_rate",
     "gold_rate", "era_idx", "buildings_done", "knowledge_done", "build_busy",
     "research_busy", "towers", "tower_value", "tiles", "path_len", "merchants",
-    "scientists", "artists", "artifacts", "ruler_level", "armies", "army_value",
+    "scientists", "artists", "artifacts", "ruler_level", "ruler_xp", "armies", "army_value",
     "workshop_levels", "ai_heat", "incoming_attacks", "online", "culture_rank",
 )
 EVENT_COLUMNS: tuple[str, ...] = (
@@ -80,8 +80,18 @@ class TelemetryStore:
         await self._conn.execute("PRAGMA journal_mode=WAL")
         await self._conn.execute("PRAGMA synchronous=NORMAL")
         await self._conn.executescript(SCHEMA)
+        await self._add_missing_columns()
         await self._conn.commit()
         log.info("Telemetry database connected: %s", self.db_path)
+
+    async def _add_missing_columns(self) -> None:
+        """Databases created by an older version lack newly added sample columns."""
+        assert self._conn is not None
+        async with self._conn.execute("PRAGMA table_info(empire_samples)") as cur:
+            have = {row[1] for row in await cur.fetchall()}
+        for column in SAMPLE_COLUMNS:
+            if column not in have:
+                await self._conn.execute(f"ALTER TABLE empire_samples ADD COLUMN {column}")
 
     async def close(self) -> None:
         if self._conn is not None:

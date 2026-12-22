@@ -25,3 +25,19 @@ async def test_write_upsert_and_copy(tmp_path):
     await store.vacuum_into(copy)  # replaces an existing copy
     await store.close()
     assert sqlite3.connect(copy).execute("SELECT COUNT(*) FROM events").fetchone() == (1,)
+
+
+async def test_connect_adds_columns_missing_in_an_older_database(tmp_path):
+    path = tmp_path / "telemetry.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE empire_samples (season, ts, uid, culture)")
+    old.execute("INSERT INTO empire_samples VALUES (1, 1.0, 4, 10.0)")
+    old.commit()
+    old.close()
+
+    store = TelemetryStore(str(path))
+    await store.connect()
+    await store.write([("empire_samples", {"season": 1, "ts": 2.0, "uid": 4, "ruler_xp": 12.5})])
+    rows = await store.fetch_all("SELECT ruler_xp FROM empire_samples ORDER BY ts")
+    assert [r["ruler_xp"] for r in rows] == [None, 12.5]
+    await store.close()
