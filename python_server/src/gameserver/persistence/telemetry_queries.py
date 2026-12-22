@@ -1,0 +1,257 @@
+"""Read-only analysis of ``telemetry.db``.
+
+Uses the synchronous ``sqlite3`` module and the standard library only, so that
+``scripts/telemetry_report.py`` and the admin endpoint share it.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+SERIES_FIELDS: tuple[str, ...] = (
+    "culture", "gold", "culture_rank", "era_idx", "buildings_done", "knowledge_done",
+    "towers", "tiles", "tower_value", "army_value",
+)
+MAX_POINTS = 400
+
+
+def pick_epic(
+    battles: list[dict[str, Any]],
+    per_player_min: int,
+    per_player_max: int,
+    quality_percentile: float,
+) -> list[dict[str, Any]]:
+    """Select each player's most epic battles.
+
+    A player's battles are those they defended or attacked in. They get their
+    top K by score, K being the number of their battles at or above the
+    season-wide ``quality_percentile``, clamped to the configured range.
+    """
+    if not battles:
+        return []
+    scores = sorted(b["epic_score"] for b in battles)
+    threshold = scores[max(0, math.ceil(quality_percentile * len(scores)) - 1)]
+    by_uid: dict[int, list[dict[str, Any]]] = {}
+    for battle in battles:
+        for uid in battle_participants(battle):
+            by_uid.setdefault(uid, []).append(battle)
+    picks: list[dict[str, Any]] = []
+    for uid, own in sorted(by_uid.items()):
+        own.sort(key=lambda b: (-b["epic_score"], b.get("ended_at") or 0))
+        good = sum(1 for b in own if b["epic_score"] >= threshold)
+        k = min(per_player_max, max(per_player_min, good))
+        for rank, battle in enumerate(own[:k], start=1):
+            picks.append({
+                "season": battle.get("season"), "uid": uid, "rank": rank,
+                "battle_key": battle["battle_key"], "bid": battle.get("bid"),
+                "replay_key": battle.get("replay_key"), "epic_score": battle["epic_score"],
+            })
+    return picks
+
+
+def battle_participants(battle: dict[str, Any]) -> set[int]:
+    """Player uids of a ``battles`` row: the defender and all human attackers."""
+    attackers = battle.get("attackers") or []
+    if isinstance(attackers, str):
+        attackers = json.loads(attackers)
+    uids = {a["uid"] for a in attackers if not a.get("ai")}
+    uids.add(battle["defender_uid"])
+    return uids
+
+
+def _connect(path: Path) -> sqlite3.Connection:
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5.0)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def _rows(con: sqlite3.Connection, sql: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
+    return [dict(r) for r in con.execute(sql, params)]
+
+
+def list_seasons(db_path: Path, history_path: Path | None = None) -> list[int]:
+    seasons: set[int] = set()
+    for path in (db_path, history_path):
+        if path is None or not path.exists():
+            continue
+        con = _connect(path)
+        try:
+            seasons.update(r[0] for r in con.execute("SELECT DISTINCT season FROM empire_samples"))
+            seasons.update(r[0] for r in con.execute("SELECT DISTINCT season FROM events"))
+        finally:
+            con.close()
+    return sorted(seasons)
+
+
+def _series(con: sqlite3.Connection, season: int, bucket: int, before: float) -> list[dict[str, Any]]:
+    # SQLite takes the bare columns from the row that holds MAX(ts).
+    return _rows(
+        con,
+        f"SELECT uid, MAX(ts) AS ts, {', '.join(SERIES_FIELDS)} FROM empire_samples"
+        " WHERE season = ? AND ts < ? GROUP BY uid, CAST(ts / ? AS INTEGER) ORDER BY ts",
+        (season, before, bucket),
+    )
+
+
+def _relic_intervals(events: list[dict[str, Any]], now: float) -> list[dict[str, Any]]:
+    open_by_key: dict[tuple[int, str], dict[str, Any]] = {}
+    intervals: list[dict[str, Any]] = []
+    for ev in events:
+        key = (ev["uid"], ev["key"])
+        if ev["kind"] == "artifact_gained":
+            open_by_key[key] = {
+                "uid": ev["uid"], "artifact": ev["key"], "from": ev["ts"],
+                "to": None, "gained": ev["category"], "lost": None,
+            }
+        elif key in open_by_key:
+            interval = open_by_key.pop(key)
+            interval["to"], interval["lost"] = ev["ts"], ev["category"]
+            intervals.append(interval)
+    intervals.extend(open_by_key.values())
+    for interval in intervals:
+        interval["seconds"] = (interval["to"] or now) - interval["from"]
+    return sorted(intervals, key=lambda i: i["from"])
+
+
+def build_report(
+    db_path: Path,
+    season: int,
+    history_path: Path | None = None,
+    *,
+    per_player_min: int = 3,
+    per_player_max: int = 7,
+    quality_percentile: float = 0.9,
+) -> dict[str, Any]:
+    """Aggregate everything the report script and the dashboard show for one season."""
+    now = datetime.now(timezone.utc).timestamp()
+    con = _connect(db_path)
+    try:
+        span = con.execute(
+            "SELECT MIN(ts), MAX(ts) FROM empire_samples WHERE season = ?", (season,)
+        ).fetchone()
+        first_live = span[0] if span[0] is not None else float("inf")
+        players = {r["uid"]: r for r in _rows(
+            con, "SELECT uid, name, is_bot, joined_at FROM players WHERE season = ?", (season,))}
+        history: list[dict[str, Any]] = []
+        history_from: float | None = None
+        if history_path is not None and history_path.exists():
+            hist = _connect(history_path)
+            try:
+                history_from = hist.execute(
+                    "SELECT MIN(ts) FROM empire_samples WHERE season = ?", (season,)
+                ).fetchone()[0]
+                history = _series(hist, season, 86400, first_live)
+                for row in _rows(hist, "SELECT uid, name, is_bot, joined_at FROM players"
+                                       " WHERE season = ?", (season,)):
+                    players.setdefault(row["uid"], row)
+            finally:
+                hist.close()
+        start = min(x for x in (history_from, span[0], now) if x is not None)
+        bucket = max(600, int(((span[1] or now) - start) / MAX_POINTS) + 1)
+        samples = history + _series(con, season, bucket, float("inf"))
+
+        series: dict[int, list[dict[str, Any]]] = {}
+        for row in samples:
+            series.setdefault(row.pop("uid"), []).append(row)
+
+        events = _rows(con, "SELECT ts, kind, uid, other_uid, key, amount, category, data"
+                            " FROM events WHERE season = ? ORDER BY ts, id", (season,))
+        battles = _rows(con, "SELECT * FROM battles WHERE season = ? ORDER BY ended_at", (season,))
+        activity = _rows(
+            con,
+            "SELECT uid, COUNT(*) AS samples, AVG(online) AS online_share,"
+            " AVG(1 - build_busy) AS build_idle_share, AVG(1 - research_busy) AS research_idle_share,"
+            " SUM(culture_rank = 1) AS samples_at_rank_1, AVG(gold) AS avg_gold,"
+            " AVG(incoming_attacks > 0) AS under_attack_share"
+            " FROM empire_samples WHERE season = ? GROUP BY uid",
+            (season,),
+        )
+        heat = _rows(
+            con,
+            "SELECT CAST(strftime('%w', ts, 'unixepoch') AS INTEGER) AS weekday,"
+            " CAST(strftime('%H', ts, 'unixepoch') AS INTEGER) AS hour, AVG(online) AS online_share,"
+            " SUM(online) AS online_samples FROM empire_samples WHERE season = ?"
+            " GROUP BY weekday, hour",
+            (season,),
+        )
+    finally:
+        con.close()
+
+    spend_totals: dict[int, dict[str, float]] = {}
+    spend_series: dict[int, list[dict[str, float]]] = {}
+    spent: dict[int, float] = {}
+    for ev in events:
+        if ev["kind"] != "spend" or json.loads(ev["data"] or "{}").get("resource") != "gold":
+            continue
+        uid = ev["uid"]
+        totals = spend_totals.setdefault(uid, {})
+        totals[ev["category"]] = totals.get(ev["category"], 0.0) + ev["amount"]
+        spent[uid] = spent.get(uid, 0.0) + ev["amount"]
+        points = spend_series.setdefault(uid, [])
+        if points and int(points[-1]["ts"] / bucket) == int(ev["ts"] / bucket):
+            points[-1] = {"ts": ev["ts"], "spent": spent[uid]}
+        else:
+            points.append({"ts": ev["ts"], "spent": spent[uid]})
+
+    kills: dict[int, int] = {}
+    kill_series: dict[int, list[dict[str, float]]] = {}
+    rivalries: dict[tuple[int, int], int] = {}
+    for battle in battles:
+        uid = battle["defender_uid"]
+        kills[uid] = kills.get(uid, 0) + (battle["critters_killed"] or 0)
+        points = kill_series.setdefault(uid, [])
+        point = {"ts": battle["ended_at"], "kills": kills[uid]}
+        if points and int(points[-1]["ts"] / bucket) == int(point["ts"] / bucket):
+            points[-1] = point
+        else:
+            points.append(point)
+        for attacker in json.loads(battle["attackers"] or "[]"):
+            if not attacker.get("ai"):
+                pair = (attacker["uid"], uid)
+                rivalries[pair] = rivalries.get(pair, 0) + 1
+
+    picks = pick_epic(battles, per_player_min, per_player_max, quality_percentile)
+    by_key = {b["battle_key"]: b for b in battles}
+    detail_keys = (
+        "battle_key", "replay_key", "ended_at", "duration_s", "defender_uid", "defender_era",
+        "is_ai", "defender_won", "critters_killed", "size_score", "coalition", "closeness",
+        "relics_stolen", "epic_score",
+    )
+    epic_battles: dict[str, dict[str, Any]] = {}
+    for pick in picks:
+        battle = by_key[pick["battle_key"]]
+        epic_battles[pick["battle_key"]] = {k: battle[k] for k in detail_keys} | {
+            "attackers": json.loads(battle["attackers"] or "[]"),
+        }
+
+    return {
+        "season": season,
+        "seasons": list_seasons(db_path, history_path),
+        "bucket_seconds": bucket,
+        "players": players,
+        "series": series,
+        "spend_totals": spend_totals,
+        "spend_series": spend_series,
+        "kill_series": kill_series,
+        "eras": [
+            {"uid": e["uid"], "era": e["key"], "ts": e["ts"]}
+            for e in events if e["kind"] == "era_reached"
+        ],
+        "phases": [{"phase": e["key"], "ts": e["ts"]} for e in events if e["kind"] == "season_phase"],
+        "relics": _relic_intervals(
+            [e for e in events if e["kind"] in ("artifact_gained", "artifact_lost")], now),
+        "epic_picks": picks,
+        "epic_battles": epic_battles,
+        "battle_count": len(battles),
+        "rivalries": [
+            {"attacker": a, "defender": d, "battles": n}
+            for (a, d), n in sorted(rivalries.items(), key=lambda kv: -kv[1])[:20]
+        ],
+        "activity": activity,
+        "online_heatmap": heat,
+    }

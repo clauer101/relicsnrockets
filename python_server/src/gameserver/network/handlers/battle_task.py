@@ -245,12 +245,14 @@ async def _run_battle_task(
 
     svc = _svc()
     _summary_sent = False
+    _crashed = False  # crashed battles get no telemetry row
 
     try:
         await battle_svc.run_battle(battle, send_fn, broadcast_interval_ms)
     except asyncio.TimeoutError:
         import traceback
         log.error("[battle] bid=%d asyncio.TimeoutError (unexpected): %s", bid, traceback.format_exc())
+        _crashed = True
         battle.defender_won = True
         battle.is_finished = True
         try:
@@ -262,6 +264,7 @@ async def _run_battle_task(
     except Exception:
         import traceback
         log.error("Battle loop crashed: %s", traceback.format_exc())
+        _crashed = True
 
         battle.defender_won = True
         battle.is_finished = True
@@ -402,6 +405,12 @@ async def _run_battle_task(
             replay_key = battle.recorder.replay_key or ""
             if not saved_path:
                 log.warning("[battle] bid=%d replay not saved — sending inbox messages anyway", bid)
+        else:
+            saved_path = None
+        svc.telemetry.record_battle(
+            battle, loot, stolen_artifacts, replay_path=saved_path, replay_key=replay_key,
+            pvp_gold_bonus=pvp_gold_bonus, critter_gold_bonus=critter_gold_bonus, crashed=_crashed,
+        )
         if svc.database:
             def_name = battle.defender.name if battle.defender else "?"
             total_waves = sum(len(a.waves) for a in battle.armies.values())

@@ -28,11 +28,13 @@ from gameserver.engine.attack_service import AttackService
 from gameserver.engine.empire_service import EmpireService
 from gameserver.engine.game_loop import GameLoop
 from gameserver.engine.statistics import StatisticsService
+from gameserver.engine.telemetry import TelemetryService
 from gameserver.engine.upgrade_provider import UpgradeProvider
 from gameserver.loaders.game_config_loader import GameConfig
 from gameserver.models.empire import Empire
 from gameserver.models.items import ItemDetails, ItemType
 from gameserver.persistence.database import Database
+from gameserver.persistence.telemetry_store import TelemetryStore
 from gameserver.util.events import EventBus
 
 END_CRITERION_IID = "THE_WORLD_WONDER"
@@ -382,3 +384,20 @@ async def _drain_pending_tasks() -> None:
     pending = [t for t in asyncio.all_tasks() if t is not current and not t.done()]
     if pending:
         await asyncio.gather(*pending, return_exceptions=True)
+
+
+async def test_season_snapshot_archives_telemetry(harness):
+    gl, empire_service, attack_service, gc, tmp_path = harness
+    telemetry = TelemetryService(
+        TelemetryStore(str(tmp_path / "telemetry.db")), gc, empire_service, attack_service)
+    await telemetry.start()
+    gl._telemetry = telemetry
+    empire_service.get(1).artifacts.append("RELIC")
+    await telemetry.sample_now()
+
+    await gl._take_season_snapshot()
+    await telemetry.close()
+
+    results = tmp_path / "results" / "season1"
+    assert (results / "telemetry.db").exists()
+    assert (results / "epic_replays").is_dir()

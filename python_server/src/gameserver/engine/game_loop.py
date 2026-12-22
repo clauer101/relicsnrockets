@@ -20,6 +20,8 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from gameserver.engine.telemetry import NullTelemetry
+
 if TYPE_CHECKING:
     from gameserver.engine.ai_service import AIService
     from gameserver.engine.attack_service import AttackService
@@ -69,6 +71,7 @@ class GameLoop:
         self._save_every_n_ticks = max(1, int(self.STATE_SAVE_INTERVAL_S / self._step_interval))
 
         self._database: Any | None = None
+        self._telemetry: Any = NullTelemetry()
         self._season_snapshot_done: bool = False
 
         # --- Debug / monitoring counters ---
@@ -237,6 +240,8 @@ class GameLoop:
                     season_title=get_season_title(),
                     winners=winners,
                 )
+
+            await self._telemetry.archive(results_dir, get_season_number())
 
             _log.info("Season snapshot complete → %s", results_dir)
         except Exception:

@@ -37,6 +37,8 @@ log = logging.getLogger(__name__)
 
 DEFAULT_REPLAY_DIR = "data/replays"
 REPLAY_MAX_AGE_DAYS = 7
+# Replays of epic battles are hardlinked here; the age cleanup does not recurse.
+EPIC_SUBDIR = "epic"
 
 # How often (in battle elapsed time) buffered events are flushed to disk.
 # Bounds the in-memory event buffer to at most one flush interval's worth
@@ -200,6 +202,8 @@ def load_replay(key: str, replay_dir: str = DEFAULT_REPLAY_DIR) -> dict[str, Any
     d = Path(replay_dir)
 
     ndjson_path = d / f"{key}.ndjson.gz"
+    if not ndjson_path.exists():
+        ndjson_path = d / EPIC_SUBDIR / ndjson_path.name  # pinned by telemetry
     if ndjson_path.exists():
         try:
             raw = gzip.decompress(ndjson_path.read_bytes()).decode("utf-8")
@@ -248,6 +252,9 @@ def get_replay_path(key: str, replay_dir: str = DEFAULT_REPLAY_DIR) -> Path | No
     legacy = d / f"{key}.json"
     if legacy.exists():
         return legacy
+    pinned = d / EPIC_SUBDIR / ndjson.name
+    if pinned.exists():
+        return pinned
     return None
 
 
