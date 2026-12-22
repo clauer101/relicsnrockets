@@ -79,6 +79,11 @@ export class HudBar {
     this._summary = null;
     this._summaryTs = 0;
     setInterval(() => this._tick(), 1000);
+    // Opening the messages panel marks reports read: clear the badge now, not at the next summary poll
+    window.addEventListener('messages-read', () => {
+      if (this._summary) this._summary.unread_messages = 0;
+      this.msgBtn.querySelector('.hud-round__badge').hidden = true;
+    });
   }
 
   /** @param {object} summary  /api/empire/summary response */

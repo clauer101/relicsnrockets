@@ -83,10 +83,12 @@ function mountMessages(body) {
 function render(list, all) {
   // Mark every unread report read, even those outside the display window, so
   // the ribbon badge clears.
-  all.filter((m) => !m.read).forEach((m) => {
+  const unread = all.filter((m) => !m.read);
+  unread.forEach((m) => {
     rest.markMessageRead(Number(m.id)).catch(() => {});
     m.read = true;
   });
+  if (unread.length) window.dispatchEvent(new CustomEvent('messages-read'));
 
   const cutoff = Date.now() - WINDOW_MS;
   const reports = all.filter((m) => new Date(m.sent_at).getTime() >= cutoff);
