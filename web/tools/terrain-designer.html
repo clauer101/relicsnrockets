@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terrain Designer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d1117; color: #c9d1d9; font: 13px/1.4 system-ui, sans-serif; height: 100vh; overflow: hidden; }
+    #layout { display: grid; grid-template-columns: 310px 1fr; height: calc(100vh - 38px); }
+    aside { overflow-y: auto; padding: 10px 12px; border-right: 1px solid #30363d; background: #161b22; }
+    h3 { color: #58a6ff; font-size: 12px; text-transform: uppercase; margin: 14px 0 6px; }
+    h3:first-child { margin-top: 0; }
+    label.slider { display: grid; grid-template-columns: 112px 1fr 46px; align-items: center; gap: 6px; margin: 3px 0; }
+    input[type=range] { width: 100%; }
+    output { text-align: right; font-variant-numeric: tabular-nums; }
+    button, select, input[type=number], input[type=text] {
+      font: inherit; background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 4px; padding: 3px 9px;
+    }
+    button { cursor: pointer; }
+    button:hover, button.active { border-color: #58a6ff; color: #fff; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+    .row input[type=number] { width: 100px; }
+    .row input[type=text], .row select { flex: 1; min-width: 0; }
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 1px 0; }
+    td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+    .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+    .warn { color: #f85149; }
+    main { position: relative; min-width: 0; }
+    main > canvas, #stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+    main > canvas { touch-action: none; cursor: crosshair; }
+    .hidden { visibility: hidden; }
+    #toolbar { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; gap: 6px; align-items: center; }
+    #status { position: absolute; left: 10px; bottom: 10px; z-index: 2; max-width: 80%; padding: 5px 10px;
+      background: rgba(22,27,34,0.9); border: 1px solid #30363d; border-radius: 6px; pointer-events: none; }
+    #status:empty { display: none; }
+    @media (max-width: 800px) { #layout { grid-template-columns: 1fr; grid-template-rows: 45vh 1fr; } }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+<script src="nav.js"></script>
+
+<div id="layout">
+  <aside>
+    <h3>World</h3>
+    <div class="row">
+      Seed <input type="number" id="seed" step="1">
+      <button id="reroll">New seed</button>
+    </div>
+    <div id="sliders"></div>
+
+    <h3>Statistics</h3>
+    <table id="stats"></table>
+
+    <h3>Presets</h3>
+    <div class="row">
+      <input type="text" id="presetName" placeholder="Preset name">
+      <button id="presetSave">Save</button>
+    </div>
+    <div class="row">
+      <select id="presets"></select>
+      <button id="presetDelete">Delete</button>
+    </div>
+
+    <h3>Terrain file</h3>
+    <div class="row">
+      <button id="export">Export JSON</button>
+      <button id="import">Import JSON</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+  </aside>
+  <main>
+    <div id="toolbar">
+      <button id="view2d" class="active">Map</button>
+      <button id="view3d">3D preview</button>
+      <label id="spawnsLabel"><input type="checkbox" id="spawns" checked> Spawn slots</label>
+      <label id="freeLabel" hidden><input type="checkbox" id="free"> Free camera</label>
+    </div>
+    <canvas id="map"></canvas>
+    <div id="stage" class="hidden"></div>
+    <div id="status"></div>
+  </main>
+</div>
+
+<script type="module" src="terrain/designer.js"></script>
+</body>
+</html>

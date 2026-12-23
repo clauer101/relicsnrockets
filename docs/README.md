@@ -37,6 +37,7 @@ the task routes below; the catalog groups the same files by subject.
 | [CRITTERS.md](CRITTERS.md) | Catalog of all critters by era: type, description, role, and sprite description |
 | [FAIRPLAY.md](FAIRPLAY.md) | Fair-play policy and the distinction between strong strategies and balance problems |
 | [SEASONENDFLOW.md](SEASONENDFLOW.md) | Season-end reset, trophies, and state carry-over |
+| [WORLD_TERRAIN.md](WORLD_TERRAIN.md) | World map terrain: rules, generator, terrain file, tile models, and the integration plan (not yet in the game) |
 
 ## Operations and Observability
 

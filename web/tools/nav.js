@@ -35,6 +35,7 @@
     { name: '🗄️ Database',    href: 'database.html' },
     { name: '🗓 Season',       href: 'season.html' },
     { name: '🌍 Global Map',   href: 'global-map.html' },
+    { name: '🏞 Terrain',      href: 'terrain-designer.html' },
     { name: '📈 Runtime Stats', href: 'runtime-stats.html' },
     { name: '📡 Telemetry',    href: 'telemetry.html' },
     // Economy
