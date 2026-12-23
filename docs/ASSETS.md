@@ -39,7 +39,8 @@ web/
         ├── critters/<iid>.webp                                critter sprite sheet (army panel)    config `animation:`
         ├── ruler/<name>.webp, <name>_splash.webp              ruler pictures                       rulers.yaml `animation:`
         ├── bases/<era>.webp                                   era base pictures                    buildings.yaml `image:`
-        ├── artifacts/, trophies/, hud/, maps/, images/        flat files, full path in config
+        ├── artifacts/, trophies/, hud/, images/               flat files, full path in config
+        └── maps/path1.webp                                    path texture of the 3D map (`path_layer.js`)
 ```
 
 Generated means: do not edit, run the script.
