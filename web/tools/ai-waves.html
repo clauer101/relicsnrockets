@@ -1049,7 +1049,7 @@ const SPRITE_EXTS = ['.webp'];
 
 function critterSpritePath(iid) {
   const name = iid.toLowerCase();
-  return `/assets/sprites/critters/${name}`;
+  return `/assets/sprites/critter_icons/${name}`;
 }
 
 function drawCritterSprites(container) {
@@ -1059,11 +1059,9 @@ function drawCritterSprites(container) {
       if (idx >= SPRITE_EXTS.length) { canvas.style.display = 'none'; return; }
       const img = new Image();
       img.onload = () => {
-        const frameW = Math.floor(img.naturalWidth / 4);
-        const frameH = Math.floor(img.naturalHeight / 4);
-        canvas.width  = frameW;
-        canvas.height = frameH;
-        canvas.getContext('2d').drawImage(img, 0, 0, frameW, frameH, 0, 0, frameW, frameH);
+        canvas.width  = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        canvas.getContext('2d').drawImage(img, 0, 0);
       };
       img.onerror = () => tryLoad(idx + 1);
       img.src = baseUrl + SPRITE_EXTS[idx];

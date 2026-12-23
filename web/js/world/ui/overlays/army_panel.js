@@ -9,7 +9,7 @@
  *
  * The shared logic
  * lives in lib/army_model.js, lib/empire_autocomplete.js, lib/wave_drag.js,
- * lib/sprite_thumbs.js and lib/army_effects.js. All prices and stats are
+ * lib/critter_icon.js and lib/army_effects.js. All prices and stats are
  * server values. Not here: the live spy report popup (the 3D app has no
  * WebSocket) — spy reports are listed in the Messages panel.
  */
@@ -19,7 +19,7 @@ import { rest } from '../../../rest.js';
 import { escHtml, escAttr } from '../../../lib/html.js';
 import { fmtRes, fmtTravelTime } from '../../../lib/format.js';
 import { isGameFrozen } from '../../../lib/game_state.js';
-import { drawSpriteThumbs } from '../../../lib/sprite_thumbs.js';
+import { critterIconUrl, iconImgHtml, hideBrokenIcons } from '../../../lib/critter_icon.js';
 import { loadEmpires, empireName, bindEmpireAutocomplete } from '../../../lib/empire_autocomplete.js';
 import { initWaveDragDrop } from '../../../lib/wave_drag.js';
 import { armyEffectsHtml } from '../../../lib/army_effects.js';
@@ -141,7 +141,7 @@ function mountArmyPanel(body, overlays, { backTo } = {}) {
     const travel = summary.travel_time_seconds;
     const hasSiegeCorruption = (summary.effects?.enemy_siege_time_modifier || 0) > 0;
     const tileCtx = {
-      available: military.available_critters, sprites: military.critter_sprites,
+      available: military.available_critters,
       rulers: state.items?.rulers, rulerName: summary.ruler?.name,
     };
     const armyPrice = summary.army_price || 0;
@@ -156,7 +156,7 @@ function mountArmyPanel(body, overlays, { backTo } = {}) {
       </button>
       <button type="button" class="btn btn--block army-fx-btn" data-action="effects">${icon('info', { size: 16 })} Army effects</button>`;
 
-    drawSpriteThumbs(list);
+    hideBrokenIcons(list);
     bind();
   };
 
@@ -360,7 +360,7 @@ function armyCardHtml(a, { outgoing, gold, travel, tileCtx, hasSiegeCorruption, 
           data-aid="${a.aid}" data-wave-idx="${i}" data-wave-id="${w.wave_id}"
           aria-label="Wave ${i + 1}: ${escAttr(label)}"${inBattle ? ' disabled title="Army is in battle"' : ''}>
         <span class="army-unit__sprite">${t.hasSprite
-          ? `<canvas class="critter-sprite-canvas" data-iid="${escAttr(w.iid || '')}" data-sprite="${escAttr(t.sprite.sprite || '')}" data-animation="${escAttr(t.sprite.animation || '')}"></canvas>`
+          ? iconImgHtml(t.picture)
           : '<span class="army-unit__empty">+</span>'}</span>
         <span class="army-unit__badge">${badge}</span>
         <span class="army-unit__foot">${t.isRuler
@@ -441,7 +441,7 @@ function mountCritterPicker(body, { aid, waveIdx }, ctl) {
         ${r ? `
         <button type="button" class="picker-tile picker-tile--ruler${r.selected ? ' is-selected' : ''}" data-ruler="${escAttr(r.type)}"
             ${r.muted ? 'disabled' : ''} title="${escAttr(r.title)}">
-          <span class="picker-tile__sprite"><canvas class="critter-sprite-canvas" data-animation="${escAttr(r.animation)}"></canvas></span>
+          <span class="picker-tile__sprite">${iconImgHtml(r.picture)}</span>
           <span class="picker-tile__name"><span>♛ ${escHtml(r.name)}</span><span class="era-badge">Lv ${r.level}</span></span>
           <span class="picker-tile__stats">${statsHtml(r.stats)}</span>
         </button>` : ''}
@@ -450,7 +450,7 @@ function mountCritterPicker(body, { aid, waveIdx }, ctl) {
           return `
           <button type="button" class="picker-tile${selected ? ' is-selected' : ''}" data-iid="${escAttr(c.iid)}"
               ${muted ? 'disabled' : ''} title="${escAttr(title)}">
-            <span class="picker-tile__sprite"><canvas class="critter-sprite-canvas" data-iid="${escAttr(c.iid)}" data-sprite="${escAttr(c.sprite || '')}" data-animation="${escAttr(c.animation || '')}"></canvas></span>
+            <span class="picker-tile__sprite">${iconImgHtml(critterIconUrl(c.iid))}</span>
             <span class="picker-tile__name"><span>${escHtml(c.name)}${c.is_boss ? ' ★' : ''}</span><span class="era-badge">${cEra.roman}</span>${c.upgrade_level > 0 ? `<span class="upgrade-badge">⬆${c.upgrade_level}</span>` : ''}</span>
             <span class="picker-tile__stats">
               ${statsHtml(stats)}
@@ -461,7 +461,7 @@ function mountCritterPicker(body, { aid, waveIdx }, ctl) {
           </button>`;
         }).join('')}
       </div>`;
-    drawSpriteThumbs(body);
+    hideBrokenIcons(body);
 
     body.querySelectorAll('[data-buy]').forEach((btn) => btn.addEventListener('click', async () => {
       busy = true;

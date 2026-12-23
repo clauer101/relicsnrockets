@@ -6,6 +6,7 @@
  */
 
 import { ERA_KEYS, eraOf } from './eras.js';
+import { critterIconUrl } from './critter_icon.js';
 
 export { eraOf };
 
@@ -45,25 +46,25 @@ export function attackStatus(atk) {
 /**
  * Display data of one wave tile.
  * @param {object} wave       military.armies[].waves[]
- * @param {object} ctx        {available, sprites, rulers, rulerName}
- *   available: military.available_critters, sprites: military.critter_sprites,
+ * @param {object} ctx        {available, rulers, rulerName}
+ *   available: military.available_critters,
  *   rulers: items.rulers (catalog), rulerName: summary.ruler.name
+ * @returns the tile; `picture` is the URL of its image (critter icon, ruler splash)
  */
-export function waveTile(wave, { available = [], sprites = {}, rulers = {}, rulerName = '' }) {
+export function waveTile(wave, { available = [], rulers = {}, rulerName = '' }) {
   const rulerCat = rulers[wave.iid];
   const era = eraOf(wave.max_era ?? 0);
   if (rulerCat) {
-    const animation = rulerCat.critter?.animation || '';
+    const picture = rulerCat.splash || '';
     return {
-      isRuler: true, critter: null, sprite: { sprite: '', animation }, hasSprite: !!animation,
+      isRuler: true, critter: null, picture, hasSprite: !!picture,
       count: 1, isBoss: false, rulerName: rulerName || wave.iid, era,
     };
   }
   const critter = available.find((c) => c.iid === wave.iid) ?? null;
-  const sprite = sprites[wave.iid] || {};
-  const hasSprite = !!(wave.iid && (sprite.sprite || sprite.animation));
+  const picture = critterIconUrl(wave.iid);
   return {
-    isRuler: false, critter, sprite, hasSprite,
+    isRuler: false, critter, picture, hasSprite: !!picture,
     count: critterCountInWave(wave.slots || 0, critter?.slots || 1),
     isBoss: !!critter?.is_boss, rulerName: '', era,
   };
@@ -95,7 +96,7 @@ export function pickerOptions({ armies = [], available = [], ruler = null, ruler
     const muted = elsewhere && !selected;
     rulerOpt = {
       type: ruler.type, name: ruler.name, level: ruler.level, selected, muted,
-      animation: rulers[ruler.type]?.critter?.animation || '',
+      picture: rulers[ruler.type]?.splash || '',
       stats: ruler.combat_stats || null,
       title: muted ? 'Ruler already assigned to another wave' : selected ? 'Click to remove ruler from this wave' : '',
     };
