@@ -50,6 +50,14 @@
     <priority>0.5</priority>
   </url>
 
+  <!-- Photo booth (scene editor) -->
+  <url>
+    <loc>https://relicsnrockets.io/photobooth/</loc>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+
   <!-- Legal / GDPR -->
   <url>
     <loc>https://relicsnrockets.io/legal.html</loc>

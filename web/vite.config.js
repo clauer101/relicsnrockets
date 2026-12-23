@@ -19,6 +19,8 @@ export default defineConfig({
         fairplay: resolve(__dirname, 'fairplay.html'),
         legal: resolve(__dirname, 'legal.html'),
         towerCritterChanges: resolve(__dirname, 'tower-critter-changes.html'),
+        // Photo booth: self-contained scene editor under /photobooth/ (see photobooth/README.md)
+        photobooth: resolve(__dirname, 'photobooth/index.html'),
       },
     },
 

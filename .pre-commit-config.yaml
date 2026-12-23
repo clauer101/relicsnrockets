@@ -10,9 +10,9 @@ repos:
     hooks:
       - id: mypy
         name: mypy
-        entry: .venv/bin/python -m mypy
+        entry: python scripts/precommit_mypy.py
         args: [--config-file=python_server/pyproject.toml, python_server/src]
-        language: system
+        language: python
         pass_filenames: false
         types: [python]
 

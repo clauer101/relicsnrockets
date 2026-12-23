@@ -11,6 +11,7 @@ and asset rules: `.claude/rules/frontend.md`.
 - `js/landing/` — signed-out landing page (login, sign-up, password reset) with its own router
 - `js/rest.js` (HTTP) + `js/lib/battle_ws.js` (battle WebSocket) — all server communication
 - `js/lib/` — shared utilities; all formatting goes through `js/lib/format.js`
+- `photobooth/` — public scene editor at `/photobooth/` (self-contained; data generators in `photobooth/pipeline/`, see its README)
 - `tools/` — developer tools (`status.html`, `database.html`, balance tuner, replay viewer)
 - `scripts/` — Node build scripts, documented in `scripts/AGENTS.md`
 - `e2e/` — Playwright tests (dev environment only; teardown via `globalTeardown.js`)

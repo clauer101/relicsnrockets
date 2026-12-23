@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Photo Booth | Relics'n'Rockets</title>
+  <meta name="description" content="Stage your own Relics'n'Rockets group photo: place critters, towers and buildings in a medieval town, fly the camera and take screenshots.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://relicsnrockets.io/photobooth/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://relicsnrockets.io/photobooth/">
+  <meta property="og:title" content="Photo Booth | Relics'n'Rockets">
+  <meta property="og:description" content="Stage your own Relics'n'Rockets group photo: place critters, towers and buildings in a medieval town, fly the camera and take screenshots.">
+  <meta property="og:site_name" content="Relics'n'Rockets">
+
+  <link rel="icon" href="/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="./photobooth.css">
+</head>
+<body>
+<div id="busy" role="status" aria-live="polite">Loading …</div>
+<div id="hud"></div>
+<div id="help">
+  <b>Fly:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>Q</kbd>/<kbd>E</kbd> down/up · <kbd>Shift</kbd> fast ·
+  <b>hold right mouse button</b> to look around · mouse wheel moves forward/back · left click selects a figure<br>
+  <b><kbd>Ctrl</kbd> + drag</b> moves a figure · <b><kbd>Ctrl</kbd> + wheel</b> rotates it · arrow keys, <kbd>PgUp</kbd>/<kbd>PgDn</kbd>,
+  <kbd>[</kbd> <kbd>]</kbd>, <kbd>+</kbd> <kbd>-</kbd>, <kbd>Del</kbd>, <kbd>F</kbd> (focus) work on the selection
+</div>
+<button id="toggle" type="button" aria-controls="panel">☰ Panel</button>
+
+<aside id="panel" aria-label="Photo booth controls">
+  <h1>Photo Booth</h1>
+  <p class="sub">Relics'n'Rockets · <a href="/">back to the game</a></p>
+
+  <details open><summary>1 · Figures in the scene</summary>
+    <div class="row tight"><input id="filter" type="search" placeholder="Filter …" aria-label="Filter figures" style="flex:1"><span id="count"></span></div>
+    <select id="list" size="10" aria-label="Figures in the scene"></select>
+    <div class="row">
+      <button id="btnDup" type="button">Duplicate</button><button id="btnDel" type="button" class="danger">Delete</button>
+      <button id="btnFocus" type="button">Focus (F)</button><button id="btnGround" type="button">To ground</button>
+    </div>
+  </details>
+
+  <details open><summary>2 · Move, rotate, scale the selection</summary>
+    <div id="selname" class="selname">– nothing selected –</div>
+    <div class="row"><label for="stepPos">Step size</label>
+      <select id="stepPos"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>5</option><option>10</option></select> <small>meters</small>
+      <label class="inline"><input type="checkbox" id="camRel" checked> camera-relative</label></div>
+    <div class="row" style="align-items:flex-start;gap:14px">
+      <div class="pad">
+        <span class="sp"></span><button type="button" data-mv="0,1,0" title="forward (away from the camera)">▲</button><span class="sp"></span>
+        <button type="button" data-mv="-1,0,0" title="left">◀</button><button type="button" id="padGround" title="put on the ground">⏚</button><button type="button" data-mv="1,0,0" title="right">▶</button>
+        <span class="sp"></span><button type="button" data-mv="0,-1,0" title="back (towards the camera)">▼</button><span class="sp"></span>
+      </div>
+      <div class="col"><button type="button" data-mv="0,0,1">⬆ higher</button><button type="button" data-mv="0,0,-1">⬇ lower</button></div>
+    </div>
+    <div class="row"><label for="stepRot">Rotate</label>
+      <select id="stepRot"><option>5</option><option selected>15</option><option>45</option><option>90</option></select><small>°</small>
+      <button type="button" id="rotL" title="rotate left">⟲</button><button type="button" id="rotR" title="rotate right">⟳</button><button type="button" id="rotFace" title="face the camera">→ camera</button></div>
+    <div class="row"><label for="stepScale">Scale</label>
+      <select id="stepScale"><option value="0.01">1 %</option><option value="0.05" selected>5 %</option><option value="0.1">10 %</option><option value="0.25">25 %</option></select>
+      <button type="button" id="scMinus">−</button><button type="button" id="scPlus">＋</button><button type="button" id="scHalf">÷2</button><button type="button" id="scDouble">×2</button><button type="button" id="scReset">1×</button></div>
+    <div class="num">
+      <label for="nX">X</label><input type="number" id="nX" step="0.1"><label for="nZ">Z</label><input type="number" id="nZ" step="0.1">
+      <label for="nL">Height</label><input type="number" id="nL" step="0.1"><label for="nR">Angle °</label><input type="number" id="nR" step="1">
+      <label for="nS">Scale</label><input type="number" id="nS" step="0.05"><span></span><span></span>
+    </div>
+    <div class="row"><label>Gizmo</label>
+      <button type="button" data-gz="none" class="on">off</button><button type="button" data-gz="translate">move</button><button type="button" data-gz="rotate">rotate</button><button type="button" data-gz="scale">scale</button></div>
+  </details>
+
+  <details open><summary>3 · Add a figure or building</summary>
+    <div class="row"><label for="addCat">Category</label><select id="addCat"><option value="critters">Critters</option><option value="towers">Towers</option><option value="buildings">Buildings</option></select></div>
+    <div class="row"><label for="addModel">Model</label><select id="addModel" style="flex:1"></select></div>
+    <div class="row"><label for="addScale">Scale</label><input type="number" id="addScale" value="2" step="0.1"><button type="button" id="btnAdd" style="flex:1">Add in front of the camera</button></div>
+  </details>
+
+  <details><summary>4 · Configure the scene</summary>
+    <div class="row"><label for="showCity">Terrain</label><label class="inline"><input type="checkbox" id="showCity" checked> show town, castle and trees</label></div>
+    <div class="row"><label for="preset">Lighting</label><select id="preset" style="flex:1"></select></div>
+    <div class="row"><label for="sunAz">Sun azimuth</label><input type="range" id="sunAz" min="0" max="360" step="1"><span id="vAz" class="val"></span></div>
+    <div class="row"><label for="sunEl">Sun height</label><input type="range" id="sunEl" min="2" max="85" step="1"><span id="vEl" class="val"></span></div>
+    <div class="row"><label for="sunInt">Sun strength</label><input type="range" id="sunInt" min="0" max="8" step="0.1"><span id="vInt" class="val"></span></div>
+    <div class="row"><label for="hemiInt">Ambient</label><input type="range" id="hemiInt" min="0" max="3" step="0.05"><span id="vHemi" class="val"></span></div>
+    <div class="row"><label for="fog">Fog</label><input type="range" id="fog" min="0" max="0.006" step="0.0001"><span id="vFog" class="val wide"></span></div>
+    <div class="row"><label for="expo">Exposure</label><input type="range" id="expo" min="0.3" max="2.5" step="0.05"><span id="vExpo" class="val"></span></div>
+    <div class="row"><label for="skyTop">Sky top</label><input type="color" id="skyTop"> <label for="skyHor" class="mid">Horizon</label><input type="color" id="skyHor"> <label for="sunCol" class="mid">Sun</label><input type="color" id="sunCol"></div>
+    <div class="row"><label></label><label class="inline"><input type="checkbox" id="shadows" checked> Shadows</label>
+      <label class="inline"><input type="checkbox" id="anim" checked> Animation</label></div>
+    <div class="row"><label for="fov">Field of view</label><input type="range" id="fov" min="20" max="90" step="1"><span id="vFov" class="val"></span></div>
+    <div class="row"><label for="camSpeed">Camera speed</label><input type="range" id="camSpeed" min="2" max="120" step="1"><span id="vCam" class="val"></span></div>
+  </details>
+
+  <details><summary>5 · Camera, layout, export</summary>
+    <div class="row"><label>Camera</label><button type="button" data-cam="group">Group photo</button><button type="button" data-cam="city">Town</button><button type="button" data-cam="castle">Castle</button><button type="button" data-cam="top">Top</button></div>
+    <div class="row"><label>Layout</label><button type="button" id="loadGroup">Group photo (42)</button><button type="button" id="clearAll" class="danger">Remove all</button></div>
+    <div class="row"><label>File</label><button type="button" id="btnSave">Save (.json)</button><button type="button" id="btnLoad">Load …</button><input type="file" id="file" accept=".json" hidden></div>
+    <div class="row"><label>Image</label><button type="button" id="btnShot">Screenshot (PNG)</button></div>
+    <small>Changes are saved automatically in your browser.</small>
+  </details>
+
+  <details><summary>About</summary>
+    <p class="about">Models are the Relics'n'Rockets critters, towers and buildings. Trees, flowers and crops: Quaternius "Stylized Nature MegaKit"
+    and Kenney "Nature Kit" (both CC0). Best on a desktop browser with a mouse and keyboard.</p>
+  </details>
+</aside>
+
+<script type="module" src="./photobooth.js"></script>
+</body>
+</html>
