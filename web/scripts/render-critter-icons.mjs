@@ -1,10 +1,12 @@
 /**
- * Renders the timeline icon of every critter from its 3D model:
- * assets/3d_high/critters/<name>.glb -> assets/sprites/critter_icons/<name>.webp
- * (walk pose, transparent background, cropped to the figure).
+ * Renders the icon of every critter and ruler from its 3D model:
+ * assets/3d_high/critters/<name>.glb       -> assets/sprites/critter_icons/<name>.webp
+ * assets/3d_high/critters/ruler_<name>.glb -> assets/sprites/ruler/<name>.webp
+ * (walk pose, transparent background, cropped to the figure, same size for both).
  *
- * Run from web/ after a critter model changed; needs the models and Microsoft Edge:
- *   node scripts/render-critter-icons.mjs
+ * Run from web/ after a model changed; needs the models and Microsoft Edge:
+ *   node scripts/render-critter-icons.mjs            # critters and rulers
+ *   node scripts/render-critter-icons.mjs rulers     # only the rulers (or: critters)
  */
 
 import { Buffer } from 'node:buffer';
@@ -16,12 +18,17 @@ import { chromium } from '@playwright/test';
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MODELS = path.join(WEB, 'assets/3d_high/critters');
 const OUT = path.join(WEB, 'assets/sprites/critter_icons');
+const OUT_RULER = path.join(WEB, 'assets/sprites/ruler');
 /** 4× the size of a symbol in the wave timeline. */
 const ICON = { w: 96, h: 112 };
 
-const names = fs.readdirSync(MODELS)
-  .filter((f) => f.endsWith('.glb') && !f.startsWith('ruler_'))
-  .map((f) => f.slice(0, -4));
+const only = process.argv[2]; // 'critters' | 'rulers' | undefined (both)
+if (only && !['critters', 'rulers'].includes(only)) throw new Error(`unknown argument "${only}" (critters | rulers)`);
+const models = fs.readdirSync(MODELS).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4));
+/** model name -> icon file; a ruler icon is named like the ruler (ruler_maja -> ruler/maja.webp, rulers.yaml `animation:`). */
+const jobs = models
+  .filter((n) => (n.startsWith('ruler_') ? only !== 'critters' : only !== 'rulers'))
+  .map((n) => ({ name: n, file: n.startsWith('ruler_') ? path.join(OUT_RULER, `${n.slice(6)}.webp`) : path.join(OUT, `${n}.webp`) }));
 
 const PAGE = `<!doctype html><body>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
@@ -58,6 +65,8 @@ window.renderIcon = async (name, width, height) => {
     mixer.clipAction(gltf.animations[0]).play();
     mixer.setTime(gltf.animations[0].duration * 0.25);
   }
+  // No environment map here: fully metallic materials (rulers Alric, Borin) would render almost black
+  model.traverse((o) => { for (const m of [o.material].flat()) if (m && m.metalness > 0.2) m.metalness = 0.2; });
   const scene = new THREE.Scene();
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
   sun.position.set(2, 3, 4);
@@ -101,12 +110,12 @@ try {
   });
   await page.goto('http://icons.local/');
   await page.waitForFunction(() => window.ready);
-  fs.mkdirSync(OUT, { recursive: true });
-  for (const name of names) {
+  for (const { name, file } of jobs) {
     const url = await page.evaluate(([n, w, h]) => window.renderIcon(n, w, h), [name, ICON.w, ICON.h]);
-    fs.writeFileSync(path.join(OUT, `${name}.webp`), Buffer.from(url.split(',')[1], 'base64'));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
   }
-  console.log(`${names.length} icons -> ${path.relative(WEB, OUT)}`);
+  console.log(`${jobs.length} icons`);
 } finally {
   await browser.close();
 }
