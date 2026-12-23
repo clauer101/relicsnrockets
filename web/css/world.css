@@ -355,9 +355,9 @@ body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
 /* Buildings: text left, picture right (as the tower details of the tech tree) */
 .queue-item--media { flex-direction: row; gap: 10px; align-items: flex-start; }
 .queue-item__media { flex-shrink: 0; display: flex; align-items: flex-end; gap: 6px; }
+/* Boosted tiles of the building, in the colors of the page */
 .queue-item__pic { width: 112px; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: #211910; border: 1px solid var(--border); }
 .queue-item__pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* Boosted tiles of the building, left of the picture, in the colors of the page */
 .boost-map { flex-shrink: 0; width: 60px; height: 60px; padding: 3px; box-sizing: border-box; border-radius: 4px;
   background: rgba(18, 13, 8, 0.72); border: 1px solid var(--border); --boost: var(--gold); }
 .boost-map--tower { --boost: var(--danger); }
