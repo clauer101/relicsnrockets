@@ -90,6 +90,47 @@ class TestAtLeastOneOwnEraRequirement:
 
 
 # =============================================================================
+# Test 1b: buildings need at least one knowledge requirement from their own era
+# =============================================================================
+
+_BUILDING_IDS = [iid for iid in CATALOG if CATALOG[iid].item_type == ItemType.BUILDING]
+
+
+# Era base buildings are gated by the previous era's chain, not by knowledge.
+_BASE_ERA_BUILDINGS = {iid for iid in _BUILDING_IDS if iid.startswith("BASE_")}
+# Other deliberate exceptions (no own-era knowledge requirement by design).
+_OWN_ERA_KNOWLEDGE_EXEMPT = _BASE_ERA_BUILDINGS | {"FIRE_PLACE"}
+
+
+class TestBuildingHasOwnEraKnowledge:
+    """A completed building unlocks its era (see EmpireService.get_current_era),
+    so every building must require at least one *knowledge* item from its own
+    era. Otherwise a player reaches the era without researching anything there."""
+
+    @pytest.mark.parametrize("iid", _BUILDING_IDS)
+    def test_has_own_era_knowledge_requirement(self, iid):
+        if iid in _OWN_ERA_KNOWLEDGE_EXEMPT:
+            pytest.skip(f"{iid} is exempt from the own-era knowledge rule")
+        item = CATALOG[iid]
+        own_era = _ALL_ERAS.get(iid)
+        if own_era is None:
+            pytest.skip(f"{iid} has no era annotation in YAML sections")
+
+        if not item.requirements:
+            pytest.skip(f"{iid} has no requirements (starter item)")
+
+        own_era_knowledge = [
+            r for r in item.requirements
+            if r in _KNOWLEDGE_ERAS and _KNOWLEDGE_ERAS[r] == own_era
+        ]
+        assert own_era_knowledge, (
+            f"{iid} (era={own_era}) has no knowledge requirement from its own era. "
+            f"Requirements: {item.requirements} — their eras: "
+            f"{[_ALL_ERAS.get(r, '?') for r in item.requirements]}"
+        )
+
+
+# =============================================================================
 # Test 2: no requirement from a later era
 # =============================================================================
 

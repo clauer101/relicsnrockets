@@ -83,8 +83,8 @@ MAIN_HOUSE:
   name: "Main House"
   description: "Basic residential structure. Requires gold investment. Boosts the economy on nearby tiles."
   effort: 1000
-  costs: {"gold": 200}
-  requirements: [BASE_CAMP]
+  costs: {gold: 200}
+  requirements: [DOMESTICATION]
   building_boost_neighbor: [a1]
   effects:
     gold_offset: 0.1
@@ -100,7 +100,7 @@ EARTH_WALL:
   description: "Defensive structure protecting empire from attacks."
   effort: 1500
   costs: {gold: 300}
-  requirements: [BASE_CAMP]
+  requirements: [DOMESTICATION, TERRITORIALITY]
   effects:
     siege_offset: 900
     wave_delay_offset: 1000
@@ -170,7 +170,7 @@ BULLETIN_BOARD:
   description: "Communication hub. Requires written language."
   effort: 1302
   costs: {gold: 120}
-  requirements: [EPIC_DRAWINGS]
+  requirements: [TERRITORIALITY]
   effects:
     culture_offset: 0.05
     enable_messages: 1  # only true or false
@@ -430,7 +430,7 @@ PHYSICIANS_HOUSE:
   description: "A center for early medical practice and the care of the community."
   effort: 12500
   costs: {gold: 2800}
-  requirements: [HERBOLOGY]
+  requirements: [HERBOLOGY, IRRIGATION]
   builds_on: FIELD_HEALER
   effects:
     max_life_modifier: 2
@@ -1659,7 +1659,7 @@ ARTS_GALLERY:
   description: "Elite art exhibition and commerce facility."
   effort: 622689
   costs: {gold: 1708091}
-  requirements: [PAINTING, SOCIAL_SCIENCES]
+  requirements: [PAINTING, CIVIL_ENGINEERING]
   builds_on: ARCHIVES
   effects:
     culture_offset: 2
@@ -1704,7 +1704,7 @@ SOCIAL_SECURITY_SYSTEM:
   description: "Public welfare infrastructure supporting citizens."
   effort: 537076
   costs: {gold: 1890100}
-  requirements: [CONSTITUTION, SANITATION]
+  requirements: [CIVIL_ENGINEERING, SANITATION]
   builds_on: EMERGENCY_ROOM
   effects: 
     max_life_modifier: 10
@@ -1984,7 +1984,7 @@ SPACE_CENTER:
   description: "Space exploration and orbital research facility."
   effort: 1184974
   costs: {gold: 4291077}
-  requirements: [ROCKET_SCIENCE, CIVIL_ENGINEERING]
+  requirements: [ROCKET_SCIENCE, FIBER_COMPOSITE]
   builds_on: RESEARCH_LAB
   effects:
     research_speed_offset: 5

@@ -172,13 +172,22 @@ item_upgrade_base_costs:
 - 5400.0
 tower_sell_refund: 0.8
 max_spy_armies: 1
+# AI heat moves every mean of ai_generator. Per heat point:
+#   slot_factor           army size (waves x slots) grows by this share
+#   waves_share           share of that growth that goes into the wave count
+#                         (exponent: 0 = all into slots per wave, 1 = all into waves)
+#   next_era_per_heat     added to next_era_mean (waves with critters of the next era)
+#   previous_era_per_heat subtracted from previous_era_mean
 ai_heat:
   clean_win: 1
   damaged_win: 0
   loss: -3
   min: -7
   max: 18
-  slot_factor: 0.1
+  slot_factor: 0.09
+  waves_share: 0.4
+  next_era_per_heat: 0.03
+  previous_era_per_heat: 0.03
   era_change_factor: 0.5
 ai_travel_time:
   stone:
@@ -214,88 +223,95 @@ chance_triggered_one_army: 6
 chance_triggered_two_armies: 3
 chance_triggered_three_armies: 1
 chance_triggered_four_armies: 0
+# AI army generator. Per era, four properties of a generated army are drawn
+# from a normal distribution (mean, variance) per attack:
+#   waves        number of waves (rounded, at least 1)
+#   slots        slot capacity of each non-boss wave (drawn per wave, sorted ascending)
+#   previous_era number of waves with critters of the previous era (rounded, at least 0)
+#   next_era     number of waves with critters of the next era (rounded, at least 0)
+# Mean and variance reproduce the former uniform min..max ranges.
 ai_generator:
   stone:
-    min_waves: 2
-    max_waves: 4
-    min_slots: 4
-    max_slots: 8
-    min_previous_era: 0
-    max_previous_era: 0
-    min_next_era: 0
-    max_next_era: 1
+    waves_mean: 3
+    waves_var: 0.67
+    slots_mean: 6
+    slots_var: 1.33
+    previous_era_mean: 0
+    previous_era_var: 0
+    next_era_mean: 0.5
+    next_era_var: 0.25
   neolithic:
-    min_waves: 3
-    max_waves: 4
-    min_slots: 5
-    max_slots: 10
-    min_previous_era: 0
-    max_previous_era: 1
-    min_next_era: 0
-    max_next_era: 1
+    waves_mean: 3.5
+    waves_var: 0.25
+    slots_mean: 7.5
+    slots_var: 2.08
+    previous_era_mean: 0.5
+    previous_era_var: 0.25
+    next_era_mean: 0.5
+    next_era_var: 0.25
   bronze:
-    min_waves: 5
-    max_waves: 8
-    min_slots: 7
-    max_slots: 14
-    min_previous_era: 1
-    max_previous_era: 2
-    min_next_era: 0
-    max_next_era: 1
+    waves_mean: 6.5
+    waves_var: 1.25
+    slots_mean: 10.5
+    slots_var: 4.08
+    previous_era_mean: 1.5
+    previous_era_var: 0.25
+    next_era_mean: 0.5
+    next_era_var: 0.25
   iron:
-    min_waves: 7
-    max_waves: 9
-    min_slots: 8
-    max_slots: 15
-    min_previous_era: 0
-    max_previous_era: 3
-    min_next_era: 0
-    max_next_era: 2
+    waves_mean: 8
+    waves_var: 0.67
+    slots_mean: 11.5
+    slots_var: 4.08
+    previous_era_mean: 1.5
+    previous_era_var: 1.25
+    next_era_mean: 1
+    next_era_var: 0.67
   medieval:
-    min_waves: 8
-    max_waves: 11
-    min_slots: 15
-    max_slots: 24
-    min_previous_era: 0
-    max_previous_era: 3
-    min_next_era: 0
-    max_next_era: 2
+    waves_mean: 9.5
+    waves_var: 1.25
+    slots_mean: 19.5
+    slots_var: 6.75
+    previous_era_mean: 1.5
+    previous_era_var: 1.25
+    next_era_mean: 1
+    next_era_var: 0.67
   renaissance:
-    min_waves: 12
-    max_waves: 15
-    min_slots: 19
-    max_slots: 32
-    min_previous_era: 0
-    max_previous_era: 3
-    min_next_era: 0
-    max_next_era: 3
+    waves_mean: 13.5
+    waves_var: 1.25
+    slots_mean: 25.5
+    slots_var: 14.08
+    previous_era_mean: 1.5
+    previous_era_var: 1.25
+    next_era_mean: 1.5
+    next_era_var: 1.25
   industrial:
-    min_waves: 13
-    max_waves: 16
-    min_slots: 28
-    max_slots: 49
-    min_previous_era: 1
-    max_previous_era: 4
-    min_next_era: 0
-    max_next_era: 2
+    waves_mean: 14.5
+    waves_var: 1.25
+    slots_mean: 38.5
+    slots_var: 36.75
+    previous_era_mean: 2.5
+    previous_era_var: 1.25
+    next_era_mean: 1
+    next_era_var: 0.67
   modern:
-    min_waves: 14
-    max_waves: 17
-    min_slots: 41
-    max_slots: 71
-    min_previous_era: 0
-    max_previous_era: 4
-    min_next_era: 1
-    max_next_era: 2
+    waves_mean: 15.5
+    waves_var: 1.25
+    slots_mean: 56
+    slots_var: 75
+    previous_era_mean: 2
+    previous_era_var: 2
+    next_era_mean: 1.5
+    next_era_var: 0.25
   future:
-    min_waves: 13
-    max_waves: 18
-    min_slots: 45
-    max_slots: 76
-    min_previous_era: 1
-    max_previous_era: 3
-    min_next_era: 0
-    max_next_era: 0
+    waves_mean: 15.5
+    waves_var: 2.92
+    slots_mean: 60.5
+    slots_var: 80.08
+    previous_era_mean: 2
+    previous_era_var: 0.67
+    next_era_mean: 0
+    next_era_var: 0
 maze_length:
   stone:
     min_length: 2

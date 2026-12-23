@@ -4,7 +4,7 @@ Two things trigger an attack: completing a building or research item (1–4
 armies, weighted by the ``chance_triggered_*`` values) and random barbarians
 (``barbarians_aggressiveness``). Every army comes from the shared generator
 (``ai_generator`` in game.yaml) for the player's current era. Its size is
-scaled by the player's persistent AI heat, see :mod:`gameserver.engine.ai_heat`.
+shifted by the player's persistent AI heat, see :mod:`gameserver.engine.ai_heat`.
 
 Attacks are logged as::
 
@@ -274,7 +274,7 @@ class AIService:
                 slot_by_iid=slot_by_iid,
                 name=army_name,
                 boss_iids=boss_iids,
-                slot_scale=ai_heat.slot_scale(empire, self._game_config),
+                **ai_heat.army_modifiers(empire, self._game_config),
             )
         except ValueError as exc:
             log.warning("[AI_ATTACK] army generation failed: %s", exc)

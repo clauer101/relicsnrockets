@@ -56,7 +56,7 @@ quantiles with v2 data.
 - A maze built for era N should struggle against critters from era N+1 —
   this already happens for free: `generate_army()` mixes a small,
   configurable slice of next-era critters into an otherwise same-era random
-  army (`game.yaml`'s `ai_generator.<era>.min_next_era`/`max_next_era`), so
+  army (`game.yaml`'s `ai_generator.<era>.next_era_mean`/`next_era_var`), so
   ordinary `--era X --n 20` runs already exercise this. No dedicated test
   needed for the *natural* version.
 - For a harder, explicit version — "how does an era-N maze do against a
@@ -232,3 +232,36 @@ Open items:
   Attack frequency was not allowed to change, so this is only reported.
 - **K0 is a calibration**, not independent proof (see above). Late eras (modern,
   future) are slightly harder than main live by design of the 55-70% target.
+
+## AI generator and heat (2026-12-23)
+
+`ai_generator.<era>` in `game.yaml` no longer holds min/max ranges. Per era,
+four properties of an AI army are drawn from a normal distribution when the
+attack is created: `waves`, `slots` (per wave), `previous_era` and `next_era`
+(number of waves with critters of that era). Each has `<name>_mean` and
+`<name>_var` (variance). The first values reproduce the former uniform
+ranges: mean = (min+max)/2, variance = that of a uniform distribution over
+min..max. Draws are rounded and never go below 1 wave, 0 era-mix waves and
+1 slot. The slot draws of one army are sorted ascending, so waves still grow
+towards the end.
+
+The AI heat moves all four means (`ai_heat` in `game.yaml`, see
+`ai_heat.modifiers_for_heat`):
+
+- `slot_factor` sets the army size (waves x slots per wave): `1 + slot_factor * heat`.
+- `waves_share` is the part of that growth that goes into the wave count
+  (as an exponent); the rest goes into the slots per wave. The product of both
+  scales is always the size factor, so the share only decides how the growth
+  is distributed.
+- `next_era_per_heat` / `previous_era_per_heat` move that many waves per heat
+  point from the own era to the next era / from the previous era to the own
+  era. This is the only part that makes critters stronger instead of more
+  numerous, so it is what `slot_factor` has to be calibrated against.
+
+
+Calibration (n=40 per cell, same mazes, baseline = generator and config of the
+commit before this change): averaged over all nine eras, the defender win rate
+is 78% (baseline) vs. 77% (new) at heat 0 and 18% vs. 22% at heat 9. With the
+first guess of 0.05 waves per heat point the armies at heat 18 were clearly
+harder than before, so `slot_factor` went from 0.10 to 0.09 and the era shift
+to 0.03.

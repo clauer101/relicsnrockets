@@ -326,37 +326,31 @@ let barbValues = {}; // { era_key: float p }
 
 
 // ── Default table values (indexed by era position) ──────────────────────────
-// These scale roughly as the game progresses through eras.
+// Per army the generator draws each property from a normal distribution
+// (mean, variance): waves, slots per wave, and the number of waves with
+// critters of the previous / next era.
 const DEFAULTS = {
-  min_waves:        [1, 1, 2, 2, 3, 3, 4, 4, 5],
-  max_waves:        [2, 2, 3, 3, 4, 4, 5, 5, 6],
-  min_slots:        [4, 6, 8, 10, 14, 18, 24, 30, 40],
-  max_slots:        [8, 12, 16, 20, 28, 36, 48, 60, 80],
-  min_previous_era: [0, 0, 0, 0, 0, 0, 0, 0, 0],
-  max_previous_era: [0, 0, 0, 0, 0, 0, 0, 0, 0],
-  min_next_era:     [0, 0, 0, 0, 0, 0, 0, 0, 0],
-  max_next_era:     [0, 0, 0, 0, 0, 0, 0, 0, 0],
+  waves_mean:        [3, 3.5, 6.5, 8, 9.5, 13.5, 14.5, 15.5, 15.5],
+  waves_var:         [0.67, 0.25, 1.25, 0.67, 1.25, 1.25, 1.25, 1.25, 2.92],
+  slots_mean:        [6, 7.5, 10.5, 11.5, 19.5, 25.5, 38.5, 56, 60.5],
+  slots_var:         [1.33, 2.08, 4.08, 4.08, 6.75, 14.08, 36.75, 75, 80.08],
+  previous_era_mean: [0, 0.5, 1.5, 1.5, 1.5, 1.5, 2.5, 2, 2],
+  previous_era_var:  [0, 0.25, 0.25, 1.25, 1.25, 1.25, 1.25, 2, 0.67],
+  next_era_mean:     [0.5, 0.5, 0.5, 1, 1, 1.5, 1, 1.5, 0],
+  next_era_var:      [0.25, 0.25, 0.25, 0.67, 0.67, 1.25, 0.67, 0.25, 0],
 };
 
 // Live table values — updated when user edits cells
-// tableValues[row][eraIndex] = number
-const tableValues = {
-  min_waves: [],
-  max_waves: [],
-  min_slots: [],
-  max_slots: [],
-  min_previous_era: [],
-  max_previous_era: [],
-  min_next_era: [],
-  max_next_era: [],
-};
+// tableValues[key][eraIndex] = number
+const tableValues = {};
+Object.keys(DEFAULTS).forEach(k => { tableValues[k] = []; });
 
-// Each row pairs min+max into one cell
+// Each row pairs mean + variance into one cell
 const ROWS = [
-  { label: 'Waves',        cls: 'row-waves',    minKey: 'min_waves',        maxKey: 'max_waves',        min: 1,    max: 20  },
-  { label: 'Slots/Wave',   cls: 'row-slots',    minKey: 'min_slots',        maxKey: 'max_slots',        min: 1,    max: 500 },
-  { label: 'Previous Era', cls: 'row-prev-era', minKey: 'min_previous_era', maxKey: 'max_previous_era', min: -500, max: 500 },
-  { label: 'Next Era',     cls: 'row-next-era', minKey: 'min_next_era',     maxKey: 'max_next_era',     min: -500, max: 500 },
+  { label: 'Waves',        cls: 'row-waves',    meanKey: 'waves_mean',        varKey: 'waves_var',        min: 0, max: 100  },
+  { label: 'Slots/Wave',   cls: 'row-slots',    meanKey: 'slots_mean',        varKey: 'slots_var',        min: 0, max: 1000 },
+  { label: 'Previous Era', cls: 'row-prev-era', meanKey: 'previous_era_mean', varKey: 'previous_era_var', min: 0, max: 100  },
+  { label: 'Next Era',     cls: 'row-next-era', meanKey: 'next_era_mean',     varKey: 'next_era_var',     min: 0, max: 100  },
 ];
 
 // ── Build page ───────────────────────────────────────────────────────────────
@@ -371,7 +365,7 @@ function buildPage() {
   const tableHeader = document.createElement('div');
   tableHeader.className = 'card-header';
   tableHeader.innerHTML = `
-    <span>Zeitalter-Konfiguration</span>
+    <span>Zeitalter-Konfiguration · Mittelwert (μ) ± Varianz (σ²)</span>
     <div class="card-header-actions">
       <span id="save-status"></span>
       <button class="small-btn" id="save-btn" style="border-color:var(--accent);color:var(--accent)">💾 Speichern</button>
@@ -420,7 +414,7 @@ function buildPage() {
       const pair = document.createElement('div');
       pair.className = 'range-pair';
 
-      function makeField(key) {
+      function makeField(key, isVar) {
         const field = document.createElement('div');
         field.className = 'range-field';
 
@@ -428,31 +422,32 @@ function buildPage() {
         input.type = 'number';
         input.min = row.min;
         input.max = row.max;
-        input.step = 1;
+        input.step = isVar ? 0.05 : 0.1;
+        input.min = 0;
         input.value = tableValues[key][eraIdx];
         input.dataset.row = key;
         input.dataset.era = eraIdx;
-        input.title = key.replace('_', ' ');
+        input.title = key.replace(/_/g, ' ') + (isVar ? ' (variance, not standard deviation)' : '');
 
         function commit(v) {
-          v = Math.max(row.min, Math.min(row.max, v));
+          v = Math.round(Math.max(row.min, Math.min(row.max, v)) * 100) / 100;
           tableValues[key][eraIdx] = v;
           input.value = v;
         }
         input.addEventListener('input', () => {
-          const v = parseInt(input.value);
+          const v = parseFloat(input.value);
           if (!isNaN(v)) tableValues[key][eraIdx] = v;
         });
-        input.addEventListener('blur', () => commit(parseInt(input.value) || row.min));
+        input.addEventListener('blur', () => commit(parseFloat(input.value) || row.min));
 
         const btns = document.createElement('div');
         btns.className = 'range-btns';
         const minusBtn = document.createElement('button');
         minusBtn.textContent = '−';
-        minusBtn.addEventListener('click', () => commit(tableValues[key][eraIdx] - 1));
+        minusBtn.addEventListener('click', () => commit(tableValues[key][eraIdx] - (isVar ? 0.25 : 0.5)));
         const plusBtn = document.createElement('button');
         plusBtn.textContent = '+';
-        plusBtn.addEventListener('click', () => commit(tableValues[key][eraIdx] + 1));
+        plusBtn.addEventListener('click', () => commit(tableValues[key][eraIdx] + (isVar ? 0.25 : 0.5)));
         btns.appendChild(minusBtn);
         btns.appendChild(plusBtn);
 
@@ -463,11 +458,11 @@ function buildPage() {
 
       const sep = document.createElement('span');
       sep.className = 'range-sep';
-      sep.textContent = '–';
+      sep.textContent = '±';
 
-      pair.appendChild(makeField(row.minKey));
+      pair.appendChild(makeField(row.meanKey, false));
       pair.appendChild(sep);
-      pair.appendChild(makeField(row.maxKey));
+      pair.appendChild(makeField(row.varKey, true));
 
       td.appendChild(pair);
       tr.appendChild(td);
@@ -498,19 +493,11 @@ async function saveToServer() {
   status.textContent = '…';
   status.className = '';
 
-  // Serialise as { era_name: { min_waves, max_waves, min_slots, max_slots } }
+  // Serialise as { era_name: { waves_mean, waves_var, slots_mean, ... } }
   const payload = {};
   ERA_ORDER.forEach((era, i) => {
-    payload[era] = {
-      min_waves:        tableValues.min_waves[i],
-      max_waves:        tableValues.max_waves[i],
-      min_slots:        tableValues.min_slots[i],
-      max_slots:        tableValues.max_slots[i],
-      min_previous_era: tableValues.min_previous_era[i],
-      max_previous_era: tableValues.max_previous_era[i],
-      min_next_era:     tableValues.min_next_era[i],
-      max_next_era:     tableValues.max_next_era[i],
-    };
+    payload[era] = {};
+    Object.keys(DEFAULTS).forEach(key => { payload[era][key] = tableValues[key][i]; });
   });
 
   try {
@@ -540,12 +527,20 @@ async function saveToServer() {
 
 // ── Init table values from defaults ─────────────────────────────────────────
 function initTableValues() {
-  ROWS.forEach(row => {
-    [row.minKey, row.maxKey].forEach(key => {
-      const def = DEFAULTS[key];
-      tableValues[key] = ERA_ORDER.map((_, i) => i < def.length ? def[i] : def[def.length - 1]);
-    });
+  Object.keys(DEFAULTS).forEach(key => {
+    const def = DEFAULTS[key];
+    tableValues[key] = ERA_ORDER.map((_, i) => i < def.length ? def[i] : def[def.length - 1]);
   });
+}
+
+// A config saved before mean/variance (min_*/max_*) is read as a uniform
+// distribution over that range, like the server does.
+function legacyToDistribution(col, prefix, isCount) {
+  if (col[`min_${prefix}`] == null && col[`max_${prefix}`] == null) return null;
+  const lo = col[`min_${prefix}`] ?? 0;
+  const hi = Math.max(lo, col[`max_${prefix}`] ?? lo);
+  const n = hi - lo + (isCount ? 1 : 0);
+  return { mean: (lo + hi) / 2, variance: (n * n - (isCount ? 1 : 0)) / 12 };
 }
 
 // ── Load table values from server (game.yaml), fall back to defaults ─────────
@@ -555,18 +550,23 @@ async function loadTableValues() {
     const r = await fetch('/api/ai-generator');
     const data = await r.json();
     if (!data || typeof data !== 'object' || Object.keys(data).length === 0) return;
-    // data = { era_name: { min_waves, max_waves, min_slots, max_slots } }
+    // data = { era_name: { waves_mean, waves_var, slots_mean, slots_var, ... } }
     ERA_ORDER.forEach((era, i) => {
       const col = data[era];
       if (!col) return;
-      if (col.min_waves        != null) tableValues.min_waves[i]        = col.min_waves;
-      if (col.max_waves        != null) tableValues.max_waves[i]        = col.max_waves;
-      if (col.min_slots        != null) tableValues.min_slots[i]        = col.min_slots;
-      if (col.max_slots        != null) tableValues.max_slots[i]        = col.max_slots;
-      if (col.min_previous_era != null) tableValues.min_previous_era[i] = col.min_previous_era;
-      if (col.max_previous_era != null) tableValues.max_previous_era[i] = col.max_previous_era;
-      if (col.min_next_era     != null) tableValues.min_next_era[i]     = col.min_next_era;
-      if (col.max_next_era     != null) tableValues.max_next_era[i]     = col.max_next_era;
+      ROWS.forEach(row => {
+        const prefix = row.meanKey.replace(/_mean$/, '');
+        if (col[row.meanKey] != null || col[row.varKey] != null) {
+          if (col[row.meanKey] != null) tableValues[row.meanKey][i] = col[row.meanKey];
+          if (col[row.varKey]  != null) tableValues[row.varKey][i]  = col[row.varKey];
+        } else {
+          const legacy = legacyToDistribution(col, prefix, prefix !== 'slots');
+          if (legacy) {
+            tableValues[row.meanKey][i] = Math.round(legacy.mean * 100) / 100;
+            tableValues[row.varKey][i]  = Math.round(legacy.variance * 100) / 100;
+          }
+        }
+      });
     });
   } catch (_) {
     // Server not reachable — defaults remain

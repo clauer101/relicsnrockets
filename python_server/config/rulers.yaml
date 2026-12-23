@@ -49,18 +49,18 @@ MAJA:
     name: Erudite Synergy
     description: ''
     levels:
+    - scientist_citizen_bonus: 0.2
     - scientist_citizen_bonus: 0.3
     - scientist_citizen_bonus: 0.4
     - scientist_citizen_bonus: 0.5
-    - scientist_citizen_bonus: 0.6
-    - scientist_citizen_bonus: 0.8
+    - scientist_citizen_bonus: 1.0
   r:
     name: Grand Architect’s Decree
     description: ''
     levels:
-    - gold_lump_sum_after_research: 40000
-    - gold_lump_sum_after_research: 230000
-    - gold_lump_sum_after_research: 900000
+    - gold_lump_sum_on_era_entry: 500000
+    - gold_lump_sum_on_era_entry: 2000000
+    - gold_lump_sum_on_era_entry: 7000000
 NANDI:
   name: Nandi
   description: A charismatic cultural patron who inspires the people. Nandi amplifies
@@ -87,11 +87,11 @@ NANDI:
     name: Voice of the Commons
     description: ''
     levels:
-    - citizen_cost_modifier: 0.15
-    - citizen_cost_modifier: 0.20
-    - citizen_cost_modifier: 0.25
-    - citizen_cost_modifier: 0.30
-    - citizen_cost_modifier: 0.35
+    - free_citizens_offset: 1
+    - free_citizens_offset: 2
+    - free_citizens_offset: 3
+    - free_citizens_offset: 4
+    - free_citizens_offset: 8
   w:
     name: Symphony of Toil
     description: ''
@@ -114,9 +114,9 @@ NANDI:
     name: Grand Apotheosis
     description: ''
     levels:
-    - culture_lump_sum_on_skill_up: 250000
-    - culture_lump_sum_on_skill_up: 1000000
-    - culture_lump_sum_on_skill_up: 10000000
+    - culture_lump_sum_on_era_entry: 100000
+    - culture_lump_sum_on_era_entry: 1000000
+    - culture_lump_sum_on_era_entry: 5000000
 LUCIEN:
   name: Lucien Duskbane
   description: A cunning merchant lord and master of commerce. Lucien turns every

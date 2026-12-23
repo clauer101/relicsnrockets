@@ -130,7 +130,7 @@ class TestBuildArmy:
         result = ai._build_army(empire, _stone_service())
         assert result is not None
         army, travel_s = result
-        # Wave count comes from game.yaml ai_generator (stone era default: 1–2)
+        # Wave count comes from game.yaml ai_generator (drawn from a mean/variance distribution)
         assert len(army.waves) >= 1
         assert all(w.slots >= 1 for w in army.waves)
         assert travel_s > 0

@@ -86,8 +86,32 @@ def parse_critter_type_by_iid(critters_yaml: Path) -> dict[str, str]:
 # next=2 and each gets a random offset of up to this much before sorting.
 ERA_ORDER_JITTER: float = 0.7
 
-# Random slot variation per wave, as a share of one ramp step.
-SLOT_RAMP_JITTER: float = 0.25
+# Config keys of the four randomized army properties, per era in game.yaml:
+# ``<prefix>_mean`` and ``<prefix>_var`` (variance, not standard deviation).
+_DIST_DEFAULTS: dict[str, tuple[float, float]] = {
+    # prefix: (default min, default max) — only used for legacy min/max configs
+    "waves": (2, 4),
+    "slots": (10, 20),
+    "previous_era": (0, 0),
+    "next_era": (0, 0),
+}
+
+
+def _distribution(cfg: dict[str, Any], prefix: str) -> tuple[float, float]:
+    """Return ``(mean, variance)`` of one army property from an era config.
+
+    Reads ``<prefix>_mean`` / ``<prefix>_var``. A legacy config with
+    ``min_<prefix>`` / ``max_<prefix>`` is still understood: it is treated as a
+    uniform distribution over that range (integer-valued for the counts).
+    """
+    if f"{prefix}_mean" in cfg or f"{prefix}_var" in cfg:
+        return float(cfg.get(f"{prefix}_mean", 0.0)), max(0.0, float(cfg.get(f"{prefix}_var", 0.0)))
+    lo_default, hi_default = _DIST_DEFAULTS[prefix]
+    lo = float(cfg.get(f"min_{prefix}", lo_default))
+    hi = max(lo, float(cfg.get(f"max_{prefix}", hi_default)))
+    span = hi - lo + (0.0 if prefix == "slots" else 1.0)
+    variance = (span * span - (0.0 if prefix == "slots" else 1.0)) / 12.0
+    return (lo + hi) / 2.0, variance
 
 
 # ── Army generation ───────────────────────────────────────────────────────────
@@ -101,12 +125,19 @@ def generate_army(
     name: str | None = None,
     boss_iids: set[str] | None = None,
     slot_scale: float = 1.0,
+    waves_scale: float = 1.0,
+    next_era_offset: float = 0.0,
+    previous_era_offset: float = 0.0,
 ) -> dict[str, Any]:
     """Generate a random army for the given internal era key.
 
-    Waves get bigger and more dangerous towards the end: slot capacity rises
-    from ``min_slots`` to ``max_slots``, critters of later eras tend to come
-    last, and a boss always closes the army.
+    Wave count, slot capacity per wave and the number of previous-/next-era
+    waves are each drawn from a normal distribution given by mean and variance
+    in the era config (``waves_mean``/``waves_var``, ``slots_mean``/``slots_var``,
+    ``previous_era_mean``/``previous_era_var``, ``next_era_mean``/``next_era_var``).
+    Waves get bigger and more dangerous towards the end: the drawn slot
+    capacities are sorted ascending, critters of later eras tend to come last,
+    and a boss always closes the army.
 
     Args:
         era_internal: Internal era key, e.g. "renaissance".
@@ -117,6 +148,11 @@ def generate_army(
         name: Optional army name override.
         boss_iids: Boss critter iids; at most one boss critter per army.
         slot_scale: Factor on the slot capacity of every non-boss wave.
+        waves_scale: Factor on the drawn wave count.
+        next_era_offset: Added to the mean number of next-era waves.
+        previous_era_offset: Added to the mean number of previous-era waves.
+
+    The last four arguments carry the AI heat, see ``ai_heat.modifiers_for_heat``.
 
     Returns:
         dict with keys: name, waves (list of {critter, slots}), era_internal, seed.
@@ -125,14 +161,10 @@ def generate_army(
         seed = random.randint(0, 99999)
 
     cfg = ai_generator_cfg.get(era_internal, {})
-    min_waves    = cfg.get("min_waves",        2)
-    max_waves    = cfg.get("max_waves",        4)
-    min_slots    = cfg.get("min_slots",        10)
-    max_slots    = cfg.get("max_slots",        20)
-    min_prev     = max(0, cfg.get("min_previous_era", 0))
-    max_prev     = max(0, cfg.get("max_previous_era", 0))
-    min_next     = max(0, cfg.get("min_next_era",     0))
-    max_next_era = max(0, cfg.get("max_next_era",     0))
+    waves_mean, waves_var = _distribution(cfg, "waves")
+    slots_mean, slots_var = _distribution(cfg, "slots")
+    prev_mean, prev_var = _distribution(cfg, "previous_era")
+    next_mean, next_var = _distribution(cfg, "next_era")
 
     era_idx = ERA_ORDER_INTERNAL.index(era_internal) if era_internal in ERA_ORDER_INTERNAL else -1
     if era_idx < 0:
@@ -146,10 +178,16 @@ def generate_army(
 
     rng = _mulberry32(seed)
 
-    def rand_int(lo: int, hi: int) -> int:
-        lo = max(0, lo)
-        hi = max(lo, hi)
-        return lo + int(rng() * (hi - lo + 1))
+    def normal(mean: float, var: float) -> float:
+        """Normally distributed value (Box-Muller) from the seeded generator."""
+        if var <= 0:
+            return mean
+        u1 = max(rng(), 1e-12)
+        return mean + math.sqrt(var) * math.sqrt(-2.0 * math.log(u1)) * math.cos(2.0 * math.pi * rng())
+
+    def draw_count(mean: float, var: float, lowest: int = 0) -> int:
+        """Whole-number draw from the distribution, never below *lowest*."""
+        return max(lowest, int(math.floor(normal(mean, var) + 0.5)))
 
     bosses = boss_iids or set()
     boss_used = False
@@ -166,9 +204,9 @@ def generate_army(
             boss_used = True
         return iid
 
-    num_waves = rand_int(min_waves, max_waves)
-    num_prev  = min(rand_int(min_prev, max_prev), num_waves)
-    num_next  = min(rand_int(min_next, max_next_era), num_waves - num_prev)
+    num_waves = max(1, int(math.floor(normal(waves_mean, waves_var) * waves_scale + 0.5)))
+    num_prev  = min(draw_count(prev_mean + previous_era_offset, prev_var), num_waves)
+    num_next  = min(draw_count(next_mean + next_era_offset, next_var), num_waves - num_prev)
     num_main  = num_waves - num_prev - num_next
 
     # (era rank, iid): previous = 0, main = 1, next = 2
@@ -186,17 +224,21 @@ def generate_army(
         key=lambda entry: entry[:2],
     )
 
+    # One slot capacity per non-boss wave, drawn from the era distribution and
+    # sorted ascending so that waves still grow towards the end of the army.
+    non_boss_count = sum(1 for is_boss, _, _ in ordered if not is_boss)
+    slot_draws = sorted(normal(slots_mean, slots_var) for _ in range(non_boss_count))
+
     waves: list[dict[str, Any]] = []
-    step = (max_slots - min_slots) / max(1, len(ordered) - 1)
     previous_slots = 0.0
-    for i, (is_boss, _, iid) in enumerate(ordered):
+    draw_idx = 0
+    for is_boss, _, iid in ordered:
         slot_unit = slot_by_iid.get(iid, 1)
         if is_boss:
             waves.append({"critter": iid, "slots": slot_unit})  # exactly one boss spawns
             continue
-        raw_s = min_slots + step * i if len(ordered) > 1 else max_slots
-        raw_s += (rng() * 2 - 1) * SLOT_RAMP_JITTER * step
-        raw_s = min(max(raw_s, min_slots), max_slots) * slot_scale
+        raw_s = max(slot_draws[draw_idx], 1.0) * slot_scale
+        draw_idx += 1
         slots = max(slot_unit, round(raw_s / slot_unit) * slot_unit)
         # Rounding to the critter's slot cost must not shrink a later wave
         if slots < previous_slots:

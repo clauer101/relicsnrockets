@@ -105,6 +105,9 @@ def generate_random_army(
     critter_type: str | None = None,
     critter_override: str | None = None,
     slot_scale: float = 1.0,
+    waves_scale: float = 1.0,
+    next_era_offset: float = 0.0,
+    previous_era_offset: float = 0.0,
 ) -> AttackingArmy:
     """Generate one seeded random army for `era` via the shared AI army generator.
 
@@ -117,7 +120,8 @@ def generate_random_army(
         critter_override: after generating, replace every non-boss wave's
             critter with this iid (wave capacity/slots kept as-is) — absorbed
             from the old `scripts/sim_map.py::make_army()`.
-        slot_scale: factor on wave capacity, as the live AI heat applies it.
+        slot_scale, waves_scale, next_era_offset, previous_era_offset: the AI
+            heat, as `ai_heat.modifiers_for_heat` returns it.
     """
     critter_groups = parse_critter_era_groups(critters_path)
     if critter_type is not None:
@@ -134,7 +138,8 @@ def generate_random_army(
     boss_iids = parse_boss_iids(critters_path)
 
     result = generate_army(era, ai_generator_cfg, critter_groups, slot_by_iid, seed=seed, boss_iids=boss_iids,
-                           slot_scale=slot_scale)
+                           slot_scale=slot_scale, waves_scale=waves_scale,
+                           next_era_offset=next_era_offset, previous_era_offset=previous_era_offset)
     waves = build_critter_waves(result["waves"], initial_wave_delay_ms,
                                 critter_override=critter_override, boss_iids=boss_iids)
     army = Army(aid=aid, uid=0, name=result["name"], waves=waves)

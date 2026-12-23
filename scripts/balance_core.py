@@ -8,6 +8,7 @@ two config variants are compared on identical inputs.
 
 from __future__ import annotations
 
+import inspect
 import logging
 import math
 import random
@@ -26,6 +27,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 import yaml
 
+from gameserver.engine.ai_heat import modifiers_for_heat
 from gameserver.engine.battle_service import BattleService
 from gameserver.engine.building_boost import _neighbor_names
 from gameserver.engine.empire_service import EmpireService
@@ -90,14 +92,19 @@ def _git_army_generator(commit: str) -> types.ModuleType:
     return module
 
 
-@lru_cache(maxsize=1)
-def _git_ai_generator(commit: str) -> dict[str, Any]:
-    """The `ai_generator` army sizes of `commit`."""
+@lru_cache(maxsize=4)
+def _git_game_yaml(commit: str) -> dict[str, Any]:
+    """`game.yaml` as it was in `commit`."""
     source = subprocess.run(
         ["git", "show", f"{commit}:python_server/config/game.yaml"],
         cwd=REPO_ROOT, check=True, capture_output=True, text=True,
     ).stdout
-    return yaml.safe_load(source)["ai_generator"]
+    return yaml.safe_load(source)
+
+
+def _git_ai_generator(commit: str) -> dict[str, Any]:
+    """The `ai_generator` army sizes of `commit`."""
+    return _git_game_yaml(commit)["ai_generator"]
 
 
 def build_army(era: str, seed: int, heat: int, aid: int, *, generator_commit: str | None = None,
@@ -105,14 +112,20 @@ def build_army(era: str, seed: int, heat: int, aid: int, *, generator_commit: st
     ctx = context()
     gc = ctx.cfg.game
     if generator_commit is None:
-        if slot_scale is None:
-            slot_scale = 1.0 + gc.ai_heat["slot_factor"] * heat
+        modifiers = modifiers_for_heat(heat, gc)
+        if slot_scale is not None:
+            modifiers["slot_scale"] = slot_scale
         return generate_random_army(era, gc.ai_generator, seed=seed, aid=aid, critter_type=critter_type,
-                                    slot_scale=slot_scale).army
+                                    **modifiers).army
     old = _git_army_generator(generator_commit)
     bosses = army_generator.parse_boss_iids(CRITTERS_PATH)
+    extra: dict[str, Any] = {}
+    if "slot_scale" in inspect.signature(old.generate_army).parameters:
+        # The commit already had an AI heat: it scales the slots by 1 + slot_factor * heat
+        heat_cfg = _git_game_yaml(generator_commit).get("ai_heat") or {}
+        extra["slot_scale"] = 1.0 + heat_cfg.get("slot_factor", 0.0) * heat
     result = old.generate_army(era, _git_ai_generator(generator_commit), army_generator.parse_critter_era_groups(CRITTERS_PATH),
-                               army_generator.parse_slot_by_iid(CRITTERS_PATH), seed=seed, boss_iids=bosses)
+                               army_generator.parse_slot_by_iid(CRITTERS_PATH), seed=seed, boss_iids=bosses, **extra)
     waves = army_generator.build_critter_waves(result["waves"], 15000.0, boss_iids=bosses)
     return Army(aid=aid, uid=0, name=result["name"], waves=waves)
 

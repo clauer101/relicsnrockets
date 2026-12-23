@@ -196,7 +196,10 @@ class GameConfig:
         "loss": -3,
         "min": -5,
         "max": 10,
-        "slot_factor": 0.08,
+        "slot_factor": 0.09,
+        "waves_share": 0.4,
+        "next_era_per_heat": 0.03,
+        "previous_era_per_heat": 0.03,
         "era_change_factor": 0.5,
     })
     # Travel time of AI armies per era in seconds: [min, max]
@@ -216,9 +219,9 @@ class GameConfig:
 
     # -- AI army generator per era -----------------------------------
     # Keys are lowercase YAML era names (e.g. "renaissance").
-    # Each entry: {min_waves, max_waves, min_slots, max_slots,
-    #              min_previous_era, max_previous_era, min_next_era, max_next_era}
-    ai_generator: Dict[str, Dict[str, int]] = field(default_factory=dict)
+    # Each entry: {waves_mean, waves_var, slots_mean, slots_var,
+    #              previous_era_mean, previous_era_var, next_era_mean, next_era_var}
+    ai_generator: Dict[str, Dict[str, float]] = field(default_factory=dict)
 
     # -- Auto-generated maze length per era ---------------------------
     # Keys are lowercase YAML era names (e.g. "renaissance").
@@ -421,8 +424,8 @@ def load_game_config(path: str = DEFAULT_GAME_CONFIG_PATH) -> GameConfig:
 
     # -- ai_generator (optional, empty dict if absent) -------------------
     ai_generator_raw = raw.pop("ai_generator", None)
-    ai_generator: Dict[str, Dict[str, int]] = (
-        {k: {ik: int(iv) for ik, iv in v.items() if isinstance(iv, (int, float))}
+    ai_generator: Dict[str, Dict[str, float]] = (
+        {k: {ik: float(iv) for ik, iv in v.items() if isinstance(iv, (int, float))}
          for k, v in ai_generator_raw.items() if isinstance(v, dict)}
         if isinstance(ai_generator_raw, dict) else {}
     )

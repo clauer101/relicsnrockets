@@ -39,6 +39,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python_server" / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from gameserver.engine.ai_heat import modifiers_for_heat
 from gameserver.engine.battle_service import BattleService
 from gameserver.engine.empire_service import EmpireService
 from gameserver.engine.upgrade_provider import UpgradeProvider
@@ -152,7 +153,7 @@ def run_battles(
     """
     stats = BattleStats()
     attacker_era = army_era or era
-    slot_scale = 1.0 + config.game.ai_heat["slot_factor"] * heat
+    modifiers = modifiers_for_heat(heat, config.game)
     for i in range(n):
         maze_seed = (seed_base * 10_000 + i) if seed_base is not None \
             else (hash((era, tower_type, "maze", i)) & 0xFFFFFFFF)
@@ -163,7 +164,7 @@ def run_battles(
                                     top_n=top_n, tower_type=tower_type, target_length=length)
         structures = build_structures(maze.hex_map, items_dict)
         attacker = generate_random_army(attacker_era, config.game.ai_generator, seed=army_seed,
-                                        aid=i + 1, critter_type=critter_type, slot_scale=slot_scale)
+                                        aid=i + 1, critter_type=critter_type, **modifiers)
 
         battle = make_battle(attacker.army, structures, maze.path, defender_life=maze.life)
         result = run_battle(svc, battle)

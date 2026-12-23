@@ -39,6 +39,8 @@ def empire_with_gold(service):
     empire.resources["gold"] = 100000.0
     # Add BASE_CAMP as prerequisite (starting building)
     empire.buildings["BASE_CAMP"] = 0.0  # Mark as completed
+    # MAIN_HOUSE requires the DOMESTICATION knowledge
+    empire.knowledge["DOMESTICATION"] = 0.0  # Mark as completed
     service.register(empire)
     return empire
 

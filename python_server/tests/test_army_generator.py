@@ -87,3 +87,56 @@ def test_slot_scale_scales_all_but_the_boss():
                 assert big_wave["slots"] == small_wave["slots"]
             else:
                 assert big_wave["slots"] > small_wave["slots"]
+
+
+# ── mean / variance config ────────────────────────────────────────────────
+
+DIST_CFG = {"stone": {
+    "waves_mean": 10, "waves_var": 4,
+    "slots_mean": 20, "slots_var": 9,
+    "previous_era_mean": 0, "previous_era_var": 0,
+    "next_era_mean": 3, "next_era_var": 1,
+}}
+# Next-era critters need a pool of their own to be told apart from main ones
+DIST_GROUPS = {"stone": ["SLAVE", "WOLF"], "neolithic": ["WARRIOR"]}
+
+
+def _dist_army(seed):
+    return generate_army(
+        era_internal="stone", ai_generator_cfg=DIST_CFG,
+        critter_era_groups=DIST_GROUPS, slot_by_iid=SLOTS, seed=seed)["waves"]
+
+
+def test_distribution_config_reproduces_mean_wave_count():
+    counts = [len(_dist_army(seed)) for seed in range(1000)]
+    assert abs(sum(counts) / len(counts) - 10) < 0.3
+    assert len(set(counts)) > 3  # actually random, not a constant
+
+
+def test_distribution_config_reproduces_mean_slots():
+    slots = [w["slots"] for seed in range(1000) for w in _dist_army(seed)]
+    assert abs(sum(slots) / len(slots) - 20) < 0.5
+
+
+def test_distribution_config_reproduces_mean_next_era_count():
+    counts = [sum(1 for w in _dist_army(seed) if w["critter"] == "WARRIOR")
+              for seed in range(1000)]
+    assert abs(sum(counts) / len(counts) - 3) < 0.3
+
+
+def test_zero_variance_is_deterministic():
+    cfg = {"stone": {"waves_mean": 5, "waves_var": 0, "slots_mean": 8, "slots_var": 0}}
+    for seed in range(20):
+        waves = generate_army(
+            era_internal="stone", ai_generator_cfg=cfg,
+            critter_era_groups=DIST_GROUPS, slot_by_iid=SLOTS, seed=seed)["waves"]
+        assert len(waves) == 5
+        assert all(w["slots"] == 8 for w in waves)
+
+
+def test_legacy_min_max_config_keeps_its_mean():
+    counts = [len(generate_army(
+        era_internal="stone", ai_generator_cfg=CFG,
+        critter_era_groups=ERA_GROUPS, slot_by_iid=SLOTS, seed=seed)["waves"])
+        for seed in range(1000)]
+    assert abs(sum(counts) / len(counts) - 7) < 0.3  # min_waves 6, max_waves 8
