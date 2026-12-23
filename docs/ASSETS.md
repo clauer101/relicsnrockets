@@ -36,7 +36,7 @@ web/
         ├── buildings/<iid>.webp                               splash picture (list background)     config `image:`
         ├── knowledge/<iid>.webp                               research splash picture              config `image:`
         ├── structures/<iid>.webp                              tower picture, fallback of renders   config `sprite:`
-        ├── ruler/<name>.webp, <name>_splash.webp              ruler pictures                       rulers.yaml `animation:`
+        ├── ruler/<name>.webp, <name>_splash.webp              ruler icon, ruler splash                      rulers.yaml `animation:`
         ├── bases/<era>.webp                                   era base pictures                    buildings.yaml `image:`
         ├── artifacts/, trophies/, hud/, images/               flat files, full path in config
         └── maps/path1.webp                                    path texture of the 3D map (`path_layer.js`)
@@ -119,7 +119,7 @@ icon, and `test_shot_loader` finds shooting towers by `shot_speed`.
 The old critter sprite sheets (`sprites/critters/`, moved to `media/v1_media/old_critters/`)
 and the ruler sheets are no longer loaded. Critters are shown by `sprites/critter_icons/<iid>.webp`
 (`js/lib/critter_icon.js`: army panel, workshop; wave timeline; dev tools), rulers by
-`sprites/ruler/<name>_splash.webp` (server field `splash`). `sprite_thumbs.js` was removed.
+`sprites/ruler/<name>.webp` (server field `icon`; `<name>_splash.webp` is the large picture, field `splash`). `sprite_thumbs.js` was removed.
 
 ## Known leftovers (not touched)
 

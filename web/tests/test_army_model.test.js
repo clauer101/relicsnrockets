@@ -19,7 +19,7 @@ function eq(a, b) {
 const goblin = { iid: 'GOBLIN', slots: 1, era_index: 0, health: 10, speed: 1, armour: 0 };
 const ogre = { iid: 'OGRE', slots: 3, era_index: 2, health: 50, speed: 0.5, armour: 1, is_boss: true,
   effective: { health: 55, speed: 0.5, armour: 1 } };
-const rulers = { KING: { splash: '/assets/sprites/ruler/king_splash.webp', critter: {} } };
+const rulers = { KING: { icon: '/assets/sprites/ruler/king.webp', critter: {} } };
 
 test('critterCountInWave floors by slot cost, at least 1', () => {
   eq(critterCountInWave(10, 3), 3);

@@ -49,13 +49,13 @@ export function attackStatus(atk) {
  * @param {object} ctx        {available, rulers, rulerName}
  *   available: military.available_critters,
  *   rulers: items.rulers (catalog), rulerName: summary.ruler.name
- * @returns the tile; `picture` is the URL of its image (critter icon, ruler splash)
+ * @returns the tile; `picture` is the URL of its image (critter icon, ruler icon)
  */
 export function waveTile(wave, { available = [], rulers = {}, rulerName = '' }) {
   const rulerCat = rulers[wave.iid];
   const era = eraOf(wave.max_era ?? 0);
   if (rulerCat) {
-    const picture = rulerCat.splash || '';
+    const picture = rulerCat.icon || '';
     return {
       isRuler: true, critter: null, picture, hasSprite: !!picture,
       count: 1, isBoss: false, rulerName: rulerName || wave.iid, era,
@@ -96,7 +96,7 @@ export function pickerOptions({ armies = [], available = [], ruler = null, ruler
     const muted = elsewhere && !selected;
     rulerOpt = {
       type: ruler.type, name: ruler.name, level: ruler.level, selected, muted,
-      picture: rulers[ruler.type]?.splash || '',
+      picture: rulers[ruler.type]?.icon || '',
       stats: ruler.combat_stats || null,
       title: muted ? 'Ruler already assigned to another wave' : selected ? 'Click to remove ruler from this wave' : '',
     };
