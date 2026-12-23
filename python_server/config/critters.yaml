@@ -8,7 +8,7 @@
 # capture: resources gained when critter reaches goal
 # bonus: resources gained for the attacker per critter
 # spawn_on_death: optional critter IID spawned when this unit dies
-# animation: path to sprite folder (contains front/back/left/right.gif)
+# animation: sprite sheet path without .webp (assets/sprites/critters/<name> -> <name>.webp)
 # sprite_y_offset: optional vertical sprite shift in battle, as a fraction of the
 #   rendered sprite height (0.1 = 10% up, -0.1 = 10% down; default 0 = no shift)
 

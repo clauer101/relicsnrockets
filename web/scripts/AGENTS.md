@@ -6,7 +6,8 @@ This directory holds Node scripts that run as part of the frontend build pipelin
 
 - `optimize-assets.mjs` — converts JPG/PNG sprites to WebP siblings. Runs before `vite build`.
 - `gen-artifact-icons.mjs` — manual: draws the artifact icon (fleur-de-lis) into `assets/sprites/hud/artifact.png` (`node scripts/gen-artifact-icons.mjs`).
-- `gen-citizen-thumbs.mjs` — manual: shrinks `assets/3d_high/citizen/*.png` (not in git) into `assets/sprites/citizens/*.webp`, the figures of the citizen group picture (`node scripts/gen-citizen-thumbs.mjs`).
+- `gen-render-thumbs.mjs` — manual: shrinks `assets/3d_high/{towers,critters,buildings}/*.webp` (not in git) into `assets/sprites/renders/` and writes `js/lib/render_list.js` (`node scripts/gen-render-thumbs.mjs`). Layout of all assets: `docs/ASSETS.md`.
+- `gen-citizen-thumbs.mjs` — manual: shrinks `assets/3d_high/citizen/*.webp` (not in git) into `assets/sprites/citizens/*.webp`, the figures of the citizen group picture (`node scripts/gen-citizen-thumbs.mjs`).
 - `build-api-page.mjs` — generates `web/api.html` from `docs/API.md`. Public API documentation page targeting external AI developers.
 - `check-bundle.mjs` — bundle gate after `vite build`: three.js only in the terrain chunk, growth limit for the boot JS.
 - `measure-3d-budgets.mjs` — manual, dev only: draw calls/triangles/textures of the 3D world on a harness map with 100 synthetic critters per era mix (`node scripts/measure-3d-budgets.mjs [hi|lo] [fixture]`).

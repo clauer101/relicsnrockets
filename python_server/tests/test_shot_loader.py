@@ -22,7 +22,7 @@ def test_catalog_loads_and_is_valid() -> None:
 def test_every_shooting_tower_names_a_shot() -> None:
     shots = load_shots(CONFIG / "shots.yaml")
     raw = yaml.safe_load((CONFIG / "structures.yaml").read_text(encoding="utf-8"))
-    shooting = {iid for iid, attrs in raw.items() if isinstance(attrs, dict) and "shot_sprite" in attrs}
+    shooting = {iid for iid, attrs in raw.items() if isinstance(attrs, dict) and "shot_speed" in attrs}
     assert shooting
     for iid in sorted(shooting):
         key = raw[iid].get("shot")

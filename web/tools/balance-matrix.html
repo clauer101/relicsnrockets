@@ -645,9 +645,7 @@
   function critterSprite(c) {
     if (c.sprite) return `/${c.sprite}`;
     if (!c.animation) return '';
-    const folder = c.animation.replace(/^\//, '');
-    const name = folder.split('/').pop();
-    return `/${folder}/${name}.webp`;
+    return `/${c.animation.replace(/^\//, '')}.webp`;
   }
 
   // ── Compact editable cards (trimmed balance.html renderCritterCard/renderTowerCard) ──

@@ -61,7 +61,7 @@ def build_rulers_catalog(rulers: dict[str, Any]) -> dict[str, Any]:
         catalog[ruler_id] = {
             "name": ruler_def.get("name", ruler_id),
             "description": ruler_def.get("description", ""),
-            "splash": f"/{animation}/{animation.split('/')[-1]}_splash.webp",
+            "splash": f"/{animation}_splash.webp",
             # 3D model (logical path) and the battle sprite_key that identifies this ruler's critters
             "model": ruler_def.get("model", ""),
             "sprite_key": sprite_key(animation),

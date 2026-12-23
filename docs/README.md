@@ -25,6 +25,7 @@ the task routes below; the catalog groups the same files by subject.
 | [CODINGGUIDELINE.md](CODINGGUIDELINE.md) | Backend and frontend coding conventions, typing, validation, and common implementation patterns |
 | [API.md](API.md) | REST/WebSocket contract; this is the source for generated `web/api.html` |
 | [DEVLOG.md](DEVLOG.md) | The pipeline that generates the public devlog page from `CHANGELOG.md` |
+| [ASSETS.md](ASSETS.md) | Layout of `web/assets/`: where images and models live, the WebP-only rule, generated folders and their scripts |
 
 ## Game Rules and Configuration
 

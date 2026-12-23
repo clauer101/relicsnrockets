@@ -340,13 +340,11 @@ def sprite_display_fields(
 def _resolve_sprite(web_dir: Path, animation: str) -> str:
     if not animation:
         return ""
-    folder = animation.lstrip("/")
-    name = folder.split("/")[-1]
+    base = animation.lstrip("/")
     for ext in _SPRITE_EXTS:
-        candidate = web_dir / folder / (name + ext)
-        if candidate.exists():
-            return f"{folder}/{name}{ext}"
-    return f"{folder}/{name}.png"
+        if (web_dir / (base + ext)).exists():
+            return f"{base}{ext}"
+    return f"{base}.webp"
 
 
 def _parse_critters(web_dir: Path, path: Path) -> list[dict[str, Any]]:
@@ -1162,7 +1160,6 @@ def register_web_routes(app: FastAPI, web_dir: Path, services: "Any | None" = No
     @app.get("/api/critters")
     async def list_critters() -> Any:
         """Sprite manifest; each entry carries its battle display fields (see sprite_display_fields)."""
-        GIF_NAMES = {"forward": "front.gif", "left": "left.gif", "right": "right.gif", "backward": "back.gif"}
         result = []
         scales = sprite_display_fields(CRITTERS_PATH, RULERS_PATH)
 
@@ -1171,21 +1168,13 @@ def register_web_routes(app: FastAPI, web_dir: Path, services: "Any | None" = No
             return entry
 
         def _scan_dir(sprite_dir: "Path", name_prefix: str = "") -> None:
+            """One sprite sheet per file: ``<name>.webp`` (``<name>_splash.webp`` is a ruler picture, not a sheet)."""
             if not sprite_dir.is_dir():
                 return
-            for d in sorted(sprite_dir.iterdir()):
-                if not d.is_dir():
-                    continue
-                name = name_prefix + d.name
-                base = f"/{d.relative_to(web_dir)}"
-                gif_paths = {dir_: d / fname for dir_, fname in GIF_NAMES.items()}
-                if all(p.exists() for p in gif_paths.values()):
-                    result.append(_add_scale({"name": name, "type": "gifs",
-                                    "files": {dir_: f"{base}/{fname}" for dir_, fname in GIF_NAMES.items()}}))
-                    continue
-                sheets = sorted(f.name for f in d.iterdir() if f.suffix.lower() in (".png", ".webp") and "_splash" not in f.name)
-                if sheets:
-                    result.append(_add_scale({"name": name, "type": "spritesheet", "file": f"{base}/{sheets[0]}"}))
+            for f in sorted(sprite_dir.iterdir()):
+                if f.is_file() and f.suffix.lower() in (".png", ".webp") and "_splash" not in f.name:
+                    result.append(_add_scale({"name": name_prefix + f.stem, "type": "spritesheet",
+                                              "file": f"/{f.relative_to(web_dir)}"}))
 
         _scan_dir(web_dir / "assets" / "sprites" / "critters")
         _scan_dir(web_dir / "assets" / "sprites" / "ruler", name_prefix="ruler_")

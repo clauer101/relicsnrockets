@@ -674,11 +674,9 @@
   }
 
   function critterSprite(c) {
-    // animation = "assets/sprites/critters/slave" → folder contains slave.webp
+    // animation = "assets/sprites/critters/slave" → the file is slave.webp
     if (!c.animation) return '';
-    const folder = c.animation.replace(/^\//, '');
-    const name = folder.split('/').pop();
-    return `/${folder}/${name}.webp`;
+    return `/${c.animation.replace(/^\//, '')}.webp`;
   }
 
   function roleScoresHtml(c) {
@@ -762,7 +760,6 @@
           </div>
           <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:4px">
             <span class="tag tag-${t.shot_type}">${t.shot_type}</span>
-            ${t.shot_sprite ? `<img src="/${t.shot_sprite.replace(/^\//, '')}" style="width:16px;height:16px;object-fit:contain;vertical-align:middle" onerror="this.style.display='none'">` : ''}
             <span style="font-size:10px;color:var(--text-dim)">Type:</span>
             ${typeSelectHtml(t.iid, 'tower', t.tower_type || '', TOWER_TYPES)}
           </div>

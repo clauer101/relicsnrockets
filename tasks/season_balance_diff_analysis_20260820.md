@@ -190,7 +190,7 @@ fast units faster and denser, carriers cheaper to field.**
 
 ### Identity / structural changes
 - **LASER_TOWER moved `era: modern` → `era: future`**, damage 80 → 180, new sprite
-  (`assets/sprites/structures/laser_tower/laser_tower.webp`, added this pass).
+  (`assets/sprites/structures/laser_tower.webp`, added this pass).
 - **ROCKET_TOWER `strong` → `splash`**: damage 200 → 60, `splash_radius: 0.5`,
   range 6 → 2.5, shot_speed 0.5 → 3.
 - **SNIPER_TOWER range 10 → 4** (a range-10 tower covered most of a map).

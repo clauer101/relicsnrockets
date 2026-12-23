@@ -673,16 +673,14 @@ _SPRITE_EXTS = [".png", ".webp", ".jpg"]
 
 
 def _resolve_sprite(animation: str) -> str:
-    """Given an animation folder path, find the actual sprite file with extension."""
+    """Given an animation path (without extension), find the actual sprite file with extension."""
     if not animation:
         return ""
-    folder = animation.lstrip("/")
-    name = folder.split("/")[-1]
+    base = animation.lstrip("/")
     for ext in _SPRITE_EXTS:
-        candidate = WEB_DIR / folder / (name + ext)
-        if candidate.exists():
-            return f"{folder}/{name}{ext}"
-    return f"{folder}/{name}.png"  # fallback
+        if (WEB_DIR / (base + ext)).exists():
+            return f"{base}{ext}"
+    return f"{base}.webp"  # fallback
 
 
 def _parse_critters(path: Path) -> list[dict]:
@@ -1414,14 +1412,9 @@ async def list_critters():
     Scan assets/sprites/critters/ and return a manifest for every critter.
 
     Each entry has:
-      name   – folder name
-      type   – "gifs" or "spritesheet"
-
-    For "gifs":
-      files  – {"forward": ..., "left": ..., "right": ..., "backward": ...}
-
-    For "spritesheet":
-      file   – relative URL to the PNG (relative to web root)
+      name   – file name without extension (rulers: prefix "ruler_")
+      type   – "spritesheet"
+      file   – URL of the sprite sheet (relative to web root)
 
     Plus the battle display fields: scale (rulers: at level 1), sprite_y_offset
     and, for rulers, scale_by_level (index 0 = level 1).
@@ -1431,40 +1424,20 @@ async def list_critters():
     if not critters_dir.is_dir():
         return JSONResponse({"critters": []})
 
-    # Canonical GIF file names for each direction
-    GIF_NAMES = {
-        "forward":  "front.gif",
-        "left":     "left.gif",
-        "right":    "right.gif",
-        "backward": "back.gif",
-    }
-
     result = []
     scales = sprite_display_fields(CRITTERS_PATH, RULERS_PATH)
 
     def _scan_sprite_dir(sprite_dir: Path, name_prefix: str = "") -> None:
+        """One sprite sheet per file: ``<name>.webp`` (``<name>_splash.webp`` is a ruler picture, not a sheet)."""
         if not sprite_dir.is_dir():
             return
-        for d in sorted(sprite_dir.iterdir()):
-            if not d.is_dir():
-                continue
-            name = name_prefix + d.name
-            base = f"/{d.relative_to(WEB_DIR)}"
-            gif_paths = {dir_: d / fname for dir_, fname in GIF_NAMES.items()}
-            if all(p.exists() for p in gif_paths.values()):
-                result.append({
-                    "name": name,
-                    "type": "gifs",
-                    "files": {dir_: f"{base}/{fname}" for dir_, fname in GIF_NAMES.items()},
-                    **scales.get(name, {"scale": 1.0}),
-                })
-                continue
-            sheets = sorted(f.name for f in d.iterdir() if f.suffix.lower() in (".png", ".webp") and "_splash" not in f.name)
-            if sheets:
+        for f in sorted(sprite_dir.iterdir()):
+            if f.is_file() and f.suffix.lower() in (".png", ".webp") and "_splash" not in f.name:
+                name = name_prefix + f.stem
                 result.append({
                     "name": name,
                     "type": "spritesheet",
-                    "file": f"{base}/{sheets[0]}",
+                    "file": f"/{f.relative_to(WEB_DIR)}",
                     **scales.get(name, {"scale": 1.0}),
                 })
 

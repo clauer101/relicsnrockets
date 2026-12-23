@@ -1231,7 +1231,7 @@ def make_router(services: "Services") -> APIRouter:
                         "slots": item.slots,
                         "speed": item.speed,
                         "era": _CRITTER_ERAS.get(iid, "Unbekannt"),
-                        "sprite": f"assets/sprites/critters/{iid.lower()}/{iid.lower()}.png",
+                        "sprite": f"assets/sprites/critters/{iid.lower()}.webp",
                     }
             for era_key, iids in _STRUCTURE_ERAS:
                 era_label = _ERA_LABELS_EN.get(era_key, era_key)

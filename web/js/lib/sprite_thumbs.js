@@ -3,7 +3,7 @@
  * into canvases. Used by the 3D army panel.
  *
  * Each canvas names its image by data-sprite (exact path) or data-animation
- * (folder, file = folder name), else data-iid (assets/sprites/critters/<iid>/).
+ * (path without .webp), else data-iid (assets/sprites/critters/<iid>.webp).
  * The sheet grid is auto-detected; the frame keeps its aspect ratio
  * (letterboxed). A canvas with data-trim cuts off the frame's transparent margin
  * and stands the figure on the bottom edge, so small thumbnails stay readable.
@@ -18,11 +18,10 @@ function spriteUrl(canvas) {
   if (canvas.dataset.sprite) return canvas.dataset.sprite;
   const anim = canvas.dataset.animation;
   if (anim) {
-    const folder = anim.replace(/^\//, '');
-    return `${folder}/${folder.split('/').pop()}.webp`;
+    return `${anim.replace(/^\//, '')}.webp`;
   }
   const iid = canvas.dataset.iid?.toLowerCase();
-  return iid ? `assets/sprites/critters/${iid}/${iid}.webp` : '';
+  return iid ? `assets/sprites/critters/${iid}.webp` : '';
 }
 
 /** Box of the non-transparent pixels in the first frame (the whole frame if empty). */

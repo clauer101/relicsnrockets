@@ -3,7 +3,7 @@
 Reference catalog of all 35 attack units ("critters") defined in
 `python_server/config/critters.yaml`, ordered by era. For every critter you get the
 configured type, era and in-game description, a short summary of its role in play,
-and a description of its sprite (`web/assets/sprites/critters/`).
+and a description of its sprite (`web/assets/sprites/critters/<name>.webp`).
 
 Stats are a snapshot from 2026-11-24. **`critters.yaml` is the source of truth.**
 If values have changed since then, trust the YAML, not this page.
@@ -524,8 +524,8 @@ not two as the description says.)*
 
 **Sprite:** A two-legged combat mech in grey urban camouflage with cyan sensor
 lights and weapon arms. Its 8-column sprite sheet has more animation frames than
-any other critter. The sprite folder is `mech_warrior2`; the older `mech_warrior`
-folder is unused.
+any other critter. The sprite file is `mech_warrior2.webp` (the older, unused
+`mech_warrior` sprite was removed).
 
 ---
 

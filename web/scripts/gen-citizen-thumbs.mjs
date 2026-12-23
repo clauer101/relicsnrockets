@@ -1,6 +1,6 @@
 /**
  * Small citizen figures for the group picture of the empire panel:
- * assets/3d_high/citizen/<role>_<era>_<f|m>.png (1024px, not in git)
+ * assets/3d_high/citizen/<role>_<era>_<f|m>.webp (1024px, not in git)
  *   -> assets/sprites/citizens/<role>_<era>_<f|m>.webp (tracked)
  *
  * All figures get the same crop (union of their opaque areas), so relative size
@@ -36,7 +36,8 @@ async function opaqueBox(file) {
   return box;
 }
 
-const names = (await readdir(SRC)).filter((n) => n.endsWith('.png')).sort();
+const names = (await readdir(SRC)).filter((n) => /\.(png|webp)$/.test(n)).sort().reverse() // a figure with both files counts once
+  .filter((n, i, all) => i === 0 || n.replace(/\.(png|webp)$/, '') !== all[i - 1].replace(/\.(png|webp)$/, '')).sort();
 const boxes = await Promise.all(names.map((n) => opaqueBox(join(SRC, n))));
 const crop = {
   left: Math.min(...boxes.map((b) => b.x0)),
@@ -48,7 +49,7 @@ crop.height = Math.max(...boxes.map((b) => b.y1)) - crop.top;
 await mkdir(OUT, { recursive: true });
 let bytes = 0;
 for (const name of names) {
-  const out = join(OUT, name.replace(/\.png$/, '.webp'));
+  const out = join(OUT, name.replace(/\.(png|webp)$/, '.webp'));
   await sharp(join(SRC, name)).extract(crop).resize({ height: HEIGHT }).webp({ quality: 85 }).toFile(out);
   bytes += (await stat(out)).size;
 }

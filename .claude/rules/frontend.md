@@ -38,6 +38,8 @@ API docs live in `docs/API.md`. `web/api.html` is auto-generated from it by
 
 ## Image Assets
 
+Layout and rules of `web/assets/`: see `docs/ASSETS.md`. Never keep a PNG next to a WebP of the same name.
+
 The repo keeps images as WebP only. New JPG/PNG sprites: run
 `npm run assets:optimize` once, then delete the JPG/PNG source (the build does
 not convert). Exceptions: PWA icons (`apple-touch-icon.png`, `icon-192.png`,

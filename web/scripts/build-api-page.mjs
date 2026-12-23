@@ -25,7 +25,7 @@ const OUT_PATH = join(REPO_ROOT, 'web', 'api.html');
 
 const SITE_URL = 'https://relicsnrockets.io';
 const PAGE_URL = `${SITE_URL}/api.html`;
-const OG_IMAGE = `${SITE_URL}/assets/sprites/banner.webp`;
+const OG_IMAGE = `${SITE_URL}/assets/brand/banner.webp`;
 
 const TITLE = 'Game API for AI Developers — Build Your Own Bot | Relics\'n\'Rockets';
 const DESCRIPTION =

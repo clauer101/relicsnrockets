@@ -1,4 +1,4 @@
-![Relics & Rockets](web/assets/banner.webp)
+![Relics & Rockets](web/assets/brand/banner.webp)
 
 # Relics & Rockets
 
