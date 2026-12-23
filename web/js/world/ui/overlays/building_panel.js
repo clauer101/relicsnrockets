@@ -34,8 +34,8 @@ function effectSourcesHtml(sources, key) {
 }
 
 /** Effect row; a value raised by a neighbor's boost (server `boosts`) is marked. */
-function effectRowHtml(key, value, boosted) {
-  if (boosted === undefined) return fmtEffectRow(key, value);
+function effectRowHtml(key, value, boosted, tiles) {
+  if (boosted === undefined) return fmtEffectRow(key, value, tiles);
   return `<span class="tt-dp-label">${escHtml(fmtEffectLabel(key))}:</span>${fmtBuffed(escHtml(fmtEffectValue(key, boosted)))}`;
 }
 
@@ -94,7 +94,7 @@ export function registerBuildingOverlay(overlays, editor) {
         const pct = state.done ? 100 : Math.floor(prog.pct);
         const boost = store.summary?.boosts?.buildings?.[iid];
         let effects = Object.entries(info.effects || {})
-          .map(([k, v]) => effectRowHtml(k, v, boost?.effects[k]) + effectSourcesHtml(info.effect_sources, k)).join('');
+          .map(([k, v]) => effectRowHtml(k, v, boost?.effects[k], info.boost_tiles) + effectSourcesHtml(info.effect_sources, k)).join('');
         if (boost) {
           effects += `<span class="tt-dp-label">⬆ Boosted by ${escHtml(boost.sources.map(nameOf).join(', '))}:</span>`
             + fmtBuffed(`+${Math.round(boost.value * 100)}%`);

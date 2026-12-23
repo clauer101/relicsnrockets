@@ -135,6 +135,11 @@ def _neighbor_names(upgrades: UpgradeProvider, iid: str) -> tuple[str, ...]:
     return ()
 
 
+def boost_tile_count(upgrades: UpgradeProvider, iid: str) -> int:
+    """How many tiles around the building ``iid`` it boosts (0 when none)."""
+    return len(_neighbor_names(upgrades, iid))
+
+
 def find_boosters(
     hex_map: Mapping[str, Any], buildings: Mapping[str, float], upgrades: UpgradeProvider,
 ) -> list[Booster]:

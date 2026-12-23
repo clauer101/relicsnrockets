@@ -105,7 +105,7 @@ function propRows(iid, catalog, summary) {
     rows.push(['Duration', info.effort != null ? (speed > 0 ? fmtSecs(info.effort / speed) : fmtEffort(info.effort)) : '']);
     rows.push(['Costs', fmtCosts(info.costs)]);
     if (type === 'knowledge' && info.branch && info.branch !== 'main') rows.push(['Branch', `${info.branch_label || 'optional'} branch`]);
-    rows.push(['Effects', fmtEffectsInline(info.effects, { labeled: true })]);
+    rows.push(['Effects', fmtEffectsInline(info.effects, { labeled: true, tiles: info.boost_tiles })]);
     rows.push(['Requires', badgesOf(info.requirements, catalog, done)]);
     rows.push(['Excludes', badgesOf(info.excludes, catalog)]);
   } else if (type === 'structure') {
@@ -149,7 +149,7 @@ function infoHtml(iid, catalog, summary) {
 
 /** Unlock entries of a knowledge item: its bonus, then buildings, towers, units. */
 function itemsOf(iid, catalog, unlocks) {
-  const bonus = fmtEffectsInline(catalog[iid]?.effects);
+  const bonus = fmtEffectsInline(catalog[iid]?.effects, { tiles: catalog[iid]?.boost_tiles });
   return [...(bonus ? [{ type: 'x', name: bonus }] : []), ...(unlocks[iid] || [])];
 }
 

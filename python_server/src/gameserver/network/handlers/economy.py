@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Optional
 
+from gameserver.engine.building_boost import boost_tile_count
 from gameserver.engine.structure_stats import effective_structure_stats, sell_refund_rate
 from gameserver.models.footprints import resolve_footprint
 from gameserver.models.messages import GameMessage, MapSaveRequest
@@ -166,6 +167,7 @@ async def handle_item_request(
             "excludes": list(item.excludes),
             "effects": up.get_effects(item.iid),
             "effect_sources": up.effect_sources(item.iid),
+            "boost_tiles": boost_tile_count(up, item.iid),
             "image": item.image,
             "era": item.era,
             "footprint": [list(t) for t in resolve_footprint(item.footprint)],
@@ -300,6 +302,7 @@ async def handle_item_request(
                 "costs": dict(item.costs),
                 "effects": up.get_effects(item.iid),
                 "effect_sources": up.effect_sources(item.iid),
+                "boost_tiles": boost_tile_count(up, item.iid),
                 "description": item.description,
                 "image": item.image,
                 "excludes": list(item.excludes),

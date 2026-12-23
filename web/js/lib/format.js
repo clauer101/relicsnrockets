@@ -103,7 +103,7 @@ function _fallback(k, v) {
 }
 
 /** Long-form string with description and formatted value, e.g. "Increases gold production (+3.6/h)" */
-export function formatEffect(key, value) {
+export function formatEffect(key, value, tiles) {
   const meta = EFFECT_META[key];
   if (meta) {
     const desc = meta[3] || meta[1];
@@ -111,7 +111,7 @@ export function formatEffect(key, value) {
     if (key === 'siege_offset' || key === 'travel_offset') {
       return `${desc} (${_fmtDuration(value)})`;
     }
-    return `${desc} (${meta[2](value)})`;
+    return `${desc} (${meta[2](value)}${_tilesSuffix(key, tiles)})`;
   }
   const sign = value > 0 ? '+' : '';
   const label = key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -119,12 +119,19 @@ export function formatEffect(key, value) {
   return `${label} (${val})`;
 }
 
-/** Formatted value string for an effect key, e.g. "+10.8/h". */
-export function fmtEffectValue(key, value) {
+const BOOST_KEYS = new Set(['building_boost_effect', 'tower_boost_effect']);
+
+/** " (2 tiles)" for boost effects with a known tile count, else "". */
+function _tilesSuffix(key, tiles) {
+  if (!BOOST_KEYS.has(key) || !tiles) return '';
+  return ` (${tiles} tile${tiles === 1 ? '' : 's'})`;
+}
+
+/** Formatted value string for an effect key, e.g. "+10.8/h"; boosts add the tile count ("+15% (2 tiles)"). */
+export function fmtEffectValue(key, value, tiles) {
   const meta = EFFECT_META[key];
-  if (meta) return meta[2](value);
-  const [,, val] = _fallback(key, value);
-  return val;
+  const val = meta ? meta[2](value) : _fallback(key, value)[2];
+  return val + _tilesSuffix(key, tiles);
 }
 
 /** Formatted label with icon for an effect key, e.g. "❤️ Life regen". */
@@ -135,23 +142,26 @@ export function fmtEffectLabel(key) {
 }
 
 /** Two-column HTML row: "<span>icon label:</span><span>+value</span>" */
-export function fmtEffectRow(key, value) {
+export function fmtEffectRow(key, value, tiles) {
   const meta = EFFECT_META[key];
   if (meta) {
     const [icon, label, fmt] = meta;
-    return `<span class="tt-dp-label">${icon} ${label}:</span><span>${fmt(value)}</span>`;
+    return `<span class="tt-dp-label">${icon} ${label}:</span><span>${fmt(value)}${_tilesSuffix(key, tiles)}</span>`;
   }
   const [, label, val] = _fallback(key, value);
   return `<span class="tt-dp-label">${label}:</span><span>${val}</span>`;
 }
 
 /** Compact inline string for an effects dict, e.g. "💰 +3.6/h, 🎭 +5%" */
-export function fmtEffectsInline(effects, { labeled = false } = {}) {
+export function fmtEffectsInline(effects, { labeled = false, tiles = 0 } = {}) {
   if (!effects || Object.keys(effects).length === 0) return '';
   return Object.entries(effects)
     .map(([k, v]) => {
       const meta = EFFECT_META[k];
-      if (meta) return labeled ? `${meta[0]} ${meta[1]}: ${meta[2](v)}` : `${meta[0]} ${meta[2](v)}`;
+      if (meta) {
+        const val = meta[2](v) + _tilesSuffix(k, tiles);
+        return labeled ? `${meta[0]} ${meta[1]}: ${val}` : `${meta[0]} ${val}`;
+      }
       const [, label, val] = _fallback(k, v);
       return `${label}: ${val}`;
     })

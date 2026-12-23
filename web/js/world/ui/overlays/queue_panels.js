@@ -286,7 +286,7 @@ function itemHtml({ iid, info, status }, summary, q, panel, discount, placement)
   }).join('');
   const era = info.era ? ERA_ROMAN[ERA_YAML_TO_KEY[info.era]] || '' : '';
   const effects = Object.entries(info.effects || {})
-    .map(([k, v]) => `<li>${escHtml(formatEffect(k, v))}</li>`)
+    .map(([k, v]) => `<li>${escHtml(formatEffect(k, v, info.boost_tiles))}</li>`)
     .join('');
   const unlocks = (info.unlocks || []).map((u) => u.name || u.iid).join(', ');
   let action = `<span class="status-badge status-badge--${status}">${status}</span>`;

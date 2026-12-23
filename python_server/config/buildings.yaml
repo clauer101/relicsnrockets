@@ -754,9 +754,11 @@ OBSERVATORY:
   costs: {gold: 18000}
   requirements: [ARCHITECTURE, ASTRONOMY]
   excludes: [QUARTERMASTER]
+  building_boost_neighbor: [a4]
   effects:
     research_speed_modifier: 0.1
     research_speed_offset: 0.4
+    building_boost_effect: 0.3
 
 AQUEDUCT:
   era: iron
@@ -784,10 +786,12 @@ QUARTERMASTER:
   costs: {gold: 18000}
   requirements: [IRON, LAWS]
   excludes: [OBSERVATORY]
+  building_boost_neighbor: [a2]
   effects:
     wave_cost_modifier: 0.2
     wave_era_cost_modifier: 0.2
     wave_slot_cost_modifier: 0.15
+    tower_boost_effect: 0.3
 
 BASE_IRON:
   era: iron
@@ -1048,8 +1052,10 @@ MERCHANT_GUILD:
   costs: {gold: 90000}
   requirements: [ECONOMY, FEUDALISM]
   excludes: [COLONIAL_OFFICE]
+  building_boost_neighbor: [a7, b3]
   effects:
     gold_offset: 2
+    building_boost_effect: 0.35
 
 COLONIAL_OFFICE:
   era: medieval
@@ -1062,9 +1068,11 @@ COLONIAL_OFFICE:
   costs: {gold: 90000}
   requirements: [MONARCHY, FEUDALISM]
   excludes: [MERCHANT_GUILD]
+  building_boost_neighbor: [a2, a5]
   effects:
     tile_cost_modifier: 0.33
     building_cost_modifier: 0.33
+    tower_boost_effect: 0.35
 
 BASE_MEDIEVAL:
   era: medieval
@@ -1258,8 +1266,10 @@ PATENT_OFFICE:
   costs: {gold: 300000}
   requirements: [PRINTING_PRESS, CONSTITUTION]
   excludes: [MEDICS_CORPS]
+  building_boost_neighbor: [a1, a4, b9]
   effects:
     workshop_cost_modifier: 0.2
+    building_boost_effect: 0.4
 
 MEDICS_CORPS:
   era: renaissance
@@ -1272,9 +1282,11 @@ MEDICS_CORPS:
   costs: {gold: 300000}
   requirements: [STEALTH_SECRECY, CONSTITUTION]
   excludes: [PATENT_OFFICE]
+  building_boost_neighbor: [a3, a6, a8]
   effects:
     restore_life_during_battle_modifier: 0.03
     max_life_modifier: 20
+    tower_boost_effect: 0.4
 
 BASE_RENAISSANCE:
   era: renaissance
@@ -1540,10 +1552,12 @@ SUPPLY_CHAIN:
   costs: {gold: 980000}
   requirements: [COMBUSTION_ENGINE, STRATEGIC_WARFARE]
   excludes: [BROADCASTING_STATION]
+  building_boost_neighbor: [a2, a3, b6, b12]
   effects:
     wave_slot_cost_modifier: 0.20
     wave_era_cost_modifier: 0.2
     enemy_siege_time_modifier: 0.3
+    tower_boost_effect: 0.45
 
 BROADCASTING_STATION:
   era: industrial
@@ -1556,10 +1570,12 @@ BROADCASTING_STATION:
   costs: {gold: 980000}
   requirements: [ELECTRICITY, SOCIAL_SCIENCES]
   excludes: [SUPPLY_CHAIN]
+  building_boost_neighbor: [a1, a5, a6, b8]
   effects:
     citizen_effect_modifier: 0.015
     culture_modifier: 0.3
     culture_offset: 2.5
+    building_boost_effect: 0.45
 
 BASE_INDUSTRIAL:
   era: industrial
@@ -1748,9 +1764,11 @@ NATIONAL_ARCHIVE:
   costs: {gold: 1890100}
   requirements: [GLOBALIZATION_STRATEGIES]
   excludes: [THINK_TANK]
+  building_boost_neighbor: [a2, a5, a9, b4, b11]
   effects:
     culture_modifier: 0.2
     culture_offset: 2.5
+    building_boost_effect: 0.5
 
 THINK_TANK:
   era: modern
@@ -1763,8 +1781,10 @@ THINK_TANK:
   costs: {gold: 1890100}
   requirements: [GLOBALIZATION_STRATEGIES]
   excludes: [NATIONAL_ARCHIVE]
+  building_boost_neighbor: [a1, a3, a7, b2, b13]
   effects:
     research_speed_offset: 3
+    tower_boost_effect: 0.5
 
 # BOMBING_AREA:
 #   era: modern
