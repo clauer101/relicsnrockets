@@ -15,7 +15,7 @@ import { escHtml, escAttr } from '../../../lib/html.js';
 import { eraOf } from '../../../lib/eras.js';
 import { groupByEra } from '../../../lib/workshop_model.js';
 import { fmtRes, fmtWorkshopValue } from '../../../lib/format.js';
-import { drawSpriteThumbs } from '../../../lib/sprite_thumbs.js';
+import { critterIconUrl, iconImgHtml, hideBrokenIcons } from '../../../lib/critter_icon.js';
 import { renderUrl } from '../../../lib/render_image.js';
 import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML, lockedHtml, msgHtml } from './dock_panel.js';
@@ -31,8 +31,7 @@ function thumbHtml(item) {
   if (item.kind === 'structure') {
     return item.sprite ? `<span class="ws-thumb" style="background-image:url('/${escAttr(item.sprite)}')"></span>` : '<span class="ws-thumb"></span>';
   }
-  return `<span class="ws-thumb"><canvas class="critter-sprite-canvas" data-iid="${escAttr(item.iid)}"
-    data-sprite="${item.sprite ? `/${escAttr(item.sprite)}` : ''}" data-animation="${escAttr(item.animation || '')}"></canvas></span>`;
+  return `<span class="ws-thumb">${iconImgHtml(critterIconUrl(item.iid))}</span>`;
 }
 
 function tileHtml(i) {
@@ -96,7 +95,7 @@ function mountWorkshopPanel(body) {
       // A background refresh redraws the overview in place: keep where the user scrolled to
       const top = rendered === 'overview' ? body.scrollTop : overviewScroll;
       body.innerHTML = `${overviewHtml(data)}${msgHtml(error)}`;
-      drawSpriteThumbs(body);
+      hideBrokenIcons(body);
       body.querySelectorAll('.ws-card').forEach((btn) => btn.addEventListener('click', () => {
         overviewScroll = body.scrollTop;
         selectedIid = btn.dataset.iid;
@@ -117,7 +116,7 @@ function mountWorkshopPanel(body) {
       ${detailHtml(item, busy)}
       ${msgHtml(error)}`;
     rendered = 'detail';
-    drawSpriteThumbs(body);
+    hideBrokenIcons(body);
     body.querySelector('[data-action="back"]').addEventListener('click', () => {
       selectedIid = null;
       error = '';

@@ -19,7 +19,7 @@ function eq(a, b) {
 const goblin = { iid: 'GOBLIN', slots: 1, era_index: 0, health: 10, speed: 1, armour: 0 };
 const ogre = { iid: 'OGRE', slots: 3, era_index: 2, health: 50, speed: 0.5, armour: 1, is_boss: true,
   effective: { health: 55, speed: 0.5, armour: 1 } };
-const rulers = { KING: { critter: { animation: 'assets/rulers/king' } } };
+const rulers = { KING: { splash: '/assets/sprites/ruler/king_splash.webp', critter: {} } };
 
 test('critterCountInWave floors by slot cost, at least 1', () => {
   eq(critterCountInWave(10, 3), 3);
@@ -48,7 +48,7 @@ test('attackStatus by phase', () => {
 });
 
 test('waveTile: critter count, boss flag, ruler wave', () => {
-  const ctx = { available: [goblin, ogre], sprites: { GOBLIN: { sprite: 'g.webp' } }, rulers, rulerName: 'Magnus' };
+  const ctx = { available: [goblin, ogre], rulers, rulerName: 'Magnus' };
   const t = waveTile({ iid: 'GOBLIN', slots: 5, max_era: 1 }, ctx);
   eq([t.isRuler, t.count, t.hasSprite, t.era.roman], [false, 5, true, 'II']);
   eq(waveTile({ iid: 'OGRE', slots: 7 }, ctx).isBoss, true);

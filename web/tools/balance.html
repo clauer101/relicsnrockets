@@ -674,9 +674,8 @@
   }
 
   function critterSprite(c) {
-    // animation = "assets/sprites/critters/slave" → the file is slave.webp
-    if (!c.animation) return '';
-    return `/${c.animation.replace(/^\//, '')}.webp`;
+    // critter icon: assets/sprites/critter_icons/<iid>.webp
+    return c.iid ? `/assets/sprites/critter_icons/${c.iid.toLowerCase()}.webp` : '';
   }
 
   function roleScoresHtml(c) {
@@ -999,7 +998,7 @@
     updateSaveBtn();
   });
 
-  // ── Render critter sprites via canvas (extract first frame from 4×4 sheet) ──
+  // ── Render critter icons via canvas ──
   const SPRITE_EXTS = ['.webp'];
   document.querySelectorAll('.critter-sprite-canvas').forEach(canvas => {
     const baseUrl = canvas.dataset.src.replace(/\.\w+$/, ''); // strip extension
@@ -1007,12 +1006,9 @@
       if (idx >= SPRITE_EXTS.length) { canvas.style.display = 'none'; return; }
       const img = new Image();
       img.onload = () => {
-        const frameW = Math.floor(img.naturalWidth / 4);
-        const frameH = Math.floor(img.naturalHeight / 4);
-        canvas.width = frameW;
-        canvas.height = frameH;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, frameW, frameH, 0, 0, frameW, frameH);
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        canvas.getContext('2d').drawImage(img, 0, 0);
       };
       img.onerror = () => tryLoad(idx + 1);
       img.src = baseUrl + SPRITE_EXTS[idx];

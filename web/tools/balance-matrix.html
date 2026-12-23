@@ -643,9 +643,7 @@
   const pendingCanvases = [];
 
   function critterSprite(c) {
-    if (c.sprite) return `/${c.sprite}`;
-    if (!c.animation) return '';
-    return `/${c.animation.replace(/^\//, '')}.webp`;
+    return c.iid ? `/assets/sprites/critter_icons/${c.iid.toLowerCase()}.webp` : '';
   }
 
   // ── Compact editable cards (trimmed balance.html renderCritterCard/renderTowerCard) ──
@@ -887,18 +885,15 @@
     updateSaveBtn();
   });
 
-  // ── Render critter sprites via canvas (extract first frame from 4×4 sheet) ──
+  // ── Render critter icons via canvas ──
   for (const { iid, src } of pendingCanvases) {
     const canvas = document.getElementById(`sprite-critter-${iid}`);
     if (!canvas) continue;
     const img = new Image();
     img.onload = () => {
-      const frameW = Math.floor(img.naturalWidth / 4);
-      const frameH = Math.floor(img.naturalHeight / 4);
-      canvas.width = frameW;
-      canvas.height = frameH;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, frameW, frameH, 0, 0, frameW, frameH);
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      canvas.getContext('2d').drawImage(img, 0, 0);
     };
     img.onerror = () => { canvas.style.display = 'none'; };
     img.src = src;

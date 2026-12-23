@@ -32,11 +32,10 @@ web/
     └── sprites/                2D pictures used by the UI (all tracked)
         ├── renders/{towers,critters,buildings}/<name>.webp   320px thumbnails of the 3D renders  [generated]
         ├── citizens/<role>_<era>_<f|m>.webp                   citizen figures                      [generated]
-        ├── critter_icons/<name>.webp                          wave timeline icons                  [generated]
+        ├── critter_icons/<iid>.webp                           critter pictures: army panel, workshop, wave timeline, tools  [generated]
         ├── buildings/<iid>.webp                               splash picture (list background)     config `image:`
         ├── knowledge/<iid>.webp                               research splash picture              config `image:`
         ├── structures/<iid>.webp                              tower picture, fallback of renders   config `sprite:`
-        ├── critters/<iid>.webp                                critter sprite sheet (army panel)    config `animation:`
         ├── ruler/<name>.webp, <name>_splash.webp              ruler pictures                       rulers.yaml `animation:`
         ├── bases/<era>.webp                                   era base pictures                    buildings.yaml `image:`
         ├── artifacts/, trophies/, hud/, images/               flat files, full path in config
@@ -114,6 +113,13 @@ any more).
 `tarball`) were removed: shots are 3D models now (`shots.yaml`). The `shot_sprite:` lines
 left `structures.yaml` (`shot_sprite_scale` stays); the balance tool no longer draws the
 icon, and `test_shot_loader` finds shooting towers by `shot_speed`.
+
+## Critter pictures (2026-12-23)
+
+The old critter sprite sheets (`sprites/critters/`, moved to `media/v1_media/old_critters/`)
+and the ruler sheets are no longer loaded. Critters are shown by `sprites/critter_icons/<iid>.webp`
+(`js/lib/critter_icon.js`: army panel, workshop; wave timeline; dev tools), rulers by
+`sprites/ruler/<name>_splash.webp` (server field `splash`). `sprite_thumbs.js` was removed.
 
 ## Known leftovers (not touched)
 
