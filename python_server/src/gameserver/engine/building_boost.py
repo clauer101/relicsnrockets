@@ -21,6 +21,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Collection, Iterable, Mapping, Optional
 
+from gameserver.models.footprints import resolve_footprint
 from gameserver.models.tile_types import BUILDING_TILE
 from gameserver.util import effects as fx
 
@@ -138,6 +139,18 @@ def _neighbor_names(upgrades: UpgradeProvider, iid: str) -> tuple[str, ...]:
 def boost_tile_count(upgrades: UpgradeProvider, iid: str) -> int:
     """How many tiles around the building ``iid`` it boosts (0 when none)."""
     return len(_neighbor_names(upgrades, iid))
+
+
+def boost_cells(upgrades: UpgradeProvider, iid: str) -> list[list[int]]:
+    """The tiles ``iid`` boosts, relative to its footprint cells (as sent in ``footprint``).
+
+    For drawing the boost area of a not yet placed building.
+    """
+    names = _neighbor_names(upgrades, iid)
+    if not names:
+        return []
+    own = resolve_footprint(upgrades.items[iid].footprint)
+    return [list(c) for c in sorted(boosted_tiles(own, names))]
 
 
 def find_boosters(

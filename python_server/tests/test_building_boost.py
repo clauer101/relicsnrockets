@@ -3,7 +3,7 @@
 import pytest
 
 from gameserver.engine.building_boost import (
-    boost_building_effects, boost_by_cell, boost_tower_stats, building_boosters, find_boosters, ring_tiles,
+    boost_building_effects, boost_by_cell, boost_cells, boost_tower_stats, building_boosters, find_boosters, ring_tiles,
 )
 from gameserver.engine.empire_service import EmpireService
 from gameserver.engine.upgrade_provider import UpgradeProvider
@@ -136,3 +136,8 @@ def test_boost_is_replaced_not_added_along_a_chain():
     ])
     assert up.get_effects("NEW") == {"building_boost_effect": 0.15, "gold_offset": 2.0}
     assert up.get_effects("WIDE") == {"gold_offset": 2.0}
+
+
+def test_boost_cells_are_the_named_tiles_around_the_footprint(upgrades: UpgradeProvider) -> None:
+    assert boost_cells(upgrades, "BOOST") == [[0, -1], [0, 1], [1, 0]]  # a1, a4, a3 (sorted)
+    assert boost_cells(upgrades, "FARM") == []

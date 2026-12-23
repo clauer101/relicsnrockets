@@ -17,6 +17,8 @@ import {
   completedAndExcluded, queueItemStatus, sortedQueueEntries,
 } from '../../../lib/queue_progress.js';
 import { splashUrl } from '../../../lib/splash_image.js';
+import { renderUrl } from '../../../lib/render_image.js';
+import { boostMapSvg, boostKind } from '../../../lib/boost_tiles_svg.js';
 import { icon } from '../icons.js';
 import { registerDockPanel, apiCall, onStateEvents, LOADING_HTML } from './dock_panel.js';
 import { mountTechTree } from './techtree_view.js';
@@ -304,8 +306,12 @@ function itemHtml({ iid, info, status }, summary, q, panel, discount, placement)
   const paused = status === 'available' && prog.wasStarted
     ? `<div class="queue-item__paused"><div class="queue-item__meta"><span class="muted">⏸ paused</span><span>${Math.floor(prog.pct)} %</span></div><div class="bar ${panel.barClass}"><span class="bar__fill" style="width:${prog.pct.toFixed(1)}%"></span></div></div>`
     : '';
+  // Buildings: the picture also sits beside the text (like the tower details of the tech tree), with the boosted tiles left of it
+  const media = panel === PANELS.buildings ? mediaHtml(info) : '';
+  const bg = splash(info);
   return `
-    <li class="queue-item queue-item--${status}${splash(info).cls}" data-iid="${escAttr(iid)}"${splash(info).style}>
+    <li class="queue-item queue-item--${status}${media ? ' queue-item--media' : ''}${bg.cls}" data-iid="${escAttr(iid)}"${bg.style}>
+      <div class="queue-item__body">
       <div class="queue-item__head">
         <span class="queue-item__name">${escHtml(info.name || iid)}${era ? ` <span class="era-badge">${era}</span>` : ''}${info.advances_era ? ' <span class="status-badge status-badge--era">New era</span>' : ''}</span>
         ${action}
@@ -317,5 +323,15 @@ function itemHtml({ iid, info, status }, summary, q, panel, discount, placement)
       ${effects ? `<ul class="queue-item__effects muted">${effects}</ul>` : ''}
       ${unlocks ? `<div class="queue-item__unlocks">Unlocks: <b>${escHtml(unlocks)}</b></div>` : ''}
       <p class="overlay-msg" data-msg></p>
+      </div>
+      ${media}
     </li>`;
+}
+
+/** Picture slot of a building: its new picture, until it has one the splash picture; the boosted tiles stand left of it. */
+function mediaHtml(info) {
+  const url = renderUrl(info.model) || splashUrl(info);
+  if (!url) return '';
+  const map = boostMapSvg(info.footprint, info.boost_cells, boostKind(info.effects));
+  return `<div class="queue-item__media">${map}<div class="queue-item__pic"><img src="${escAttr(url)}" alt="" loading="lazy"></div></div>`;
 }
