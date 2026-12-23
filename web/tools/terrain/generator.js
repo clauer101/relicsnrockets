@@ -13,7 +13,7 @@ export const FORMAT_VERSION = 1;
 export const DEFAULT_PARAMS = {
   seed: 1,
   radius: 60, // world radius in hexes; beyond it everything is grass
-  spawnSpacing: 11, // mirrors game.yaml empire_spawn_spacing
+  spawnSpacing: 11, // fallback only; the designer passes empire_spawn_spacing from game.yaml
   spawnClear: 3, // grass disk around every spawn slot
   lakeDensity: 0.07,
   lakeMin: 3,

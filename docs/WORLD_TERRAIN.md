@@ -26,7 +26,9 @@ Fields are a look only. The surcharge for forest belongs in `game.yaml`; its val
 
 The world is a hexagon of a chosen radius. Everything outside it is grass, so the map
 stays unbounded. Spawn slots are deterministic (`spiral_slot(i) * empire_spawn_spacing`),
-so the generator can plan around them. In order:
+so the generator can plan around them. The designer reads `empire_spawn_spacing` from `game.yaml`
+(via `GET /api/admin/game-config`) and warns if it cannot, or if an imported file was made with another value.
+After changing the spacing, generate and export the terrain again. In order:
 
 1. Reserve a grass disk around every spawn slot (default radius 3; the starter map needs 2).
 2. Grow compact lakes within the size limits, one land hex apart.
@@ -106,7 +108,8 @@ Without `--no-upload` the export uploads the files to the web server. The models
    walkable set of `engine/hex_pathfinding.py`, including the deck-ends rule. Bridge tiles
    should not raise the tile price.
 4. **Spawn.** `network/handlers/auth.py` and `scripts/reassign_spawns.py` check the terrain
-   under the starter map. The generator must get the `empire_spawn_spacing` the server uses.
+   under the starter map. The server rejects a terrain file whose `params.spawnSpacing` differs from
+   its `empire_spawn_spacing`.
 5. **API.** `/api/map/neighbors` returns the terrain of the visible hexes; the buyable void
    ring leaves out water and rock.
 6. **Rendering** (`world/scene/terrain.js`): one `InstancedMesh` per model and material.

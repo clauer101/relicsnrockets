@@ -35,6 +35,37 @@ let world = null;
 let preview = null;
 let mode = '2d';
 let focus = { q: 0, r: 0 };
+let serverSpacing = null; // empire_spawn_spacing from game.yaml; null = could not be read
+
+/** The spawn spacing is owned by the server config, never by presets or sliders. */
+const withServerSpacing = (p) => ({ ...p, spawnSpacing: serverSpacing ?? DEFAULT_PARAMS.spawnSpacing });
+
+async function loadSpawnSpacing() {
+  const token = localStorage.getItem('e3_jwt_token') || sessionStorage.getItem('e3_jwt_token') || '';
+  try {
+    const res = await fetch('/api/admin/game-config', { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const value = Number((await res.json()).empire_spawn_spacing);
+    if (!Number.isInteger(value) || value < 1) throw new Error('empire_spawn_spacing is missing');
+    serverSpacing = value;
+  } catch (error) {
+    console.warn('game.yaml could not be read:', error.message);
+  }
+  showSpacing();
+}
+
+/** Shows the spacing the current world was generated with, and whether it matches game.yaml. */
+function showSpacing() {
+  const used = world?.params.spawnSpacing ?? withServerSpacing(params).spawnSpacing;
+  let note = 'from game.yaml';
+  if (serverSpacing === null) {
+    const source = used === DEFAULT_PARAMS.spawnSpacing ? 'default' : 'file value';
+    note = `${source}, game.yaml could not be read`;
+  }
+  else if (used !== serverSpacing) note = `file value, game.yaml has ${serverSpacing}`;
+  $('spacing').textContent = `Spawn spacing: ${used} (${note})`;
+  $('spacing').classList.toggle('warn', serverSpacing === null || used !== serverSpacing);
+}
 
 const format = (value, kind) => (kind === 'pct' ? `${Math.round(value * 1000) / 10}%` : String(value));
 const status = (text) => { $('status').textContent = text; };
@@ -87,10 +118,12 @@ function setWorld(next) {
   world = next;
   map.setWorld(world);
   renderStats();
+  showSpacing();
   if (mode === '3d') preview.show(world, focus);
 }
 
 function regenerate() {
+  params = withServerSpacing(params);
   setWorld(generate(params));
 }
 
@@ -205,5 +238,6 @@ $('free').addEventListener('change', (e) => preview?.setFreeCamera(e.target.chec
 buildSliders();
 syncInputs();
 renderPresets();
+await loadSpawnSpacing();
 regenerate();
 map.fit();
