@@ -81,6 +81,8 @@ class Prices:
     army: PriceParams = field(default_factory=lambda: PriceParams(u=0, y=1, z=2, v=2.0))
     wave_era_costs: list[int] = field(default_factory=lambda: [0, 200, 500, 1200, 2500, 5000, 9000, 15000, 25000])
     ruler_xp: PriceParams = field(default_factory=lambda: PriceParams(u=0, y=10, z=1, v=2.0))
+    max_wave_era_discount: float = 0.75
+    max_critter_slot_discount: float = 0.75
 
 
 @dataclass
@@ -345,6 +347,8 @@ def load_game_config(path: str = DEFAULT_GAME_CONFIG_PATH) -> GameConfig:
         critter_slot=_require_price_params(prices_raw, "critter_slot"),
         army=_require_price_params(prices_raw, "army"),
         wave_era_costs=wave_era_costs,
+        max_wave_era_discount=float(prices_raw.get("max_wave_era_discount", 0.75)),
+        max_critter_slot_discount=float(prices_raw.get("max_critter_slot_discount", 0.75)),
         ruler_xp=_require_price_params(prices_raw, "ruler_xp"),
     )
 

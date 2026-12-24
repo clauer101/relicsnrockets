@@ -150,6 +150,9 @@ prices:
     y: 18
     z: 0
     v: 2.2
+  # Highest total discount that applies, however many effects add up (0.75 = at least 25% of the price is paid)
+  max_wave_era_discount: 0.75
+  max_critter_slot_discount: 0.75
   wave_era_costs:
   - 0
   - 200
