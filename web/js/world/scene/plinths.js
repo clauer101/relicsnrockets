@@ -2,7 +2,8 @@
  * Footings under buildings and towers on slopes: they stand level on the
  * highest ground under them, a hexagonal plinth per tile, as large as the base
  * plate (the flat top of the tile), fills the gap below. Its
- * texture follows the era of what stands on it.
+ * texture follows the era of what stands on it. The same stone builds the ramps
+ * up to the own castle and spawnpoint (base_ramp.js).
  */
 
 import * as THREE from 'three';
@@ -10,6 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ERA_KEYS } from '../../lib/eras.js';
 import { hexCorners, hexToPixel, parseKey } from '../../lib/hex.js';
 import { NON_TOWER_TYPES } from '../state/map_state.js';
+import { rampGeometry, walkProfile } from './base_ramp.js';
 import { footing, groundHeight, hasRelief } from './ground.js';
 import { TILE_TOP, TILE_TOP_RADIUS } from './model_rules.js';
 
@@ -94,6 +96,7 @@ export class PlinthLayer {
     /** @type {Map<string, THREE.Material>} */
     this._materials = new Map();
     state.on('tiles', () => this.rebuild());
+    state.on('path', () => this.rebuild());
     state.on('fog', () => this.rebuild());
   }
 
@@ -144,6 +147,13 @@ export class PlinthLayer {
         if (!parts.has(era)) parts.set(era, []);
         parts.get(era).push(plinthGeometry(gap + 0.05, PLINTH_REPEAT[era], TILE_TOP_RADIUS, p.x, p.y).translate(0, TILE_TOP + top, 0));
       }
+    }
+    for (const end of walkProfile(this.state.path, this.state.tiles).ends) {
+      if (!end.ramp) continue;
+      const own = end.tile.type === 'building' ? this.catalog[end.tile.iid]?.era : this.ownEra();
+      const era = ERA_KEYS.includes(own) ? own : ERA_KEYS[0];
+      if (!parts.has(era)) parts.set(era, []);
+      parts.get(era).push(rampGeometry(end, PLINTH_REPEAT[era]));
     }
     for (const [era, geometries] of parts) {
       const mesh = new THREE.Mesh(mergeGeometries(geometries), this._material(era));

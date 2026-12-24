@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { PlinthLayer, plinthGeometry } from '../js/world/scene/plinths.js';
 
-const state = (tiles, neighbors = []) => ({ tiles: new Map(tiles), neighbors: new Map(neighbors), on() {} });
+const state = (tiles, neighbors = []) => ({ tiles: new Map(tiles), neighbors: new Map(neighbors), path: [], on() {} });
 const catalog = { TEMPLE: { era: 'iron' }, LASER_TOWER: { era: 'future' } };
 const eras = (s, ownEra) => [...new PlinthLayer({}, s, { catalog, ownEra: () => ownEra })._groups()]
   .map((g) => [g.era, g.cells.length]);

@@ -11,7 +11,7 @@
  * for all critters in one call.
  */
 
-import { groundHeight } from './ground.js';
+import { walkProfile } from './base_ramp.js';
 import * as THREE from 'three';
 import { critterHexPos } from '../../lib/hex.js';
 import { advanceRenderProgress } from '../../lib/critter_motion.js';
@@ -52,6 +52,9 @@ export class CrittersLayer {
     this._batches = new ModelBatches(world.scene);
     world.addPreRender(() => this._batches.flush());
     this._shadows = new BlobShadows(world.scene);
+    /** Walking height along the path (ramps up to the bases), built on demand. */
+    this._profile = null;
+    for (const event of ['path', 'tiles']) mapState.on(event, () => { this._profile = null; });
   }
 
   /** Per-frame update (called by the battle controller's ticker). */
@@ -60,6 +63,7 @@ export class CrittersLayer {
     for (const cid of [...this._items.keys()]) if (!this.battle.critters.has(cid)) this._remove(cid);
     if (path.length < 2) return;
 
+    this._profile ??= walkProfile(path, this.mapState.tiles);
     const dtMs = dt * 1000 * this.battle.playbackSpeed;
     const lookahead = LOOKAHEAD / (path.length - 1);
     for (const [cid, critter] of this.battle.critters) {
@@ -69,7 +73,7 @@ export class CrittersLayer {
       const here = critterHexPos(path, progress);
       const ahead = critterHexPos(path, Math.min(1, progress + lookahead));
       item.group.position.copy(hexToWorld(here.q, here.r));
-      item.group.position.y += groundHeight(item.group.position.x, item.group.position.z);
+      item.group.position.y += this._profile.heightAt(progress * (path.length - 1));
       const target = hexToWorld(ahead.q, ahead.r);
       const dx = target.x - item.group.position.x;
       const dz = target.z - item.group.position.z;
