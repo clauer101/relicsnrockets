@@ -37,6 +37,7 @@ web/
         ├── knowledge/<iid>.webp                               research splash picture              config `image:`
         ├── structures/<iid>.webp                              tower picture, fallback of renders   config `sprite:`
         ├── ruler/<name>.webp, <name>_splash.webp              ruler icon, ruler splash                      rulers.yaml `animation:`
+        ├── plinths/<era>.webp, <era>_normal.webp           textures of the footings on slopes (`plinths.js`)
         ├── bases/<era>.webp                                   era base pictures                    buildings.yaml `image:`
         ├── artifacts/, trophies/, hud/, images/               flat files, full path in config
         └── maps/path1.webp                                    path texture of the 3D map (`path_layer.js`)
@@ -50,6 +51,14 @@ Generated means: do not edit, run the script.
 | `sprites/citizens/*` | `node scripts/gen-citizen-thumbs.mjs` | `3d_high/citizen/*.webp` |
 | `sprites/critter_icons/*` | `node scripts/render-critter-icons.mjs` | `3d_high/critters/*.glb` |
 | `sprites/hud/artifact.png` | `node scripts/gen-artifact-icons.mjs` | drawn in code |
+
+## Plinth textures
+
+`sprites/plinths/` holds one 512px color and normal map per era; `future` has an emissive map
+for its light strips instead of a normal map. Sources: [Poly Haven](https://polyhaven.com) (CC0):
+stone `red_mud_stones`, neolithic `stacked_stone_wall`, bronze `yellow_stone_wall`,
+iron `cobblestone_large_01`, medieval `mossy_stone_wall`, renaissance `white_sandstone_bricks_03`,
+industrial `dark_brick_wall`, modern `granite_tile`. `future` is drawn for this game.
 
 ## Sprite files are flat
 
