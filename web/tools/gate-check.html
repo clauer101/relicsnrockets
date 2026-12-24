@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>City gate check</title>
+  <style>
+    body { margin: 0; background: #14181f; color: #e8e8e8; font: 14px/1.4 system-ui, sans-serif; }
+    h1 { font-size: 16px; margin: 8px 12px; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <!--
+    Every wall level with every opening the spawnpoint can leave (1 to 5 of its edges on the outline), drawn by the
+    game's own WallLayer. ?view=top looks straight down; ?wall=city_walls shows one wall only.
+    Serve with the Vite dev server: npx vite, then /tools/gate-check.html
+  -->
+  <h1></h1>
+  <canvas></canvas>
+  <script type="module">
+    import * as THREE from 'three';
+    import { state as store } from '../js/state.js';
+    import { DIRS, hexToPixel, parseKey } from '../js/lib/hex.js';
+    import { ModelCache } from '../js/world/scene/models.js';
+    import { WallLayer } from '../js/world/scene/walls.js';
+    import { gateModelUrl } from '../js/world/scene/wall_geometry.js';
+    import { TILE_TOP } from '../js/world/scene/model_rules.js';
+
+    const params = new URLSearchParams(location.search);
+    const top = params.get('view') === 'top';
+    const WALLS = params.get('wall') ? [params.get('wall')] : ['earth_wall', 'palisade', 'city_walls', 'electric_fence'];
+    const EDGES = [1, 2, 3, 4, 5];
+    const CELL = { w: 420, h: 360, label: 24 };
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(CELL.w, CELL.h);
+    renderer.shadowMap.enabled = true;
+    renderer.localClippingEnabled = true;
+
+    const sheet = document.querySelector('canvas');
+    sheet.width = CELL.w * EDGES.length;
+    sheet.height = (CELL.h + CELL.label) * WALLS.length;
+    const ctx = sheet.getContext('2d');
+    ctx.fillStyle = '#14181f';
+    ctx.fillRect(0, 0, sheet.width, sheet.height);
+    document.querySelector('h1').textContent = `City gates, ${top ? 'top view' : 'game view'}: rows = wall level, columns = spawnpoint edges on the outline`;
+
+    const models = new ModelCache();
+    const hexGeometry = new THREE.CylinderGeometry(0.985, 0.985, TILE_TOP, 6).rotateY(Math.PI / 2).translate(0, TILE_TOP / 2, 0);
+    const ground = new THREE.MeshStandardMaterial({ color: 0x6f8f4a, roughness: 1 });
+    const spawnGround = new THREE.MeshStandardMaterial({ color: 0xb4553a, roughness: 1 });
+    const corner = new THREE.MeshBasicMaterial({ color: 0xffe14a });
+
+    /** Spawnpoint at 0,0 with `k` edges on the outline; the opening faces the camera. */
+    function tilesFor(k) {
+      const n = 6 - k;
+      const start = Math.round(2 - (n - 1) / 2);
+      const tiles = new Map([['0,0', { type: 'spawnpoint' }]]);
+      for (let i = 0; i < n; i++) {
+        const [q, r] = DIRS[(start + i + 6) % 6];
+        tiles.set(`${q},${r}`, { type: 'empty' });
+      }
+      return tiles;
+    }
+
+    async function draw(wall, k, column, row) {
+      const model = `assets/3d/buildings/${wall}.glb`;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x26303d);
+      scene.add(new THREE.HemisphereLight(0xdfefff, 0x3a3020, 1.5));
+      const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
+      sun.position.set(4, 8, 5);
+      sun.castShadow = true;
+      sun.shadow.mapSize.setScalar(2048);
+      Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
+      scene.add(sun);
+
+      const tiles = tilesFor(k);
+      for (const [key, { type }] of tiles) {
+        const { q, r } = parseKey(key);
+        const p = hexToPixel(q, r, 1);
+        const mesh = new THREE.Mesh(hexGeometry, type === 'spawnpoint' ? spawnGround : ground);
+        mesh.position.set(p.x, 0, p.y);
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+      }
+      for (let i = 0; i < 6; i++) { // the corners of the spawnpoint tile
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), corner);
+        dot.position.set(Math.cos((i * Math.PI) / 3), TILE_TOP + 0.01, Math.sin((i * Math.PI) / 3));
+        scene.add(dot);
+      }
+      const portal = await models.get('assets/3d/bases/portal.glb', 'portal').catch(() => null);
+      if (portal) {
+        const { object } = models.instantiate(portal);
+        object.position.y += TILE_TOP;
+        scene.add(object);
+      }
+
+      // Load first, so the layer's own calls resolve from the cache
+      const fit = { width: 1, depth: 1 };
+      await Promise.all([model, model.replace('.glb', '_flip.glb'), gateModelUrl(model)].map((url) => models.get(url, 'building', 1, fit)));
+      store.summary = { buildings: { WALL: 0 } };
+      store.items = { catalog: { WALL: { placement: 'border', model } } };
+      const world = {
+        scene, renderer, requestRender() {},
+        controls: { addEventListener() {}, removeEventListener() {} },
+      };
+      const layer = new WallLayer(world, { tiles, on() {} }, models);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+
+      const camera = new THREE.PerspectiveCamera(30, CELL.w / CELL.h, 0.1, 100);
+      const pitch = THREE.MathUtils.degToRad(top ? 89.9 : 50);
+      const distance = 10.5;
+      camera.position.set(0, Math.sin(pitch) * distance, Math.cos(pitch) * distance);
+      camera.lookAt(0, 0, 0);
+      renderer.render(scene, camera);
+
+      const x = column * CELL.w;
+      const y = row * (CELL.h + CELL.label);
+      ctx.drawImage(renderer.domElement, x, y + CELL.label);
+      ctx.fillStyle = '#e8e8e8';
+      ctx.font = '15px system-ui';
+      ctx.fillText(`${wall}: ${k} edge${k > 1 ? 's' : ''}, ${layer.shown.gates} gate, ${layer.shown.segments} wall pieces`, x + 8, y + 17);
+      layer.destroy();
+    }
+
+    for (const [row, wall] of WALLS.entries()) {
+      for (const [column, k] of EDGES.entries()) await draw(wall, k, column, row);
+    }
+    window.__done = true;
+  </script>
+</body>
+</html>

@@ -35,6 +35,8 @@ export function currentWall(summary, catalog) {
 
 const CORNERS = hexCorners(0, 0, 1);
 const EPS = 1e-6;
+/** Distance from a hex center to its edges (hex radius 1). */
+const APOTHEM = Math.sqrt(3) / 2;
 
 /** Integer key: coordinates of the same vertex differ by float noise, and toFixed would print -0.000 apart from 0.000. */
 const vertexKey = (p) => `${Math.round(p.x * 1000)},${Math.round(p.y * 1000)}`;
@@ -47,59 +49,101 @@ function turn(from, to) {
   return c > EPS ? 'convex' : c < -EPS ? 'concave' : 'straight';
 }
 
+/** Where the model's ends need no clipping. 'straight' only happens next to a missing edge. */
+const needsClip = (end) => end !== 'convex' && end !== 'straight';
+
+/** An outline edge with its corner points, walked with the empire on its left. */
+function outlineEdge({ key, corner }) {
+  const { q, r } = parseKey(key);
+  const c = hexToPixel(q, r, 1);
+  let a = { x: c.x + CORNERS[corner].x, y: c.y + CORNERS[corner].y };
+  const n = CORNERS[(corner + 1) % 6];
+  let b = { x: c.x + n.x, y: c.y + n.y };
+  if (cross({ x: b.x - a.x, y: b.y - a.y }, { x: c.x - a.x, y: c.y - a.y }) < 0) [a, b] = [b, a];
+  return { key, corner, c, a, b };
+}
+
+/** Miter slope of the joint where direction `u` turns into direction `v`: tan(half the turn), positive when convex. */
+const miterSlope = (u, v) => Math.tan(Math.atan2(cross(u, v), u.x * v.x + u.y * v.y) / 2);
+
 /**
- * One wall piece per outline edge. The models are hex-ring sections whose ends are mitered at 30°: the
- * normal model closes with its neighbors at convex corners only, the `_flip` model is wider on the inside
- * and covers every other combination once its ends are clipped (`clip`) along the miter planes.
- * Clipping opens the solid, so a piece with an open end (next to a skipped edge) is never clipped:
- * it keeps the normal model, whose own end closes it.
- * Edges are walked with the empire on their left, so a left turn is a convex corner.
+ * The wall of an outline: one piece per edge, and one gate per run of skipped edges.
+ *
+ * The models are hex-ring sections whose ends are mitered at 30°: the normal model closes with its neighbors at convex
+ * corners only, the `_flip` model is wider on the inside and covers every other joint once its ends are clipped (`clip`)
+ * along the miter planes. Edges are walked with the empire on their left, so a left turn is a convex corner.
+ *
+ * A gate spans the straight line from the corner where the wall stops to the corner where it goes on, whatever corners of
+ * the skipped tile these are. The pieces next to it are mitered to that line.
  * @param {{key:string, corner:number}[]} edges  from lib/fog_geometry.js empireOutline
- * @param {{skip?:(key:string) => boolean}} [opts]  skip: no piece for the edges of these tiles; their neighbors get an 'open' end
- * @returns {{key:string, corner:number, x:number, z:number, yaw:number, clip:boolean,
- *   minus:string, plus:string}[]}
+ * @param {{skip?:(key:string) => boolean}} [opts]  skip: the edges of these tiles are the opening
+ * @returns {{
+ *   pieces: {key:string, corner:number, x:number, z:number, yaw:number, clip:boolean,
+ *     minus:(string|number), plus:(string|number)}[],
+ *   gates: {key:string, x:number, z:number, yaw:number, chord:number, miter:number}[]}}
  *   x/z: center of the owning hex in hex-pixel space, yaw: turns the model's +z (outside) to the edge's outward normal;
- *   minus/plus: corner type ('convex'|'concave'|'straight'|'open') at the model's -x / +x end
+ *   minus/plus: joint at the model's -x / +x end: corner type ('convex'|'concave'|'straight') or, next to a gate, the
+ *   miter slope. A gate's x/z/yaw place a piece of one hex side so that its wall line lies on the chord; chord: length of
+ *   the opening, miter: summed miter slopes of its two ends (a wall line `d` inside is `d·miter` shorter than the chord).
  */
-export function wallPieces(edges, { skip = () => false } = {}) {
-  const items = edges.map(({ key, corner }) => {
-    const { q, r } = parseKey(key);
-    const c = hexToPixel(q, r, 1);
-    let a = { x: c.x + CORNERS[corner].x, y: c.y + CORNERS[corner].y };
-    const n = CORNERS[(corner + 1) % 6];
-    let b = { x: c.x + n.x, y: c.y + n.y };
-    if (cross({ x: b.x - a.x, y: b.y - a.y }, { x: c.x - a.x, y: c.y - a.y }) < 0) [a, b] = [b, a];
-    return { key, corner, c, a, b };
-  });
+export function wallLayout(edges, { skip = () => false } = {}) {
+  const items = edges.map(outlineEdge);
   const starting = new Map();
   const ending = new Map();
   for (const e of items) {
     starting.set(vertexKey(e.a), e);
     ending.set(vertexKey(e.b), e);
   }
-  const corner = (from, to) => {
-    if (!from || !to) return 'straight';
-    return skip(from.key) || skip(to.key) ? 'open' : turn(from, to);
+
+  const gates = [];
+  /** Miter slope of the joint between a standing edge and the gate, by the vertex they share. */
+  const atGate = new Map();
+  for (const first of items) {
+    const before = ending.get(vertexKey(first.a));
+    if (!skip(first.key) || !before || skip(before.key)) continue; // not the start of an opening
+    let last = first;
+    while (skip(starting.get(vertexKey(last.b)).key)) last = starting.get(vertexKey(last.b));
+    const after = starting.get(vertexKey(last.b));
+    const along = { x: last.b.x - first.a.x, y: last.b.y - first.a.y };
+    const chord = Math.hypot(along.x, along.y);
+    const from = miterSlope(dir(before), along);
+    const to = miterSlope(along, dir(after));
+    atGate.set(vertexKey(first.a), from);
+    atGate.set(vertexKey(last.b), to);
+    const out = { x: along.y / chord, y: -along.x / chord }; // the empire is on the left
+    gates.push({
+      key: first.key,
+      x: (first.a.x + last.b.x) / 2 - out.x * APOTHEM,
+      z: (first.a.y + last.b.y) / 2 - out.y * APOTHEM,
+      yaw: Math.atan2(out.x, out.y),
+      chord,
+      miter: from + to,
+    });
+  }
+
+  const joint = (from, to, at) => {
+    if (atGate.has(at)) return atGate.get(at);
+    return from && to ? turn(from, to) : 'straight';
   };
-  return items.filter((e) => !skip(e.key)).map((e) => {
+  const pieces = items.filter((e) => !skip(e.key)).map((e) => {
     const before = ending.get(vertexKey(e.a));
     const after = starting.get(vertexKey(e.b));
-    const ends = [corner(before, e), corner(e, after)];
+    const ends = [joint(before, e, vertexKey(e.a)), joint(e, after, vertexKey(e.b))];
     const mx = (e.a.x + e.b.x) / 2 - e.c.x;
     const mz = (e.a.y + e.b.y) / 2 - e.c.y;
     const yaw = Math.atan2(mx, mz);
     // The model's +x axis after the yaw is (cos, -sin); a→b runs along it or against it
     const forward = (e.b.x - e.a.x) * Math.cos(yaw) - (e.b.y - e.a.y) * Math.sin(yaw) > 0;
     const [minus, plus] = forward ? ends : [ends[1], ends[0]];
-    return { key: e.key, corner: e.corner, x: e.c.x, z: e.c.y, yaw, clip: ends.includes('concave') && !ends.includes('open'), minus, plus };
+    return { key: e.key, corner: e.corner, x: e.c.x, z: e.c.y, yaw, clip: ends.some(needsClip), minus, plus };
   });
+  return { pieces, gates };
 }
 
 /**
- * Wall pieces of an empire: its whole outline except the edges of the spawnpoint tile (the critters' way in
- * stays open). The pieces next to the opening get an 'open' end.
+ * Wall of an empire: its whole outline, with a gate where the spawnpoint tile's edges are (the critters' way in).
  * @param {Map<string, {type:string}>} tiles
  */
-export function wallPiecesFor(tiles) {
-  return wallPieces(empireOutline(tiles), { skip: (key) => tiles.get(key)?.type === 'spawnpoint' });
+export function wallLayoutFor(tiles) {
+  return wallLayout(empireOutline(tiles), { skip: (key) => tiles.get(key)?.type === 'spawnpoint' });
 }

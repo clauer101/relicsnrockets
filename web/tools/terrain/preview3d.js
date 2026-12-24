@@ -14,8 +14,10 @@ import { COLORS } from './render2d.js';
 import { HeightDrape, refineGeometry } from './drape.js';
 import { createHeightField, steepestHexes, HEIGHT_DEFAULTS } from './heightfield.js';
 import { layoutTown } from './town.js';
-import { wallPiecesFor } from '../../js/world/rules/wall_rules.js';
-import { WALL_SCALE, clipWallMaterial, wallClipPlanes, wallMatrix } from '../../js/world/scene/wall_geometry.js';
+import { wallLayoutFor } from '../../js/world/rules/wall_rules.js';
+import {
+  WALL_SCALE, clipWallMaterial, flankMatrix, gateFlanks, gateLength, gateSpec, stretchGate, wallClipPlanes, wallMatrix,
+} from '../../js/world/scene/wall_geometry.js';
 import { buildTerraces, clearSlopes, terraceField } from './terraces.js';
 import { createPlinthMaterial, plinthBottom, plinthGeometry, PLINTH_REPEAT } from '../../js/world/scene/plinths.js';
 import { FOOT_RADIUS } from '../../js/world/scene/ground.js';
@@ -182,7 +184,7 @@ export class Preview3D {
   }
 
   /** A wall model as delivered, only scaled to the hex: walls are not fitted to a box. */
-  _loadWall(name) {
+  _loadWall(name, { refine = true } = {}) {
     if (!this.wallModels.has(name)) {
       const url = `/assets/${QUALITY.models === 'low' ? '3d_low' : '3d_high'}/buildings/${name}.glb`;
       this.wallModels.set(name, new Promise((resolve) => {
@@ -192,7 +194,8 @@ export class Preview3D {
           const parts = [];
           gltf.scene.traverse((o) => {
             if (!o.isMesh) return;
-            const geometry = refineGeometry(o.geometry, scale.clone().multiply(o.matrixWorld));
+            const matrix = scale.clone().multiply(o.matrixWorld);
+            const geometry = refine ? refineGeometry(o.geometry, matrix) : o.geometry.clone().applyMatrix4(matrix);
             geometry.morphAttributes = {};
             parts.push({ geometry, material: o.material });
           });
@@ -203,8 +206,8 @@ export class Preview3D {
     return this.wallModels.get(name);
   }
 
-  /** One piece per edge of the outline, as around an empire in the game; concave corners take the flip model. */
-  async _wallBatches(pieces) {
+  /** One piece per edge of the outline and the gates, as around an empire in the game. */
+  async _wallBatches({ pieces, gates }) {
     if (!pieces.length) return [];
     const [normal, flip] = await Promise.all([this._loadWall(this.wall), this._loadWall(`${this.wall}_flip`)]);
     if (!normal) return [];
@@ -217,7 +220,25 @@ export class Preview3D {
       }
       variants.get(key).matrices.push(wallMatrix(piece));
     }
-    return [...variants.values()];
+    return [...variants.values(), ...await this._gateBatches(gates, flip ?? normal)];
+  }
+
+  /** The city gates of the wall, each fitted to its opening and filled up with the wall model. */
+  async _gateBatches(gates, wall) {
+    const spec = gateSpec(this.wall);
+    const gate = spec && gates.length ? await this._loadWall(`${this.wall}_gate`, { refine: false }) : null;
+    if (!gate) return [];
+    return gates.flatMap((opening) => {
+      const length = gateLength(opening, spec);
+      const parts = gate.map(({ geometry, material }) => ({
+        geometry: refineGeometry(stretchGate(geometry.clone(), length, spec), new THREE.Matrix4()),
+        material,
+      }));
+      return [
+        { parts, planes: null, matrices: [wallMatrix(opening)] },
+        ...gateFlanks(length, spec).map(({ offset, planes }) => ({ parts: wall, planes, matrices: [flankMatrix(opening, offset)] })),
+      ];
+    });
   }
 
   _addWalls(batches) {
@@ -441,7 +462,7 @@ export class Preview3D {
 
     const names = [...placements.keys()];
     const loaded = await Promise.all(names.map((n) => this._load(n)));
-    const walls = await this._wallBatches(wallPiecesFor(owned));
+    const walls = await this._wallBatches(wallLayoutFor(owned));
     if (token !== this._token) return;
 
     if (this.group) {

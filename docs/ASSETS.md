@@ -40,7 +40,7 @@ web/
         ├── plinths/<era>.webp, <era>_normal.webp           textures of the footings on slopes (`plinths.js`)
         ├── bases/<era>.webp                                   era base pictures                    buildings.yaml `image:`
         ├── artifacts/, trophies/, hud/, images/               flat files, full path in config
-        └── maps/path1.webp                                    path texture of the 3D map (`path_layer.js`)
+        └── paths/<era>.webp, future_emissive.webp             path textures of the 3D map (`path_layer.js`)
 ```
 
 Generated means: do not edit, run the script.
@@ -59,6 +59,14 @@ for its light strips instead of a normal map. Sources: [Poly Haven](https://poly
 stone `red_mud_stones`, neolithic `stacked_stone_wall`, bronze `yellow_stone_wall`,
 iron `cobblestone_large_01`, medieval `mossy_stone_wall`, renaissance `white_sandstone_bricks_03`,
 industrial `dark_brick_wall`, modern `granite_tile`. `future` is drawn for this game.
+
+## Path textures
+
+`sprites/paths/` holds one square 512px color map per era, seamless along the path; `future` adds
+an emissive map for its light strips. Sources: [Poly Haven](https://polyhaven.com) (CC0):
+stone `dirt`, neolithic `gravel_road`, bronze `cobblestone_floor_08`, iron `cobblestone_floor_04`,
+medieval `cobblestone_floor_001`, renaissance `patterned_paving_02` (brightened),
+industrial `brick_pavement_02`, modern `clean_asphalt`. `future` is drawn for this game.
 
 ## Sprite files are flat
 

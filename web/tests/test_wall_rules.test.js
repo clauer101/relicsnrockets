@@ -3,8 +3,11 @@
  * Run with: node tests/test_wall_rules.test.js
  */
 
-import { isWall, currentWall, wallPieces, wallPiecesFor } from '../js/world/rules/wall_rules.js';
+import { isWall, currentWall, wallLayout, wallLayoutFor } from '../js/world/rules/wall_rules.js';
 import { empireOutline } from '../js/lib/fog_geometry.js';
+import { APOTHEM, gateFlanks, gateLength, gateSpec, stretchGate, wallMatrix } from '../js/world/scene/wall_geometry.js';
+import { DIRS } from '../js/lib/hex.js';
+import * as THREE from 'three';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -48,48 +51,110 @@ test('empireOutline: a single tile has six edges, two joined tiles ten, void til
 
 const cells = (list) => new Map(list.map(([q, r]) => [`${q},${r}`, { type: 'empty' }]));
 
-test('wallPieces: a single tile has six convex pieces facing outward, none needs clipping', () => {
-  const pieces = wallPieces(empireOutline(cells([[0, 0]])));
+test('wallLayout: a single tile has six convex pieces facing outward, none needs clipping', () => {
+  const pieces = wallLayout(empireOutline(cells([[0, 0]]))).pieces;
   eq(pieces.length, 6);
   eq(pieces.every((p) => p.minus === 'convex' && p.plus === 'convex' && !p.clip), true);
   eq(new Set(pieces.map((p) => p.yaw.toFixed(3))).size, 6);
 });
 
-test('wallPieces: a piece is clipped as soon as one end is concave', () => {
-  const pieces = wallPieces(empireOutline(cells([[0, 0], [1, 0], [2, 0], [1, -1], [0, 1], [1, 1]])));
+test('wallLayout: a piece is clipped as soon as one end is concave', () => {
+  const pieces = wallLayout(empireOutline(cells([[0, 0], [1, 0], [2, 0], [1, -1], [0, 1], [1, 1]]))).pieces;
   eq(pieces.every((p) => p.clip === (p.minus === 'concave' || p.plus === 'concave')), true);
   eq(pieces.some((p) => p.clip), true);
 });
 
-test('wallPieces: every outline corner of a closed outline is convex or concave, never straight', () => {
-  const pieces = wallPieces(empireOutline(cells([[0, 0], [1, 0], [2, 0], [1, -1], [0, 1], [1, 1]])));
+test('wallLayout: every outline corner of a closed outline is convex or concave, never straight', () => {
+  const pieces = wallLayout(empireOutline(cells([[0, 0], [1, 0], [2, 0], [1, -1], [0, 1], [1, 1]]))).pieces;
   eq(pieces.flatMap((p) => [p.minus, p.plus]).includes('straight'), false);
 });
 
-test('wallPieces: neighbors agree on the corner they share (convex for one is convex for the other)', () => {
-  const pieces = wallPieces(empireOutline(cells([[0, 0], [1, 0], [2, 0], [1, -1], [0, 1], [1, 1]])));
+test('wallLayout: neighbors agree on the corner they share (convex for one is convex for the other)', () => {
+  const pieces = wallLayout(empireOutline(cells([[0, 0], [1, 0], [2, 0], [1, -1], [0, 1], [1, 1]]))).pieces;
   const convex = pieces.flatMap((p) => [p.minus, p.plus]).filter((x) => x === 'convex').length;
   const concave = pieces.flatMap((p) => [p.minus, p.plus]).filter((x) => x === 'concave').length;
   eq(convex % 2 + concave % 2, 0);
   eq(convex - concave, 12); // a closed hex outline turns 360°: six more convex than concave corners, counted from both sides
 });
 
-test('wallPiecesFor: no wall on the spawnpoint tile, the others stay', () => {
+/** Spawnpoint at 0,0 with `k` of its edges on the outline: the other 6 - k neighbors (in a row) are own tiles. */
+const opening = (k) => {
+  const tiles = cells(DIRS.slice(0, 6 - k));
+  tiles.set('0,0', { type: 'spawnpoint' });
+  return wallLayoutFor(tiles);
+};
+const near = (a, b, what = '') => {
+  if (Math.abs(a - b) > 1e-6) throw new Error(`${what} expected ${b}, got ${a}`);
+};
+
+test('wallLayoutFor: no wall on the spawnpoint tile, one gate closes the opening', () => {
   const tiles = cells([[0, 0], [1, 0]]);
   tiles.set('1,0', { type: 'spawnpoint' });
-  const pieces = wallPiecesFor(tiles);
+  const { pieces, gates } = wallLayoutFor(tiles);
   eq(pieces.length, 5);
   eq(pieces.some((p) => p.key === '1,0'), false);
-  eq(wallPiecesFor(cells([[0, 0], [1, 0]])).length, 10);
+  eq(gates.length, 1);
+  eq(wallLayoutFor(cells([[0, 0], [1, 0]])).gates.length, 0);
 });
 
-test('wallPiecesFor: pieces next to the opening are open there and never clipped', () => {
-  const tiles = cells([[0, 0], [1, 0], [2, 0], [1, -1], [0, 1], [1, 1]]);
-  tiles.set('1,0', { type: 'spawnpoint' });
-  const pieces = wallPiecesFor(tiles);
-  const open = pieces.filter((p) => p.minus === 'open' || p.plus === 'open');
-  eq(open.length > 0, true);
-  eq(open.every((p) => !p.clip), true);
+test('wallLayoutFor: the gate spans any two corners of the spawnpoint tile', () => {
+  const chords = [1, Math.sqrt(3), 2, Math.sqrt(3), 1];
+  for (let k = 1; k <= 5; k++) {
+    const { gates } = opening(k);
+    eq(gates.length, 1);
+    near(gates[0].chord, chords[k - 1], `${k} edges, chord`);
+    near(gates[0].miter, 2 * Math.tan(((k - 3) * Math.PI) / 12), `${k} edges, miter`);
+  }
+});
+
+test('wallLayoutFor: the walls next to the gate are mitered to it and clipped', () => {
+  for (let k = 1; k <= 5; k++) {
+    const joints = opening(k).pieces.flatMap((p) => [p.minus, p.plus].filter((j) => typeof j === 'number').map((j) => [p, j]));
+    eq(joints.length, 2);
+    for (const [piece, joint] of joints) {
+      near(joint, Math.tan(((k - 3) * Math.PI) / 12), `${k} edges, joint`);
+      eq(piece.clip, true);
+    }
+  }
+});
+
+test('gate: its wall line ends where the wall lines of the neighbors end', () => {
+  const spec = gateSpec('assets/3d/buildings/city_walls.glb');
+  for (let k = 1; k <= 5; k++) {
+    const { pieces, gates: [gate] } = opening(k);
+    const inner = APOTHEM - spec.depth;
+    const length = gateLength(gate, spec);
+    const ends = [-1, 1].map((s) => new THREE.Vector3((s * length) / 2, 0, inner).applyMatrix4(wallMatrix(gate)));
+    const wallEnds = pieces.flatMap((p) => [['minus', -1], ['plus', 1]]
+      .filter(([side]) => typeof p[side] === 'number')
+      .map(([side, s]) => new THREE.Vector3(s * (0.5 - p[side] * spec.depth), 0, inner).applyMatrix4(wallMatrix(p))));
+    for (const end of wallEnds) near(Math.min(...ends.map((e) => e.distanceTo(end))), 0, `${k} edges`);
+  }
+});
+
+test('stretchGate: posts move rigidly, the gatehouse keeps its size unless the opening is too short', () => {
+  const spec = gateSpec('city_walls.glb');
+  const xs = [-spec.length / 2 - 0.1, -spec.house, 0, spec.house, spec.length / 2];
+  const fit = (length) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(xs.flatMap((x) => [x, 0, 0]), 3));
+    const position = stretchGate(geometry, length, spec).getAttribute('position');
+    return xs.map((_, i) => position.getX(i));
+  };
+  const long = fit(spec.length + 0.6);
+  near(long[0], xs[0] - 0.3, 'left post');
+  near(long[1], xs[1], 'gatehouse');
+  near(long[4], xs[4] + 0.3, 'right post');
+  const short = fit(spec.length - 0.4);
+  near(short[4], xs[4] - 0.2, 'right post');
+  eq(short[3] < xs[3] && short[3] > 0, true);
+});
+
+test('gateFlanks: fill from the gatehouse to the posts, none when the gatehouse reaches them', () => {
+  const spec = gateSpec('palisade.glb');
+  eq(gateFlanks(2 * spec.house - 0.05, spec).length, 0);
+  eq(gateFlanks(2, spec).map((f) => Math.sign(f.offset)), [-1, 1]);
+  eq(gateSpec('unknown_wall.glb'), null);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

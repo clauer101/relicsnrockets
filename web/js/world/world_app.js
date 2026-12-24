@@ -49,6 +49,7 @@ import { registerBattleSummaryOverlay } from './ui/overlays/battle_summary.js';
 import { ReplayController } from './controllers/replay.js';
 import { ReplayBanner, feedBannerFromBattleMessage } from './ui/replay_banner.js';
 import { fmtBytes } from '../lib/format.js';
+import { eventBus } from '../events.js';
 
 /**
  * @param {{summary:object, items:object, overlays:import('./ui/overlay_manager.js').OverlayManager,
@@ -76,8 +77,9 @@ export async function startWorld({
   });
 
   const terrain = new TerrainLayer(world, state);
-  new PathLayer(world, {
+  const path = new PathLayer(world, {
     segments: () => [state.path],
+    era: () => structures.era,
     subscribe: (fn) => { state.on('path', fn); state.on('tiles', fn); },
     // The era base is the path's end point: only other buildings hide the path
     covered: (q, r) => { const tile = state.getTile(q, r); return tile?.type === 'building' && !isCastleTile(tile); },
@@ -90,7 +92,16 @@ export async function startWorld({
   const plinths = new PlinthLayer(world, state, {
     catalog, ownEra: () => structures.era, simpleMaterials: QUALITY.simpleMaterials,
   });
-  structures.onEraChange = () => plinths.rebuild();
+  structures.onEraChange = () => {
+    plinths.rebuild();
+    path.rebuild();
+  };
+  // The own castle, plinths and path move on with the era; a watched map gets its era from the battle
+  if (!replay && !spectate) {
+    eventBus.on('state:summary', ({ current_era: era }) => {
+      if (_ERA_COLORS[era] && era !== structures.era) structures.setEra(era, _ERA_COLORS[era]);
+    });
+  }
 
   // Replays and spectated battles show another empire's map: its buildings are not ours to build or to progress
   const buildings = new BuildingsLayer(world, state, models, { foreign: !!replay || !!spectate });

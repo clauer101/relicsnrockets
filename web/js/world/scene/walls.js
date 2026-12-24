@@ -1,8 +1,9 @@
 /**
  * Walls (buildings with `placement: border`) on the outline of the own empire.
  *
+ * Where the spawnpoint tile opens the outline, the wall's city gate spans the opening (wall_geometry.js).
  * One wall level stands at a time (rules/wall_rules.js currentWall); every edge of the
- * outline gets one piece (rules/wall_rules.js wallPieces). A piece is a hex-ring section with
+ * outline gets one piece (rules/wall_rules.js wallLayout). A piece is a hex-ring section with
  * mitered ends: the model (`x.glb`) closes with its neighbors at convex corners, `x_flip.glb`
  * at concave ones. Pieces are not fitted to a box: they keep the model's size, scaled so the
  * model's hex (edge line at EDGE_Z) is the tile's hex. Wherever a piece's ends are not both convex
@@ -27,8 +28,11 @@ import { QUEUES, queueProgress, effortPct } from '../../lib/queue_progress.js';
 import { fmtSecs } from '../../lib/format.js';
 import { icon } from '../ui/icons.js';
 import { applyLabelScale } from './label_scale.js';
-import { currentWall, wallPiecesFor } from '../rules/wall_rules.js';
-import { APOTHEM, WALL_SCALE, clipWallMaterial, wallClipPlanes, wallMatrix } from './wall_geometry.js';
+import { currentWall, wallLayoutFor } from '../rules/wall_rules.js';
+import {
+  APOTHEM, WALL_SCALE, clipWallMaterial, flankMatrix, gateFlanks, gateLength, gateModelUrl, gateSpec, stretchGate,
+  wallClipPlanes, wallMatrix,
+} from './wall_geometry.js';
 import { TILE_TOP } from './model_rules.js';
 
 /** Unused by the placement (the transform below is fixed), but models.get wants a fit box. */
@@ -55,6 +59,7 @@ export class WallLayer {
     this._preview = null;
     this._signature = '';
     this._pieceCount = 0;
+    this._gateCount = 0;
     /** @type {THREE.InstancedMesh[]} */
     this._meshes = [];
     this._geometries = [];
@@ -166,9 +171,9 @@ export class WallLayer {
     return raycaster.intersectObjects(meshes, false).length ? this._iid : null;
   }
 
-  /** Iid on the outline, its piece count and the number of instanced meshes drawn (read by tests). */
+  /** Iid on the outline, its piece and gate counts and the number of instanced meshes drawn (read by tests). */
   get shown() {
-    return { iid: this._iid ?? null, segments: this._pieceCount, drawCalls: this._group.children.filter((m) => m.visible).length };
+    return { iid: this._iid ?? null, segments: this._pieceCount, gates: this._gateCount, drawCalls: this._group.children.filter((m) => m.visible).length };
   }
 
   sync() {
@@ -177,9 +182,10 @@ export class WallLayer {
     const wall = this._preview
       ? { iid: this._preview, opacity: PREVIEW_OPACITY }
       : built && { iid: built.iid, opacity: built.underConstruction ? CONSTRUCTION_OPACITY : 1 };
-    const pieces = wall ? wallPiecesFor(this.state.tiles) : [];
+    const { pieces, gates } = wall ? wallLayoutFor(this.state.tiles) : { pieces: [], gates: [] };
     const signature = wall
       ? `${wall.iid}|${wall.opacity}|${pieces.map((p) => `${p.key}:${p.corner}:${p.minus}:${p.plus}`).join(';')}`
+        + `|${gates.map((g) => `${g.key}:${g.x.toFixed(3)}:${g.z.toFixed(3)}:${g.chord.toFixed(3)}`).join(';')}`
       : '';
     this._updateLabel(!this._preview && built?.underConstruction ? built.iid : null, pieces);
     if (signature === this._signature) return;
@@ -187,6 +193,7 @@ export class WallLayer {
     this._clear();
     this._iid = wall?.iid;
     this._pieceCount = pieces.length;
+    this._gateCount = gates.length;
     if (!wall) {
       this.world.requestRender();
       return;
@@ -196,7 +203,9 @@ export class WallLayer {
     placeholder.castShadow = opacity >= 1;
     this.world.requestRender();
     const model = catalog[wall.iid]?.model;
-    if (model) this._showModel(model, pieces, opacity, signature, placeholder);
+    if (!model) return;
+    this._showModel(model, pieces, opacity, signature, placeholder);
+    if (gates.length) this._showGates(model, gates, opacity, signature);
   }
 
   _instances(geometry, material, matrices) {
@@ -239,13 +248,41 @@ export class WallLayer {
     this.world.requestRender();
   }
 
+  /** The wall's city gates, each fitted to its opening. Without a gate model the opening stays empty. */
+  async _showGates(model, gates, opacity, signature) {
+    const spec = gateSpec(model);
+    if (!spec) return;
+    const flipModel = model.replace(/\.glb$/, '_flip.glb');
+    let gate;
+    let wall;
+    try {
+      [gate, wall] = await Promise.all([
+        this.models.get(gateModelUrl(model), 'building', 1, FIT),
+        this.models.get(flipModel, 'building', 1, FIT).catch(() => this.models.get(model, 'building', 1, FIT)),
+      ]);
+    } catch (err) {
+      console.warn(`[walls] gate of ${model} failed to load, leaving the opening:`, err.message);
+      return;
+    }
+    if (signature !== this._signature) return;
+    for (const opening of gates) {
+      const length = gateLength(opening, spec);
+      this._addVariant(gate, null, [wallMatrix(opening)], opacity, (g) => stretchGate(g, length, spec));
+      for (const { offset, planes } of gateFlanks(length, spec)) {
+        this._addVariant(wall, planes, [flankMatrix(opening, offset)], opacity);
+      }
+    }
+    this.world.requestRender();
+  }
+
   /** One InstancedMesh per mesh of the model, in the piece's frame (the model's scale baked in). */
-  _addVariant(entry, planes, matrices, opacity) {
+  _addVariant(entry, planes, matrices, opacity, shape = null) {
     const { object } = this.models.instantiate(entry, PLACEMENT);
     object.updateMatrixWorld(true);
     object.traverse((o) => {
       if (!o.isMesh) return;
       const geometry = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      shape?.(geometry);
       // Instances have no morph influences; a model that carries morph targets would crash the render
       geometry.morphAttributes = {};
       this._geometries.push(geometry);
