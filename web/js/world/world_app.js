@@ -76,7 +76,6 @@ export async function startWorld({
   });
 
   const terrain = new TerrainLayer(world, state);
-  new PlinthLayer(world, state);
   new PathLayer(world, {
     segments: () => [state.path],
     subscribe: (fn) => { state.on('path', fn); state.on('tiles', fn); },
@@ -88,6 +87,10 @@ export async function startWorld({
     eraColor: _ERA_COLORS[summary.current_era] || _ERA_COLORS.stone,
     era: _ERA_COLORS[summary.current_era] ? summary.current_era : 'stone',
   });
+  const plinths = new PlinthLayer(world, state, {
+    catalog, ownEra: () => structures.era, simpleMaterials: QUALITY.simpleMaterials,
+  });
+  structures.onEraChange = () => plinths.rebuild();
 
   // Replays and spectated battles show another empire's map: its buildings are not ours to build or to progress
   const buildings = new BuildingsLayer(world, state, models, { foreign: !!replay || !!spectate });

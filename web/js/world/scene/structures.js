@@ -47,6 +47,8 @@ export class StructuresLayer {
     this.catalog = catalog;
     this.eraColor = eraColor;
     this.era = era;
+    /** Set by the owner of layers that follow the castle era. @type {(() => void)|null} */
+    this.onEraChange = null;
     this._source = source || (() => ownStructures(state.tiles));
     this.opacity = opacity;
     /** @type {Map<THREE.Material, THREE.Material>} shared see-through material copies */
@@ -103,6 +105,7 @@ export class StructuresLayer {
         this._add(key, 'castle');
       }
     }
+    this.onEraChange?.();
     this.world.requestRender();
   }
 
