@@ -82,7 +82,7 @@
 
     .col-type-label { font-size: 9px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; }
 
-    /* ── Compact editable unit card (trimmed version of balance.html's .unit-card) ── */
+    /* ── Compact editable unit card ── */
     .unit-card {
       background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius);
       padding: 6px 8px; width: 260px;
@@ -211,7 +211,7 @@
   const contentEl = document.getElementById('content');
   const saveBtn   = document.getElementById('save-btn');
 
-  // ── Edit tracking (same shape/endpoints as balance.html) ──
+  // ── Edit tracking ──
   const critterChanges = {};  // { IID: { field: value } }
   const towerChanges   = {};
   const reqChanges     = {};  // { IID: [req, ...] }
@@ -646,7 +646,7 @@
     return c.iid ? `/assets/sprites/critter_icons/${c.iid.toLowerCase()}.webp` : '';
   }
 
-  // ── Compact editable cards (trimmed balance.html renderCritterCard/renderTowerCard) ──
+  // ── Compact editable cards ──
   function renderCritterCard(c) {
     const effort = cumulativeEffort(c.requirements || []);
     const sprite = critterSprite(c);

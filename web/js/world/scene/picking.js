@@ -7,6 +7,7 @@
  * All screen coordinates are CSS pixels relative to the canvas.
  */
 
+import { groundHeight, hasRelief } from './ground.js';
 import * as THREE from 'three';
 import { pixelToHex, critterHexPos } from '../../lib/hex.js';
 import { hexToWorld } from './terrain.js';
@@ -15,6 +16,8 @@ import { TILE_TOP } from './model_rules.js';
 const _ndc = new THREE.Vector2();
 const _hit = new THREE.Vector3();
 const _v = new THREE.Vector3();
+
+const onGround = (p) => p.setY(p.y + groundHeight(p.x, p.z));
 
 export class Picker {
   /** @param {import('./world_scene.js').WorldScene} world */
@@ -29,7 +32,14 @@ export class Picker {
     const { clientWidth: w, clientHeight: h } = this.world.renderer.domElement;
     _ndc.set((x / w) * 2 - 1, -(y / h) * 2 + 1);
     this._raycaster.setFromCamera(_ndc, this.world.camera);
-    return this._raycaster.ray.intersectPlane(this._plane, _hit) ? _hit.clone() : null;
+    // On slopes: move the plane to the height found under the last hit (they are gentle, so this settles)
+    let height = 0;
+    for (let i = 0; i < (hasRelief() ? 6 : 1); i++) {
+      this._plane.constant = -(TILE_TOP + height);
+      if (!this._raycaster.ray.intersectPlane(this._plane, _hit)) return null;
+      height = (height + groundHeight(_hit.x, _hit.z)) / 2;
+    }
+    return _hit.clone();
   }
 
   /** Axial hex under a canvas position (any hex, map membership not checked). */
@@ -47,7 +57,7 @@ export class Picker {
 
   /** Canvas position of a hex center on the tile surface. */
   projectHex(q, r) {
-    return this.projectWorld(hexToWorld(q, r));
+    return this.projectWorld(onGround(hexToWorld(q, r)));
   }
 
   /**
@@ -57,7 +67,7 @@ export class Picker {
    */
   projectPathProgress(path, progress) {
     const h = critterHexPos(path, progress);
-    return this.projectWorld(hexToWorld(h.q, h.r));
+    return this.projectWorld(onGround(hexToWorld(h.q, h.r)));
   }
 
   /**

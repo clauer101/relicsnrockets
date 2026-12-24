@@ -20,18 +20,21 @@ export const edgeCorner = (i) => (6 - i) % 6;
  * Vision rings around the own tiles (BFS over hexes that are not tiles).
  * @param {Map<string, object>} tiles
  * @param {number} visionRadius
+ * @param {Iterable<string>} [blocked]  unbuyable hexes (water, rock) bordering the
+ *   empire: no void tile, but seen like one — clear, and the view extends past them
  * @returns {{inner:Set<string>, ring:Set<string>}}
  *   inner: the first `visionRadius - 1` rings — fully visible, no fog.
  *   ring:  the `visionRadius`-th ring — drawn with a fog overlay.
  */
-export function visionRings(tiles, visionRadius) {
-  const inner = new Set();
-  let frontier = new Set(tiles.keys());
+export function visionRings(tiles, visionRadius, blocked = []) {
+  const inner = new Set(blocked);
+  const base = new Set([...tiles.keys(), ...inner]);
+  let frontier = base;
   for (let step = 0; step < visionRadius - 1; step++) {
     const next = new Set();
     for (const key of frontier) {
       for (const nk of _neighborKeys(key)) {
-        if (!tiles.has(nk) && !inner.has(nk)) { inner.add(nk); next.add(nk); }
+        if (!base.has(nk) && !inner.has(nk)) { inner.add(nk); next.add(nk); }
       }
     }
     frontier = next;
@@ -39,7 +42,7 @@ export function visionRings(tiles, visionRadius) {
   const ring = new Set();
   for (const key of frontier) {
     for (const nk of _neighborKeys(key)) {
-      if (!tiles.has(nk) && !inner.has(nk)) ring.add(nk);
+      if (!base.has(nk) && !inner.has(nk)) ring.add(nk);
     }
   }
   return { inner, ring };
@@ -164,7 +167,7 @@ export function parseNeighborTiles(list) {
 }
 
 /** Tile types of enemy hexes that carry no structure. */
-const NON_STRUCTURE_TILE = new Set(['empty', 'void', 'blocked', 'land', 'path']);
+const NON_STRUCTURE_TILE = new Set(['empty', 'void', 'blocked', 'land', 'path', 'slope']);
 
 /**
  * Enemy structures to show: towers, castles and spawnpoints on enemy hexes.

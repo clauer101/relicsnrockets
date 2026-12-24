@@ -5,6 +5,7 @@ __pycache__
 .pytest_cache
 *.log
 *.pid
+.deploy.lock
 java_implementation
 plans
 egg

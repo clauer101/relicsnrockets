@@ -65,7 +65,7 @@ function mulberry32(seed) {
 }
 
 /** Smooth value noise in [0, 1). */
-function valueNoise(seed) {
+export function valueNoise(seed) {
   const lattice = (x, y) => {
     let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 1274126177);
     h = Math.imul(h ^ (h >>> 13), 1103515245);

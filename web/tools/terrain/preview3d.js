@@ -7,20 +7,55 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { gltfLoader, initGltfLoader } from '/js/world/scene/gltf_loader.js';
 import { hexDisk, hexToPixel } from '../../js/lib/hex.js';
+import { DebugOverlay } from '../../js/world/dev/debug_overlay.js';
+import { QUALITY } from '../../js/world/quality.js';
+import { worldSpaceWater } from '../../js/world/scene/water_material.js';
 import { COLORS } from './render2d.js';
+import { HeightDrape, refineGeometry } from './drape.js';
+import { createHeightField, steepestHexes, HEIGHT_DEFAULTS } from './heightfield.js';
+import { layoutTown } from './town.js';
+import { buildTerraces, clearSlopes, terraceField } from './terraces.js';
+import { buildingFit, cellsCenter } from '../../js/world/rules/placement_rules.js';
+import { convexHull, footprintSamples, levelSeat, restOnGround, tiltSeat } from './seating.js';
 
 const TILE_DIR = '/assets/3d_high/tiles';
 const TILE_TOP = 0.3;
 const WATER_TYPES = new Set(['lake', 'river', 'bridge']);
+/** Water hexes are level (see heightfield.js): their models need no finer triangles. */
+const LEVEL_MODEL = /^(lake|river|mouth|bridge)_/;
+/** Slope tiles cannot be built on: tinted like bare earth, as in the game. */
+const SLOPE_TINT = new THREE.Color(0.75, 0.66, 0.55);
+const NO_TINT = new THREE.Color(1, 1, 1);
+/** Placed on free land to check how buildings sit on slopes. */
+const SAMPLES = [
+  'buildings/base_camp', 'buildings/fire_place', 'towers/basic_tower', 'buildings/guild',
+  'towers/arrow_tower', 'buildings/temple', 'buildings/cathedral', 'buildings/factory',
+];
 
 export class Preview3D {
   constructor(container, { onStatus } = {}) {
     this.container = container;
     this.onStatus = onStatus;
     this.models = new Map(); // name -> Promise<parts|null>
+    /** Model name -> axial offsets of its footprint (from the server's catalog). */
+    this.footprints = new Map();
+    /** terrain.slopes_buildable of game.yaml */
+    this.slopesBuildable = true;
+    /** Show the floor of every hex as a number (terraces only). */
+    this.showLevels = false;
+    this.labelPlane = new THREE.PlaneGeometry(1.2, 1.2).rotateX(-Math.PI / 2);
+    this.labelMaterials = new Map();
     this.group = null;
     this.radius = 12;
     this._token = 0;
+    this.drape = new HeightDrape();
+    this.height = { ...HEIGHT_DEFAULTS };
+    /** What is built for the preview: 'town', 'slopes' (a few test buildings) or 'none'. */
+    this.layout = 'town';
+    /** How buildings sit on slopes: 'drape' (bent), 'tilt' or 'level' (on a plinth). */
+    this.seating = 'level';
+    this.plinths = new Map(); // model name -> {outline, geometry}
+    this.plinthMaterial = new THREE.MeshStandardMaterial({ color: 0x8d8578 });
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -41,17 +76,20 @@ export class Preview3D {
     this.controls.zoomToCursor = true;
     this.controls.minDistance = 3;
     this.controls.maxDistance = 70;
+    this.controls.maxPolarAngle = (80 * Math.PI) / 180; // never below the ground
     this.controls.addEventListener('change', () => this.render());
 
     this.scene.add(new THREE.HemisphereLight(0xdfefff, 0x3a3020, 1.2));
     this.sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096);
+    this.sun.shadow.mapSize.setScalar(QUALITY.models === 'low' ? 2048 : 4096);
     Object.assign(this.sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 80 });
     this.sun.shadow.bias = -0.0005;
     this.scene.add(this.sun, this.sun.target);
 
     new ResizeObserver(() => this._resize()).observe(container);
+    this._frameTimes = [];
+    new DebugOverlay(this); // the runtime statistics of the game (toggle with ` or F9)
   }
 
   setFreeCamera(free) {
@@ -69,12 +107,38 @@ export class Preview3D {
 
   render() {
     this.renderer.render(this.scene, this.camera);
+    this._frameTimes.push(performance.now());
+  }
+
+  /** Render statistics for the debug overlay, as WorldScene.stats() reports them. */
+  stats() {
+    const { render, memory } = this.renderer.info;
+    const since = performance.now() - 1000;
+    this._frameTimes = this._frameTimes.filter((t) => t > since);
+    const parts = { instanced: 0, mesh: 0 };
+    this.scene.traverseVisible((o) => {
+      if (o.isInstancedMesh) parts.instanced += o.count > 0 ? 1 : 0;
+      else if (o.isMesh) parts.mesh++;
+    });
+    return {
+      fps: this._frameTimes.length, // frames drawn in the last second: rendering is on demand
+      calls: render.calls,
+      triangles: render.triangles,
+      geometries: memory.geometries,
+      textures: memory.textures,
+      pixelRatio: this.renderer.getPixelRatio(),
+      shadows: this.renderer.shadowMap.enabled,
+      parts,
+    };
   }
 
   _load(name) {
     if (!this.models.has(name)) {
+      // Phones get the light building models, as in the game: the high ones of a whole town exceed their memory
+      const variant = QUALITY.models === 'low' ? '3d_low' : '3d_high';
+      const url = name.includes('/') ? `/assets/${variant}/${name}.glb` : `${TILE_DIR}/${name}.glb`;
       this.models.set(name, new Promise((resolve) => {
-        gltfLoader.load(`${TILE_DIR}/${name}.glb`, (gltf) => {
+        gltfLoader.load(url, (gltf) => {
           gltf.scene.updateMatrixWorld(true);
           const parts = [];
           gltf.scene.traverse((o) => {
@@ -83,11 +147,25 @@ export class Preview3D {
             // Not baked into the geometry: the exported positions are quantized integers, which would clamp.
             parts.push({ geometry: o.geometry, material, local: o.matrixWorld.clone() });
           });
-          resolve(parts);
+          if (name.startsWith('buildings/')) fitToFootprint(parts, this._offsets(name));
+          else if (name.includes('/')) fitToHex(parts);
+          resolve(LEVEL_MODEL.test(name)
+            ? parts
+            : parts.map(({ geometry, material, local }) => ({ geometry: refineGeometry(geometry, local), material })));
         }, undefined, () => resolve(null));
       }));
     }
     return this.models.get(name);
+  }
+
+  _offsets(name) {
+    return (this.footprints.get(name) ?? [[0, 0]]).map(([dq, dr]) => ({ dq, dr }));
+  }
+
+  /** World position a model anchored at (q, r) is centered on: the middle of its footprint. */
+  _center(name, q, r) {
+    const { x, z } = cellsCenter(this._offsets(name).map(({ dq, dr }) => ({ q: q + dq, r: r + dr })));
+    return { x, y: z };
   }
 
   /** Aim the camera at a hex. */
@@ -99,6 +177,122 @@ export class Preview3D {
     this.controls.update();
   }
 
+  /** Buildings that keep their shape: tilted with the ground or level, on a plinth either way. */
+  _addRigid(name, parts, list, heightAt) {
+    if (!this.plinths.has(name)) this.plinths.set(name, plinthOf(parts));
+    const plinth = this.plinths.get(name);
+    const up = new THREE.Vector3(0, 1, 0);
+    const one = new THREE.Vector3(1, 1, 1);
+    const toFloor = new THREE.Matrix4().makeTranslation(0, -TILE_TOP, 0);
+    const matrices = [];
+    const plinthMatrices = [];
+    const shades = [];
+    for (const { q, r, rot } of list) {
+      const p = this._center(name, q, r);
+      const turn = new THREE.Quaternion().setFromAxisAngle(up, (rot * Math.PI) / 3);
+      let height;
+      if (this.seating === 'tilt') {
+        const reach = Math.max(0.8, ...plinth.outline.map(([x, z]) => Math.hypot(x, z) * 0.7));
+        const seat = tiltSeat(heightAt, p.x, p.y, reach);
+        const normal = new THREE.Vector3(-seat.slopeX, 1, -seat.slopeZ).normalize();
+        turn.premultiply(new THREE.Quaternion().setFromUnitVectors(up, normal));
+        // The ground is curved, the floor is not: lift it over the highest bulge
+        const rest = restOnGround(heightAt, footprintSamples(plinth.outline).map(([x, z]) => {
+          const v = new THREE.Vector3(x, 0, z).applyQuaternion(turn);
+          return [p.x + v.x, v.y, p.y + v.z];
+        }));
+        height = rest.lift + 0.02;
+        plinthMatrices.push(new THREE.Matrix4().compose(
+          new THREE.Vector3(p.x, TILE_TOP + height, p.y), turn,
+          new THREE.Vector3(1, rest.depth + 0.07, 1),
+        ));
+      } else {
+        const outline = plinth.outline.map(([x, z]) => {
+          const v = new THREE.Vector3(x, 0, z).applyQuaternion(turn);
+          return [p.x + v.x, p.y + v.z];
+        });
+        const seat = levelSeat(heightAt, outline);
+        height = seat.top;
+        plinthMatrices.push(new THREE.Matrix4().compose(
+          new THREE.Vector3(p.x, TILE_TOP + height, p.y), turn,
+          new THREE.Vector3(1, seat.top - seat.bottom + 0.05, 1),
+        ));
+      }
+      // Rotate around the floor of the model, not around the world's zero level
+      matrices.push(new THREE.Matrix4()
+        .compose(new THREE.Vector3(p.x, TILE_TOP + height, p.y), turn, one)
+        .multiply(toFloor));
+      // Same brightening with height as the draped ground
+      shades.push(new THREE.Color().setScalar(0.85 + 0.3 * THREE.MathUtils.clamp(height, 0, 1.5)));
+    }
+    const add = (geometry, material, transforms) => {
+      const mesh = new THREE.InstancedMesh(geometry, material, transforms.length);
+      mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = true;
+      transforms.forEach((m, i) => {
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, shades[i]);
+      });
+      this.group.add(mesh);
+    };
+    for (const { geometry, material } of parts) add(geometry, material, matrices);
+    if (plinthMatrices.length) add(plinth.geometry, this.plinthMaterial, plinthMatrices);
+  }
+
+  /** Floors and slopes of the whole world; kept until world or parameters change. */
+  _terraces(world) {
+    const key = JSON.stringify([this.height.wavelength, this.height.shore, this.height.density]);
+    if (this._built?.world !== world || this._built.key !== key) {
+      this._built = { world, key, terraces: buildTerraces(world, this.height) };
+    }
+    return this._built.terraces;
+  }
+
+  /** Floor numbers lying on the hexes; a slope shows the floors it joins. Always drawn on top. */
+  _addLevels({ levels }, slopes, heightAt, focus, radius) {
+    const floors = new Map(levels.map(([q, r, floor]) => [`${q},${r}`, floor]));
+    const floorOf = (q, r) => floors.get(`${q},${r}`) ?? 0;
+    const labels = new Map(); // text -> positions
+    for (const { q, r } of hexDisk(focus.q, focus.r, this.radius)) {
+      if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) > radius) continue;
+      let text = String(floorOf(q, r));
+      if (slopes.has(`${q},${r}`)) {
+        const lowest = Math.min(...hexDisk(q, r, 1).map((h) => floorOf(h.q, h.r)));
+        text = `${lowest}-${text}`;
+      }
+      const p = hexToPixel(q, r, 1);
+      if (!labels.has(text)) labels.set(text, []);
+      labels.get(text).push(new THREE.Matrix4().makeTranslation(p.x, TILE_TOP + heightAt(p.x, p.y) + 0.05, p.y));
+    }
+    for (const [text, matrices] of labels) {
+      const mesh = new THREE.InstancedMesh(this.labelPlane, this._labelMaterial(text), matrices.length);
+      matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 10;
+      this.group.add(mesh);
+    }
+  }
+
+  _labelMaterial(text) {
+    if (!this.labelMaterials.has(text)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 128;
+      const g = canvas.getContext('2d');
+      g.font = `bold ${text.length > 1 ? 60 : 100}px system-ui, sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 10;
+      g.strokeStyle = '#000';
+      g.strokeText(text, 64, 68);
+      g.fillStyle = '#fff';
+      g.fillText(text, 64, 68);
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      this.labelMaterials.set(text, new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false }));
+    }
+    return this.labelMaterials.get(text);
+  }
+
   async show(world, focus) {
     const token = ++this._token;
     const placements = new Map(); // model name -> [{q, r, rot, y}]
@@ -107,20 +301,54 @@ export class Preview3D {
       placements.get(name).push({ q, r, rot });
     };
     const anchors = new Set();
+    const terraces = this.height.style === 'terraces' ? this._terraces(world) : null;
+    const slopes = new Set((terraces?.slopes ?? []).map(([q, r]) => `${q},${r}`));
+    const tiles = terraces ? clearSlopes(world.tiles, terraces.slopes) : world.tiles; // slopes are bare
+    const closed = this.slopesBuildable ? new Set() : slopes; // where nothing may stand
+    const blocked = (q, r) => {
+      const type = tiles.get(`${q},${r}`)?.type;
+      return WATER_TYPES.has(type) || type === 'rock' || closed.has(`${q},${r}`)
+        || Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) > world.params.radius;
+    };
+    const town = this.layout === 'town' ? layoutTown(focus, blocked, this.footprints) : [];
+    // Building on forest or field clears it, as buying the tile does in the game
+    const built = new Set(town.flatMap(({ cells }) => cells.map(({ q, r }) => `${q},${r}`)));
     for (const { q, r } of hexDisk(focus.q, focus.r, this.radius)) {
       if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) > world.params.radius) continue;
-      const t = world.tiles.get(`${q},${r}`);
+      const t = tiles.get(`${q},${r}`);
       if (t && WATER_TYPES.has(t.type)) {
         place(t.variant, q, r, t.rot);
         continue;
       }
       place('hex_tile', q, r);
-      if (t?.type === 'forest' || t?.type === 'field') place(t.variant, q, r, t.rot);
+      if ((t?.type === 'forest' || t?.type === 'field') && !built.has(`${q},${r}`)) place(t.variant, q, r, t.rot);
       if (t?.type === 'rock') anchors.add(t.anchor.join(','));
     }
     for (const key of anchors) {
-      const t = world.tiles.get(key);
+      const t = tiles.get(key);
       if (t?.variant) place(t.variant, ...key.split(',').map(Number), t.rot);
+    }
+
+    const heightAt = terraces
+      ? terraceField(terraces, this.height.amplitude)
+      : createHeightField(world, this.height);
+    for (const { q, r, model } of town) place(model, q, r);
+    if (this.layout === 'slopes') {
+      // On the steepest free hexes around the focus, where buildings are tested hardest
+      // Terraces: on the slopes, or next to them if nothing may stand there
+      const free = hexDisk(focus.q, focus.r, 8).filter(({ q, r }) => !tiles.has(`${q},${r}`)
+        && !closed.has(`${q},${r}`)
+        && (!terraces || hexDisk(q, r, this.slopesBuildable ? 0 : 1).some((h) => slopes.has(`${h.q},${h.r}`))));
+      const taken = new Set();
+      let n = 0;
+      for (const { q, r } of steepestHexes(heightAt, free, 16)) {
+        const model = SAMPLES[n % SAMPLES.length];
+        const cells = this._offsets(model).map(({ dq, dr }) => `${q + dq},${r + dr}`);
+        if (cells.some((c) => taken.has(c))) continue;
+        for (const c of cells) taken.add(c);
+        place(model, q, r);
+        n++;
+      }
     }
 
     const names = [...placements.keys()];
@@ -133,6 +361,9 @@ export class Preview3D {
     }
     this.group = new THREE.Group();
     const missing = [];
+    const c = hexToPixel(focus.q, focus.r, 1);
+    const extent = (this.radius + 3) * Math.sqrt(3);
+    this.drape.update(heightAt, c.x, c.y, extent);
     const matrix = new THREE.Matrix4();
     const rotation = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -144,30 +375,82 @@ export class Preview3D {
         parts = [placeholder(name)];
       }
       const list = placements.get(name);
+      if (name.includes('/') && this.seating !== 'drape' && loaded[n]) {
+        this._addRigid(name, parts, list, heightAt);
+        return;
+      }
       for (const { geometry, material, local } of parts) {
-        const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+        const mesh = new THREE.InstancedMesh(geometry, this.drape.material(material), list.length);
+        mesh.customDepthMaterial = this.drape.depthMaterial;
+        mesh.frustumCulled = false; // bounds do not include the lift
         mesh.castShadow = mesh.receiveShadow = true;
         list.forEach(({ q, r, rot }, i) => {
-          const p = hexToPixel(q, r, 1);
+          const p = this._center(name, q, r);
           rotation.setFromAxisAngle(up, (rot * Math.PI) / 3);
           matrix.compose(new THREE.Vector3(p.x, 0, p.y), rotation, one);
           if (local) matrix.multiply(local);
           mesh.setMatrixAt(i, matrix);
+          if (name === 'hex_tile') mesh.setColorAt(i, closed.has(`${q},${r}`) ? SLOPE_TINT : NO_TINT);
         });
-        mesh.computeBoundingSphere();
         this.group.add(mesh);
       }
     });
+    if (this.showLevels && terraces) this._addLevels(terraces, slopes, heightAt, focus, world.params.radius);
     this.scene.add(this.group);
 
-    const c = hexToPixel(focus.q, focus.r, 1);
     this.sun.target.position.set(c.x, 0, c.y);
-    this.sun.position.set(c.x + 12, 22, c.y + 8);
+    this.sun.position.set(c.x + 18, 14, c.y + 8); // low enough that slopes show
     this.render();
     // Textures of external images may arrive after the geometry.
     setTimeout(() => this.render(), 400);
     this.onStatus?.(missing.length ? `Missing models (placeholders): ${missing.join(', ')}` : '');
   }
+}
+
+/** Scale a building into the box of its footprint and center it there, as the game does. */
+function fitToFootprint(parts, offsets) {
+  const { width, depth } = buildingFit(offsets);
+  fitModel(parts, (size) => Math.min(width / size.x, depth / size.z));
+}
+
+/** Center a tower model on its hex, standing on the tile and filling most of it. */
+function fitToHex(parts) {
+  fitModel(parts, (size) => 1.6 / Math.max(size.x, size.z));
+}
+
+function fitModel(parts, scaleFor) {
+  const box = new THREE.Box3();
+  const point = new THREE.Vector3();
+  for (const { geometry, local } of parts) {
+    geometry.morphAttributes = {}; // not played here, and they would widen the bounding box
+    // Vertex by vertex: the box of a rotated part's box is too large, and the model would float
+    const position = geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) box.expandByPoint(point.fromBufferAttribute(position, i).applyMatrix4(local));
+  }
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const k = scaleFor(size);
+  const fit = new THREE.Matrix4().makeScale(k, k, k).setPosition(-center.x * k, TILE_TOP - box.min.y * k, -center.z * k);
+  for (const part of parts) part.local.premultiply(fit);
+}
+
+/** Prism of height 1 below y=0 with the outline of the model's base. */
+function plinthOf(parts) {
+  const bottom = [];
+  for (const { geometry } of parts) {
+    const position = geometry.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) < TILE_TOP + 0.08) bottom.push([position.getX(i), position.getZ(i)]);
+    }
+  }
+  let outline = convexHull(bottom);
+  // A model standing on a single tip has no base area: use a small square
+  if (outline.length < 3) outline = [[-0.3, -0.3], [0.3, -0.3], [0.3, 0.3], [-0.3, 0.3]];
+  const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false })
+    .rotateX(-Math.PI / 2)
+    .translate(0, -1, 0);
+  return { outline, geometry };
 }
 
 const placeholders = new Map();
@@ -183,24 +466,4 @@ function placeholder(name) {
     placeholders.set(color, { geometry, material: new THREE.MeshStandardMaterial({ color }) });
   }
   return placeholders.get(color);
-}
-
-/**
- * Water texture coordinates from the world position, so the pattern continues
- * across tiles and does not turn with the tile rotation.
- */
-function worldSpaceWater(source) {
-  const material = source.clone();
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
-      #ifdef USE_MAP
-        vec4 waterPos = vec4(position, 1.0);
-        #ifdef USE_INSTANCING
-          waterPos = instanceMatrix * waterPos; // includes the model's own transform
-        #endif
-        vMapUv = (modelMatrix * waterPos).xz / 3.2;
-      #endif`);
-  };
-  material.customProgramCacheKey = () => 'world-water';
-  return material;
 }

@@ -32,6 +32,8 @@ ENV PYTHONPATH=/app/src \
 
 # ── gameserver stage ──────────────────────────────────────────────────────────
 FROM base AS gameserver
+# Node runs the terrain generator (web/tools/terrain) at the season wipe
+COPY --from=node:24-slim /usr/local/bin/node /usr/local/bin/node
 EXPOSE 8080 8765
 CMD ["/app/entrypoint.sh", "/app/data/gameserver.db", "/app/data/state.yaml"]
 

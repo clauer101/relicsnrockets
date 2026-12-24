@@ -101,7 +101,8 @@ any more).
   mislabeled `buildings/nuclear_power_plant/wmd_site.webp`.
 - Code adapted: `splash_image.js`, `sprite_thumbs.js`, `economy.py` (ruler splash),
   `web_server.py` and `web/fastapi_server.py` (`_resolve_sprite`, `/api/critters`),
-  `routers/admin.py`, the tools `balance.html`, `balance-matrix.html`, `ai-waves.html`;
+  `routers/admin.py`, the tools `balance.html`, `balance-matrix.html`, `ai-waves.html` (`balance.html` and
+  `ai-waves.html` have since been removed);
   `structures.yaml` `sprite:` paths and `web/public/tower-critter-changes.json`.
 - The config `image:` / `animation:` values did not change.
 

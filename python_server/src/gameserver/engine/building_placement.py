@@ -16,7 +16,10 @@ valid spot at all. Every predecessor it covers disappears from the map as a whol
 moves: the predecessor is already gone.
 
 Swaps: a building or tower that is moved onto another one whose tiles are exactly
-the target footprint changes places with it.
+the target footprint changes places with it. The era base (the castle) also swaps
+with several smaller ones, as long as each lies completely inside the target
+footprint. A spawnpoint swaps with a one-tile building or tower. Spawnpoint and
+castle swap with each other; a castle larger than one tile has to be the one moved.
 """
 
 from __future__ import annotations
@@ -25,7 +28,7 @@ from typing import Any, Iterable, Optional
 
 from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
 from gameserver.models.footprints import resolve_footprint
-from gameserver.models.tile_types import BUILDING_TILE, NON_TOWER_TILE_TYPES
+from gameserver.models.tile_types import BUILDING_TILE, NON_TOWER_TILE_TYPES, is_era_base_tile
 
 HexMap = dict[str, Any]
 Cell = tuple[int, int]
@@ -208,31 +211,47 @@ class PlacementChecker:
 def swap_target(
     hex_map: HexMap, footprint: str, source: Cell, q: int, r: int, battle_path: Optional[set[Cell]] = None,
 ) -> Optional[str]:
-    """Iid that changes places when what is anchored on ``source`` moves to ``(q, r)``.
+    """What changes places when what is anchored on ``source`` moves to ``(q, r)``.
 
-    None if that is no swap: the target tiles must be exactly one other building
-    or tower, the routes must stay open (an era base may be part of the swap) and
-    no tile of either side may be on the active critter path.
+    The iid of the other building or tower; for the era base possibly several,
+    comma-separated. None if that is no swap: the target tiles must be exactly one
+    other building or tower (era base: every one of them lies completely on the
+    target tiles), the routes must stay open and no tile of either side may be on
+    the active critter path.
     """
     own = footprint_cells(footprint, *source)
     cells = footprint_cells(footprint, q, r)
     if set(own) & set(cells):
         return None
-    tile = hex_map.get(_key(q, r))
-    kind = _type(tile)
-    if kind == BUILDING_TILE and isinstance(tile, dict):
-        other = str(tile.get("iid", ""))
-        if set(building_cells(hex_map, other)) != set(cells):
+    is_base = is_era_base_tile(hex_map.get(_key(*source)))
+    others: list[str] = []
+    for cell in cells:
+        tile = hex_map.get(_key(*cell))
+        kind = _type(tile)
+        if kind == BUILDING_TILE and isinstance(tile, dict):
+            other = str(tile.get("iid", ""))
+            other_cells = set(building_cells(hex_map, other))
+            fits = other_cells <= set(cells) if is_base else other_cells == set(cells)
+        elif kind == "spawnpoint" and is_base:
+            other, fits = kind, True
+        elif kind not in NON_TOWER_TILE_TYPES:
+            other = kind
+            fits = is_base or len(cells) == 1
+        elif kind == "empty" and is_base:
+            continue
+        else:
             return None
-    elif kind not in NON_TOWER_TILE_TYPES and len(cells) == 1:
-        other = kind
-    else:
+        if not fits:
+            return None
+        if other not in others:
+            others.append(other)
+    if not others:
         return None
     if battle_path and any(c in battle_path for c in own + cells):
         return None
     trial = dict(hex_map)
     swap_tiles(trial, footprint, source, (q, r))
-    return other if _path_cells(trial) is not None else None
+    return ",".join(others) if _path_cells(trial) is not None else None
 
 
 def swap_tiles(hex_map: HexMap, footprint: str, source: Cell, target: Cell) -> None:
@@ -327,6 +346,48 @@ def _spots_of(checker: PlacementChecker) -> dict[str, Any]:
         else:
             reasons[_key(q, r)] = why
     return {"anchors": anchors, "reasons": reasons}
+
+
+def marker_reason(hex_map: HexMap, source: Cell, q: int, r: int) -> Optional[str]:
+    """Why the spawnpoint or castle tile on ``source`` cannot move to ``(q, r)``, or None.
+
+    The target is an empty tile or a one-tile building or tower that swaps places;
+    either way the route from spawnpoint to castle must stay open.
+    """
+    tile = hex_map.get(_key(q, r))
+    kind = _type(tile)
+    if tile is None or kind == "void":
+        return REASON_OUTSIDE
+    if (q, r) == source:
+        return None
+    if kind == BUILDING_TILE and isinstance(tile, dict):
+        if len(building_cells(hex_map, str(tile.get("iid", "")))) != 1:
+            return REASON_OCCUPIED
+    elif kind not in ("empty", "spawnpoint", "castle") and kind in NON_TOWER_TILE_TYPES:
+        return REASON_OCCUPIED
+    trial = dict(hex_map)
+    swap_tiles(trial, "single", source, (q, r))
+    return REASON_PATH_BLOCKED if _path_cells(trial) is None else None
+
+
+def marker_spots(hex_map: HexMap, q: int, r: int) -> dict[str, Any]:
+    """Like :func:`tower_spots` for the spawnpoint or castle tile on ``(q, r)``."""
+    anchors: list[list[int]] = []
+    reasons: dict[str, str] = {}
+    swaps: dict[str, str] = {}
+    for key, value in hex_map.items():
+        if _type(value) == "void":
+            continue
+        cq, cr = (int(v) for v in key.split(","))
+        why = marker_reason(hex_map, (q, r), cq, cr)
+        if why is not None:
+            reasons[key] = why
+            continue
+        anchors.append([cq, cr])
+        kind = _type(value)
+        if (cq, cr) != (q, r) and kind != "empty":
+            swaps[key] = str(value["iid"]) if kind == BUILDING_TILE else kind
+    return {"anchors": anchors, "reasons": reasons, "swaps": swaps}
 
 
 def reconcile_building_tiles(old_map: HexMap, new_tiles: HexMap) -> Optional[str]:

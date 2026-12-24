@@ -9,6 +9,7 @@
  * (north up), so "screen right" is world +X, which keeps the bar layout simple.
  */
 
+import { drape, seatHeight } from './ground.js';
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { hexKey, parseKey } from '../../lib/hex.js';
@@ -162,6 +163,7 @@ export class BattleHud {
       const r = critter.aura_radius * HEX_UNIT;
       item.aura = new THREE.Mesh(new THREE.RingGeometry(r * 0.96, r, 72).rotateX(-Math.PI / 2), this._auraMaterial);
       this.world.scene.add(item.aura);
+      drape(item.aura);
     }
     this._items.set(cid, item);
     return item;
@@ -191,7 +193,7 @@ export class BattleHud {
       if (!s || this._debuffs.has(sid)) continue;
       const sprite = iconSprite('✨');
       const key = hexKey(s.q, s.r);
-      sprite.position.copy(hexToWorld(s.q, s.r, TILE_TOP + this.structures.heightAt(key) + 0.2));
+      sprite.position.copy(hexToWorld(s.q, s.r, TILE_TOP + seatHeight([s]) + this.structures.heightAt(key) + 0.2));
       this.world.scene.add(sprite);
       this._debuffs.set(sid, sprite);
     }
@@ -217,7 +219,7 @@ export class BattleHud {
     if (!show) return;
     applyLabelScale(this._castleBar.element, this.world);
     const center = cellsCenter(castle.map(parseKey));
-    this._castleBar.position.set(center.x, TILE_TOP + this.structures.heightAt(castle[0]) + 0.45, center.z);
+    this._castleBar.position.set(center.x, TILE_TOP + seatHeight(castle.map(parseKey)) + this.structures.heightAt(castle[0]) + 0.45, center.z);
     const ratio = THREE.MathUtils.clamp(life / max, 0, 1);
     const fill = this._castleBar.element.querySelector('.castle-bar__fill');
     fill.style.width = `${ratio * 100}%`;

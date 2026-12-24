@@ -4,6 +4,7 @@
  * would draw every critter part a second time in the shadow pass.
  */
 
+import { drape } from './ground.js';
 import * as THREE from 'three';
 import { TILE_TOP } from './model_rules.js';
 
@@ -52,6 +53,7 @@ export class BlobShadows {
       this._mesh.setMatrixAt(i, this._m.compose(this._p, this._q, this._s));
     });
     this._mesh.count = units.length;
+    drape(this._mesh);
     this._mesh.instanceMatrix.needsUpdate = true;
   }
 

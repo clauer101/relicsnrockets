@@ -17,10 +17,12 @@
  * in the shader in the piece's local frame (clipping planes of the material are world-space).
  */
 
+import { drape, groundHeight } from './ground.js';
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { state as store } from '../../state.js';
 import { eventBus } from '../../events.js';
+import { isGameFrozen } from '../../lib/game_state.js';
 import { QUEUES, queueProgress, effortPct } from '../../lib/queue_progress.js';
 import { fmtSecs } from '../../lib/format.js';
 import { icon } from '../ui/icons.js';
@@ -111,7 +113,7 @@ export class WallLayer {
     // On the wall piece at the front of the map (lowest on screen; the first one on ties), above the wall itself
     const front = pieces.reduce((best, p) => (this._edgeZ(p) > this._edgeZ(best) + 1e-6 ? p : best));
     const at = new THREE.Vector3().setFromMatrixPosition(this._matrix(front, APOTHEM));
-    this._label.position.set(at.x, TILE_TOP + LABEL_HEIGHT, at.z);
+    this._label.position.set(at.x, TILE_TOP + groundHeight(at.x, at.z) + LABEL_HEIGHT, at.z);
     applyLabelScale(this._label.element, this.world);
     this._updateActive();
   }
@@ -142,7 +144,8 @@ export class WallLayer {
   _tick() {
     const active = this._active;
     if (!active || !this._buildIid) return;
-    const remain = Math.max(0, active.remainSecs - (performance.now() - active.at) / 1000);
+    const elapsed = isGameFrozen() ? 0 : (performance.now() - active.at) / 1000;
+    const remain = Math.max(0, active.remainSecs - elapsed);
     const width = `${effortPct(active.fullEffort, remain * active.multiplier).toFixed(1)}%`;
     this._pause.hidden = true;
     this._text.textContent = fmtSecs(Math.ceil(remain));
@@ -221,6 +224,7 @@ export class WallLayer {
     mesh.frustumCulled = false; // the instances span the whole empire; the geometry's own bounds do not
     this._group.add(mesh);
     this._meshes.push(mesh);
+    drape(mesh);
     return mesh;
   }
 

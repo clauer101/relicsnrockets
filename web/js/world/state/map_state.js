@@ -13,7 +13,12 @@ import { parseServerTiles, voidNeighborKeys } from '../../lib/map_tiles.js';
 import { visionRings, parseNeighborTiles } from '../../lib/fog_geometry.js';
 
 /** Tile types that are not towers. Every other type is a tower iid. */
-export const NON_TOWER_TYPES = new Set(['empty', 'void', 'path', 'castle', 'spawnpoint', 'building']);
+export const NON_TOWER_TYPES = new Set([
+  'empty', 'void', 'path', 'castle', 'spawnpoint', 'building', 'bridge_0', 'bridge_1', 'bridge_2', 'slope',
+]);
+
+/** Terrain types that cannot be bought (server: engine/terrain.py IMPASSABLE). */
+const UNBUYABLE_TERRAIN = new Set(['lake', 'river', 'rock']);
 
 export class MapState {
   constructor() {
@@ -26,6 +31,12 @@ export class MapState {
     /** @type {Map<number, {q:number,r:number}[]>} enemy uid → its critter path */
     this.enemyPaths = new Map();
     this.visionRadius = 1;
+    /** Season terrain, non-grass hexes only (GET /api/map/terrain). @type {Map<string, object>} */
+    this.terrain = new Map();
+    /** Slopes nothing can be built on (terraced map with slopes_buildable: false): path only. @type {Set<string>} */
+    this.slopes = new Set();
+    /** Unbuyable hexes bordering the empire: not in `tiles`, but seen like the void ring. @type {Set<string>} */
+    this.blocked = new Set();
     /** Vision rings around the own tiles (see lib/fog_geometry.js visionRings). */
     this.fog = { inner: new Set(), ring: new Set() };
     /** @type {Map<string, Set<Function>>} */
@@ -42,14 +53,24 @@ export class MapState {
     for (const fn of this._listeners.get(event) || []) fn(this);
   }
 
+  /** @param {{tiles?:{q:number, r:number, type:string}[]}} data  set before the first map load */
+  setTerrain(data) {
+    this.terrain = new Map((data?.tiles || []).map((t) => [hexKey(t.q, t.r), t]));
+    this.slopes = new Set((data?.slopes_buildable === false ? data.terraces.slopes : []).map(([q, r]) => hexKey(q, r)));
+  }
+
   /**
    * Replace the map with a GET/PUT /api/map response.
    * @param {{tiles:Object, path?:number[][]|null}} data
    */
   setFromServer(data) {
     this.tiles = parseServerTiles(data.tiles);
-    for (const key of voidNeighborKeys(this.tiles)) this.tiles.set(key, { type: 'void' });
-    this.fog = visionRings(this.tiles, this.visionRadius); // before 'tiles': layers read both
+    this.blocked = new Set();
+    for (const key of voidNeighborKeys(this.tiles)) {
+      if (UNBUYABLE_TERRAIN.has(this.terrain.get(key)?.type)) this.blocked.add(key);
+      else this.tiles.set(key, { type: 'void' });
+    }
+    this.fog = visionRings(this.tiles, this.visionRadius, this.blocked); // before 'tiles': layers read both
     this._emit('tiles');
     this.setPath(data.path);
     this._emit('fog');
@@ -69,7 +90,7 @@ export class MapState {
   }
 
   _updateFog() {
-    this.fog = visionRings(this.tiles, this.visionRadius);
+    this.fog = visionRings(this.tiles, this.visionRadius, this.blocked);
     this._emit('fog');
   }
 

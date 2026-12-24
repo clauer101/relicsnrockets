@@ -18,7 +18,7 @@ from collections import deque
 from typing import Any, Mapping, Optional
 
 from gameserver.models.hex import HexCoord
-from gameserver.models.tile_types import CASTLE_TILE_TYPE, tile_kind
+from gameserver.models.tile_types import BRIDGE_TILE_AXES, CASTLE_TILE_TYPE, SLOPE_TILE, tile_kind
 
 # sqrt(3) — distance between two adjacent flat-top hex centers in "size=1" space
 _SQRT3 = math.sqrt(3)
@@ -97,19 +97,30 @@ def find_path_from_spawn_to_castle(tiles: Mapping[str, Any]) -> Optional[list[He
                 path.reverse()
                 return [HexCoord(pq, pr) for pq, pr in path]
 
-            # Explore neighbors
-            for nq, nr in hex_neighbors(q, r):
+            # Explore neighbors; a bridge only connects the two ends of its deck
+            own_axis = _bridge_axis(tiles, q, r)
+            for direction, (nq, nr) in enumerate(hex_neighbors(q, r)):
+                if own_axis is not None and direction % 3 != own_axis:
+                    continue
+                next_axis = _bridge_axis(tiles, nq, nr)
+                if next_axis is not None and direction % 3 != next_axis:
+                    continue
                 if (nq, nr) not in visited:
                     neighbor_key = f"{nq},{nr}"
                     neighbor_kind = tile_kind(tiles[neighbor_key]) if neighbor_key in tiles else ""
 
                     # Only traverse through passable tiles
-                    if neighbor_kind in ('spawnpoint', 'path', 'empty', CASTLE_TILE_TYPE):
+                    if neighbor_kind in ('spawnpoint', 'path', 'empty', CASTLE_TILE_TYPE, SLOPE_TILE) or next_axis is not None:
                         visited.add((nq, nr))
                         parent[(nq, nr)] = (q, r)
                         queue.append((nq, nr))
 
     return None
+
+
+def _bridge_axis(tiles: Mapping[str, Any], q: int, r: int) -> Optional[int]:
+    value = tiles.get(f"{q},{r}")
+    return BRIDGE_TILE_AXES.get(tile_kind(value)) if value is not None else None
 
 
 def _key_to_coords(k: str) -> tuple[int, int]:

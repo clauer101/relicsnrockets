@@ -17,10 +17,11 @@
  * press with touch or pen, picks it up (a hint above the clicked tile says so).
  * Releasing on a valid spot moves it at once; on an invalid spot it stays floating
  * and can be dragged on. A tower gets a one-tile ghost with server spots
- * (GET /api/empire/tower/spots, POST /api/empire/tower/move); the castle and
- * spawnpoint go to an empty tile and are saved with the tile map.
+ * (GET /api/empire/tower/spots, POST /api/empire/tower/move); the spawnpoint and a
+ * plain castle tile use the same two endpoints.
  */
 
+import { groundHeight, seatHeight } from '../scene/ground.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { rest } from '../../rest.js';
 import { state as store } from '../../state.js';
@@ -195,18 +196,6 @@ export class PlacementController {
     this.state.setFromServer(await rest.loadMap());
   }
 
-  /** Spots of the castle or spawnpoint: every empty tile (computed here, no request). */
-  _baseSpots(hex) {
-    const anchors = [[hex.q, hex.r]];
-    const reasons = {};
-    for (const [key, tile] of this.state.tiles) {
-      const { q, r } = parseKey(key);
-      if (tile.type === 'empty') anchors.push([q, r]);
-      else if (tile.type !== 'void') reasons[key] = 'occupied';
-    }
-    return parseSpots({ current: [hex.q, hex.r], anchors, reasons });
-  }
-
   /** The floating confirm/cancel label that follows the placement. */
   _addLabel() {
     const labelEl = document.createElement('div');
@@ -224,7 +213,7 @@ export class PlacementController {
    * @param {{iid:string, moving:boolean, spots:object, anchor:{q:number,r:number}, tower:{q:number,r:number}|null}} args
    *   tower: the tower's own tile when a tower is moved (null for buildings)
    */
-  _begin({ iid, moving, spots, anchor, tower, base = false }) {
+  _begin({ iid, moving, spots, anchor, tower }) {
     const ghost = createBuildingPlaceholder(spots.footprint, { opacity: GHOST_OPACITY });
     this.world.scene.add(ghost);
     showBuildingModel(this.models, ghost, store.items?.catalog?.[iid]?.model, spots.footprint)
@@ -232,7 +221,7 @@ export class PlacementController {
     const label = this._addLabel();
 
     this._session = {
-      iid, moving, tower, base, spots, anchor, ghost, label, dragging: false, grab: null, pointer: null, quick: false,
+      iid, moving, tower, spots, anchor, ghost, label, dragging: false, grab: null, pointer: null, quick: false,
       busy: false, error: '',
     };
     if (tower) this.structures.setHidden(hexKey(tower.q, tower.r));
@@ -436,8 +425,7 @@ export class PlacementController {
     const iid = tile.type === 'building' ? tile.iid : tile.type;
     let spots;
     try {
-      if (base) spots = this._baseSpots(hex);
-      else spots = parseSpots(await apiCall(tower ? rest.towerSpots(hex.q, hex.r) : rest.buildingSpots(iid)));
+      spots = parseSpots(await apiCall(tower || base ? rest.towerSpots(hex.q, hex.r) : rest.buildingSpots(iid)));
     } catch (err) {
       if (this._press !== press) return;
       this._endPress();
@@ -448,7 +436,7 @@ export class PlacementController {
     this._endPress();
     if (this._session) return;
     const anchor = spots.current;
-    this._begin({ iid, moving: true, spots, anchor, tower: tower || base ? anchor : null, base });
+    this._begin({ iid, moving: true, spots, anchor, tower: tower || base ? anchor : null });
     const s = this._session;
     s.quick = true;
     const grab = grabOffset(anchor, spots.footprint, hex) || { dq: 0, dr: 0 };
@@ -506,14 +494,11 @@ export class PlacementController {
     s.busy = true;
     s.error = '';
     this._render();
-    const { iid, moving, anchor, tower, base } = s;
+    const { iid, moving, anchor, tower } = s;
     try {
       if (s.wall) {
         await apiCall(rest.buildItem(iid));
         this.onSummary(await rest.getSummary());
-      } else if (base) {
-        const stays = anchor.q === tower.q && anchor.r === tower.r;
-        if (!stays && !this.editor.moveBase(tower, anchor)) throw new Error(`Cannot move ${this._name(iid)} here`);
       } else if (tower) {
         const resp = await apiCall(rest.moveTower(tower.q, tower.r, anchor.q, anchor.r));
         this.onSummary(await rest.getSummary()); // boosted values depend on the tile
@@ -581,7 +566,8 @@ export class PlacementController {
 
     this._showArrows(s, check.valid);
 
-    const base = hexToWorld(s.anchor.q, s.anchor.r);
+    const seat = seatHeight(cells);
+    const base = hexToWorld(s.anchor.q, s.anchor.r, TILE_TOP + seat);
     // Built over a predecessor: rest on top of its slab instead of z-fighting with it
     const raised = cells.some(onPredecessor) ? ON_PREDECESSOR_LIFT : 0;
     // A quick move that has no valid spot yet keeps floating after the release
@@ -593,7 +579,7 @@ export class PlacementController {
     }
 
     const center = cellsCenter(cells);
-    s.label.position.set(center.x, TILE_TOP + LABEL_HEIGHT, center.z);
+    s.label.position.set(center.x, TILE_TOP + seat + LABEL_HEIGHT, center.z);
     s.label.element.innerHTML = s.dragging ? '' : this._labelHtml(s, check);
     s.label.visible = !s.dragging;
 
@@ -620,7 +606,7 @@ export class PlacementController {
     const s = this._session;
     const owned = [...this.state.tiles].filter(([, t]) => t.type !== 'void').map(([key]) => parseKey(key));
     const center = cellsCenter(owned);
-    s.label.position.set(center.x, TILE_TOP + LABEL_HEIGHT, center.z);
+    s.label.position.set(center.x, TILE_TOP + groundHeight(center.x, center.z) + LABEL_HEIGHT, center.z);
     s.label.element.innerHTML = s.error ? `<div class="placement-pill">${escHtml(s.error)}</div>` : this._confirmHtml(s);
     const name = store.items?.catalog?.[s.iid]?.name || s.iid;
     this.bar.show({
@@ -670,7 +656,7 @@ export class PlacementController {
   /** Name of what changes places with the ghost on its anchor, or null. */
   _swapName(s) {
     const iid = s.spots.swaps.get(hexKey(s.anchor.q, s.anchor.r));
-    return iid ? this._name(iid) : null;
+    return iid ? iid.split(',').map((i) => this._name(i)).join(' and ') : null;
   }
 
   _name(iid) {

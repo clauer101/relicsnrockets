@@ -54,6 +54,16 @@ test('visionRings: radius 3 — two clear rings, then the fog ring', () => {
   ok([...ring].every((k) => dist0(k) === 4), 'ring at distance 4');
   eq(ring.size, 24);
 });
+test('visionRings: unbuyable border hexes are clear and the view extends past them', () => {
+  const tiles = ownMap();
+  const water = [...tiles.keys()].find((k) => tiles.get(k).type === 'void');
+  tiles.delete(water);
+  const { inner, ring } = visionRings(tiles, 1, [water]);
+  const full = visionRings(ownMap(), 1);
+  ok(inner.has(water) && !ring.has(water), 'water hex is clear');
+  eq([...ring].sort(), [...full.ring].sort());
+});
+
 test('visionRings: rings never contain own or void tiles', () => {
   const tiles = ownMap(['0,0', '1,0', '2,0']);
   const { inner, ring } = visionRings(tiles, 2);

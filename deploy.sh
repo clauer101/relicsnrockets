@@ -13,6 +13,8 @@
 #   ./deploy.sh -w           # wait until no battles, then deploy both
 #
 # Prod (incl. "both") is only deployed from branch 'main'; other branches abort.
+#
+# Only one run (deploy or stop, any env) at a time; a second one aborts.
 
 set -euo pipefail
 
@@ -37,6 +39,18 @@ for arg in "$@"; do
     fi
 done
 set -- "${ARGS[@]+"${ARGS[@]}"}"
+
+# Guard: one run at a time. One lock for all envs, since they share the frontend
+# build output. The kernel drops the lock when the script exits, however it dies,
+# so there is no stale lock to clean up. Opened in append mode so that a rejected
+# run does not truncate the holder's info.
+LOCK_FILE="$SCRIPT_DIR/.deploy.lock"
+exec 9>>"$LOCK_FILE"
+if ! flock -n 9; then
+    echo -e "${RED}[ABORT] Another deploy is already running: $(cat "$LOCK_FILE")${NC}" >&2
+    exit 1
+fi
+echo "PID $$, '$0 $*', started $(date '+%Y-%m-%d %H:%M:%S')" >"$LOCK_FILE"
 
 force_stop_containers() {
     local project="$1"
@@ -127,14 +141,14 @@ backup_prod_data() {
     tar czf "${backup_dir}/prod.tgz.tmp" \
         --ignore-failed-read \
         -C data/prod \
-        gameserver.db state.yaml bot_states admin_token results 2>/dev/null || true
+        gameserver.db state.yaml bot_states admin_token results terrain 2>/dev/null || true
     mv "${backup_dir}/prod.tgz.tmp" "${backup_dir}/prod.tgz"
 
     # --no-verify: this commit only ever touches the binary backup tgz, which
     # the code hooks (ruff/mypy/detect-secrets) can't meaningfully check —
     # running them here would just make automated backups fragile against
     # unrelated repo lint state.
-    git commit -q --no-verify -m "backup: prod data snapshot $(date '+%Y-%m-%d %H:%M:%S')" -- "${backup_dir}/prod.tgz" \
+    git commit -q --no-verify -m "backup: prod data snapshot $(date '+%Y-%m-%d %H:%M:%S')" -- "${backup_dir}/prod.tgz" 9>&- \
         && echo -e "${GREEN}  Backup committed${NC}" \
         || echo -e "${YELLOW}  Backup commit skipped (nothing staged or commit failed)${NC}"
 }

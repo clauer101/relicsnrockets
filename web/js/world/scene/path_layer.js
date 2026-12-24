@@ -10,6 +10,7 @@
  * instead of showing through it.
  */
 
+import { bendable, drape } from './ground.js';
 import * as THREE from 'three';
 import { hexToWorld } from './terrain.js';
 import { TILE_TOP } from './model_rules.js';
@@ -60,11 +61,12 @@ export class PathLayer {
     }
     const visible = (path) => (this._covered ? path.filter((p) => !this._covered(p.q, p.r)) : path);
     this._meshes = this._segments().map(visible).filter((path) => path.length >= 2).map((path) => {
-      const mesh = new THREE.Mesh(ribbonGeometry(path.map((p) => hexToWorld(p.q, p.r, TILE_TOP + LIFT))), this._material);
+      const mesh = new THREE.Mesh(bendable(ribbonGeometry(path.map((p) => hexToWorld(p.q, p.r, TILE_TOP + LIFT)))), this._material);
       // Drawn before the see-through buildings, so a building under construction lies over the path ending at it
       mesh.renderOrder = -1;
       mesh.receiveShadow = true;
       this.world.scene.add(mesh);
+      drape(mesh);
       return mesh;
     });
     this.world.requestRender();

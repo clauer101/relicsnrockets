@@ -303,6 +303,10 @@ class GameConfig:
     # -- Empire spawn layout -----------------------------------------
     empire_spawn_spacing: int = 11  # hex distance between new empire spawn points
 
+    # -- World terrain (docs/WORLD_TERRAIN.md) ------------------------
+    # map_file, forest/field price factors, generator and height parameters
+    terrain: Dict[str, Any] = field(default_factory=dict)
+
     # -- Map visibility ----------------------------------------------
     base_map_vision_radius: int = 1  # BFS steps outward from empire border shown as fog
 

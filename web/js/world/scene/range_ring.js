@@ -3,6 +3,7 @@
  * server (1 = distance between adjacent tile centers = √3 world units).
  */
 
+import { bendable, drape } from './ground.js';
 import * as THREE from 'three';
 import { hexToWorld } from './terrain.js';
 import { TILE_TOP } from './model_rules.js';
@@ -37,9 +38,10 @@ export class RangeRing {
     const worldRadius = radius * HEX_UNIT;
     this._fill.scale.setScalar(worldRadius);
     this._edge.geometry.dispose();
-    this._edge.geometry = new THREE.RingGeometry(worldRadius - EDGE_WIDTH, worldRadius, 96).rotateX(-Math.PI / 2);
+    this._edge.geometry = bendable(new THREE.RingGeometry(worldRadius - EDGE_WIDTH, worldRadius, 96).rotateX(-Math.PI / 2));
     this.group.position.copy(hexToWorld(q, r, TILE_TOP + 0.02));
     this.group.visible = true;
+    drape(this.group);
     this.current = { q, r, radius };
     this.world.requestRender();
   }

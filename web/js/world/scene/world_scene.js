@@ -4,6 +4,9 @@
  * Camera: fixed heading (north up) and fixed 55° pitch — only pan and zoom.
  * Rendering is on demand: a frame is drawn when something requested it, while
  * controls are damping, or while any animation source is registered.
+ *
+ * Shadows: the sun is fixed to the map, so the shadow map is only redrawn after
+ * requestRender() (content changed), not for camera moves or running animations.
  */
 
 import * as THREE from 'three';
@@ -32,6 +35,7 @@ export class WorldScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     initGltfLoader(this.renderer);
     container.appendChild(this.renderer.domElement);
 
@@ -57,6 +61,7 @@ export class WorldScene {
     this._bounds = null;
     this._fit = null;
     this._dirty = true;
+    this._shadowsDirty = true;
     this._frames = 0;
     this._fps = 0;
     this._fpsT0 = performance.now();
@@ -90,7 +95,7 @@ export class WorldScene {
     controls.addEventListener('start', () => { this.userInteracted = true; });
     controls.addEventListener('change', () => {
       this._clampTarget();
-      this.requestRender();
+      this._redraw();
     });
     return controls;
   }
@@ -173,7 +178,7 @@ export class WorldScene {
     this.camera.position.x += dx;
     this.camera.position.z += dz;
     this._clampTarget();
-    this.requestRender();
+    this._redraw();
   }
 
   /** Point the fixed-angle camera at a world position from a given distance. */
@@ -183,10 +188,17 @@ export class WorldScene {
     this.camera.position.set(target.x, target.y + distance * Math.sin(pitch), target.z + distance * Math.cos(pitch));
     this.camera.lookAt(target);
     this.controls.update();
-    this.requestRender();
+    this._redraw();
   }
 
+  /** The scene content changed: draw a frame, including the shadows. */
   requestRender() {
+    this._shadowsDirty = true;
+    this._redraw();
+  }
+
+  /** Draw a frame; only the view changed. */
+  _redraw() {
     this._dirty = true;
   }
 
@@ -209,7 +221,7 @@ export class WorldScene {
   setCameraDriver(fn) {
     this._cameraDriver = fn;
     this.controls.enabled = !fn;
-    this.requestRender();
+    this._redraw();
   }
 
   /** Camera position and target (to return to later with restoreView). */
@@ -223,7 +235,7 @@ export class WorldScene {
     this.controls.target.copy(view.target);
     this.camera.lookAt(view.target);
     this.controls.update();
-    this.requestRender();
+    this._redraw();
   }
 
   /** Register a callback that runs right before each rendered frame (does not keep the loop running). */
@@ -248,7 +260,7 @@ export class WorldScene {
     this.camera.updateProjectionMatrix();
     // Until the user takes over, keep the whole map in view (e.g. on rotation)
     if (this._bounds && !this.userInteracted) this.setMapBounds(this._bounds, { fit: this._fit });
-    this.requestRender();
+    this._redraw();
   }
 
   _frame() {
@@ -269,6 +281,10 @@ export class WorldScene {
     this._dirty = false;
     this.lodView.prepare();
     for (const fn of this._preRender) fn();
+    if (this._shadowsDirty) {
+      this._shadowsDirty = false;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.renderer.render(this.scene, this.camera);
     this.labelRenderer.render(this.scene, this.camera);
     this._frames++;
@@ -289,7 +305,7 @@ export class WorldScene {
     };
   }
 
-  /** Visible drawables by kind (where the draw calls come from; with shadows each one counts twice). */
+  /** Visible drawables by kind (where the draw calls come from; casters count twice in frames that redraw the shadows). */
   _drawParts() {
     const parts = { instanced: 0, skinned: 0, morph: 0, mesh: 0, sprite: 0, other: 0 };
     this.scene.traverseVisible((o) => {

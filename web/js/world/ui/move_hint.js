@@ -3,6 +3,7 @@
  * to move it (Ctrl/Cmd + drag with the mouse, long press on touch screens).
  */
 
+import { groundHeight } from '../scene/ground.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { hexToWorld } from '../scene/terrain.js';
 import { TILE_TOP } from '../scene/model_rules.js';
@@ -30,7 +31,7 @@ export class MoveHint {
     el.innerHTML = `<div class="move-hint">${hintText()}</div>`;
     this._label = new CSS2DObject(el);
     const { x, z } = hexToWorld(q, r);
-    this._label.position.set(x, TILE_TOP + HEIGHT, z);
+    this._label.position.set(x, TILE_TOP + groundHeight(x, z) + HEIGHT, z);
     this.world.scene.add(this._label);
     this.world.requestRender();
   }

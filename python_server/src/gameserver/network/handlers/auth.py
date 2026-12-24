@@ -18,7 +18,7 @@ from gameserver.engine.building_boost import (
 from gameserver.engine.structure_stats import effective_structure_stats
 from gameserver.models.items import ItemType
 from gameserver.models.messages import GameMessage
-from gameserver.models.tile_types import BUILDING_TILE, CASTLE_TILE_TYPE, tile_kind
+from gameserver.models.tile_types import BUILDING_TILE, paid_tile_count
 import gameserver.engine.global_state as _gs
 from gameserver.settings import settings as _settings
 
@@ -31,7 +31,7 @@ START_BASE_IID = "BASE_STONE"
 __all__ = [
     "handle_auth_request", "handle_signup", "handle_create_empire",
     "_build_empire_summary", "_build_session_state", "_create_empire_for_new_user",
-    "_world_castle_centers", "_build_end_rally_info", "handle_effect_sources_request",
+    "find_spawn_position", "_build_end_rally_info", "handle_effect_sources_request",
 ]
 
 
@@ -40,26 +40,23 @@ def _svc() -> "Services":
     return _core_svc()
 
 
-def _world_castle_centers(empire_service: Any) -> set[tuple[int, int]]:
-    """Return all empire castle centers in world coordinates.
+def find_spawn_position(svc: Any) -> tuple[int, int, int]:
+    """``(index, q, r)`` of the first free spawn position, spiralling out from the center.
 
-    Spawn spacing is measured against castle centers only. Other tiles such as
-    spawnpoints or empty ground should not push a new empire farther away.
+    A position is taken as soon as any empire owns a tile inside its clearing,
+    whether it spawned there or has grown into it.
     """
-    if empire_service is None:
-        return set()
-
-    centers: set[tuple[int, int]] = set()
-    for empire in empire_service.all_empires.values():
-        for key, tile in empire.hex_map.items():
-            if tile_kind(tile) != CASTLE_TILE_TYPE:
-                continue
-            try:
-                q, r = (int(v) for v in key.split(","))
-            except (TypeError, ValueError, AttributeError):
-                continue
-            centers.add((q, r))
-    return centers
+    from gameserver.models.hex import HexCoord, spiral_slot
+    spacing = svc.terrain.spawn_spacing
+    clear = svc.terrain.spawn_clear
+    owned = [HexCoord(q, r) for q, r in svc.empire_service.world_tile_owner()]
+    index = 0
+    while True:
+        slot = spiral_slot(index)
+        center = HexCoord(slot.q * spacing, slot.r * spacing)
+        if all(center.distance_to(tile) > clear for tile in owned):
+            return index, center.q, center.r
+        index += 1
 
 
 def _artifact_protected(empire: Any) -> "dict[str, bool]":
@@ -339,7 +336,7 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
 
     # Count purchased tiles (non-void tiles in hex_map)
     hex_map = getattr(empire, 'hex_map', {}) or {}
-    purchased_tile_count = sum(1 for tile_type in hex_map.values() if tile_type != 'void')
+    purchased_tile_count = paid_tile_count(hex_map)
     next_tile_price = svc.empire_service.tile_price_for(empire, purchased_tile_count + 1)
 
     next_citizen_price = svc.empire_service.citizen_price_for(empire, sum(empire.citizens.values()) + 1)
@@ -369,6 +366,11 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
         "citizens": dict(empire.citizens),
         "citizen_price": round(next_citizen_price, 2),
         "tile_price": round(next_tile_price, 2),
+        **{
+            f"{kind}_tile_price": round(
+                next_tile_price * (svc.terrain.price_factor(kind) if svc.terrain else 1.0), 2)
+            for kind in ("forest", "field")
+        },
         "map_rev": map_revision(empire.hex_map),
         "army_price": round(next_army_price, 2),
         "wave_price": round(next_wave_price, 2),
@@ -596,34 +598,14 @@ async def _create_empire_for_new_user(uid: int, username: str, empire_name: str)
     The initial tiles are shifted to the empire's assigned global spawn position.
     """
     from gameserver.models.empire import Empire
-    from gameserver.models.hex import HexCoord, spiral_slot
-    from gameserver.util.hex_math import hex_distance
     svc = _svc()
     assert svc.empire_service is not None
     starting_res = dict(svc.game_config.starting_resources) if svc.game_config else {"gold": 0.0, "culture": 0.0, "life": 10.0}
     starting_max_life = svc.game_config.starting_max_life if svc.game_config else 10.0
 
-    # Deterministic spawn position: the Nth empire normally gets the Nth slot
-    # of an expanding hex spiral. As a safety net against index drift (e.g.
-    # empires removed by admin/season-wipe shifting the count), verify the
-    # candidate tiles keep at least `spacing` hex distance from every
-    # currently-owned tile — not just other empires' castles — and if not,
-    # advance to the next spiral slot until one is clear.
-    spacing = svc.game_config.empire_spawn_spacing if svc.game_config else 11
-    index = sum(1 for eu in svc.empire_service.all_empires if eu not in (0, 100))
-    owned_castles = _world_castle_centers(svc.empire_service)
-
-    while True:
-        slot = spiral_slot(index)
-        oq, or_ = slot.q * spacing, slot.r * spacing
-        castle = HexCoord(oq, or_)
-        if all(
-            hex_distance(castle, HexCoord(tq, tr)) >= spacing
-            for tq, tr in owned_castles
-        ):
-            break
-        index += 1
-
+    assert svc.terrain is not None
+    index, oq, or_ = find_spawn_position(svc)
+    spacing = svc.terrain.spawn_spacing
     log.info("New empire uid=%d spawn offset q=%d r=%d (spacing=%d, index=%d)", uid, oq, or_, spacing, index)
     empire = Empire(
         uid=uid,

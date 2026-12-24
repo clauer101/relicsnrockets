@@ -478,18 +478,21 @@ def make_router(services: "Services") -> APIRouter:
 
     @router.get("/api/admin/catalog")
     async def admin_catalog(_uid: int = Depends(require_admin)) -> dict[str, Any]:
+        from gameserver.models.footprints import resolve_footprint
         from gameserver.models.items import ItemType
         up = services.empire_service._upgrades if services.empire_service else None
         if up is None:
             return {"buildings": {}, "knowledge": {}}
         buildings, knowledge = {}, {}
         for iid, item in up.items.items():
-            entry = {
+            entry: dict[str, Any] = {
                 "name": item.name,
                 "era": item.era,
                 "effects": dict(item.effects),
             }
             if item.item_type == ItemType.BUILDING:
+                entry["model"] = item.model
+                entry["footprint"] = [list(offset) for offset in resolve_footprint(item.footprint)]
                 buildings[iid] = entry
             elif item.item_type == ItemType.KNOWLEDGE:
                 knowledge[iid] = entry
@@ -1421,6 +1424,46 @@ def make_router(services: "Services") -> APIRouter:
             services.attack_service._game_config = services.empire_service._gc
         return {"success": True}
 
+    def _reload_game_config(path: Any) -> None:
+        """Re-read game.yaml and hand it to every service that holds a copy."""
+        from gameserver.loaders.game_config_loader import load_game_config
+        new_gc = load_game_config(str(path))
+        if services.game_config is not None:
+            services.game_config = new_gc
+        if services.empire_service:
+            services.empire_service._gc = new_gc
+        if services.battle_service:
+            services.battle_service._gc = new_gc
+        if services.ai_service:
+            services.ai_service._game_config = new_gc
+        if services.game_loop:
+            services.game_loop._gc = new_gc
+        if services.attack_service:
+            services.attack_service._game_config = new_gc
+
+    @router.put("/api/admin/terrain-config")
+    async def put_terrain_config(
+        body: dict[str, dict[str, float | str]], _uid: int = Depends(require_admin),
+    ) -> dict[str, Any]:
+        """Save ``terrain.generator`` (next season wipe) and ``terrain.height``.
+
+        Only those blocks are rewritten, so game.yaml keeps its comments.
+        The map of the running season is not touched.
+        """
+        from gameserver.engine.terrain import replace_terrain_params
+        if not body or set(body) - {"generator", "height"}:
+            raise HTTPException(status_code=400, detail="expected generator and/or height")
+        p = _CONFIG_DIR / "game.yaml"
+        try:
+            text = p.read_text(encoding="utf-8")
+            for section, params in body.items():
+                text = replace_terrain_params(text, section, params)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        p.write_text(text, encoding="utf-8")
+        _reload_game_config(p)
+        return {"success": True}
+
     @router.get("/api/admin/game-config")
     async def get_game_config_full(_uid: int = Depends(require_admin)) -> dict[str, Any]:
         import yaml as _yaml
@@ -1447,20 +1490,7 @@ def make_router(services: "Services") -> APIRouter:
         with p.open("w") as f:
             _yaml.dump(raw, f, allow_unicode=True, default_flow_style=False, sort_keys=False)
 
-        from gameserver.loaders.game_config_loader import load_game_config
-        new_gc = load_game_config(str(p))
-        if services.game_config is not None:
-            services.game_config = new_gc
-        if services.empire_service:
-            services.empire_service._gc = new_gc
-        if services.battle_service:
-            services.battle_service._gc = new_gc
-        if services.ai_service:
-            services.ai_service._game_config = new_gc
-        if services.game_loop:
-            services.game_loop._gc = new_gc
-        if services.attack_service:
-            services.attack_service._game_config = new_gc
+        _reload_game_config(p)
         return {"success": True}
 
     @router.get("/api/admin/trophy-config")
@@ -1733,6 +1763,9 @@ def make_router(services: "Services") -> APIRouter:
         # Clear rally / freeze state
         clear_end_criterion()
         set_season_reset_triggered(False)
+
+        if services.terrain:
+            services.terrain.new_season_map(new_number)
 
         # Advance season
         now_iso = datetime.now(timezone.utc).isoformat()

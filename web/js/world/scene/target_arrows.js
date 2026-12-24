@@ -4,6 +4,7 @@
  * building (builds_on) is visible from anywhere on the map.
  */
 
+import { groundHeight } from './ground.js';
 import * as THREE from 'three';
 import { TILE_TOP } from './model_rules.js';
 
@@ -49,7 +50,8 @@ export class TargetArrows {
     this._clear();
     for (const { x, z } of points) {
       const arrow = createArrow();
-      arrow.position.set(x, TILE_TOP + HEIGHT, z);
+      arrow.userData.ground = groundHeight(x, z);
+      arrow.position.set(x, TILE_TOP + arrow.userData.ground + HEIGHT, z);
       this._group.add(arrow);
     }
     this._group.visible = points.length > 0;
@@ -57,7 +59,7 @@ export class TargetArrows {
       this._offTicker = this.world.addTicker((dt) => {
         this._t += dt;
         const y = TILE_TOP + HEIGHT + BOB * Math.sin((this._t / BOB_PERIOD_S) * Math.PI * 2);
-        for (const a of this._group.children) a.position.y = y;
+        for (const a of this._group.children) a.position.y = y + a.userData.ground;
       });
     } else if (!this._group.visible) {
       this._stop();

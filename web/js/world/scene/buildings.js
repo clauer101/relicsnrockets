@@ -12,9 +12,11 @@
  * every building owns its materials and fades on its own.
  */
 
+import { seatHeight } from './ground.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { state as store } from '../../state.js';
 import { eventBus } from '../../events.js';
+import { isGameFrozen } from '../../lib/game_state.js';
 import { QUEUES, queueProgress, effortPct } from '../../lib/queue_progress.js';
 import { fmtSecs } from '../../lib/format.js';
 import { icon } from '../ui/icons.js';
@@ -112,7 +114,9 @@ export class BuildingsLayer {
 
   _add(iid, anchor, footprint, signature, underConstruction) {
     const object = createBuildingPlaceholder(footprint, { opacity: underConstruction ? CONSTRUCTION_OPACITY : 1 });
-    object.position.copy(hexToWorld(anchor.q, anchor.r));
+    // Level on the highest ground under any of its hexes (see plinths.js)
+    const seat = seatHeight(footprintCells(anchor, footprint));
+    object.position.copy(hexToWorld(anchor.q, anchor.r, TILE_TOP + seat));
     this.world.scene.add(object);
     showBuildingModel(this.models, object, store.items?.catalog?.[iid]?.model, footprint, { anchor, path: this.state.path })
       .then((shown) => {
@@ -132,7 +136,7 @@ export class BuildingsLayer {
       + '<span class="bar bar--buildings"><span class="bar__fill"></span></span></div></div>';
     const label = new CSS2DObject(labelEl);
     const center = cellsCenter(footprintCells(anchor, footprint));
-    label.position.set(center.x, TILE_TOP + LABEL_HEIGHT, center.z);
+    label.position.set(center.x, TILE_TOP + seat + LABEL_HEIGHT, center.z);
     label.visible = false;
     this.world.scene.add(label);
 
@@ -243,7 +247,8 @@ export class BuildingsLayer {
     const active = this._active;
     const item = active && this._items.get(active.iid);
     if (!item || !item.underConstruction) return;
-    const remain = Math.max(0, active.remainSecs - (performance.now() - active.at) / 1000);
+    const elapsed = isGameFrozen() ? 0 : (performance.now() - active.at) / 1000;
+    const remain = Math.max(0, active.remainSecs - elapsed);
     const width = `${effortPct(active.fullEffort, remain * active.multiplier).toFixed(1)}%`;
     item.pause.hidden = true;
     item.text.textContent = fmtSecs(Math.ceil(remain));

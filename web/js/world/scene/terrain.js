@@ -9,15 +9,26 @@
  * around the own tiles) keep the plain grass; only bought tiles get the own tint.
  */
 
+import { bendable, coverGround, drape, hasRelief } from './ground.js';
 import * as THREE from 'three';
 import { loadGltf } from './gltf_loader.js';
 import { hexToPixel, hexCorners, parseKey } from '../../lib/hex.js';
 import { capTextureSize, DEFAULT_MAX_TEXTURE_SIZE } from './model_loader.js';
 import { TILE_TOP, modelUrl } from './model_rules.js';
+import { worldSpaceWater } from './water_material.js';
 import { QUALITY } from '../quality.js';
 
 /** The tile follows the model variant of the device: assets/3d_high on desktop, assets/3d_low on phones. */
 const TILE_URL = modelUrl('assets/3d/tiles/hex_tile.glb', QUALITY.models);
+
+/** Terrain models exist in the high variant only; they are small enough for phones. */
+const TERRAIN_DIR = 'assets/3d_high/tiles';
+/** Water and fields are too flat for a visible shadow: not worth a second draw. */
+const FLAT_MODEL = /^(lake|river|mouth|bridge|field)_/;
+/** These replace the grass tile; forest, field and rock stand on top of it. */
+const WATER_TYPES = new Set(['lake', 'river', 'bridge']);
+const UP = new THREE.Vector3(0, 1, 0);
+const ONE = new THREE.Vector3(1, 1, 1);
 
 const WHITE = new THREE.Color(0xffffff);
 const COLORS = {
@@ -26,6 +37,8 @@ const COLORS = {
   // Instance colors multiply the grass texture, so the overlays need more weight than a plain tint would.
   enemy: WHITE.clone().lerp(new THREE.Color(230 / 255, 50 / 255, 50 / 255), 0.5),
 };
+/** Slope tiles cannot be built on: tinted like bare earth. */
+const SLOPE_COLOR = new THREE.Color(0.55, 0.4, 0.28);
 const FOG_COLOR = new THREE.Color(15 / 255, 15 / 255, 25 / 255);
 const FOG_ALPHA = 0.72;
 
@@ -47,6 +60,8 @@ export class TerrainLayer {
     this._parts = [];
     /** @type {THREE.InstancedMesh[]} */
     this._meshes = [];
+    /** Terrain model name → parts, null while loading or if missing. */
+    this._models = new Map();
     this._hover = this._createHoverOutline();
     world.scene.add(this._hover);
     this._selection = this._createSelection();
@@ -54,15 +69,38 @@ export class TerrainLayer {
   }
 
   async init() {
-    const gltf = await loadGltf(TILE_URL);
-    capTextureSize(gltf.scene, DEFAULT_MAX_TEXTURE_SIZE);
-    gltf.scene.updateMatrixWorld(true);
-    gltf.scene.traverse((o) => {
-      if (o.isMesh) this._parts.push({ geometry: o.geometry.clone().applyMatrix4(o.matrixWorld), material: o.material });
-    });
+    this._parts = await this._loadParts(TILE_URL);
     this.state.on('tiles', () => this.rebuild());
     this.state.on('fog', () => this.rebuild());
     this.rebuild();
+  }
+
+  async _loadParts(url) {
+    const gltf = await loadGltf(url);
+    capTextureSize(gltf.scene, DEFAULT_MAX_TEXTURE_SIZE);
+    gltf.scene.updateMatrixWorld(true);
+    const parts = [];
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const material = o.material.name.startsWith('M_Water') ? worldSpaceWater(o.material) : o.material;
+      // Not baked into the geometry: exported positions are quantized integers, which would clamp.
+      parts.push({ geometry: o.geometry, material, local: o.matrixWorld.clone() });
+    });
+    return parts;
+  }
+
+  /** Loaded parts of a terrain model; starts the download and redraws once it arrived. */
+  _model(name) {
+    if (!this._models.has(name)) {
+      this._models.set(name, null);
+      this._loadParts(`${TERRAIN_DIR}/${name}.glb`)
+        .then((parts) => {
+          this._models.set(name, parts);
+          this.rebuild();
+        })
+        .catch((err) => console.warn(`[terrain] ${name} not loaded:`, err.message));
+    }
+    return this._models.get(name);
   }
 
   rebuild() {
@@ -74,20 +112,66 @@ export class TerrainLayer {
     const hexes = this._hexes();
     if (!hexes.length || !this._parts.length) return;
 
-    const matrix = new THREE.Matrix4();
-    this._meshes = this._parts.map(({ geometry, material }) => {
-      const im = new THREE.InstancedMesh(geometry, material, hexes.length);
-      im.receiveShadow = true;
-      hexes.forEach(({ key, color }, i) => {
+    /** model name ('' = grass tile) → instances */
+    const batches = new Map();
+    const add = (name, key, color, rot = 0) => {
+      if (!batches.has(name)) batches.set(name, []);
+      batches.get(name).push({ key, color, rot });
+    };
+    const rocks = new Map(); // anchor key → color; one model covers several hexes
+    for (const { key, color } of hexes) {
+      const t = this.state.terrain.get(key);
+      if (t && WATER_TYPES.has(t.type) && this._model(t.variant)) {
+        add(t.variant, key, color, t.rot);
+        continue;
+      }
+      add('', key, this.state.slopes.has(key) ? color.clone().lerp(SLOPE_COLOR, 0.55) : color);
+      // Buying a tile clears its forest or field
+      const tile = this.state.tiles.get(key);
+      const bought = (tile && tile.type !== 'void') || this.state.neighbors.get(key)?.uid != null;
+      if ((t?.type === 'field' || t?.type === 'forest') && !bought) add(t.variant, key, color, t.rot);
+      if (t?.type === 'rock') rocks.set(t.anchor.join(','), color);
+    }
+    for (const [key, color] of rocks) {
+      const t = this.state.terrain.get(key);
+      if (t?.variant) add(t.variant, key, color, t.rot);
+    }
+
+    if (hasRelief()) {
+      const box = new THREE.Box3();
+      for (const { key } of hexes) {
         const { q, r } = parseKey(key);
-        matrix.makeTranslation(hexToWorld(q, r, 0));
-        im.setMatrixAt(i, matrix);
-        im.setColorAt(i, color);
-      });
-      im.computeBoundingSphere();
-      this.world.scene.add(im);
-      return im;
-    });
+        box.expandByPoint(hexToWorld(q, r, 0));
+      }
+      coverGround(box.min.x, box.min.z, box.max.x, box.max.z);
+    }
+    const matrix = new THREE.Matrix4();
+    const rotation = new THREE.Quaternion();
+    const identity = new THREE.Matrix4();
+    for (const [name, list] of batches) {
+      const parts = name ? this._model(name) : this._parts;
+      // Water lies level: its models need no finer triangles
+      const bend = hasRelief() && !/^(lake|river|mouth|bridge)_/.test(name);
+      for (const part of parts || []) {
+        const { material } = part;
+        const geometry = bend ? bendable(part.geometry, part.local) : part.geometry;
+        const local = bend ? identity : part.local;
+        const im = new THREE.InstancedMesh(geometry, material, list.length);
+        im.receiveShadow = true;
+        im.castShadow = name !== '' && !FLAT_MODEL.test(name);
+        list.forEach(({ key, color, rot }, i) => {
+          const { q, r } = parseKey(key);
+          rotation.setFromAxisAngle(UP, (rot * Math.PI) / 3);
+          matrix.compose(hexToWorld(q, r, 0), rotation, ONE).multiply(local);
+          im.setMatrixAt(i, matrix);
+          im.setColorAt(i, color);
+        });
+        im.computeBoundingSphere();
+        drape(im, { shade: true });
+        this.world.scene.add(im);
+        this._meshes.push(im);
+      }
+    }
 
     this.world.requestRender();
   }
@@ -133,6 +217,7 @@ export class TerrainLayer {
     this._hover.visible = !!(tile || enemy);
     if (tile || enemy) {
       this._hover.position.copy(hexToWorld(hex.q, hex.r, TILE_TOP + 0.01));
+      drape(this._hover);
     }
     this.world.requestRender();
   }
@@ -142,7 +227,10 @@ export class TerrainLayer {
     /** @type {{q:number,r:number}|null} highlighted hex (read by tests) */
     this.selected = hex;
     this._selection.visible = !!hex;
-    if (hex) this._selection.position.copy(hexToWorld(hex.q, hex.r, TILE_TOP + 0.02));
+    if (hex) {
+      this._selection.position.copy(hexToWorld(hex.q, hex.r, TILE_TOP + 0.02));
+      drape(this._selection);
+    }
     this.world.requestRender();
   }
 

@@ -10,6 +10,7 @@
  *
  */
 
+import { seatHeight } from './ground.js';
 import * as THREE from 'three';
 import { parseKey } from '../../lib/hex.js';
 import { NON_TOWER_TYPES } from '../state/map_state.js';
@@ -128,7 +129,7 @@ export class StructuresLayer {
     if (type === 'castle') item.object = createCastle(this.eraColor);
     else if (type === 'spawnpoint') item.object = createSpawnpoint();
     else item.object = createTowerPlaceholder();
-    item.object.position.copy(hexToWorld(q, r));
+    item.object.position.copy(hexToWorld(q, r, TILE_TOP + seatHeight([{ q, r }])));
     item.object.rotation.y = item.yaw;
     this._fade(item.object);
     this.world.scene.add(item.object);
@@ -303,7 +304,7 @@ export class StructuresLayer {
   projectileOrigin(key, yOffset = 0) {
     const { q, r } = parseKey(key);
     const frac = THREE.MathUtils.clamp(0.55 + yOffset, 0.2, 1.0);
-    return hexToWorld(q, r, TILE_TOP + this.heightAt(key) * frac);
+    return hexToWorld(q, r, TILE_TOP + seatHeight([{ q, r }]) + this.heightAt(key) * frac);
   }
 
   /** Turn the tower's turret toward a world position (no-op without a turret clip). */
@@ -366,7 +367,7 @@ export class StructuresLayer {
 function ownStructures(tiles) {
   const out = [];
   for (const [key, tile] of tiles) {
-    if (!['empty', 'void', 'path', 'building'].includes(tile.type)) out.push([key, tile.type]);
+    if (!['empty', 'void', 'path', 'building', 'slope'].includes(tile.type)) out.push([key, tile.type]);
   }
   return out;
 }

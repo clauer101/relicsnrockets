@@ -11,7 +11,12 @@ from gameserver.engine.building_boost import boost_cells, boost_tile_count
 from gameserver.engine.structure_stats import effective_structure_stats, sell_refund_rate
 from gameserver.models.footprints import resolve_footprint
 from gameserver.models.messages import GameMessage, MapSaveRequest
-from gameserver.models.tile_types import is_era_base_tile
+from gameserver.models.tile_types import (
+    SLOPE_TILE,
+    TERRAIN_TILES,
+    is_era_base_tile,
+    paid_tile_count,
+)
 from gameserver.util.sprites import sprite_key
 
 log = logging.getLogger(__name__)
@@ -573,16 +578,25 @@ def _placed_tower(svc: Any, empire: Any, q: Any, r: Any) -> tuple[Any, Optional[
     return tile, None
 
 
+def _marker_kind(empire: Any, q: Any, r: Any) -> Optional[str]:
+    """"spawnpoint" or "castle" if that marker stands on ``(q, r)``, else None."""
+    kind = _tile_type((empire.hex_map or {}).get(f"{q},{r}"))
+    return kind if kind in ("spawnpoint", "castle") else None
+
+
 async def handle_tower_spots(
     message: GameMessage, sender_uid: int,
 ) -> Optional[dict[str, Any]]:
     """Valid tiles for a tower (one tile).
 
     With ``iid``: a tower that is not placed yet (every free tile of the territory).
-    With ``(q, r)``: a placed tower that is moved (its own tile counts as free).
+    With ``(q, r)``: a placed tower that is moved (its own tile counts as free),
+    or the spawnpoint / castle tile standing there.
     Same response shape as :func:`handle_building_spots`.
     """
-    from gameserver.engine.building_placement import add_swaps, new_tower_spots, tower_spots
+    from gameserver.engine.building_placement import (
+        add_swaps, marker_spots, new_tower_spots, tower_spots,
+    )
     from gameserver.models.items import ItemType
     svc = _svc()
     target_uid = sender_uid if sender_uid > 0 else message.sender
@@ -599,12 +613,18 @@ async def handle_tower_spots(
         return {"success": True, "footprint": [[0, 0]], "current": None, "builds_on": [], "on_top_of": [], **spots}
     q = getattr(message, "q", None)
     r = getattr(message, "r", None)
-    _tile, error = _placed_tower(svc, empire, q, r)
-    if error:
-        return {"success": False, "error": error}
-    assert q is not None and r is not None
-    spots = tower_spots(empire.hex_map, q, r, _battle_path_cells(battle))
-    add_swaps(spots, empire.hex_map, "single", (q, r), _battle_path_cells(battle))
+    if _marker_kind(empire, q, r):
+        if battle is not None:
+            return {"success": False, "error": "Cannot move during a battle"}
+        assert q is not None and r is not None
+        spots = marker_spots(empire.hex_map, q, r)
+    else:
+        _tile, error = _placed_tower(svc, empire, q, r)
+        if error:
+            return {"success": False, "error": error}
+        assert q is not None and r is not None
+        spots = tower_spots(empire.hex_map, q, r, _battle_path_cells(battle))
+        add_swaps(spots, empire.hex_map, "single", (q, r), _battle_path_cells(battle))
     return {
         "success": True,
         "footprint": [[0, 0]],
@@ -620,6 +640,9 @@ async def handle_tower_move(
 ) -> Optional[dict[str, Any]]:
     """Move a tower from ``(from_q, from_r)`` to ``(q, r)`` (free of charge).
 
+    Also moves the spawnpoint or castle tile (never during a battle); a one-tile
+    building or tower on the target swaps places with it.
+
     The tower keeps its target mode. Battle rules apply as for placement: the
     target must be free, in the territory, off the active critter path, and must
     leave an open spawn→castle path.
@@ -628,7 +651,7 @@ async def handle_tower_move(
     if frozen:
         return frozen
     from gameserver.engine.building_placement import (
-        REASON_OCCUPIED, PlacementChecker, map_without_tower, swap_target, swap_tiles,
+        REASON_OCCUPIED, PlacementChecker, map_without_tower, marker_reason, swap_target, swap_tiles,
     )
     svc = _svc()
     target_uid = sender_uid if sender_uid > 0 else message.sender
@@ -641,7 +664,8 @@ async def handle_tower_move(
     r = getattr(message, "r", None)
 
     async with svc.empire_service.mutation_lock(target_uid):
-        tile, error = _placed_tower(svc, empire, from_q, from_r)
+        marker = _marker_kind(empire, from_q, from_r)
+        tile, error = (None, None) if marker else _placed_tower(svc, empire, from_q, from_r)
         if error:
             return {"success": False, "error": error}
         assert from_q is not None and from_r is not None
@@ -651,6 +675,16 @@ async def handle_tower_move(
             return {"success": True, "path": _current_path_data(_get_active_battles().get(target_uid), empire.hex_map), "tiles": empire.hex_map}
 
         battle = _get_active_battles().get(target_uid)
+        if marker:
+            if battle is not None:
+                return {"success": False, "error": "Cannot move during a battle"}
+            reason = marker_reason(empire.hex_map, (from_q, from_r), q, r)
+            if reason:
+                return {"success": False, "error": f"Cannot move {marker}: {reason}"}
+            swap_tiles(empire.hex_map, "single", (from_q, from_r), (q, r))
+            _refresh_after_move(svc, empire, battle, label="marker_move")
+            return {"success": True, "path": _current_path_data(battle, empire.hex_map), "tiles": empire.hex_map}
+
         checker = PlacementChecker(map_without_tower(empire.hex_map, from_q, from_r), "single", _battle_path_cells(battle))
         reason = checker.reason(q, r)
         swapped = None
@@ -908,6 +942,33 @@ def _current_path_data(battle: Any, tiles: dict[str, Any]) -> list[list[int]]:
     return [[c.q, c.r] for c in computed_path] if computed_path else []
 
 
+def _terrain_save_error(svc: Any, old_tiles: dict[str, Any], tiles: dict[str, Any]) -> Optional[str]:
+    """Terrain rules for a whole-map save: bridges and slopes stay what they are, and
+    a save cannot claim water, rock, or what has to be bought (forest, bridge, slope)."""
+    for key, value in old_tiles.items():
+        if _tile_type(value) in TERRAIN_TILES and _tile_type(tiles.get(key, 'void')) != _tile_type(value):
+            what = "slope" if _tile_type(value) == SLOPE_TILE else "bridge"
+            return f"The {what} at {key} cannot be changed"
+    for key, value in tiles.items():
+        kind = _tile_type(value)
+        old = _tile_type(old_tiles.get(key, 'void'))
+        if kind in TERRAIN_TILES and old != kind:
+            what = "slope" if kind == SLOPE_TILE else "bridge"
+            return f"No {what} can be placed at {key}"
+        if kind == 'void' or old != 'void' or svc.terrain is None:
+            continue
+        try:
+            q, r = (int(v) for v in key.split(","))
+        except ValueError:
+            continue
+        terrain_type = svc.terrain.type_at(q, r)
+        if terrain_type not in ("grass", "field"):
+            return f"Tile {key} is {terrain_type} and cannot be claimed here"
+        if svc.terrain.is_slope(q, r):
+            return f"Tile {key} is a slope and cannot be claimed here"
+    return None
+
+
 async def handle_map_save_request(
     message: MapSaveRequest, sender_uid: int,
 ) -> Optional[dict[str, Any]]:
@@ -975,6 +1036,10 @@ async def handle_map_save_request(
     building_error = reconcile_building_tiles(empire.hex_map or {}, tiles)
     if building_error:
         return {"type": "map_save_response", "success": False, "error": building_error}
+
+    terrain_error = _terrain_save_error(svc, empire.hex_map or {}, tiles)
+    if terrain_error:
+        return {"type": "map_save_response", "success": False, "error": terrain_error}
 
     # -- Validation --------------------------------------------------
     type_counts: dict[str, int] = {}
@@ -1224,9 +1289,19 @@ async def handle_buy_tile_request(
                 "error": "Tile must be adjacent to one of your existing tiles",
             }
 
+        from gameserver.engine.terrain import IMPASSABLE
+        terrain_type = svc.terrain.type_at(q, r) if svc.terrain else "grass"
+        if terrain_type in IMPASSABLE:
+            return {
+                "type": "buy_tile_response",
+                "success": False,
+                "error": f"This tile is {terrain_type} and cannot be bought",
+            }
+
         # Calculate cost based on number of already purchased tiles
-        purchased_tile_count = sum(1 for tile_type in hex_map.values() if tile_type != 'void')
-        tile_price = svc.empire_service.tile_price_for(empire, purchased_tile_count + 1)
+        tile_price = svc.empire_service.tile_price_for(empire, paid_tile_count(hex_map) + 1)
+        if svc.terrain:
+            tile_price *= svc.terrain.price_factor(terrain_type)  # buying clears forest and field
 
         # Check if player has enough gold
         current_gold = empire.resources.get('gold', 0.0)
@@ -1241,8 +1316,10 @@ async def handle_buy_tile_request(
         empire.resources['gold'] -= tile_price
         svc.telemetry.spend(target_uid, "tile", tile_price, key=tile_key)
 
-        # Convert void tile to empty land
-        hex_map[tile_key] = 'empty'
+        # Convert void tile to empty land (or to the bridge or slope that is there)
+        new_type = (svc.terrain.bridge_tile(q, r) if svc.terrain else None) or (
+            SLOPE_TILE if svc.terrain and svc.terrain.is_slope(q, r) else 'empty')
+        hex_map[tile_key] = new_type
         empire.hex_map = hex_map
         svc.empire_service.invalidate_tile_index()
 
@@ -1252,7 +1329,7 @@ async def handle_buy_tile_request(
             "type": "buy_tile_response",
             "success": True,
             "tile_key": tile_key,
-            "new_type": "empty",
+            "new_type": new_type,
             "cost": round(tile_price, 2),
         }
 

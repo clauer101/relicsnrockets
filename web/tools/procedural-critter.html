@@ -40,7 +40,7 @@
     .topbar {
       position: fixed;
       z-index: 2;
-      inset: 0 0 auto;
+      inset: 38px 0 auto;
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
@@ -143,7 +143,7 @@
       .title-block { top: auto; bottom: 108px; left: 22px; width: 160px; transform: none; }
       h1 { font-size: 35px; }
       .title-block p { font-size: 11px; }
-      .specimen { right: 20px; top: 110px; width: 126px; transform: none; }
+      .specimen { right: 20px; top: 148px; width: 126px; transform: none; }
       .footer-note { display: none; }
       .controls { bottom: 18px; gap: 12px; }
       .control-label span { display: none; }
@@ -151,6 +151,7 @@
   </style>
 </head>
 <body>
+  <script src="nav.js"></script>
   <canvas id="scene" aria-label="A small armored creature running in place with a sword"></canvas>
   <div class="grain" aria-hidden="true"></div>
   <header class="topbar">

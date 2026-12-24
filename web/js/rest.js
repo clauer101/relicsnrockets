@@ -499,6 +499,10 @@ class RestClient {
    * @param {number} r - hex coordinate r
    * @returns {Promise<object>}
    */
+  async getTerrain() {
+    return this._get('/api/map/terrain');
+  }
+
   async buyTile(q, r) {
     return this._post('/api/map/buy-tile', { q, r });
   }

@@ -57,6 +57,8 @@ Rückgabe: `None` = Erfolg, `str` = Fehlermeldung.
 check_placement(hex_map, iid, footprint, q, r, battle_path=None, predecessors=None) -> str | None  # reason code or None
 placement_spots(hex_map, iid, footprint, battle_path=None, predecessors=None) -> {"anchors", "reasons"}
 tower_spots(hex_map, q, r, battle_path=None) -> {"anchors", "reasons"}   # one-tile tower moves (own tile counts as free)
+marker_spots(hex_map, q, r) -> {"anchors", "reasons", "swaps"}   # spawnpoint/castle tile: empty target or swap with a one-tile building/tower, path stays open
+marker_reason(hex_map, source, q, r) -> reason | None
 map_without_tower(hex_map, q, r) -> HexMap              # copy with the tower on (q, r) turned into "empty"
 placed_predecessors(hex_map, builds_on, buildings) -> set[str]  # completed + placed: must be built over
 built_over(buildings, items) -> set[str]  # predecessors replaced by a started successor: finished, but gone from the map for good
@@ -152,3 +154,10 @@ GameLoop lauscht auf Events → reagiert im nächsten Tick ◄─────┘
 3. _step_towers(battle, dt_ms)    # Targeting, Feuern
 4. _step_armies(battle, dt_ms)    # Wellen-Timer, Critter-Spawn
 ```
+
+## terrain.py — `TerrainService`
+
+Frozen season terrain (see `docs/WORLD_TERRAIN.md`): `load()`, `new_season_map(season)` (season wipe
+only), `type_at(q, r)`, `bridge_tile(q, r)`, `client_data()`, `spawn_spacing`, `spawn_clear`,
+`price_factor(terrain_type)`. `replace_terrain_params(yaml_text, section, params)` rewrites
+`terrain.generator` or `terrain.height`.

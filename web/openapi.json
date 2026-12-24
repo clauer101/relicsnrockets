@@ -1185,6 +1185,32 @@
         ]
       }
     },
+    "/api/map/terrain": {
+      "get": {
+        "summary": "Map Terrain",
+        "description": "The frozen terrain of the running season (only non-grass hexes).",
+        "operationId": "map_terrain_api_map_terrain_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Map Terrain Api Map Terrain Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/map/neighbors": {
       "get": {
         "summary": "Map Neighbors",

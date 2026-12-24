@@ -62,6 +62,7 @@ class GameLoop:
         self._stats = statistics
         self._ai = ai_service
         self._state_file = state_file
+        self._terrain: Any = None  # TerrainService, set by create_services
         self._running = False
         self._gc = game_config
         # speedup_factor: ticks run N× faster AND each tick advances N× as
@@ -314,6 +315,8 @@ class GameLoop:
                 uids = self._empires.wipe_all_empires()
                 attack_count = self._attacks.wipe_all_attacks()
                 clear_end_criterion()
+                if self._terrain is not None:
+                    self._terrain.new_season_map(get_season_number() + 1)
                 if self._database is not None:
                     asyncio.ensure_future(self._database.wipe_season_stats())
                 _log.info(

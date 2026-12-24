@@ -186,12 +186,6 @@ export class EditorController {
     return true;
   }
 
-  /** Move the castle or spawnpoint standing on `from` to the empty tile `to`. */
-  moveBase(from, to) {
-    const type = this.state.getTile(from.q, from.r)?.type;
-    return BASE_TYPES.includes(type) && this.place(to.q, to.r, type);
-  }
-
   /** Empty a tile (sell a tower, remove a base). */
   clear(q, r) {
     if (this.locked) return;

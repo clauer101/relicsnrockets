@@ -15,14 +15,14 @@
  *
  * Own attacks (summary.attacks_outgoing) are listed with the incoming armies:
  * "Army → Empire", their own bar, no "Fight now". They also keep the card
- * visible on phones when nobody attacks the empire (neutral instead of alert
- * colors); wider screens still show the card only for a battle.
+ * visible when nobody attacks the empire (neutral instead of alert colors).
  */
 
 import { escHtml, escAttr } from '../../lib/html.js';
 import { fmtSecs } from '../../lib/format.js';
 import { pickWatchedAttack, sortIncoming } from '../../lib/attacks.js';
 import { effortPct } from '../../lib/queue_progress.js';
+import { isGameFrozen } from '../../lib/game_state.js';
 import { icon } from './icons.js';
 import { loadEmpireNames, peekEmpireName } from '../state/empire_names.js';
 import { armyColor, peekArmyColor } from './army_colors.js';
@@ -172,11 +172,10 @@ export class BattleStatus {
     this._syncVisibility();
   }
 
-  /** The card shows for a battle, or (phones) for own attacks; the clock only runs while it shows. */
+  /** The card shows for a battle or for own attacks; the clock only runs while it shows. */
   _syncVisibility() {
     const visible = this._battleShown || this.outgoing.length > 0;
     this.el.hidden = !visible;
-    this.el.dataset.battle = String(this._battleShown);
     if (visible && !this._timer) this._timer = setInterval(() => this._tick(), TICK_MS);
     if (!visible) {
       clearInterval(this._timer);
@@ -336,7 +335,7 @@ export class BattleStatus {
 
   _tick() {
     const now = performance.now();
-    const waitedS = (now - this.attacksAt) / 1000;
+    const waitedS = isGameFrozen() ? 0 : (now - this.attacksAt) / 1000;
     const left = (a) => {
       const secs = secsUntil(a);
       return secs == null ? null : Math.max(0, secs - waitedS);

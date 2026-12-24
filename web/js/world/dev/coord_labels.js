@@ -2,6 +2,7 @@
  * Dev-only "q,r" labels on every map tile (toggle with the L key).
  */
 
+import { groundHeight } from '../scene/ground.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { parseKey } from '../../lib/hex.js';
 import { hexToWorld } from '../scene/terrain.js';
@@ -39,6 +40,7 @@ export class CoordLabels {
       el.textContent = key;
       const obj = new CSS2DObject(el);
       obj.position.copy(hexToWorld(q, r, 0.35));
+      obj.position.y += groundHeight(obj.position.x, obj.position.z);
       this.world.scene.add(obj);
       this._objects.push(obj);
     }

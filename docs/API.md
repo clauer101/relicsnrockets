@@ -643,6 +643,8 @@ Move a placed building (finished or under construction) to a new anchor tile. Fr
 ### `GET /api/empire/tower/spots?q=2&r=1`  🔐
 Valid tiles a tower standing on `(q, r)` can be moved to. The same rules as for buildings apply
 (territory, free tile, open spawn→castle path, active-battle path); the tower's own tile counts as free.
+`(q, r)` may also be the spawnpoint (or a plain `castle` tile): the target is then an empty tile or a
+one-tile building or tower that swaps places (`swaps`), and the route must stay open; not during a battle.
 Response has the same shape as `building/spots` (`footprint` is `[[0, 0]]`, `current` is `[q, r]`,
 `anchors`, `reasons`). Errors: `{ "success": false, "error": "No tower at 2,1" }`.
 
@@ -741,6 +743,14 @@ Expand the empire territory by purchasing a neighboring hex tile.
 **Response:** `{ "success": true }` or `{ "success": false, "error": "..." }`
 
 > Costs `summary.tile_price` gold. The tile **must be adjacent** to one of your existing tiles — the server rejects non-adjacent purchases with `"Tile must be adjacent to one of your existing tiles"`.
+
+---
+
+### `GET /api/map/terrain`  🔐
+
+The frozen terrain of the running season, non-grass hexes only: `{"tiles": [{"q", "r", "type", "variant", "rot", "anchor"?}]}`.
+`type` is `lake`, `river`, `bridge`, `forest`, `field` or `rock`; the list is empty without a season map.
+A map with a height profile also carries `"height"` (`style`, `density`, `amplitude`, `wavelength`, `spacing`, `shore`) and `"seed"`. With `style: terraces` it also has `"terraces"`: `levels` (`[q, r, floor]` of every raised hex) and `slopes` (`[q, r]`), and `"slopes_buildable"` (false: slopes are path only).
 
 ---
 

@@ -14,6 +14,7 @@ from gameserver.engine.building_placement import (
     building_cells,
     check_placement,
     tower_spots,
+    place_building,
     placement_spots,
     reconcile_building_tiles,
     swap_target,
@@ -592,3 +593,61 @@ async def test_move_onto_a_different_footprint_is_rejected(svc):
     await handle_new_item(_msg(iid="LONGHOUSE", q=4, r=2), 7)
     resp = await handle_building_move(_msg(iid="HUT", q=4, r=2), 7)
     assert resp["success"] is False and "occupied" in resp["error"]
+
+
+# -- swaps with the spawnpoint and the era base ---------------------------
+
+async def test_spawnpoint_swaps_with_a_tower(svc):
+    tiles = _empire(svc).hex_map
+    tiles["2,1"] = "ARROW"
+    spots = await handle_tower_spots(_msg(q=0, r=0), 7)
+    assert spots["swaps"] == {"2,1": "ARROW", "6,0": "castle"}
+    resp = await handle_tower_move(_msg(from_q=0, from_r=0, q=2, r=1), 7)
+    assert resp["success"] is True
+    assert (tiles["2,1"], tiles["0,0"]) == ("spawnpoint", "ARROW")
+
+
+async def test_spawnpoint_move_keeps_the_path_open(svc):
+    empire = _empire(svc)
+    empire.hex_map = _corridor_map()
+    empire.hex_map["-1,0"] = "ARROW"  # dead end: the swap would wall the spawnpoint in
+    spots = await handle_tower_spots(_msg(q=0, r=0), 7)
+    assert spots["reasons"]["-1,0"] == REASON_PATH_BLOCKED
+    resp = await handle_tower_move(_msg(from_q=0, from_r=0, q=-1, r=0), 7)
+    assert resp["success"] is False
+    assert empire.hex_map["0,0"] == "spawnpoint"
+
+
+def test_era_base_swaps_with_smaller_buildings():
+    m = _two_lane_map()
+    place_building(m, "BASE_BRONZE", [(1, 1), (2, 1)], (1, 1))
+    place_building(m, "HUT", [(3, 2)], (3, 2))
+    m["4,2"] = "ARROW"
+    assert swap_target(m, "2-strip", (1, 1), 3, 2) == "HUT,ARROW"
+    swap_tiles(m, "2-strip", (1, 1), (3, 2))
+    assert (m["1,1"]["iid"], m["2,1"], m["3,2"]["iid"]) == ("HUT", "ARROW", "BASE_BRONZE")
+
+
+def test_era_base_does_not_cut_a_larger_building():
+    m = _two_lane_map()
+    place_building(m, "BASE_STONE", [(1, 1)], (1, 1))
+    place_building(m, "LONGHOUSE", [(3, 2), (4, 2)], (3, 2))
+    assert swap_target(m, "single", (1, 1), 3, 2) is None
+
+
+@pytest.mark.parametrize("cells", [[(1, 1)], [(1, 1), (2, 1)]])
+def test_era_base_swaps_with_the_spawnpoint(cells):
+    m = _two_lane_map()
+    del m["6,0"]
+    iid, footprint = ("BASE_STONE", "single") if len(cells) == 1 else ("BASE_BRONZE", "2-strip")
+    place_building(m, iid, cells, cells[0])
+    assert swap_target(m, footprint, cells[0], 0, 0) == "spawnpoint"
+    swap_tiles(m, footprint, cells[0], (0, 0))
+    assert m["1,1"] == "spawnpoint" and m["0,0"]["iid"] == iid
+
+
+async def test_spawnpoint_swaps_with_a_castle_tile(svc):
+    tiles = _empire(svc).hex_map
+    resp = await handle_tower_move(_msg(from_q=0, from_r=0, q=6, r=0), 7)
+    assert resp["success"] is True
+    assert (tiles["0,0"], tiles["6,0"]) == ("castle", "spawnpoint")

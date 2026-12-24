@@ -35,6 +35,9 @@
     #status { position: absolute; left: 10px; bottom: 10px; z-index: 2; max-width: 80%; padding: 5px 10px;
       background: rgba(22,27,34,0.9); border: 1px solid #30363d; border-radius: 6px; pointer-events: none; }
     #status:empty { display: none; }
+    .debug-overlay { position: fixed; right: 10px; top: 100px; z-index: 25; margin: 0; pointer-events: none;
+      font: 11px/1.4 ui-monospace, monospace; color: #7ee787; background: rgba(0,0,0,0.6); padding: 6px 8px; border-radius: 6px; }
+    .debug-overlay[hidden], body:not([data-mode="3d"]) .debug-overlay { display: none; }
     @media (max-width: 800px) { #layout { grid-template-columns: 1fr; grid-template-rows: 45vh 1fr; } }
   </style>
   <script type="importmap">
@@ -59,6 +62,32 @@
     <div id="spacing"></div>
     <div id="sliders"></div>
 
+    <h3>Height (next season map)</h3>
+    <div class="row">
+      Style
+      <select id="heightStyle">
+        <option value="terraces">Terraces (3 floors, slopes)</option>
+        <option value="hills">Rolling hills</option>
+      </select>
+    </div>
+    <div id="heightSliders"></div>
+    <div class="row">
+      Buildings
+      <select id="buildingSet">
+        <option value="town" selected>Large town</option>
+        <option value="slopes">A few on slopes</option>
+        <option value="none">None</option>
+      </select>
+    </div>
+    <div class="row">
+      Buildings on slopes
+      <select id="seating">
+        <option value="drape">Bend to the ground</option>
+        <option value="tilt">Tilt with the slope</option>
+        <option value="level" selected>Upright on a plinth</option>
+      </select>
+    </div>
+
     <h3>Statistics</h3>
     <table id="stats"></table>
 
@@ -72,6 +101,13 @@
       <button id="presetDelete">Delete</button>
     </div>
 
+    <h3>game.yaml</h3>
+    <div class="row">
+      <button id="configLoad">Load parameters</button>
+      <button id="configSave">Save parameters</button>
+    </div>
+    <div>Saved parameters are used at the next season wipe, with a random seed. The running season's map never changes.</div>
+
     <h3>Terrain file</h3>
     <div class="row">
       <button id="export">Export JSON</button>
@@ -84,6 +120,7 @@
       <button id="view2d" class="active">Map</button>
       <button id="view3d">3D preview</button>
       <label id="spawnsLabel"><input type="checkbox" id="spawns" checked> Spawn slots</label>
+      <label id="levelsLabel"><input type="checkbox" id="levels"> Level numbers</label>
       <label id="freeLabel" hidden><input type="checkbox" id="free"> Free camera</label>
     </div>
     <canvas id="map"></canvas>

@@ -44,7 +44,7 @@
   "url": "https://relicsnrockets.io/api.html",
   "image": "https://relicsnrockets.io/assets/brand/banner.webp",
   "inLanguage": "en",
-  "dateModified": "2026-12-23",
+  "dateModified": "2026-12-24",
   "audience": {
     "@type": "Audience",
     "audienceType": "Developer"
@@ -379,6 +379,7 @@ GET  /api/messages          → read battle reports</code></pre>
 <li class="toc-d3"><a href="#get-apimap">`GET /api/map`</a></li>
 <li class="toc-d3"><a href="#put-apimap">`PUT /api/map`</a></li>
 <li class="toc-d3"><a href="#post-apimapbuy-tile">`POST /api/map/buy-tile`</a></li>
+<li class="toc-d3"><a href="#get-apimapterrain">`GET /api/map/terrain`</a></li>
 <li class="toc-d3"><a href="#get-apimapneighbors">`GET /api/map/neighbors`</a></li>
 <li class="toc-d3"><a href="#get-apiglobal-map">`GET /api/global-map`</a></li>
 <li class="toc-d3"><a href="#get-apiera-map">`GET /api/era-map`</a></li>
@@ -988,6 +989,8 @@ collection touches no own tile (<code>outside_territory</code>).</li>
 <h3 id="get-apiempiretowerspotsq2r1"><code>GET /api/empire/tower/spots?q=2&amp;r=1</code>  🔐</h3>
 <p>Valid tiles a tower standing on <code>(q, r)</code> can be moved to. The same rules as for buildings apply
 (territory, free tile, open spawn→castle path, active-battle path); the tower&#39;s own tile counts as free.
+<code>(q, r)</code> may also be the spawnpoint (or a plain <code>castle</code> tile): the target is then an empty tile or a
+one-tile building or tower that swaps places (<code>swaps</code>), and the route must stay open; not during a battle.
 Response has the same shape as <code>building/spots</code> (<code>footprint</code> is <code>[[0, 0]]</code>, <code>current</code> is <code>[q, r]</code>,
 <code>anchors</code>, <code>reasons</code>). Errors: <code>{ &quot;success&quot;: false, &quot;error&quot;: &quot;No tower at 2,1&quot; }</code>.</p>
 <hr>
@@ -1059,6 +1062,11 @@ restores the stored data; any other change is rejected. Use <code>POST /api/empi
 <blockquote>
 <p>Costs <code>summary.tile_price</code> gold. The tile <strong>must be adjacent</strong> to one of your existing tiles — the server rejects non-adjacent purchases with <code>&quot;Tile must be adjacent to one of your existing tiles&quot;</code>.</p>
 </blockquote>
+<hr>
+<h3 id="get-apimapterrain"><code>GET /api/map/terrain</code>  🔐</h3>
+<p>The frozen terrain of the running season, non-grass hexes only: <code>{&quot;tiles&quot;: [{&quot;q&quot;, &quot;r&quot;, &quot;type&quot;, &quot;variant&quot;, &quot;rot&quot;, &quot;anchor&quot;?}]}</code>.
+<code>type</code> is <code>lake</code>, <code>river</code>, <code>bridge</code>, <code>forest</code>, <code>field</code> or <code>rock</code>; the list is empty without a season map.
+A map with a height profile also carries <code>&quot;height&quot;</code> (<code>style</code>, <code>density</code>, <code>amplitude</code>, <code>wavelength</code>, <code>spacing</code>, <code>shore</code>) and <code>&quot;seed&quot;</code>. With <code>style: terraces</code> it also has <code>&quot;terraces&quot;</code>: <code>levels</code> (<code>[q, r, floor]</code> of every raised hex) and <code>slopes</code> (<code>[q, r]</code>), and <code>&quot;slopes_buildable&quot;</code> (false: slopes are path only).</p>
 <hr>
 <h3 id="get-apimapneighbors"><code>GET /api/map/neighbors</code>  🔐</h3>
 <p>Returns all non-owned tiles visible within the fog-of-war radius around the empire&#39;s border. Includes enemy tiles in view with their owner and tile type.</p>

@@ -5,6 +5,7 @@
  * all are drawn stronger. Same look as the tile selection (TerrainLayer).
  */
 
+import { drape } from './ground.js';
 import * as THREE from 'three';
 import { hexToWorld } from './terrain.js';
 import { TILE_TOP } from './model_rules.js';
@@ -61,6 +62,7 @@ export class FootprintOverlay {
       this._rimMats.push(rimMat);
     }
     this._group.visible = true;
+    drape(this._group);
     this._setPulse(!valid);
     this.world.requestRender();
   }
@@ -85,6 +87,7 @@ export class FootprintOverlay {
       mesh.renderOrder = 2;
       mesh.frustumCulled = false;
       this.world.scene.add(mesh);
+      drape(mesh);
       this._available = mesh;
     }
     this.world.requestRender();

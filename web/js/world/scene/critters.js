@@ -11,6 +11,7 @@
  * for all critters in one call.
  */
 
+import { groundHeight } from './ground.js';
 import * as THREE from 'three';
 import { critterHexPos } from '../../lib/hex.js';
 import { advanceRenderProgress } from '../../lib/critter_motion.js';
@@ -68,6 +69,7 @@ export class CrittersLayer {
       const here = critterHexPos(path, progress);
       const ahead = critterHexPos(path, Math.min(1, progress + lookahead));
       item.group.position.copy(hexToWorld(here.q, here.r));
+      item.group.position.y += groundHeight(item.group.position.x, item.group.position.z);
       const target = hexToWorld(ahead.q, ahead.r);
       const dx = target.x - item.group.position.x;
       const dz = target.z - item.group.position.z;

@@ -18,7 +18,7 @@ export const _ERA_COLORS = {
   future: '#9B59B6',
 };
 
-export const _NON_TOWER = new Set(['castle', 'spawnpoint', 'path', 'empty', 'void', 'building', '']);
+export const _NON_TOWER = new Set(['castle', 'spawnpoint', 'path', 'empty', 'void', 'building', 'slope', '']);
 
 export function _buildEraStatsHTML(tiles, pathLength, catalog) {
   if (!tiles) return '';

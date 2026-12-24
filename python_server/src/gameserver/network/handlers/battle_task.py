@@ -698,10 +698,7 @@ def _critter_power(item: Any) -> float:
 
 
 def _army_power(army: Any, items_by_iid: dict[str, Any]) -> float:
-    """Combat effectiveness score: Σ count × power, including spawn-on-death children.
-
-    Mirrors calcDifficulty() from web/tools/ai-waves.html.
-    """
+    """Combat effectiveness score: Σ count × power, including spawn-on-death children."""
     score = 0.0
     for wave in getattr(army, "waves", []):
         item = items_by_iid.get(wave.iid)

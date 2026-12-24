@@ -681,6 +681,11 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
         empire.ruler.aura_choice = choice
         return {"success": True}
 
+    @router.get("/api/map/terrain")
+    async def map_terrain(_uid: int = Depends(get_current_uid)) -> dict[str, Any]:
+        """The frozen terrain of the running season (only non-grass hexes)."""
+        return services.terrain.client_data() if services.terrain else {"tiles": []}
+
     @router.get("/api/map/neighbors")
     async def map_neighbors(
         uid: int = Depends(get_current_uid),

@@ -4,6 +4,7 @@
  * tiles of the building itself.
  */
 
+import { drape } from './ground.js';
 import * as THREE from 'three';
 import { hexToWorld } from './terrain.js';
 import { TILE_TOP } from './model_rules.js';
@@ -43,6 +44,7 @@ export class BoostOverlay {
     this._group.clear();
     this._add(cells, this._fillMat, this._rimMat);
     this._add(own, this._ownFillMat, this._ownRimMat);
+    drape(this._group);
     this.cells = cells;
     this.own = own;
     this.world.requestRender();

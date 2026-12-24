@@ -3,6 +3,8 @@
  * enemy territory (F24).
  */
 
+import { groundHeight } from '../../scene/ground.js';
+import { hexKey } from '../../../lib/hex.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { fmtRes } from '../../../lib/format.js';
 import { escHtml } from '../../../lib/html.js';
@@ -36,7 +38,7 @@ export function registerTileActionOverlays(overlays, editor, world) {
     attach(el, { q, r }) {
       const label = new CSS2DObject(el);
       const { x, z } = hexToWorld(q, r);
-      label.position.set(x, TILE_TOP + LABEL_HEIGHT, z);
+      label.position.set(x, TILE_TOP + groundHeight(x, z) + LABEL_HEIGHT, z);
       world.scene.add(label);
       world.requestRender();
       // Taps on the HUD dismiss the popup too; map taps are handled by the editor
@@ -51,8 +53,13 @@ export function registerTileActionOverlays(overlays, editor, world) {
       };
     },
     mount(body, { q, r }, ctl) {
-      const price = store.summary?.tile_price ?? 0;
-      body.innerHTML = placementButtonHtml('buy', `Buy tile · 💰 ${fmtRes(price)}`);
+      const terrain = editor.state.terrain.get(hexKey(q, r))?.type;
+      const clears = terrain === 'forest' || terrain === 'field';
+      const price = (clears ? store.summary?.[`${terrain}_tile_price`] : store.summary?.tile_price) ?? 0;
+      const slope = editor.state.slopes.has(hexKey(q, r));
+      const action = clears ? `Clear ${terrain}` : slope ? 'Buy slope' : 'Buy tile';
+      body.innerHTML = placementButtonHtml('buy', `${action} · 💰 ${fmtRes(price)}`);
+      if (slope) body.insertAdjacentHTML('beforeend', '<div class="placement-pill">Slope: path only, nothing can be built here</div>');
       const btn = body.querySelector('[data-action="buy"]');
       const showError = (text) => {
         body.querySelector('.placement-pill')?.remove();

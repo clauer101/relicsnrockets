@@ -11,9 +11,18 @@ from typing import Any
 
 BUILDING_TILE = "building"
 
+# A bought bridge: its deck joins the neighbors HEX_DIRS[axis] and HEX_DIRS[axis + 3]
+BRIDGE_TILE_AXES: dict[str, int] = {f"bridge_{axis}": axis for axis in range(3)}
+
+# A bought slope between two floors of a terraced map: walkable, nothing can stand on it
+SLOPE_TILE = "slope"
+
+# Tiles the terrain put there; a map save cannot add, remove or change them
+TERRAIN_TILES: frozenset[str] = frozenset({*BRIDGE_TILE_AXES, SLOPE_TILE})
+
 # Tile types that are not towers. Every other tile type is a structure iid.
 NON_TOWER_TILE_TYPES: frozenset[str] = frozenset(
-    {"empty", "path", "spawnpoint", "castle", "blocked", "void", BUILDING_TILE, ""}
+    {"empty", "path", "spawnpoint", "castle", "blocked", "void", BUILDING_TILE, "", *TERRAIN_TILES}
 )
 
 # The era bases (BASE_<ERA>, see config/buildings.yaml). A base takes the castle's
@@ -40,3 +49,8 @@ def tile_kind(value: Any) -> str:
     if isinstance(value, dict):
         return str(value.get("type", "empty"))
     return str(value) if value else "empty"
+
+
+def paid_tile_count(hex_map: Any) -> int:
+    """Tiles that count for the price of the next one (bridges do not raise it)."""
+    return sum(1 for value in hex_map.values() if tile_kind(value) not in ("void", *BRIDGE_TILE_AXES))

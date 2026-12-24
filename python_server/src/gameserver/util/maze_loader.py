@@ -10,8 +10,7 @@ Combines two sources of maps, in this priority order:
   across seasons.
 
 Used by:
-- `/api/saved-maps` (`network/web_server.py`, `web/fastapi_server.py`) and the
-  `web/tools/sim-map.html` map picker it feeds — via `load_raw_maps()`.
+- `/api/saved-maps` (`network/web_server.py`, `web/fastapi_server.py`) — via `load_raw_maps()`.
 - `scripts/sim_map.py` (single-map lookup by name, incl. season-prefixed
   names) — via `find_raw_map()`.
 - `scripts/balance_sim.py` (era-classified simulation pool, curated maps

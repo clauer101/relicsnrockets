@@ -4,6 +4,7 @@
  * edge; round caps at both corners join the strips of neighboring hexes into one continuous line.
  */
 
+import { drape } from './ground.js';
 import * as THREE from 'three';
 import { hexCorners, parseKey } from '../../lib/hex.js';
 import { empireOutline } from '../../lib/fog_geometry.js';
@@ -41,7 +42,10 @@ export class OutlineHighlight {
   /** Show or hide the outline. */
   setVisible(on) {
     this._on = on;
-    if (on) this._rebuild();
+    if (on) {
+      this._rebuild();
+      drape(this._mesh);
+    }
     else this._mesh.visible = false;
     this.world.requestRender();
   }

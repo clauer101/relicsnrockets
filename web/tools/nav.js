@@ -38,28 +38,25 @@
     { name: '🏞 Terrain',      href: 'terrain-designer.html' },
     { name: '📈 Runtime Stats', href: 'runtime-stats.html' },
     { name: '📡 Telemetry',    href: 'telemetry.html' },
+    { name: '💾 Backups',      href: 'backups.html' },
     // Economy
-    { name: '⚡ Effects',      href: 'effects.html' },
-    { name: '⚙ Game Settings', href: 'game-settings.html' },
     { name: '✨ Artifacts',    href: 'artifacts.html' },
     { name: '🏆 Trophies',    href: 'trophies.html' },
     { name: '🏆 Trophy Config', href: 'trophy-config.html' },
     { name: '👑 Rulers',       href: 'rulers.html' },
     { name: '🎛️ Sigmoid',     href: 'sigmoid_tuner.html' },
     { name: '👑📈 Ruler Curve', href: 'sigmoid.html' },
-    { name: '⏱ Effort',       href: 'effort-tuner.html' },
-    { name: '🐾 Critters',     href: 'critters.html' },
     // Battle/Balancing
-    { name: '⚖ Balance',      href: 'balance.html' },
     { name: '📐 Balance Matrix', href: 'balance-matrix.html' },
-    { name: '🌊 AI Waves',     href: 'ai-waves.html' },
     { name: '🤖 AI Generator', href: 'ai_generator.html' },
     { name: '⚔ AI Army',      href: 'send-ai-army.html' },
-    { name: '📊 Battle Log',   href: 'ai-battle-log.html' },    
-    { name: '⚔ Sim Map',      href: 'sim-map.html' },
-    { name: '🗺 Maps',         href: 'map-overview.html' },
-    { name: '📊 Scatter',      href: 'critter-scatter.html' },
+    { name: '📊 Battle Log',   href: 'ai-battle-log.html' },
+    { name: '🤖 Bots',         href: 'bots.html' },
+    { name: '🧩 Maze Sim',     href: 'maze-sim.html' },
     { name: '📏 Critter Scale', href: 'critter-scale.html' },
+    // Prototypes
+    { name: '🧊 3D Models',    href: 'hexmap-3d.html' },
+    { name: '🐞 Proc. Critter', href: 'procedural-critter.html' },
   ];
 
   const current = window.location.pathname.split('/').pop() || 'index.html';

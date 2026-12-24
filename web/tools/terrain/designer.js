@@ -2,6 +2,7 @@
 
 import { generate, serialize, deserialize, statistics, DEFAULT_PARAMS } from './generator.js';
 import { MapView, COLORS } from './render2d.js';
+import { HEIGHT_DEFAULTS } from './heightfield.js';
 
 /** [param, label, min, max, step, format] */
 const SLIDERS = {
@@ -27,6 +28,15 @@ const SLIDERS = {
     ['rockSize', 'Large rocks', 0, 1, 0.05],
   ],
 };
+/** [option, label, min, max, step] — saved as terrain.height; the game does not use it yet */
+const HEIGHT_SLIDERS = [
+  ['amplitude', 'Hill height', 0, 2.5, 0.1],
+  ['density', 'Hill frequency (terraces)', 0, 2, 0.05],
+  ['wavelength', 'Hill distance', 4, 30, 1],
+  ['spacing', 'Plateau spacing', 3, 8, 1],
+  ['shore', 'Shore rise', 1, 8, 0.5],
+];
+const height = { style: 'hills', density: 0.5, ...HEIGHT_DEFAULTS };
 const PRESET_KEY = 'terrain_designer_presets';
 const $ = (id) => document.getElementById(id);
 
@@ -36,22 +46,53 @@ let preview = null;
 let mode = '2d';
 let focus = { q: 0, r: 0 };
 let serverSpacing = null; // empire_spawn_spacing from game.yaml; null = could not be read
+let serverParams = null; // terrain.generator from game.yaml
+let serverHeight = null; // terrain.height from game.yaml
+let slopesBuildable = true; // terrain.slopes_buildable from game.yaml
 
 /** The spawn spacing is owned by the server config, never by presets or sliders. */
 const withServerSpacing = (p) => ({ ...p, spawnSpacing: serverSpacing ?? DEFAULT_PARAMS.spawnSpacing });
 
-async function loadSpawnSpacing() {
+async function adminFetch(path, body) {
   const token = localStorage.getItem('e3_jwt_token') || sessionStorage.getItem('e3_jwt_token') || '';
+  const res = await fetch(path, {
+    method: body ? 'PUT' : 'GET',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+const gameConfig = () => adminFetch('/api/admin/game-config');
+
+/** Building model name -> footprint offsets, so the preview places them on as many tiles as the game. */
+async function loadFootprints() {
+  const { buildings } = await adminFetch('/api/admin/catalog');
+  return new Map(Object.values(buildings)
+    .filter((b) => b.model)
+    .map((b) => [b.model.replace(/^assets\/3d\//, '').replace(/\.glb$/, ''), b.footprint]));
+}
+const saveTerrainParams = (body) => adminFetch('/api/admin/terrain-config', body);
+
+async function loadConfig() {
   try {
-    const res = await fetch('/api/admin/game-config', { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const value = Number((await res.json()).empire_spawn_spacing);
+    const config = await gameConfig();
+    serverParams = config.terrain?.generator ?? null;
+    serverHeight = config.terrain?.height ?? null;
+    slopesBuildable = config.terrain?.slopes_buildable ?? true;
+    const value = Number(config.empire_spawn_spacing);
     if (!Number.isInteger(value) || value < 1) throw new Error('empire_spawn_spacing is missing');
     serverSpacing = value;
   } catch (error) {
     console.warn('game.yaml could not be read:', error.message);
   }
   showSpacing();
+}
+
+/** Everything but the seed (random per season) and the spacing (empire_spawn_spacing). */
+function configParams() {
+  const { seed: _seed, spawnSpacing: _spacing, ...rest } = params;
+  return rest;
 }
 
 /** Shows the spacing the current world was generated with, and whether it matches game.yaml. */
@@ -145,6 +186,7 @@ function renderStats() {
 // ── 3D ─────────────────────────────────────────────────────
 function setMode(next) {
   mode = next;
+  document.body.dataset.mode = next;
   $('map').classList.toggle('hidden', next !== '2d');
   $('stage').classList.toggle('hidden', next !== '3d');
   $('view2d').classList.toggle('active', next === '2d');
@@ -162,6 +204,16 @@ async function show3d() {
     if (!preview) {
       const { Preview3D } = await import('./preview3d.js');
       preview = new Preview3D($('stage'), { onStatus: status });
+      preview.height = height;
+      preview.layout = $('buildingSet').value;
+      preview.seating = $('seating').value;
+      preview.showLevels = $('levels').checked;
+      preview.slopesBuildable = slopesBuildable;
+      try {
+        preview.footprints = await loadFootprints();
+      } catch (error) {
+        console.warn('Footprints could not be read, every building takes one tile:', error.message);
+      }
     }
     preview.lookAt(focus);
     await preview.show(world, focus);
@@ -201,6 +253,26 @@ $('presets').addEventListener('change', (e) => {
   regenerate();
 });
 
+$('configLoad').addEventListener('click', async () => {
+  await loadConfig();
+  if (!serverParams) return status('game.yaml has no terrain parameters or could not be read.');
+  params = { ...params, ...serverParams };
+  syncInputs();
+  applyServerHeight();
+  regenerate();
+  status('Parameters loaded from game.yaml.');
+});
+$('configSave').addEventListener('click', async () => {
+  if (!confirm('Save these parameters to game.yaml? They are used at the next season wipe.')) return;
+  try {
+    await saveTerrainParams({ generator: configParams(), height });
+    serverParams = configParams();
+    status('Saved to game.yaml.');
+  } catch (error) {
+    status(`Save failed: ${error.message}`);
+  }
+});
+
 $('export').addEventListener('click', () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(serialize(world))], { type: 'application/json' }));
@@ -233,11 +305,62 @@ $('reroll').addEventListener('click', () => {
 $('view2d').addEventListener('click', () => setMode('2d'));
 $('view3d').addEventListener('click', show3d);
 $('spawns').addEventListener('change', (e) => { map.showSpawns = e.target.checked; map.draw(); });
+$('levels').addEventListener('change', (e) => {
+  if (preview) preview.showLevels = e.target.checked;
+  refreshPreview();
+});
 $('free').addEventListener('change', (e) => preview?.setFreeCamera(e.target.checked));
 
+/** Takes the height profile of game.yaml over into the sliders. */
+function applyServerHeight() {
+  if (!serverHeight) return;
+  Object.assign(height, serverHeight);
+  $('heightStyle').value = height.style;
+  for (const [name] of HEIGHT_SLIDERS) {
+    $(`h_${name}`).value = height[name];
+    $(`ho_${name}`).textContent = String(height[name]);
+  }
+}
+
+function buildHeightSliders() {
+  $('heightStyle').value = height.style;
+  $('heightStyle').addEventListener('change', (e) => {
+    height.style = e.target.value;
+    refreshPreview();
+  });
+  for (const [name, label, min, max, step] of HEIGHT_SLIDERS) {
+    $('heightSliders').insertAdjacentHTML('beforeend', `<label class="slider">${label}
+      <input type="range" id="h_${name}" min="${min}" max="${max}" step="${step}" value="${height[name]}"><output id="ho_${name}">${height[name]}</output></label>`);
+    $(`h_${name}`).addEventListener('input', (e) => {
+      height[name] = Number(e.target.value);
+      $(`ho_${name}`).textContent = String(height[name]);
+      refreshPreview();
+    });
+  }
+  $('seating').addEventListener('change', (e) => {
+    if (preview) preview.seating = e.target.value;
+    refreshPreview();
+  });
+  $('buildingSet').addEventListener('change', (e) => {
+    if (preview) preview.layout = e.target.value;
+    refreshPreview();
+  });
+}
+
+let previewPending = 0;
+/** Redraw the 3D view; from the map it switches to it, so the effect is visible. */
+function refreshPreview() {
+  clearTimeout(previewPending);
+  previewPending = setTimeout(() => (mode === '3d' ? preview?.show(world, focus) : show3d()), 120);
+}
+
 buildSliders();
+buildHeightSliders();
 syncInputs();
 renderPresets();
-await loadSpawnSpacing();
+await loadConfig();
+if (serverParams) params = { ...params, ...serverParams };
+syncInputs();
+applyServerHeight();
 regenerate();
 map.fit();

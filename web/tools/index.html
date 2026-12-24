@@ -66,18 +66,6 @@
     <span class="tool-desc">Culture, gold, eras, relics and epic battles of all players over a season. Admin only.</span>
     <span class="tool-tag server">via API</span>
   </a>
-  <a class="tool-card" href="effects.html">
-    <span class="tool-icon">⚡</span>
-    <span class="tool-name">Effects Overview</span>
-    <span class="tool-desc">All effect keys by building and category. Filter effects, inspect values and debug.</span>
-    <span class="tool-tag server">via API</span>
-  </a>
-  <a class="tool-card" href="game-settings.html">
-    <span class="tool-icon">⚙</span>
-    <span class="tool-name">Game Settings</span>
-    <span class="tool-desc">All game balance in one place: Game Config, Era Effects, and Workshop upgrade costs.</span>
-    <span class="tool-tag server">via API</span>
-  </a>
   <a class="tool-card" href="artifacts.html">
     <span class="tool-icon">✨</span>
     <span class="tool-name">Artifacts</span>
@@ -90,10 +78,10 @@
     <span class="tool-desc">Configure rulers: name, type, skills Q/W/E (5 levels) and R (3 levels) with effect dicts.</span>
     <span class="tool-tag server">via API</span>
   </a>
-  <a class="tool-card" href="status.html">
+  <a class="tool-card" href="trophies.html">
     <span class="tool-icon">🏆</span>
     <span class="tool-name">Trophies</span>
-    <span class="tool-desc">View earned trophies per empire — integrated in Status page.</span>
+    <span class="tool-desc">View earned trophies per empire.</span>
     <span class="tool-tag server">via API</span>
   </a>
   <a class="tool-card" href="sigmoid_tuner.html">
@@ -102,34 +90,10 @@
     <span class="tool-desc">Interactively calibrate price curves for citizens, tiles, waves and critters. Copy-ready values.</span>
     <span class="tool-tag">Local</span>
   </a>
-  <a class="tool-card" href="effort-tuner.html">
-    <span class="tool-icon">⏱</span>
-    <span class="tool-name">Effort Tuner</span>
-    <span class="tool-desc">Adjust build and research times per era. Time estimates with speed boosts. Save directly.</span>
-    <span class="tool-tag server">via API</span>
-  </a>
-  <a class="tool-card" href="critters.html">
-    <span class="tool-icon">🐾</span>
-    <span class="tool-name">Critters</span>
-    <span class="tool-desc">Gallery of all critters by era with zoom + scale normalization. Inspector tab for frame-by-frame sprite preview.</span>
-    <span class="tool-tag server">via API</span>
-  </a>
-  <a class="tool-card" href="critter-scatter.html">
-    <span class="tool-icon">📊</span>
-    <span class="tool-name">Unit Scatter</span>
-    <span class="tool-desc">All critters and towers as a scatter plot. X-axis: era, Y-axis: power index. Color-coded by class.</span>
-    <span class="tool-tag server">via API</span>
-  </a>
   <a class="tool-card" href="critter-scale.html">
     <span class="tool-icon">📏</span>
     <span class="tool-name">Critter Scale</span>
     <span class="tool-desc">All 3D critters side by side with height guide lines, tile hex and reference line. Tune scale_factor per critter and export YAML.</span>
-    <span class="tool-tag server">via API</span>
-  </a>
-  <a class="tool-card" href="balance.html">
-    <span class="tool-icon">⚖️</span>
-    <span class="tool-name">Balance Overview</span>
-    <span class="tool-desc">Critters vs. towers per era: DPS, unlock effort, counter pairs and balance warnings.</span>
     <span class="tool-tag server">via API</span>
   </a>
   <a class="tool-card" href="balance-matrix.html">
@@ -138,16 +102,22 @@
     <span class="tool-desc">Every tower/critter type as its own column, all eras always visible as rows — spot progression gaps at a glance. Columns derive dynamically from the YAML data.</span>
     <span class="tool-tag server">via API</span>
   </a>
+  <a class="tool-card" href="trophy-config.html">
+    <span class="tool-icon">🏆</span>
+    <span class="tool-name">Trophy Config</span>
+    <span class="tool-desc">Configure trophy definitions and their unlock conditions.</span>
+    <span class="tool-tag server">via API</span>
+  </a>
+  <a class="tool-card" href="sigmoid.html">
+    <span class="tool-icon">📈</span>
+    <span class="tool-name">Ruler Level Curve</span>
+    <span class="tool-desc">Tune the ruler level curve.</span>
+    <span class="tool-tag">client only</span>
+  </a>
 </div>
 
 <div class="section-label">Battle</div>
 <div class="grid">
-  <a class="tool-card" href="ai-waves.html">
-    <span class="tool-icon">🌊</span>
-    <span class="tool-name">AI Wave Composer</span>
-    <span class="tool-desc">Define attack waves per era, set triggers, configure travel and siege times.</span>
-    <span class="tool-tag server">via API</span>
-  </a>
   <a class="tool-card" href="ai_generator.html">
     <span class="tool-icon">🤖</span>
     <span class="tool-name">AI Army Generator</span>
@@ -172,22 +142,10 @@
     <span class="tool-desc">Scatter plot of all AI attacks: tower gold vs. era. Green = defender wins, red = AI wins.</span>
     <span class="tool-tag server">via API</span>
   </a>
-  <a class="tool-card" href="sim-map.html">
-    <span class="tool-icon">⚔</span>
-    <span class="tool-name">Sim Map</span>
-    <span class="tool-desc">Simulate battles on a map: place towers, spawn waves, observe combat resolution.</span>
-    <span class="tool-tag server">via API</span>
-  </a>
   <a class="tool-card" href="maze-sim.html">
     <span class="tool-icon">🧩</span>
     <span class="tool-name">Maze Simulator</span>
     <span class="tool-desc">Time-accelerated maze auto-generation for balance tuning — runs the gameserver's own maze generator against an in-memory map. Admin only.</span>
-    <span class="tool-tag server">via API</span>
-  </a>
-  <a class="tool-card" href="map-overview.html">
-    <span class="tool-icon">🗺</span>
-    <span class="tool-name">Map Overview</span>
-    <span class="tool-desc">Hex maps of all empires: power index, path length, tower stats. Rename and delete.</span>
     <span class="tool-tag server">via API</span>
   </a>
 </div>
@@ -218,6 +176,18 @@
     <span class="tool-desc">World-level map view of all empires and their positions.</span>
     <span class="tool-tag server">via API</span>
   </a>
+  <a class="tool-card" href="season.html">
+    <span class="tool-icon">🗓</span>
+    <span class="tool-name">Season Transition</span>
+    <span class="tool-desc">Manage the transition to a new season.</span>
+    <span class="tool-tag server">via API</span>
+  </a>
+  <a class="tool-card" href="runtime-stats.html">
+    <span class="tool-icon">📈</span>
+    <span class="tool-name">Runtime Stats</span>
+    <span class="tool-desc">Runtime statistics of the server.</span>
+    <span class="tool-tag server">via API</span>
+  </a>
 </div>
 
 <div class="section-label">Prototypes</div>
@@ -232,6 +202,12 @@
     <span class="tool-icon">🏞</span>
     <span class="tool-name">Terrain Designer</span>
     <span class="tool-desc">Try world map designs: water, forest, field and rock density, 2D overview, 3D preview, terrain file export.</span>
+    <span class="tool-tag">client only</span>
+  </a>
+  <a class="tool-card" href="procedural-critter.html">
+    <span class="tool-icon">🐞</span>
+    <span class="tool-name">Procedural Critter</span>
+    <span class="tool-desc">Run cycle study of a procedurally built critter.</span>
     <span class="tool-tag">client only</span>
   </a>
 </div>

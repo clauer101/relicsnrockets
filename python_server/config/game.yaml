@@ -358,7 +358,7 @@ maze_length:
     max_length: 67
     min_towers: 45
     max_towers: 78
-empire_spawn_spacing: 11
+empire_spawn_spacing: 13
 base_map_vision_radius: 1
 min_username_length: 2
 max_username_length: 20
@@ -390,3 +390,35 @@ telemetry:
     per_player_max: 7
     quality_percentile: 0.9  # season-wide score a battle needs to add a slot
     candidate_buffer: 2      # extra replays kept per player until season end
+
+# World terrain (docs/WORLD_TERRAIN.md). A random map is generated from these
+# parameters at the season wipe and stays frozen until the next one. Spawn
+# spacing is empire_spawn_spacing. Tune with Dev Tools → Terrain.
+terrain:
+  map_file: terrain/season_map.json  # below the data directory (data/<env>/)
+  forest_price_factor: 1.5           # buying a forest tile clears it
+  field_price_factor: 2.0            # buying a field tile clears it
+  slopes_buildable: true             # terraces: false = slopes are path only; frozen at the wipe
+  generator:
+    radius: 120
+    spawnClear: 3
+    lakeDensity: 0.07
+    lakeMin: 3
+    lakeMax: 30
+    riverDensity: 1.4
+    meander: 0.4
+    tributaries: 0.4
+    bridgeSpacing: 7
+    forestDensity: 0.14
+    forestCluster: 4
+    fieldDensity: 0.1
+    fieldCluster: 3
+    rockDensity: 0.04
+    rockSize: 0.5
+  height:                            # relief, frozen at the wipe; style: terraces | hills
+    style: terraces
+    density: 1.65
+    amplitude: 1.1
+    wavelength: 6
+    spacing: 5
+    shore: 1

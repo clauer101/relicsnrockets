@@ -42,6 +42,7 @@ from gameserver.engine.trophy_service import TrophyService
 from gameserver.loaders.ai_loader import load_ai_waves
 from gameserver.loaders.item_loader import load_items
 from gameserver.loaders.shot_loader import load_shots
+from gameserver.engine.terrain import TerrainService
 from gameserver.loaders.map_loader import load_map
 from gameserver.models.map import HexMap
 from gameserver.engine.bot_detection import BotDetector
@@ -116,6 +117,7 @@ class Services:
     bot_detector: Optional[BotDetector] = None
     trophy_service: Optional[TrophyService] = None
     telemetry: Any = field(default_factory=NullTelemetry)
+    terrain: Optional[TerrainService] = None
     # shot key → projectile entry (config/shots.yaml); battle_setup sends it
     shot_catalog: dict[str, Any] = field(default_factory=dict)
     # Set during start_network — present after startup
@@ -403,6 +405,11 @@ def create_services(config: Configuration, database: Database, state_file: str =
         trophy_service=trophy_service,
         shot_catalog=config.shots,
     )
+
+    # The season map lives next to the state file; the config is read live (admin edits)
+    svc.terrain = TerrainService(Path(state_file).parent, lambda: svc.game_config)
+    svc.terrain.load()
+    game_loop._terrain = svc.terrain
 
     return svc
 

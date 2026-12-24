@@ -4,6 +4,8 @@
  * Loaded lazily by main.js after login (this module pulls in three.js).
  */
 
+import { PlinthLayer } from './scene/plinths.js';
+import { setGround } from './scene/ground.js';
 import { MoveHint } from './ui/move_hint.js';
 import { rest } from '../rest.js';
 import { hexKey } from '../lib/hex.js';
@@ -74,6 +76,7 @@ export async function startWorld({
   });
 
   const terrain = new TerrainLayer(world, state);
+  new PlinthLayer(world, state);
   new PathLayer(world, {
     segments: () => [state.path],
     subscribe: (fn) => { state.on('path', fn); state.on('tiles', fn); },
@@ -195,6 +198,12 @@ export async function startWorld({
   });
   fog.start();
 
+  // The season terrain is frozen: once per session, before any map is drawn
+  if (!harness) {
+    const season = await rest.getTerrain();
+    setGround(season);
+    state.setTerrain(season);
+  }
   if (fixture) state.setFromServer(fixture);
   else if (!spectate && !replay) state.setFromServer(await rest.loadMap());
 

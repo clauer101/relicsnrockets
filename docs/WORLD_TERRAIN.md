@@ -1,7 +1,8 @@
 # World Terrain
 
-> **Status (2026-12-23): active.** Built: terrain generator, designer tool, 3D tile models.
-> Not built: integration into the game (server rules, persistence, in-game rendering).
+> **Status (2026-12-24): active.** Built: generator, designer tool, 3D tile models and the game
+> integration (season map, server rules, spawn positions, in-game rendering).
+> Not built: AI bots and the maze tools ignore the terrain.
 
 The world map gets lakes, rivers with bridges, forests, fields and multi-hex rocks
 instead of one grass tile everywhere.
@@ -14,13 +15,14 @@ instead of one grass tile everywhere.
 
 | Terrain | Buy | Build | Critters walk |
 |---|---|---|---|
-| Grass, field | yes | yes | yes, when owned |
+| Grass | yes | yes | yes, when owned |
+| Field | yes; buying clears it to grass | after buying | after buying |
 | Forest | yes, with a surcharge; buying clears it to grass | after buying | after buying |
 | Rock (1–5 hexes) | never | never | never |
 | River, lake | never | never | never |
 | Bridge (pre-placed) | yes | no towers or buildings | only between its two deck ends |
 
-Fields are a look only. The surcharge for forest belongs in `game.yaml`; its value is not decided.
+Surcharges: `terrain.forest_price_factor` and `terrain.field_price_factor` in `game.yaml`.
 
 ## World Generation
 
@@ -60,8 +62,40 @@ The same seed and parameters always give the same world.
 - `rot` counts 60° steps. A rock carries `variant` and `rot` on its anchor hex only.
 - Size for seed 3: about 250 KB at radius 60 (91 spawn slots), 1.6 MB at radius 150 (547 slots).
 
-There is **one** generator (JavaScript). The server loads an exported file and never
-generates, so there is no second implementation to keep in step.
+There is **one** generator (JavaScript). The server runs it with Node
+(`web/tools/terrain/cli.mjs`), so the designer shows exactly what a wipe produces.
+
+## Season Map
+
+- `game.yaml` → `terrain` holds the generator parameters, the surcharges
+  (`forest_price_factor`, `field_price_factor`) and `map_file`. The designer loads and saves the parameters; the seed
+  is not saved. On prod the config is part of the image: change it on dev, commit, deploy.
+- The season wipe (and dev's "force new season") generates a map with a random seed, writes it to
+  `data/<env>/<map_file>` and keeps a copy as `season_<n>_archive.json` beside it.
+- Nothing else writes the map. A restart loads it; a config change does not alter it, including
+  spawn spacing and clearing radius, which are read from the map.
+- Without a map file the world is grass. If generation fails at a wipe, the error is logged and
+  the season plays on grass.
+
+## Spawn Positions
+
+`find_spawn_position` (`network/handlers/auth.py`) walks `spiral_slot(0, 1, 2, …)` from the center
+and takes the first position whose clearing contains no tile of any empire.
+
+## Height Profile
+
+`terrain.height` in `game.yaml` (set in the designer) is stored in the season map at the wipe and
+stays frozen with it; `GET /api/map/terrain` sends it together with the seed. Maps without it are
+flat. The height is display only: the server's rules ignore it.
+
+- `tools/terrain/heightfield.js`: one continuous function of the world position (seeded noise).
+  Every "plateau spacing" hexes a tile is completely level; slopes run between these plateaus.
+  Water hexes are at height 0 and the land rises from them over the "shore rise" distance.
+- `js/world/scene/ground.js`: the game's access to it. Flat things (tiles, walls, paths,
+  overlays) are draped in the vertex shader (`drape.js`, triangles split by `refine.js`).
+  Upright things (buildings, towers, critters, labels) are only moved up. Never do both.
+- `js/world/scene/plinths.js`: buildings and towers stand level on the highest ground under
+  their hexes; a hexagonal plinth fills the gap.
 
 ## Tiles
 
@@ -96,31 +130,30 @@ py run_pipeline.py tiles --no-upload                  # hex_tile and all terrain
 
 Without `--no-upload` the export uploads the files to the web server. The models are not in git.
 
-## Integration Plan
+## Server and Client
 
-1. **Data.** Keep the terrain as its own layer, not in `hex_map`: any unknown type there counts
-   as a tower (`models/tile_types.py`). The file is read-only; cleared forest hexes go into
-   the state snapshot. Introduce or replace terrain at a season reset only.
-2. **Server rules** (`network/handlers/economy.py`): tile purchase, map save and tower move
-   reject water and rock; map save can claim several hexes at once and needs the same check.
-   Admin map import bypasses these checks today.
-3. **Bridges.** A new tile kind in `models/tile_types.py`, `world/state/map_state.js` and the
-   walkable set of `engine/hex_pathfinding.py`, including the deck-ends rule. Bridge tiles
-   should not raise the tile price.
-4. **Spawn.** `network/handlers/auth.py` and `scripts/reassign_spawns.py` check the terrain
-   under the starter map. The server rejects a terrain file whose `params.spawnSpacing` differs from
-   its `empire_spawn_spacing`.
-5. **API.** `/api/map/neighbors` returns the terrain of the visible hexes; the buyable void
-   ring leaves out water and rock.
-6. **Rendering** (`world/scene/terrain.js`): one `InstancedMesh` per model and material.
-   Do not bake a model's node transform into its geometry: exported positions are quantized
-   integers and get clamped beyond one unit. Apply it per instance, as
-   `web/tools/terrain/preview3d.js` does.
-7. **Also:** editor rules (`world/rules/`), AI bots, and `3d_low` variants for phones.
+- `engine/terrain.py` owns the map; `GET /api/map/terrain` sends it to clients once per session.
+- Buying rejects water and rock, charges the surcharge for forest and field and turns a bridge hex into the
+  tile type `bridge_<axis>` (deck along `HEX_DIRS[axis]`). A map save cannot claim water, rock,
+  forest or bridges. Bridges do not raise the tile price.
+- A forest or field is drawn as long as nobody owns the hex.
+- Saved maps applied by an admin bypass the terrain rules.
 
-## Open Points
+## Height styles
 
-- Forest surcharge, and whether clearing takes time.
-- World radius for a season (number of expected players).
-- Empires that exist when terrain arrives keep their hexes as grass, or terrain waits for the
-  next reset (recommended).
+`terrain.height.style` selects how the relief is built; it is frozen with the map.
+
+- `terraces` (`tools/terrain/terraces.js`): sea level and two floors, `amplitude` is the height of
+  the second one. Tiles are flat except **slope tiles**, the upper side of every step, which may
+  climb both floors at once. `density` (0-2) how often the land rises (above 1: smaller, more numerous hills), `wavelength` the size of the areas, `shore` the hexes from the
+  water that stay at sea level (1: only the water, slopes may start at the bank); `spacing` is not used. Spawn clearings are level. Slopes are bare: no forest,
+  field or rock on them (`clearSlopes`). To keep slopes
+  few, borders are smoothed, small raised areas dropped and narrow steps merged.
+  The wipe stores floors and slopes in the season map (`terraces`), together with
+  `terrain.slopes_buildable`. With `true` slopes are tiles like any other (buildings stand on a
+  plinth). With `false` a bought slope becomes the tile type `slope`, walkable like empty land,
+  but nothing can be built on it, and a map save cannot add, remove or change it.
+- `hills` (`tools/terrain/heightfield.js`, the style described above): rolling ground with no
+  effect on the rules.
+
+To go back, set `style: hills` in `game.yaml`; it applies from the next wipe.
