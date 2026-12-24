@@ -11,7 +11,7 @@
 
 import { rest } from '../../rest.js';
 import { state as store } from '../../state.js';
-import { hexKey } from '../../lib/hex.js';
+import { hexKey, pathEntry } from '../../lib/hex.js';
 import { pickWatchedAttack } from '../../lib/attacks.js';
 import { createBattleWs } from '../../lib/battle_ws.js';
 import { _ERA_COLORS } from '../../lib/era_data.js';
@@ -207,7 +207,7 @@ export class BattleController {
     for (const shot of newShots) this.structures.fire(this.shots.towerKey(shot));
     const path = this.mapState.path;
     for (const rc of removed) {
-      if (rc.reason === 'died') this.flying.coin(this.picker.projectPathProgress(path, rc.path_progress ?? 0), rc.value);
+      if (rc.reason === 'died') this.flying.coin(this.picker.projectPathProgress(path, rc.path_progress ?? 0, pathEntry(path, this.mapState.gated)), rc.value);
       else if (rc.reason === 'reached') this.flying.heart(this.picker.projectPathProgress(path, 1), rc.damage);
     }
     this._ensureTicker();

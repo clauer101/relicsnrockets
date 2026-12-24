@@ -12,8 +12,9 @@
  */
 
 import { walkProfile } from './base_ramp.js';
+import { groundHeight } from './ground.js';
 import * as THREE from 'three';
-import { critterHexPos } from '../../lib/hex.js';
+import { critterHexPos, pathEntry } from '../../lib/hex.js';
 import { advanceRenderProgress } from '../../lib/critter_motion.js';
 import { hexToWorld } from './terrain.js';
 import { createCargoPlaceholder, createCritterPlaceholder, createRulerPlaceholder, disposePlaceholder } from './placeholders.js';
@@ -70,10 +71,14 @@ export class CrittersLayer {
       if (!critter.iid) continue;
       const item = this._items.get(cid) || this._add(cid, critter);
       const progress = advanceRenderProgress(critter, dtMs);
-      const here = critterHexPos(path, progress);
-      const ahead = critterHexPos(path, Math.min(1, progress + lookahead));
+      const entry = pathEntry(path, this.mapState.gated);
+      const here = critterHexPos(path, progress, entry);
+      const ahead = critterHexPos(path, Math.min(1, progress + lookahead), entry);
       item.group.position.copy(hexToWorld(here.q, here.r));
-      item.group.position.y += this._profile.heightAt(progress * (path.length - 1));
+      const u = progress * (path.length - 1);
+      // Off the line between the hex centers on the way from a gate: the ground under the critter itself
+      item.group.position.y += entry && u < 1
+        ? groundHeight(item.group.position.x, item.group.position.z) : this._profile.heightAt(u);
       const target = hexToWorld(ahead.q, ahead.r);
       const dx = target.x - item.group.position.x;
       const dz = target.z - item.group.position.z;

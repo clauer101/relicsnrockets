@@ -66,6 +66,22 @@ function outlineEdge({ key, corner }) {
 /** Miter slope of the joint where direction `u` turns into direction `v`: tan(half the turn), positive when convex. */
 const miterSlope = (u, v) => Math.tan(Math.atan2(cross(u, v), u.x * v.x + u.y * v.y) / 2);
 
+/** How far a path runs straight inward from a gate that is at or beyond the tile center. */
+const GATE_LEAD = 0.35;
+
+/** Axial coordinates (fractional) of a point in hex-pixel space. */
+const toAxial = ({ x, y }) => ({ q: (2 / 3) * x, r: -x / 3 + (Math.sqrt(3) / 3) * y });
+
+/**
+ * Where the way of the spawnpoint begins once a gate stands: in the doorway, then straight in (through the tile center
+ * when that lies behind the gate).
+ */
+function gateEntry({ c }, door, out) {
+  const depth = (door.x - c.x) * out.x + (door.y - c.y) * out.y;
+  const lead = depth > 0.1 ? c : { x: door.x - out.x * GATE_LEAD, y: door.y - out.y * GATE_LEAD };
+  return [toAxial(door), toAxial(lead)];
+}
+
 /**
  * The wall of an outline: one piece per edge, and one gate per run of skipped edges.
  *
@@ -80,11 +96,13 @@ const miterSlope = (u, v) => Math.tan(Math.atan2(cross(u, v), u.x * v.x + u.y * 
  * @returns {{
  *   pieces: {key:string, corner:number, x:number, z:number, yaw:number, clip:boolean,
  *     minus:(string|number), plus:(string|number)}[],
- *   gates: {key:string, x:number, z:number, yaw:number, chord:number, miter:number}[]}}
+ *   gates: {key:string, x:number, z:number, yaw:number, chord:number, miter:number,
+ *     entry:{q:number, r:number}[]}[]}}
  *   x/z: center of the owning hex in hex-pixel space, yaw: turns the model's +z (outside) to the edge's outward normal;
  *   minus/plus: joint at the model's -x / +x end: corner type ('convex'|'concave'|'straight') or, next to a gate, the
  *   miter slope. A gate's x/z/yaw place a piece of one hex side so that its wall line lies on the chord; chord: length of
- *   the opening, miter: summed miter slopes of its two ends (a wall line `d` inside is `d·miter` shorter than the chord).
+ *   the opening, miter: summed miter slopes of its two ends (a wall line `d` inside is `d·miter` shorter than the chord),
+ *   entry: see gateEntry(), in (fractional) axial coordinates.
  */
 export function wallLayout(edges, { skip = () => false } = {}) {
   const items = edges.map(outlineEdge);
@@ -118,6 +136,7 @@ export function wallLayout(edges, { skip = () => false } = {}) {
       yaw: Math.atan2(out.x, out.y),
       chord,
       miter: from + to,
+      entry: gateEntry(first, { x: (first.a.x + last.b.x) / 2, y: (first.a.y + last.b.y) / 2 }, out),
     });
   }
 

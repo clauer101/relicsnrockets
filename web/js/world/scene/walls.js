@@ -276,7 +276,7 @@ export class WallLayer {
         this._addVariant(wall, planes, [flankMatrix(opening, offset)], opacity);
       }
     }
-    this.state.setGated(gates.map((g) => g.key));
+    this.state.setGated(gates);
     this.world.requestRender();
   }
 

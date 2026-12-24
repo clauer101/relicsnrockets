@@ -24,8 +24,8 @@ export class MapState {
   constructor() {
     /** @type {Map<string, {type:string, select?:string}>} includes client-only void tiles */
     this.tiles = new Map();
-    /** @type {Set<string>} see setGated() */
-    this.gated = new Set();
+    /** @type {Map<string, {entry:object[]}>} by spawnpoint key, see setGated() */
+    this.gated = new Map();
     /** @type {{q:number, r:number}[]} own path, castle ← … ← spawnpoint order as sent by the server */
     this.path = [];
     /** @type {Map<string, {uid:number|null, iid:string|null, tile_type:string|null}>} viewport-bounded non-owned tiles */
@@ -46,12 +46,14 @@ export class MapState {
   }
 
   /**
-   * Spawnpoint tiles a city gate stands on (set by the wall layer): their portal, plinth and ramp are not drawn.
-   * @param {string[]} keys
+   * The city gates the wall layer has put up. Their spawnpoint tiles draw no portal, plinth or ramp, and the path
+   * starts in their doorway.
+   * @param {{key:string, entry:{q:number, r:number}[]}[]} gates
    */
-  setGated(keys) {
-    if (keys.length === this.gated.size && keys.every((k) => this.gated.has(k))) return;
-    this.gated = new Set(keys);
+  setGated(gates) {
+    const next = new Map(gates.map(({ key, entry }) => [key, { entry }]));
+    if (JSON.stringify([...next]) === JSON.stringify([...this.gated])) return;
+    this.gated = next;
     this._emit('gates');
   }
 

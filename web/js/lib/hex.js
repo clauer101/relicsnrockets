@@ -137,6 +137,31 @@ function cubeRound(fq, fr) {
 
 // ── Critter position ────────────────────────────────────────
 
+/** Point at share `t` of the length of a polyline of (fractional) axial coordinates. */
+function alongPolyline(points, t) {
+  const lengths = points.slice(1).map((p, i) => {
+    const d = hexToPixel(p.q - points[i].q, p.r - points[i].r, 1);
+    return Math.hypot(d.x, d.y);
+  });
+  let left = Math.max(0, t) * lengths.reduce((sum, l) => sum + l, 0);
+  let i = 0;
+  while (i < lengths.length - 1 && left > lengths[i]) left -= lengths[i++];
+  const f = lengths[i] ? left / lengths[i] : 0;
+  return { q: points[i].q + (points[i + 1].q - points[i].q) * f, r: points[i].r + (points[i + 1].r - points[i].r) * f };
+}
+
+/** The gate entry of a path, or null. `gated`: spawnpoint key -> {entry} (MapState.gated). */
+export function pathEntry(path, gated) {
+  if (!path || path.length < 2) return null;
+  return gated?.get?.(hexKey(path[0].q, path[0].r))?.entry ?? null;
+}
+
+/** The path as it is drawn and walked: with a gate it starts in the doorway instead of the spawnpoint's center. */
+export function drawnPath(path, gated) {
+  const entry = pathEntry(path, gated);
+  return entry ? [...entry, ...path.slice(1)] : path;
+}
+
 /**
  * Interpolated continuous hex-coordinate of a critter on its path.
  *
@@ -148,11 +173,13 @@ function cubeRound(fq, fr) {
  * @param {number} path_progress              Normalized [0, 1].
  * @returns {{q: number, r: number}}
  */
-export function critterHexPos(path, path_progress) {
+export function critterHexPos(path, path_progress, entry = null) {
   if (!path || path.length === 0) return { q: 0, r: 0 };
   if (path.length === 1) return { q: path[0].q, r: path[0].r };
   const maxIdx = path.length - 1;
   const floatIdx = path_progress * maxIdx;
+  // A city gate: the first segment leads from the doorway to the second hex, in the same share of the progress
+  if (entry && floatIdx < 1) return alongPolyline([...entry, path[1]], floatIdx);
   const idx = Math.min(Math.floor(floatIdx), maxIdx - 1);
   const frac = floatIdx - idx;
   const a = path[idx];

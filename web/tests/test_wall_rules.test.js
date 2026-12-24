@@ -6,7 +6,7 @@
 import { isWall, currentWall, wallLayout, wallLayoutFor } from '../js/world/rules/wall_rules.js';
 import { empireOutline } from '../js/lib/fog_geometry.js';
 import { APOTHEM, gateFlanks, gateLength, gateSpec, stretchGate, wallMatrix } from '../js/world/scene/wall_geometry.js';
-import { DIRS } from '../js/lib/hex.js';
+import { DIRS, critterHexPos, drawnPath, hexToPixel, pathEntry } from '../js/lib/hex.js';
 import * as THREE from 'three';
 
 let passed = 0, failed = 0;
@@ -83,6 +83,7 @@ const opening = (k) => {
   tiles.set('0,0', { type: 'spawnpoint' });
   return wallLayoutFor(tiles);
 };
+const gate0 = (gates) => gates[0].entry[0];
 const near = (a, b, what = '') => {
   if (Math.abs(a - b) > 1e-6) throw new Error(`${what} expected ${b}, got ${a}`);
 };
@@ -116,6 +117,30 @@ test('wallLayoutFor: the walls next to the gate are mitered to it and clipped', 
       eq(piece.clip, true);
     }
   }
+});
+
+test('wallLayoutFor: the way starts in the doorway, at the middle of the opening', () => {
+  for (let k = 1; k <= 5; k++) {
+    const { gates: [gate] } = opening(k);
+    const [door] = gate.entry;
+    const pixel = hexToPixel(door.q, door.r, 1);
+    const onChord = new THREE.Vector3(0, 0, APOTHEM).applyMatrix4(wallMatrix(gate));
+    near(pixel.x, onChord.x, `${k} edges, x`);
+    near(pixel.y, onChord.z, `${k} edges, z`);
+    if (k === 1) near(Math.hypot(pixel.x, pixel.y), APOTHEM, 'on the tile edge');
+  }
+});
+
+test('drawnPath / critterHexPos: with a gate the first segment starts in the doorway, timing unchanged', () => {
+  const path = [{ q: 0, r: 0 }, { q: 1, r: 0 }, { q: 2, r: 0 }];
+  const { gates } = opening(1);
+  const gated = new Map(gates.map((g) => [g.key, { entry: g.entry }]));
+  const entry = pathEntry(path, gated);
+  eq(drawnPath(path, gated).length, 4);
+  eq(drawnPath(path, new Map()), path);
+  near(critterHexPos(path, 0, entry).q, gate0(gates).q, 'start q');
+  near(critterHexPos(path, 0.5, entry).q, 1, 'second hex at the same progress');
+  near(critterHexPos(path, 1, entry).q, 2, 'end');
 });
 
 test('gate: its wall line ends where the wall lines of the neighbors end', () => {

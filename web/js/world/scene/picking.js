@@ -64,9 +64,10 @@ export class Picker {
    * Canvas position of a point along a path (critter position for DOM effects).
    * @param {{q:number,r:number}[]} path
    * @param {number} progress  0..1 over the whole path
+   * @param {{q:number,r:number}[]|null} [entry]  gate entry of the path (lib/hex.js pathEntry)
    */
-  projectPathProgress(path, progress) {
-    const h = critterHexPos(path, progress);
+  projectPathProgress(path, progress, entry = null) {
+    const h = critterHexPos(path, progress, entry);
     return this.projectWorld(onGround(hexToWorld(h.q, h.r)));
   }
 

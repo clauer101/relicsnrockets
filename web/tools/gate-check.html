@@ -20,9 +20,10 @@
   <script type="module">
     import * as THREE from 'three';
     import { state as store } from '../js/state.js';
-    import { DIRS, hexToPixel, parseKey } from '../js/lib/hex.js';
+    import { DIRS, drawnPath, hexToPixel, parseKey } from '../js/lib/hex.js';
     import { ModelCache } from '../js/world/scene/models.js';
     import { WallLayer } from '../js/world/scene/walls.js';
+    import { PathLayer } from '../js/world/scene/path_layer.js';
     import { gateModelUrl } from '../js/world/scene/wall_geometry.js';
     import { TILE_TOP } from '../js/world/scene/model_rules.js';
 
@@ -101,6 +102,14 @@
       let gated = [];
       const layer = new WallLayer(world, { tiles, on() {}, setGated: (keys) => { gated = keys; } }, models);
       await new Promise((resolve) => setTimeout(resolve, 60));
+      // The own path, from the spawnpoint over two hexes of the empire
+      const own = [...tiles.keys()].slice(1).map(parseKey);
+      const way = [{ q: 0, r: 0 }, ...own.slice(Math.floor((own.length - 1) / 2), Math.floor((own.length - 1) / 2) + 2)];
+      new PathLayer(world, {
+        segments: () => [drawnPath(way, new Map(gated.map((g) => [g.key, g])))], subscribe: (fn) => queueMicrotask(fn),
+        era: () => 'medieval',
+      });
+      await new Promise((resolve) => setTimeout(resolve, 300));
       // As the structures layer: a gate takes the place of the portal
       const portal = await models.get('assets/3d/bases/portal.glb', 'portal').catch(() => null);
       if (portal && !gated.length) {

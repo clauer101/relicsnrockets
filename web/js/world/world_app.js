@@ -8,7 +8,7 @@ import { PlinthLayer } from './scene/plinths.js';
 import { setGround } from './scene/ground.js';
 import { MoveHint } from './ui/move_hint.js';
 import { rest } from '../rest.js';
-import { hexKey } from '../lib/hex.js';
+import { drawnPath, hexKey } from '../lib/hex.js';
 import { _ERA_COLORS } from '../lib/era_data.js';
 import { WorldScene } from './scene/world_scene.js';
 import { TerrainLayer } from './scene/terrain.js';
@@ -78,9 +78,9 @@ export async function startWorld({
 
   const terrain = new TerrainLayer(world, state);
   const path = new PathLayer(world, {
-    segments: () => [state.path],
+    segments: () => [drawnPath(state.path, state.gated)],
     era: () => structures.era,
-    subscribe: (fn) => { state.on('path', fn); state.on('tiles', fn); },
+    subscribe: (fn) => { state.on('path', fn); state.on('tiles', fn); state.on('gates', fn); },
     // The era base is the path's end point: only other buildings hide the path
     covered: (q, r) => { const tile = state.getTile(q, r); return tile?.type === 'building' && !isCastleTile(tile); },
   });
