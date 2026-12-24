@@ -40,7 +40,7 @@ export class StructuresLayer {
    *   events: MapState events that trigger a sync; opacity < 1 draws see-through
    *   copies (enemy towers, F24); ambient: loop the ambient clips;
    */
-  constructor(world, state, models, { catalog, eraColor, era = null, source = null, events = ['tiles', 'path'], opacity = 1, ambient = true }) {
+  constructor(world, state, models, { catalog, eraColor, era = null, source = null, events = ['tiles', 'path', 'gates'], opacity = 1, ambient = true }) {
     this.world = world;
     this.state = state;
     this.models = models;
@@ -85,7 +85,8 @@ export class StructuresLayer {
   sync() {
     const seen = new Set();
     for (const [key, type] of this._source()) {
-      if (key === this._hidden) continue; // not seen: the loop below removes its copy
+      // not seen: the loop below removes its copy. A city gate takes the place of the spawnpoint.
+      if (key === this._hidden || (type === 'spawnpoint' && this.state.gated.has(key))) continue;
       seen.add(key);
       if (this._items.get(key)?.type === type && this._items.get(key).yaw === this._yaw(key, type)) continue;
       this._remove(key);

@@ -11,7 +11,7 @@
 </head>
 <body>
   <!--
-    Every wall level with every opening the spawnpoint can leave (1 to 5 of its edges on the outline), drawn by the
+    Every wall level with every opening the spawnpoint can leave (0 to 5 of its edges on the outline), drawn by the
     game's own WallLayer. ?view=top looks straight down; ?wall=city_walls shows one wall only.
     Serve with the Vite dev server: npx vite, then /tools/gate-check.html
   -->
@@ -29,7 +29,7 @@
     const params = new URLSearchParams(location.search);
     const top = params.get('view') === 'top';
     const WALLS = params.get('wall') ? [params.get('wall')] : ['earth_wall', 'palisade', 'city_walls', 'electric_fence'];
-    const EDGES = [1, 2, 3, 4, 5];
+    const EDGES = [0, 1, 2, 3, 4, 5];
     const CELL = { w: 420, h: 360, label: 24 };
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -89,13 +89,6 @@
         dot.position.set(Math.cos((i * Math.PI) / 3), TILE_TOP + 0.01, Math.sin((i * Math.PI) / 3));
         scene.add(dot);
       }
-      const portal = await models.get('assets/3d/bases/portal.glb', 'portal').catch(() => null);
-      if (portal) {
-        const { object } = models.instantiate(portal);
-        object.position.y += TILE_TOP;
-        scene.add(object);
-      }
-
       // Load first, so the layer's own calls resolve from the cache
       const fit = { width: 1, depth: 1 };
       await Promise.all([model, model.replace('.glb', '_flip.glb'), gateModelUrl(model)].map((url) => models.get(url, 'building', 1, fit)));
@@ -105,8 +98,17 @@
         scene, renderer, requestRender() {},
         controls: { addEventListener() {}, removeEventListener() {} },
       };
-      const layer = new WallLayer(world, { tiles, on() {} }, models);
+      let gated = [];
+      const layer = new WallLayer(world, { tiles, on() {}, setGated: (keys) => { gated = keys; } }, models);
       await new Promise((resolve) => setTimeout(resolve, 60));
+      // As the structures layer: a gate takes the place of the portal
+      const portal = await models.get('assets/3d/bases/portal.glb', 'portal').catch(() => null);
+      if (portal && !gated.length) {
+        const { object } = models.instantiate(portal);
+        object.position.y += TILE_TOP;
+        scene.add(object);
+      }
+
 
       const camera = new THREE.PerspectiveCamera(30, CELL.w / CELL.h, 0.1, 100);
       const pitch = THREE.MathUtils.degToRad(top ? 89.9 : 50);
@@ -120,7 +122,7 @@
       ctx.drawImage(renderer.domElement, x, y + CELL.label);
       ctx.fillStyle = '#e8e8e8';
       ctx.font = '15px system-ui';
-      ctx.fillText(`${wall}: ${k} edge${k > 1 ? 's' : ''}, ${layer.shown.gates} gate, ${layer.shown.segments} wall pieces`, x + 8, y + 17);
+      ctx.fillText(`${wall}: ${k} edge${k === 1 ? '' : 's'}, ${layer.shown.gates} gate, ${layer.shown.segments} wall pieces`, x + 8, y + 17);
       layer.destroy();
     }
 

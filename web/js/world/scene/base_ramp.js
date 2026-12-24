@@ -41,7 +41,7 @@ const groundAt = (path, u) => {
 
 /** The end of `path` that lies on a base, or null. */
 function baseEnd(path, tiles, isBase) {
-  const i = path.findIndex((p) => isBase(tiles.get(hexKey(p.q, p.r))));
+  const i = path.findIndex((p) => isBase(tiles.get(hexKey(p.q, p.r)), hexKey(p.q, p.r)));
   if (i <= 0) return null;
   const tile = tiles.get(hexKey(path[i].q, path[i].r));
   // an era base covers several hexes: it stands on the highest ground under any of them
@@ -69,15 +69,16 @@ function baseEnd(path, tiles, isBase) {
 /**
  * @param {{q:number, r:number}[]} path  spawnpoint first, castle last
  * @param {Map<string, {type:string, iid?:string}>} tiles
+ * @param {Set<string>} [gated]  spawnpoints replaced by a city gate: the ground stays as it is there
  * @returns {{heightAt:(u:number) => number, ends:object[]}} heightAt: height a critter walks at;
  *   ends: the path ends on a base, each with its own direction of `path`
  */
-export function walkProfile(path, tiles) {
+export function walkProfile(path, tiles, gated = new Set()) {
   if (!hasRelief() || path.length < 2) {
     return { heightAt: (u) => (path.length < 2 ? 0 : groundAt(path, u)), ends: [] };
   }
   const castle = baseEnd(path, tiles, isCastleTile);
-  const spawn = baseEnd([...path].reverse(), tiles, (t) => t?.type === 'spawnpoint');
+  const spawn = baseEnd([...path].reverse(), tiles, (t, key) => t?.type === 'spawnpoint' && !gated.has(key));
   const last = path.length - 1;
   return {
     heightAt: (u) => castle?.heightAt(u) ?? spawn?.heightAt(last - u) ?? groundAt(path, u),

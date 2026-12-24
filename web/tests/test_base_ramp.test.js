@@ -36,6 +36,13 @@ for (const castle of [{ type: 'castle' }, { type: 'building', iid: 'BASE_BRONZE'
   assert.ok(normal.getY(0) > 0.5);
 }
 
+// A spawnpoint replaced by a city gate gets no ramp and no floor of its own.
+setGround({ height: { amplitude: 1 }, terraces: { levels: [[0, 0, 2], [-1, 0, 2], [-1, 1, 2], [0, -1, 2]], slopes: [[0, 0]] } });
+const open = walkProfile(path, tiles({ type: 'castle' }));
+const gated = walkProfile(path, tiles({ type: 'castle' }), new Set(['0,0']));
+assert.equal(open.ends.length, gated.ends.length + 1);
+assert.ok(gated.ends.every((end) => end.tile.type !== 'spawnpoint'));
+
 // Level ground: no ramp. No relief: flat.
 setGround({ height: { amplitude: 1 }, terraces: { levels: [], slopes: [] } });
 assert.ok(walkProfile(path, tiles({ type: 'castle' })).ends.every((end) => !end.ramp));

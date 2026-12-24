@@ -54,7 +54,7 @@ export class CrittersLayer {
     this._shadows = new BlobShadows(world.scene);
     /** Walking height along the path (ramps up to the bases), built on demand. */
     this._profile = null;
-    for (const event of ['path', 'tiles']) mapState.on(event, () => { this._profile = null; });
+    for (const event of ['path', 'tiles', 'gates']) mapState.on(event, () => { this._profile = null; });
   }
 
   /** Per-frame update (called by the battle controller's ticker). */
@@ -63,7 +63,7 @@ export class CrittersLayer {
     for (const cid of [...this._items.keys()]) if (!this.battle.critters.has(cid)) this._remove(cid);
     if (path.length < 2) return;
 
-    this._profile ??= walkProfile(path, this.mapState.tiles);
+    this._profile ??= walkProfile(path, this.mapState.tiles, this.mapState.gated);
     const dtMs = dt * 1000 * this.battle.playbackSpeed;
     const lookahead = LOOKAHEAD / (path.length - 1);
     for (const [cid, critter] of this.battle.critters) {

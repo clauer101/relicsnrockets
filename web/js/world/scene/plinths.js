@@ -98,6 +98,7 @@ export class PlinthLayer {
     state.on('tiles', () => this.rebuild());
     state.on('path', () => this.rebuild());
     state.on('fog', () => this.rebuild());
+    state.on('gates', () => this.rebuild());
   }
 
   /** One footing per building (all its hexes level) and per tower, with the era of what stands on it. */
@@ -110,7 +111,7 @@ export class PlinthLayer {
     const isBase = (type) => type === 'castle' || type === 'spawnpoint';
     for (const [key, t] of this.state.tiles) {
       if (t.type === 'building') add(`b:${t.iid}`, key, this.catalog[t.iid]?.era);
-      else if (isBase(t.type)) add(key, key, this.ownEra());
+      else if (isBase(t.type)) { if (!this.state.gated.has(key)) add(key, key, this.ownEra()); }
       else if (!NON_TOWER_TYPES.has(t.type)) add(key, key, this.catalog[t.type]?.era);
     }
     for (const [key, n] of this.state.neighbors) {
@@ -148,7 +149,7 @@ export class PlinthLayer {
         parts.get(era).push(plinthGeometry(gap + 0.05, PLINTH_REPEAT[era], TILE_TOP_RADIUS, p.x, p.y).translate(0, TILE_TOP + top, 0));
       }
     }
-    for (const end of walkProfile(this.state.path, this.state.tiles).ends) {
+    for (const end of walkProfile(this.state.path, this.state.tiles, this.state.gated).ends) {
       if (!end.ramp) continue;
       const own = end.tile.type === 'building' ? this.catalog[end.tile.iid]?.era : this.ownEra();
       const era = ERA_KEYS.includes(own) ? own : ERA_KEYS[0];

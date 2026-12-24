@@ -1,7 +1,8 @@
 /**
  * Walls (buildings with `placement: border`) on the outline of the own empire.
  *
- * Where the spawnpoint tile opens the outline, the wall's city gate spans the opening (wall_geometry.js).
+ * Where the spawnpoint tile opens the outline, the wall's city gate spans the opening (wall_geometry.js)
+ * in place of the spawnpoint's portal (MapState.setGated).
  * One wall level stands at a time (rules/wall_rules.js currentWall); every edge of the
  * outline gets one piece (rules/wall_rules.js wallLayout). A piece is a hex-ring section with
  * mitered ends: the model (`x.glb`) closes with its neighbors at convex corners, `x_flip.glb`
@@ -194,6 +195,9 @@ export class WallLayer {
     this._iid = wall?.iid;
     this._pieceCount = pieces.length;
     this._gateCount = gates.length;
+    // No gate to come: the portal is back. Otherwise _showGates decides once the gate is loaded.
+    const model = wall && catalog[wall.iid]?.model;
+    if (!gates.length || !model || !gateSpec(model)) this.state.setGated([]);
     if (!wall) {
       this.world.requestRender();
       return;
@@ -202,7 +206,6 @@ export class WallLayer {
     const placeholder = this._instances(this._boxGeometry, this._material(0x9a8f7c, opacity), pieces.map((p) => wallMatrix(p, APOTHEM)));
     placeholder.castShadow = opacity >= 1;
     this.world.requestRender();
-    const model = catalog[wall.iid]?.model;
     if (!model) return;
     this._showModel(model, pieces, opacity, signature, placeholder);
     if (gates.length) this._showGates(model, gates, opacity, signature);
@@ -262,6 +265,7 @@ export class WallLayer {
       ]);
     } catch (err) {
       console.warn(`[walls] gate of ${model} failed to load, leaving the opening:`, err.message);
+      if (signature === this._signature) this.state.setGated([]);
       return;
     }
     if (signature !== this._signature) return;
@@ -272,6 +276,7 @@ export class WallLayer {
         this._addVariant(wall, planes, [flankMatrix(opening, offset)], opacity);
       }
     }
+    this.state.setGated(gates.map((g) => g.key));
     this.world.requestRender();
   }
 
