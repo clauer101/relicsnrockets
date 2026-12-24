@@ -37,3 +37,10 @@ python_server/gameserver*.db
 ai_players/states/
 ai_players/logs/*
 !ai_players/logs/.gitkeep
+
+# 3D models are uploaded, not tracked (v2 ignores them too)
+web/assets/3d_high/
+web/assets/3d_low/
+web/assets/3d_far/
+data/balancing
+*.egg-info/
