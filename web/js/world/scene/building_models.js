@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { buildingFit, cellsCenter } from '../rules/placement_rules.js';
 import { attachBuildingModel } from './placeholders.js';
 import { assembleBase, gateEdges, isModularBase, MODULE_TILE_R } from './base_assembly.js';
+import { trimObjectPlates } from './plates.js';
 
 /** Playback speed of the 12 fps flipbook clips (as scene/structures.js). */
 const FIRE_TIME_SCALE = 0.5;
@@ -37,6 +38,7 @@ export async function showBuildingModel(models, group, model, footprint, { ancho
   if (isModularBase(entry.scene)) {
     const gates = anchor ? gateEdges(footprint, anchor, path) : [];
     const { object, clips } = assembleBase(entry.scene, entry.animations, footprint, gates);
+    trimObjectPlates(object, footprint);
     const holder = new THREE.Group();
     holder.scale.setScalar(1 / MODULE_TILE_R); // modules are built at tower scale, origin = anchor cell centre
     holder.add(object);

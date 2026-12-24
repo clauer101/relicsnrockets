@@ -6,7 +6,6 @@
 import {
   parseSpots, spotCheck, footprintCells, grabOffset, anchorFromGrab, cellsCenter, placedBuildings, reasonText, usableCells, buildingFit,
 } from '../js/world/rules/placement_rules.js';
-import { HEX_HALF_X, HEX_HALF_Z } from '../js/world/scene/model_rules.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -96,12 +95,13 @@ test('reasonText: known codes and a fallback', () => {
   eq(reasonText('mystery'), 'Cannot build here');
 });
 
-test('buildingFit: a single tile gets the tile size, a strip is wider', () => {
+test('buildingFit: grid placement, centered on the footprint', () => {
   const single = buildingFit([{ dq: 0, dr: 0 }]);
-  near(single.width, 2 * HEX_HALF_X);
-  near(single.depth, 2 * HEX_HALF_Z);
+  eq(single.grid, true);
+  near(single.center.x, 0);
+  near(single.center.z, 0);
   const strip = buildingFit([{ dq: 0, dr: 0 }, { dq: 1, dr: 0 }]);
-  if (strip.width <= single.width) throw new Error('strip must be wider than a single tile');
+  near(strip.center.x, 0.75);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

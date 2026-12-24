@@ -109,6 +109,14 @@ test('building: fitted into the footprint box, centered, bottom on the tile surf
   near(t.offset[2], 0.5);
   eq(t.hover, 0);
 });
+test('building: a tile building stands on the grid, plate underside on the tile', () => {
+  const box = { min: [-1.36, -0.63, -1.18], max: [3.46, 2, 2.39] };
+  const t = normalizeTransform('building', box, { fit: { grid: true, center: { x: 0.75, z: 0.433 } } });
+  near(t.scale, 1 / 1.4);
+  near(t.offset[0], -0.75);
+  near(t.offset[1], 0.02 / 1.4);
+  near(t.offset[2], -0.433);
+});
 test('building: without a fit it fills a single hex tile', () => {
   near(normalizeTransform('building', { min: [-1, 0, -1], max: [1, 1, 1] }).scale, HEX_HALF_Z);
 });

@@ -28,20 +28,12 @@ import { fmtSecs } from '../../lib/format.js';
 import { icon } from '../ui/icons.js';
 import { applyLabelScale } from './label_scale.js';
 import { currentWall, wallPiecesFor } from '../rules/wall_rules.js';
-import { hexToWorld } from './terrain.js';
+import { APOTHEM, WALL_SCALE, clipWallMaterial, wallClipPlanes, wallMatrix } from './wall_geometry.js';
 import { TILE_TOP } from './model_rules.js';
 
-/** Distance from the hex center to the model's wall line (wall models are authored around z = 0.832, outside = +z). */
-const EDGE_Z = 0.832;
-/** Distance from a tile center to its edge in world units (hex radius 1). */
-const APOTHEM = Math.sqrt(3) / 2;
-const MODEL_SCALE = APOTHEM / EDGE_Z;
-/** Miter: a wall at depth d (outward from the edge line) ends d·tan(30°) beyond (convex) or short of (concave) the corner. */
-const MITER = Math.tan(Math.PI / 6);
-const MITER_SIGN = { convex: 1, concave: -1, straight: 0 };
 /** Unused by the placement (the transform below is fixed), but models.get wants a fit box. */
 const FIT = { width: 1, depth: 1 };
-const PLACEMENT = { scale: MODEL_SCALE, offset: [0, 0, 0], yaw: 0, hover: 0 };
+const PLACEMENT = { scale: WALL_SCALE, offset: [0, 0, 0], yaw: 0, hover: 0 };
 const SEGMENT_HEIGHT = 0.35;
 const CONSTRUCTION_OPACITY = 0.45;
 const PREVIEW_OPACITY = 0.8;
@@ -112,7 +104,7 @@ export class WallLayer {
     }
     // On the wall piece at the front of the map (lowest on screen; the first one on ties), above the wall itself
     const front = pieces.reduce((best, p) => (this._edgeZ(p) > this._edgeZ(best) + 1e-6 ? p : best));
-    const at = new THREE.Vector3().setFromMatrixPosition(this._matrix(front, APOTHEM));
+    const at = new THREE.Vector3().setFromMatrixPosition(wallMatrix(front, APOTHEM));
     this._label.position.set(at.x, TILE_TOP + groundHeight(at.x, at.z) + LABEL_HEIGHT, at.z);
     applyLabelScale(this._label.element, this.world);
     this._updateActive();
@@ -200,20 +192,11 @@ export class WallLayer {
       return;
     }
     const opacity = wall.opacity;
-    const placeholder = this._instances(this._boxGeometry, this._material(0x9a8f7c, opacity), pieces.map((p) => this._matrix(p, APOTHEM)));
+    const placeholder = this._instances(this._boxGeometry, this._material(0x9a8f7c, opacity), pieces.map((p) => wallMatrix(p, APOTHEM)));
     placeholder.castShadow = opacity >= 1;
     this.world.requestRender();
     const model = catalog[wall.iid]?.model;
     if (model) this._showModel(model, pieces, opacity, signature, placeholder);
-  }
-
-  /** Piece transform: the origin is the owning tile's center, +z points out of the empire. `lift` moves it along z. */
-  _matrix({ x, z, yaw }, lift = 0) {
-    const origin = hexToWorld(0, 0, TILE_TOP);
-    const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-    const offset = new THREE.Vector3(Math.sin(yaw) * lift, 0, Math.cos(yaw) * lift);
-    const position = new THREE.Vector3(origin.x + x, origin.y, origin.z + z).add(offset);
-    return new THREE.Matrix4().compose(position, rotation, new THREE.Vector3(1, 1, 1));
   }
 
   _instances(geometry, material, matrices) {
@@ -248,8 +231,8 @@ export class WallLayer {
     for (const piece of pieces) {
       const clipped = piece.clip && flip; // without a flip model the normal one is used as it is
       const key = clipped ? `${piece.minus}/${piece.plus}` : 'normal';
-      if (!variants.has(key)) variants.set(key, { entry: clipped ? flip : normal, planes: clipped ? this._clipPlanes(piece) : null, matrices: [] });
-      variants.get(key).matrices.push(this._matrix(piece));
+      if (!variants.has(key)) variants.set(key, { entry: clipped ? flip : normal, planes: clipped ? wallClipPlanes(piece) : null, matrices: [] });
+      variants.get(key).matrices.push(wallMatrix(piece));
     }
     for (const { entry, planes, matrices } of variants.values()) this._addVariant(entry, planes, matrices, opacity);
     placeholder.visible = false;
@@ -272,35 +255,10 @@ export class WallLayer {
     });
   }
 
-  /**
-   * Planes (vec4: normal, constant; kept side: positive distance) that cut a piece at the miter of its two corners,
-   * in the piece's local frame: x along the wall, z outward, the wall line at z = APOTHEM, corners at x = ±½.
-   */
-  _clipPlanes({ minus, plus }) {
-    const plane = (sign, corner) => {
-      const normal = new THREE.Vector3(-sign, 0, MITER_SIGN[corner] * MITER).normalize();
-      return new THREE.Vector4(normal.x, normal.y, normal.z, -normal.dot(new THREE.Vector3(sign * 0.5, 0, APOTHEM)));
-    };
-    return [plane(1, plus), plane(-1, minus)];
-  }
-
   /** Private, optionally translucent copy of a model material (the cached model stays untouched). */
   _own(source, opacity, planes = null) {
     const m = (Array.isArray(source) ? source[0] : source).clone();
-    if (planes) {
-      m.side = THREE.DoubleSide; // the cut opens the solid: show its inside
-      m.onBeforeCompile = (shader) => {
-        shader.uniforms.uWallPlaneA = { value: planes[0] };
-        shader.uniforms.uWallPlaneB = { value: planes[1] };
-        shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vWallLocal;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWallLocal = transformed;');
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vWallLocal;\nuniform vec4 uWallPlaneA;\nuniform vec4 uWallPlaneB;')
-          .replace('void main() {', `void main() {
-  if (dot(uWallPlaneA.xyz, vWallLocal) + uWallPlaneA.w < 0.0 || dot(uWallPlaneB.xyz, vWallLocal) + uWallPlaneB.w < 0.0) discard;`);
-      };
-    }
+    if (planes) clipWallMaterial(m, planes);
     this._fade(m, opacity);
     this._materials.push(m);
     return m;

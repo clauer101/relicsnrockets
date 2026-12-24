@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { gltfLoader, initGltfLoader } from '/js/world/scene/gltf_loader.js';
-import { hexDisk, hexToPixel } from '../../js/lib/hex.js';
+import { hexCorners, hexDisk, hexDistance, hexToPixel } from '../../js/lib/hex.js';
 import { DebugOverlay } from '../../js/world/dev/debug_overlay.js';
 import { QUALITY } from '../../js/world/quality.js';
 import { worldSpaceWater } from '../../js/world/scene/water_material.js';
@@ -14,9 +14,16 @@ import { COLORS } from './render2d.js';
 import { HeightDrape, refineGeometry } from './drape.js';
 import { createHeightField, steepestHexes, HEIGHT_DEFAULTS } from './heightfield.js';
 import { layoutTown } from './town.js';
+import { wallPiecesFor } from '../../js/world/rules/wall_rules.js';
+import { WALL_SCALE, clipWallMaterial, wallClipPlanes, wallMatrix } from '../../js/world/scene/wall_geometry.js';
 import { buildTerraces, clearSlopes, terraceField } from './terraces.js';
+import { createPlinthMaterial, plinthBottom, plinthGeometry, PLINTH_REPEAT } from '../../js/world/scene/plinths.js';
+import { FOOT_RADIUS } from '../../js/world/scene/ground.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { trimPlates } from '../../js/world/scene/plates.js';
+import { normalizeTransform, TILE_TOP_RADIUS } from '../../js/world/scene/model_rules.js';
 import { buildingFit, cellsCenter } from '../../js/world/rules/placement_rules.js';
-import { convexHull, footprintSamples, levelSeat, restOnGround, tiltSeat } from './seating.js';
+import { convexHull, footprintSamples, restOnGround, tiltSeat } from './seating.js';
 
 const TILE_DIR = '/assets/3d_high/tiles';
 const TILE_TOP = 0.3;
@@ -39,6 +46,9 @@ export class Preview3D {
     this.models = new Map(); // name -> Promise<parts|null>
     /** Model name -> axial offsets of its footprint (from the server's catalog). */
     this.footprints = new Map();
+    /** Model name -> era, for the plinth texture (from the server's catalog). */
+    this.eras = new Map();
+    this.eraMaterials = new Map();
     /** terrain.slopes_buildable of game.yaml */
     this.slopesBuildable = true;
     /** Show the floor of every hex as a number (terraces only). */
@@ -52,6 +62,9 @@ export class Preview3D {
     this.height = { ...HEIGHT_DEFAULTS };
     /** What is built for the preview: 'town', 'slopes' (a few test buildings) or 'none'. */
     this.layout = 'town';
+    /** Wall model around the preview town ('' = none). */
+    this.wall = 'city_walls';
+    this.wallModels = new Map(); // model name -> Promise<parts|null>
     /** How buildings sit on slopes: 'drape' (bent), 'tilt' or 'level' (on a plinth). */
     this.seating = 'level';
     this.plinths = new Map(); // model name -> {outline, geometry}
@@ -168,6 +181,62 @@ export class Preview3D {
     return { x, y: z };
   }
 
+  /** A wall model as delivered, only scaled to the hex: walls are not fitted to a box. */
+  _loadWall(name) {
+    if (!this.wallModels.has(name)) {
+      const url = `/assets/${QUALITY.models === 'low' ? '3d_low' : '3d_high'}/buildings/${name}.glb`;
+      this.wallModels.set(name, new Promise((resolve) => {
+        gltfLoader.load(url, (gltf) => {
+          gltf.scene.updateMatrixWorld(true);
+          const scale = new THREE.Matrix4().makeScale(WALL_SCALE, WALL_SCALE, WALL_SCALE);
+          const parts = [];
+          gltf.scene.traverse((o) => {
+            if (!o.isMesh) return;
+            const geometry = refineGeometry(o.geometry, scale.clone().multiply(o.matrixWorld));
+            geometry.morphAttributes = {};
+            parts.push({ geometry, material: o.material });
+          });
+          resolve(parts);
+        }, undefined, () => resolve(null));
+      }));
+    }
+    return this.wallModels.get(name);
+  }
+
+  /** One piece per edge of the outline, as around an empire in the game; concave corners take the flip model. */
+  async _wallBatches(pieces) {
+    if (!pieces.length) return [];
+    const [normal, flip] = await Promise.all([this._loadWall(this.wall), this._loadWall(`${this.wall}_flip`)]);
+    if (!normal) return [];
+    const variants = new Map();
+    for (const piece of pieces) {
+      const clipped = piece.clip && flip;
+      const key = clipped ? `${piece.minus}/${piece.plus}` : 'normal';
+      if (!variants.has(key)) {
+        variants.set(key, { parts: clipped ? flip : normal, planes: clipped ? wallClipPlanes(piece) : null, matrices: [] });
+      }
+      variants.get(key).matrices.push(wallMatrix(piece));
+    }
+    return [...variants.values()];
+  }
+
+  _addWalls(batches) {
+    for (const { parts, planes, matrices } of batches) {
+      for (const { geometry, material } of parts) {
+        const own = material.clone(); // per show(): the clip planes belong to this variant
+        if (planes) clipWallMaterial(own, planes);
+        this.drape.patch(own);
+        const mesh = new THREE.InstancedMesh(geometry, own, matrices.length);
+        matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+        mesh.customDepthMaterial = this.drape.depthMaterial;
+        mesh.frustumCulled = false;
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.userData.ownMaterial = true;
+        this.group.add(mesh);
+      }
+    }
+  }
+
   /** Aim the camera at a hex. */
   lookAt({ q, r }, distance = 16) {
     const p = hexToPixel(q, r, 1);
@@ -187,6 +256,8 @@ export class Preview3D {
     const matrices = [];
     const plinthMatrices = [];
     const shades = [];
+    const footings = []; // textured hex plinths, as the game draws them
+    const era = this.eras.get(name) ?? 'stone';
     for (const { q, r, rot } of list) {
       const p = this._center(name, q, r);
       const turn = new THREE.Quaternion().setFromAxisAngle(up, (rot * Math.PI) / 3);
@@ -207,16 +278,15 @@ export class Preview3D {
           new THREE.Vector3(1, rest.depth + 0.07, 1),
         ));
       } else {
-        const outline = plinth.outline.map(([x, z]) => {
-          const v = new THREE.Vector3(x, 0, z).applyQuaternion(turn);
-          return [p.x + v.x, p.y + v.z];
-        });
-        const seat = levelSeat(heightAt, outline);
-        height = seat.top;
-        plinthMatrices.push(new THREE.Matrix4().compose(
-          new THREE.Vector3(p.x, TILE_TOP + height, p.y), turn,
-          new THREE.Vector3(1, seat.top - seat.bottom + 0.05, 1),
-        ));
+        // Level, on the highest ground under its hexes, one hexagonal footing per hex
+        const cells = this._offsets(name).map(({ dq, dr }) => hexToPixel(q + dq, r + dr, 1));
+        height = Math.max(...cells.flatMap((c) => [c, ...hexCorners(c.x, c.y, FOOT_RADIUS)].map((s) => heightAt(s.x, s.y))));
+        for (const c of cells) {
+          const gap = height - plinthBottom(heightAt, c.x, c.y);
+          if (gap >= 0.03) {
+            footings.push(plinthGeometry(gap + 0.05, PLINTH_REPEAT[era], TILE_TOP_RADIUS, c.x, c.y).translate(0, TILE_TOP + height, 0));
+          }
+        }
       }
       // Rotate around the floor of the model, not around the world's zero level
       matrices.push(new THREE.Matrix4()
@@ -237,6 +307,14 @@ export class Preview3D {
     };
     for (const { geometry, material } of parts) add(geometry, material, matrices);
     if (plinthMatrices.length) add(plinth.geometry, this.plinthMaterial, plinthMatrices);
+    if (footings.length) {
+      if (!this.eraMaterials.has(era)) this.eraMaterials.set(era, createPlinthMaterial(era, () => this.render()));
+      const mesh = new THREE.Mesh(mergeGeometries(footings), this.eraMaterials.get(era));
+      for (const geometry of footings) geometry.dispose();
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.userData.ownGeometry = true;
+      this.group.add(mesh);
+    }
   }
 
   /** Floors and slopes of the whole world; kept until world or parameters change. */
@@ -313,6 +391,16 @@ export class Preview3D {
     const town = this.layout === 'town' ? layoutTown(focus, blocked, this.footprints) : [];
     // Building on forest or field clears it, as buying the tile does in the game
     const built = new Set(town.flatMap(({ cells }) => cells.map(({ q, r }) => `${q},${r}`)));
+    // The walled land: all ownable hexes within reach of the town; owned land is cleared
+    const reach = town.length ? Math.max(...town.flatMap(({ cells }) => cells.map((c) => hexDistance(c, focus)))) : 4;
+    const owned = new Map(!this.wall ? [] : hexDisk(focus.q, focus.r, reach)
+      .filter(({ q, r }) => {
+        const type = tiles.get(`${q},${r}`)?.type;
+        return !WATER_TYPES.has(type) && type !== 'rock'
+          && Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= world.params.radius;
+      })
+      .map(({ q, r }) => [`${q},${r}`, { type: 'empty' }]));
+    for (const key of owned.keys()) built.add(key);
     for (const { q, r } of hexDisk(focus.q, focus.r, this.radius)) {
       if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) > world.params.radius) continue;
       const t = tiles.get(`${q},${r}`);
@@ -353,11 +441,16 @@ export class Preview3D {
 
     const names = [...placements.keys()];
     const loaded = await Promise.all(names.map((n) => this._load(n)));
+    const walls = await this._wallBatches(wallPiecesFor(owned));
     if (token !== this._token) return;
 
     if (this.group) {
       this.scene.remove(this.group);
-      this.group.traverse((o) => o.isInstancedMesh && o.dispose());
+      this.group.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
+        if (o.userData.ownGeometry) o.geometry.dispose();
+        if (o.userData.ownMaterial) o.material.dispose();
+      });
     }
     this.group = new THREE.Group();
     const missing = [];
@@ -395,6 +488,7 @@ export class Preview3D {
         this.group.add(mesh);
       }
     });
+    this._addWalls(walls);
     if (this.showLevels && terraces) this._addLevels(terraces, slopes, heightAt, focus, world.params.radius);
     this.scene.add(this.group);
 
@@ -407,10 +501,14 @@ export class Preview3D {
   }
 }
 
-/** Scale a building into the box of its footprint and center it there, as the game does. */
+/** Place a building on the tile grid, with its base plates cut to the tile tops, as the game does. */
 function fitToFootprint(parts, offsets) {
-  const { width, depth } = buildingFit(offsets);
-  fitModel(parts, (size) => Math.min(width / size.x, depth / size.z));
+  const box = modelBox(parts);
+  trimPlates(parts.map(({ geometry, local }) => ({ geometry, matrix: local })), offsets);
+  const { scale: k, offset } = normalizeTransform('building', { min: box.min.toArray(), max: box.max.toArray() },
+    { fit: buildingFit(offsets) });
+  const fit = new THREE.Matrix4().makeScale(k, k, k).setPosition(offset[0], TILE_TOP + offset[1], offset[2]);
+  for (const part of parts) part.local.premultiply(fit);
 }
 
 /** Center a tower model on its hex, standing on the tile and filling most of it. */
@@ -418,7 +516,7 @@ function fitToHex(parts) {
   fitModel(parts, (size) => 1.6 / Math.max(size.x, size.z));
 }
 
-function fitModel(parts, scaleFor) {
+function modelBox(parts) {
   const box = new THREE.Box3();
   const point = new THREE.Vector3();
   for (const { geometry, local } of parts) {
@@ -427,6 +525,11 @@ function fitModel(parts, scaleFor) {
     const position = geometry.attributes.position;
     for (let i = 0; i < position.count; i++) box.expandByPoint(point.fromBufferAttribute(position, i).applyMatrix4(local));
   }
+  return box;
+}
+
+function fitModel(parts, scaleFor) {
+  const box = modelBox(parts);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const k = scaleFor(size);

@@ -6,7 +6,6 @@
  */
 
 import { hexKey, hexToPixel } from '../../lib/hex.js';
-import { HEX_HALF_X, HEX_HALF_Z } from '../scene/model_rules.js';
 
 const REASON_TEXT = {
   outside_territory: 'Outside your territory',
@@ -60,14 +59,13 @@ export function footprintCells(anchor, footprint) {
 }
 
 /**
- * Box a building model is fitted into: the footprint tile centers plus a margin on every side.
+ * How a tile building's model is placed: on its grid, with the anchor tile at the
+ * model origin. `center` is the footprint center, where the model group stands.
  * @param {{dq:number, dr:number}[]} footprint
- * @returns {{width:number, depth:number}}
+ * @returns {{grid:true, footprint:{dq:number, dr:number}[], center:{x:number, z:number}}}
  */
 export function buildingFit(footprint) {
-  const pts = footprint.map(({ dq, dr }) => hexToPixel(dq, dr, 1));
-  const span = (key) => Math.max(...pts.map((p) => p[key])) - Math.min(...pts.map((p) => p[key]));
-  return { width: span('x') + 2 * HEX_HALF_X, depth: span('y') + 2 * HEX_HALF_Z };
+  return { grid: true, footprint, center: cellsCenter(footprint.map(({ dq, dr }) => ({ q: dq, r: dr }))) };
 }
 
 /** Footprint offset of `hex` relative to `anchor`, or null if the hex is not part of the footprint. */

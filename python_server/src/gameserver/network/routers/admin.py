@@ -482,8 +482,8 @@ def make_router(services: "Services") -> APIRouter:
         from gameserver.models.items import ItemType
         up = services.empire_service._upgrades if services.empire_service else None
         if up is None:
-            return {"buildings": {}, "knowledge": {}}
-        buildings, knowledge = {}, {}
+            return {"buildings": {}, "knowledge": {}, "towers": {}}
+        buildings, knowledge, towers = {}, {}, {}
         for iid, item in up.items.items():
             entry: dict[str, Any] = {
                 "name": item.name,
@@ -496,7 +496,9 @@ def make_router(services: "Services") -> APIRouter:
                 buildings[iid] = entry
             elif item.item_type == ItemType.KNOWLEDGE:
                 knowledge[iid] = entry
-        return {"buildings": buildings, "knowledge": knowledge}
+            elif item.item_type == ItemType.STRUCTURE:
+                towers[iid] = {"model": item.model, "era": item.era}
+        return {"buildings": buildings, "knowledge": knowledge, "towers": towers}
 
     @router.get("/api/admin/structures")
     async def admin_structures(_uid: int = Depends(require_admin)) -> dict[str, Any]:

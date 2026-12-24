@@ -95,7 +95,9 @@ flat. The height is display only: the server's rules ignore it.
   overlays) are draped in the vertex shader (`drape.js`, triangles split by `refine.js`).
   Upright things (buildings, towers, critters, labels) are only moved up. Never do both.
 - `js/world/scene/plinths.js`: buildings and towers stand level on the highest ground under
-  their hexes; a hexagonal plinth fills the gap. Its texture follows the era of what stands on
+  their hexes; a hexagonal plinth fills the gap, one per tile and as
+  large as the flat tile top. Building models stand on the tile grid and `scene/plates.js` cuts their
+  base plates to that size. Its texture follows the era of what stands on
   it (`assets/sprites/plinths/`, see `ASSETS.md`); foreign castles and spawnpoints use the first era.
 
 ## Tiles

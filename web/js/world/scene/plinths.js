@@ -1,42 +1,77 @@
 /**
  * Footings under buildings and towers on slopes: they stand level on the
- * highest ground under them, the hexagonal plinth fills the gap below. Its
+ * highest ground under them, a hexagonal plinth per tile, as large as the base
+ * plate (the flat top of the tile), fills the gap below. Its
  * texture follows the era of what stands on it.
  */
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ERA_KEYS } from '../../lib/eras.js';
-import { hexToPixel, parseKey } from '../../lib/hex.js';
+import { hexCorners, hexToPixel, parseKey } from '../../lib/hex.js';
 import { NON_TOWER_TYPES } from '../state/map_state.js';
-import { FOOT_RADIUS, footing, hasRelief } from './ground.js';
-import { TILE_TOP } from './model_rules.js';
+import { footing, groundHeight, hasRelief } from './ground.js';
+import { TILE_TOP, TILE_TOP_RADIUS } from './model_rules.js';
 
 /** A smaller step disappears in the tile. */
 const MIN_GAP = 0.03;
 const TEXTURE_DIR = '/assets/sprites/plinths';
 /** World units one texture repeat covers. */
-const REPEAT = {
+export const PLINTH_REPEAT = {
   stone: 1.4, neolithic: 1.3, bronze: 1.3, iron: 1.5, medieval: 1.4,
   renaissance: 1.2, industrial: 1.2, modern: 1.3, future: 1,
 };
 
+/** Lowest ground under a footing of this radius. */
+export function plinthBottom(heightAt, x, z, radius = TILE_TOP_RADIUS) {
+  return Math.min(heightAt(x, z), ...[1, 0.5].flatMap((f) => hexCorners(x, z, radius * f).map((c) => heightAt(c.x, c.y))));
+}
+
 /**
- * Hexagonal prism with its top face at y = 0 and UVs in world units, so the
- * texture keeps its size on every height.
+ * Hexagonal prism standing under (x, z) with its top face at y = 0 and UVs in
+ * world units: the texture keeps its size on every height, and the overlapping
+ * tops of one building's footings show the same pixels.
  */
-export function plinthGeometry(height, repeat) {
-  const indexed = new THREE.CylinderGeometry(FOOT_RADIUS, FOOT_RADIUS, height, 6)
+export function plinthGeometry(height, repeat, radius = TILE_TOP_RADIUS, x = 0, z = 0) {
+  const indexed = new THREE.CylinderGeometry(radius, radius, height, 6)
     .rotateY(Math.PI / 6).translate(0, -height / 2, 0);
   const geometry = indexed.toNonIndexed();
   indexed.dispose();
   const { position, normal, uv } = geometry.attributes;
   for (let i = 0; i < position.count; i++) {
-    if (Math.abs(normal.getY(i)) > 0.9) uv.setXY(i, position.getX(i) / repeat, position.getZ(i) / repeat);
+    if (Math.abs(normal.getY(i)) > 0.9) uv.setXY(i, (x + position.getX(i)) / repeat, (z + position.getZ(i)) / repeat);
     // a side of a hexagon is as long as its radius: u runs 0..1 around all six
-    else uv.setXY(i, (uv.getX(i) * 6 * FOOT_RADIUS) / repeat, position.getY(i) / repeat);
+    else uv.setXY(i, (uv.getX(i) * 6 * radius) / repeat, position.getY(i) / repeat);
   }
-  return geometry;
+  return geometry.translate(x, 0, z);
+}
+
+function loadTexture(name, color, onLoad) {
+  const texture = new THREE.TextureLoader().load(`${TEXTURE_DIR}/${name}.webp`, onLoad);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  if (color) texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/**
+ * The stone of one era (also used by the terrain designer preview).
+ * @param {string} era
+ * @param {() => void} onLoad  called per texture: redraw
+ * @param {boolean} [simple]  no normal maps (weak GPUs)
+ */
+export function createPlinthMaterial(era, onLoad, simple = false) {
+  const material = new THREE.MeshStandardMaterial({ map: loadTexture(era, true, onLoad), roughness: 0.95 });
+  if (era === 'future') {
+    // glowing light strips instead of relief
+    material.setValues({
+      metalness: 0.35, roughness: 0.45, emissive: 0x33e6ff, emissiveIntensity: 1.6,
+      emissiveMap: loadTexture('future_emissive', false, onLoad),
+    });
+  } else if (!simple) {
+    material.normalMap = loadTexture(`${era}_normal`, false, onLoad);
+  }
+  return material;
 }
 
 export class PlinthLayer {
@@ -85,27 +120,9 @@ export class PlinthLayer {
     return groups.values();
   }
 
-  _texture(name, color) {
-    const texture = new THREE.TextureLoader().load(`${TEXTURE_DIR}/${name}.webp`, () => this.world.requestRender());
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = 4;
-    if (color) texture.colorSpace = THREE.SRGBColorSpace;
-    return texture;
-  }
-
   _material(era) {
     if (!this._materials.has(era)) {
-      const material = new THREE.MeshStandardMaterial({ map: this._texture(era, true), roughness: 0.95 });
-      if (era === 'future') {
-        // glowing light strips instead of relief
-        material.setValues({
-          metalness: 0.35, roughness: 0.45, emissive: 0x33e6ff, emissiveIntensity: 1.6,
-          emissiveMap: this._texture('future_emissive', false),
-        });
-      } else if (!this.simpleMaterials) {
-        material.normalMap = this._texture(`${era}_normal`, false);
-      }
-      this._materials.set(era, material);
+      this._materials.set(era, createPlinthMaterial(era, () => this.world.requestRender(), this.simpleMaterials));
     }
     return this._materials.get(era);
   }
@@ -121,11 +138,11 @@ export class PlinthLayer {
     for (const { era, cells } of this._groups()) {
       const { top } = footing(cells);
       for (const cell of cells) {
-        const gap = top - footing([cell]).bottom;
-        if (gap < MIN_GAP) continue;
         const p = hexToPixel(cell.q, cell.r, 1);
+        const gap = top - plinthBottom(groundHeight, p.x, p.y);
+        if (gap < MIN_GAP) continue;
         if (!parts.has(era)) parts.set(era, []);
-        parts.get(era).push(plinthGeometry(gap + 0.05, REPEAT[era]).translate(p.x, TILE_TOP + top, p.y));
+        parts.get(era).push(plinthGeometry(gap + 0.05, PLINTH_REPEAT[era], TILE_TOP_RADIUS, p.x, p.y).translate(0, TILE_TOP + top, 0));
       }
     }
     for (const [era, geometries] of parts) {

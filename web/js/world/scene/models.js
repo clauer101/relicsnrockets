@@ -16,6 +16,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { animatedNodes, loadModel, loadModelOverrides, placeNormalized } from './model_loader.js';
 import { atlasSkinnedMaterials } from './atlas.js';
+import { isModularBase } from './base_assembly.js';
+import { trimObjectPlates } from './plates.js';
 import { modelUrl } from './model_rules.js';
 
 export class ModelCache {
@@ -60,6 +62,7 @@ export class ModelCache {
       override,
       onProgress: (bytes, total) => this._reportProgress(url, bytes, total),
     });
+    if (fit?.grid && !isModularBase(loaded.scene)) trimObjectPlates(loaded.scene, fit.footprint);
     if (this.simpleMaterials) simplifyMaterials(loaded.scene);
     if (kind === 'critter') atlasSkinnedMaterials(loaded.scene);
     unifyColorMaterials(loaded.scene);

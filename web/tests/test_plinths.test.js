@@ -34,4 +34,12 @@ assert.deepEqual(eras(state([], [
   }
 }
 
+// A footing is exactly as large as the flat top of a tile.
+{
+  const { position } = plinthGeometry(1, 1).attributes;
+  let widest = 0;
+  for (let i = 0; i < position.count; i++) widest = Math.max(widest, Math.abs(position.getX(i)));
+  assert.ok(Math.abs(widest - 0.925) < 1e-6);
+}
+
 console.log('plinths: ok');

@@ -15,6 +15,15 @@ export const TILE_TOP = 0.3;
 /** Circumradius of tiles/hex_tile.glb (x extent, flat-top hex). */
 export const TILE_RADIUS = 0.987;
 
+/** Circumradius of the flat top of hex_tile.glb; below it the rim slopes out to TILE_RADIUS. */
+export const TILE_TOP_RADIUS = 0.925;
+
+/** Building models are built on a hex grid of this radius: one unit of it becomes one tile. */
+export const BUILDING_GRID = 1.4;
+
+/** Model height of the underside of a building's base plate: it lies on the tile. */
+const PLATE_UNDERSIDE = -0.02;
+
 /** Half the width the portal may take on its tile. */
 export const PORTAL_HALF_WIDTH = 0.8;
 
@@ -67,6 +76,18 @@ export function normalizeTransform(kind, box, override = {}) {
     // footprint fills exactly one tile, y = 0 on the tile surface.
     const s = (TILE_RADIUS / Math.max(Math.abs(minX), Math.abs(maxX), 1e-6)) * (override.scale ?? 1);
     return { scale: s, offset: [0, override.y_offset ?? 0, 0], yaw: ((override.yaw_offset ?? 0) * Math.PI) / 180, hover: 0 };
+  }
+
+  if (kind === 'building' && override.fit?.grid) {
+    // Tile buildings (rules/placement_rules.js buildingFit): at grid scale, the model origin on the
+    // anchor tile. Parts below the plate (foundations of moving pieces) stay in the ground.
+    const s = 1 / BUILDING_GRID;
+    return {
+      scale: s,
+      offset: [-override.fit.center.x, -Math.max(minY, PLATE_UNDERSIDE) * s + (override.y_offset ?? 0), -override.fit.center.z],
+      yaw: ((override.yaw_offset ?? 0) * Math.PI) / 180,
+      hover: 0,
+    };
   }
 
   if (kind === 'building') {

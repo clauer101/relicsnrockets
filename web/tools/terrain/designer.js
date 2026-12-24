@@ -65,12 +65,18 @@ async function adminFetch(path, body) {
 }
 const gameConfig = () => adminFetch('/api/admin/game-config');
 
-/** Building model name -> footprint offsets, so the preview places them on as many tiles as the game. */
-async function loadFootprints() {
-  const { buildings } = await adminFetch('/api/admin/catalog');
-  return new Map(Object.values(buildings)
-    .filter((b) => b.model)
-    .map((b) => [b.model.replace(/^assets\/3d\//, '').replace(/\.glb$/, ''), b.footprint]));
+/**
+ * What the preview needs per building and tower model: the footprint, so
+ * buildings take as many tiles as in the game, and the era for the plinth.
+ */
+async function loadCatalog() {
+  const { buildings, towers } = await adminFetch('/api/admin/catalog');
+  const name = (model) => model.replace(/^assets\/3d\//, '').replace(/^structures\//, 'towers/').replace(/\.glb$/, '');
+  const placed = Object.values(buildings).filter((b) => b.model);
+  return {
+    footprints: new Map(placed.map((b) => [name(b.model), b.footprint])),
+    eras: new Map([...placed, ...Object.values(towers).filter((t) => t.model)].map((i) => [name(i.model), i.era])),
+  };
 }
 const saveTerrainParams = (body) => adminFetch('/api/admin/terrain-config', body);
 
@@ -206,13 +212,14 @@ async function show3d() {
       preview = new Preview3D($('stage'), { onStatus: status });
       preview.height = height;
       preview.layout = $('buildingSet').value;
+      preview.wall = $('wall').value;
       preview.seating = $('seating').value;
       preview.showLevels = $('levels').checked;
       preview.slopesBuildable = slopesBuildable;
       try {
-        preview.footprints = await loadFootprints();
+        ({ footprints: preview.footprints, eras: preview.eras } = await loadCatalog());
       } catch (error) {
-        console.warn('Footprints could not be read, every building takes one tile:', error.message);
+        console.warn('Catalog could not be read, one tile per building and stone plinths:', error.message);
       }
     }
     preview.lookAt(focus);
@@ -339,6 +346,10 @@ function buildHeightSliders() {
   }
   $('seating').addEventListener('change', (e) => {
     if (preview) preview.seating = e.target.value;
+    refreshPreview();
+  });
+  $('wall').addEventListener('change', (e) => {
+    if (preview) preview.wall = e.target.value;
     refreshPreview();
   });
   $('buildingSet').addEventListener('change', (e) => {
