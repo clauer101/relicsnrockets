@@ -190,4 +190,16 @@ export const RENDERS = {
     'wmd_site',
     'work_shop',
   ],
+  bases: [
+    'bronze',
+    'future',
+    'industrial',
+    'iron',
+    'medieval',
+    'modern',
+    'neolithic',
+    'portal',
+    'renaissance',
+    'stone',
+  ],
 };

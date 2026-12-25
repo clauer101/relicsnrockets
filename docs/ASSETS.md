@@ -30,7 +30,7 @@ web/
     ├── brand/                  banner.webp (README + OG image), banner1.webp, RnR.webp
     ├── media/                  videos and the landing page (media/landing/)
     └── sprites/                2D pictures used by the UI (all tracked)
-        ├── renders/{towers,critters,buildings}/<name>.webp   320px thumbnails of the 3D renders  [generated]
+        ├── renders/{towers,critters,buildings,bases}/<name>.webp   320px thumbnails of the 3D renders  [generated]
         ├── citizens/<role>_<era>_<f|m>.webp                   citizen figures                      [generated]
         ├── critter_icons/<iid>.webp                           critter pictures: army panel, workshop, wave timeline, tools  [generated]
         ├── buildings/<iid>.webp                               splash picture (list background)     config `image:`
@@ -47,7 +47,7 @@ Generated means: do not edit, run the script.
 
 | Folder | Made by | Source |
 |---|---|---|
-| `sprites/renders/*` | `node scripts/gen-render-thumbs.mjs` (also writes `js/lib/render_list.js`) | `3d_high/{towers,critters,buildings}/<name>.webp` |
+| `sprites/renders/*` | `node scripts/gen-render-thumbs.mjs` (also writes `js/lib/render_list.js`) | `3d_high/{towers,critters,buildings,bases}/<name>.webp` |
 | `sprites/citizens/*` | `node scripts/gen-citizen-thumbs.mjs` | `3d_high/citizen/*.webp` |
 | `sprites/critter_icons/*` | `node scripts/render-critter-icons.mjs` | `3d_high/critters/*.glb` |
 | `sprites/hud/artifact.png` | `node scripts/gen-artifact-icons.mjs` | drawn in code |
@@ -81,7 +81,7 @@ any more).
 
 ## Where a picture comes from at runtime
 
-- Tower, critter and building pictures: `renderUrl(model)` (`js/lib/render_image.js`) finds
+- Tower, critter, building and era base (`BASE_*`) pictures: `renderUrl(model)` (`js/lib/render_image.js`) finds
   `sprites/renders/<kind>/<name>.webp` by the model file name; without one the code falls
   back to the config picture (`sprite:` for towers, `image:` for buildings).
 - Splash pictures of buildings and research: `splashUrl(info)` = `/<image>.webp`.
