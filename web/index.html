@@ -72,9 +72,14 @@
   <style>
     html, body { background: #120d08; color: #b8a582; font-family: system-ui, sans-serif; }
     #boot-status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    #boot-progress { position: fixed; left: 50%; top: calc(50% + 18px); transform: translateX(-50%); z-index: 40; width: min(220px, 60vw); accent-color: #b8a582; }
+    /* The bar belongs to the "Loading…" text only */
+    #boot-status[hidden] ~ #boot-progress, #boot-status.boot-status--reload ~ #boot-progress,
+    #boot-status.boot-status--error ~ #boot-progress { display: none; }
   </style>
   <script>
     (function () {
+      var recovering = false;
       function offerReload() {
         var el = document.getElementById('boot-status');
         if (!el) return;
@@ -83,13 +88,32 @@
         el.hidden = false;
         el.onclick = function () { window.location.reload(); };
       }
+      // Reload by itself, at most once a minute (no loop); otherwise offer the tap
+      function recover(stillBroken) {
+        if (recovering) return;
+        if (Date.now() - Number(sessionStorage.getItem('rnr_boot_reload') || 0) < 60000) return offerReload();
+        recovering = true;
+        (function probe() {
+          // Only reload once the server answers: a phone that just woke up may have no network yet
+          fetch(window.location.href, { method: 'HEAD', cache: 'no-store' }).then(function (res) {
+            if (!res.ok) throw new Error(res.status);
+            if (!stillBroken()) return;
+            sessionStorage.setItem('rnr_boot_reload', String(Date.now()));
+            window.location.reload();
+          }).catch(function () {
+            offerReload();
+            setTimeout(probe, 3000);
+          });
+        })();
+      }
       // A script or the app stylesheet failed to load (resource errors only reach the capture phase)
       window.addEventListener('error', function (e) {
         var t = e.target;
-        if (t && t.matches && t.matches('script[src], link[rel="stylesheet"][href*="world"]')) offerReload();
+        if (t && t.matches && t.matches('script[src], link[rel="stylesheet"][href*="world"]')) recover(function () { return true; });
       }, true);
       // main.js never ran (stalled or aborted download); once it runs it has its own watchdog
-      setTimeout(function () { if (!window.rnrBooted) offerReload(); }, 25000);
+      var notBooted = function () { return !window.rnrBooted; };
+      setTimeout(function () { if (notBooted()) recover(notBooted); }, 25000);
     })();
   </script>
   <link rel="stylesheet" href="/fonts/fonts.css">
@@ -103,6 +127,7 @@
   <nav id="hud-dock" class="dock" aria-label="Main menu" hidden></nav>
   <div id="overlay-root"></div>
   <div id="boot-status">Loading…</div>
+  <progress id="boot-progress" max="100" aria-label="Loading"></progress>
   <div id="loading-status" hidden></div>
   <script type="module" src="js/world/main.js"></script>
 </body>

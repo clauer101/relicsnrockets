@@ -60,7 +60,9 @@ function replayFromHash() {
   return match ? match[1] : null;
 }
 
-function setBootStatus(text, isError = false) {
+/** `percent` moves the bar under the text; without it the bar keeps its state. */
+function setBootStatus(text, isError = false, percent = null) {
+  if (percent !== null) document.getElementById('boot-progress').value = percent;
   const el = document.getElementById('boot-status');
   if (!el) return;
   el.textContent = text;
@@ -77,11 +79,28 @@ function showReloadPrompt(text) {
   el.onclick = text ? () => window.location.reload() : null;
 }
 
-/** Unobtrusive progress pill (model downloads); empty text hides it. */
-function setLoadingStatus(text) {
+const LOADING_PILL_DELAY_MS = 400; // models from the browser cache are done before this: no flash
+let loadingPillTimer = null;
+
+/** Unobtrusive progress pill with a bar (model downloads); empty text hides it. */
+function setLoadingStatus(text, percent = 0) {
   const el = document.getElementById('loading-status');
-  el.textContent = text;
-  el.hidden = !text;
+  if (!text) {
+    clearTimeout(loadingPillTimer);
+    loadingPillTimer = null;
+    el.hidden = true;
+    return;
+  }
+  let bar = el.querySelector('progress');
+  if (!bar) {
+    bar = Object.assign(document.createElement('progress'), { max: 100 });
+    el.append(document.createElement('span'), bar);
+  }
+  el.firstChild.textContent = text;
+  bar.value = percent;
+  if (el.hidden && loadingPillTimer === null) {
+    loadingPillTimer = setTimeout(() => { el.hidden = false; }, LOADING_PILL_DELAY_MS);
+  }
 }
 
 async function ensureLoggedIn() {
@@ -118,7 +137,7 @@ async function boot() {
   const overlays = new OverlayManager(document.getElementById('overlay-root'));
 
   await ensureLoggedIn();
-  setBootStatus('Loading empire…');
+  setBootStatus('Loading empire…', false, 25);
   const summary = state.summary ?? (await rest.getSummary());
   const items = await rest.getItems();
   refreshItemsOnUnlock(summary);
@@ -149,9 +168,9 @@ async function boot() {
   const dock = new Dock(document.getElementById('hud-dock'), overlays);
   dock.update(summary);
 
-  setBootStatus('Loading 3D engine…');
+  setBootStatus('Loading 3D engine…', false, 50);
   const { startWorld } = await import('./world_app.js');
-  setBootStatus('Loading map…');
+  setBootStatus('Loading map…', false, 75);
   // ?harness=<fixture> shows a map fixture instead of the own map — dev only
   const harness = summary.is_dev ? params.get('harness') : null;
   const replay = replayFromHash();

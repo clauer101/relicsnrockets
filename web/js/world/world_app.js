@@ -53,7 +53,7 @@ import { eventBus } from '../events.js';
 
 /**
  * @param {{summary:object, items:object, overlays:import('./ui/overlay_manager.js').OverlayManager,
- *          onLoading:(text:string) => void, onSummary:(summary:object) => void,
+ *          onLoading:(text:string, percent?:number) => void, onSummary:(summary:object) => void,
  *          harness?:string|null,
  *          spectate?:{uid:number, attackId:number|null}|null}} ctx
  *   `harness`: name of a map fixture in /tools/fixtures/maps/ shown instead of the
@@ -68,12 +68,22 @@ export async function startWorld({
   const world = new WorldScene(document.getElementById('world-stage'), QUALITY);
   const state = new MapState();
   const picker = new Picker(world);
+  // The model cache counts since the start of the page: the bar only covers what is loading now
+  let bytesDone = 0;
   const models = new ModelCache({
     quality: QUALITY.models,
     simpleMaterials: QUALITY.simpleMaterials,
-    onProgress: (loaded, total) => onLoading(loaded < total
-      ? `Loading models… ${fmtBytes(loaded)} / ${fmtBytes(total)}`
-      : ''),
+    onProgress: (loaded, total) => {
+      if (loaded >= total) {
+        bytesDone = total;
+        onLoading('');
+        return;
+      }
+      onLoading(
+        `Loading models… ${fmtBytes(loaded - bytesDone)} / ${fmtBytes(total - bytesDone)}`,
+        (100 * (loaded - bytesDone)) / (total - bytesDone),
+      );
+    },
   });
 
   const terrain = new TerrainLayer(world, state);
