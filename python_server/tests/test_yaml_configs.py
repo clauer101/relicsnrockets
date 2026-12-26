@@ -298,6 +298,16 @@ class TestRulersYaml:
                     errors.append(f"{iid}: missing '{f}'")
         assert not errors, "rulers.yaml validation errors:\n" + "\n".join(errors)
 
+    def test_model_is_the_rulers_own(self, rulers):
+        """The battle must show the ruler itself, not a placeholder or another ruler's model."""
+        from gameserver.util.sprites import sprite_key
+        wrong = [
+            f"{iid}: {attrs.get('model')}"
+            for iid, attrs in rulers.items()
+            if attrs.get("model") != f"assets/3d/critters/{sprite_key(attrs['animation'])}.glb"
+        ]
+        assert not wrong, "rulers.yaml wrong models:\n" + "\n".join(wrong)
+
     def test_qwe_have_five_levels(self, rulers):
         errors = []
         for iid, attrs in rulers.items():

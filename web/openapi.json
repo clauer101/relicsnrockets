@@ -4022,6 +4022,11 @@
               }
             ],
             "title": "R"
+          },
+          "buy_tiles": {
+            "type": "boolean",
+            "title": "Buy Tiles",
+            "default": false
           }
         },
         "type": "object",

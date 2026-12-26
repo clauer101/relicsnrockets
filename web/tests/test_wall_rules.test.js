@@ -89,13 +89,40 @@ const near = (a, b, what = '') => {
 };
 
 test('wallLayoutFor: no wall on the spawnpoint tile, one gate closes the opening', () => {
-  const tiles = cells([[0, 0], [1, 0]]);
-  tiles.set('1,0', { type: 'spawnpoint' });
-  const { pieces, gates } = wallLayoutFor(tiles);
-  eq(pieces.length, 5);
-  eq(pieces.some((p) => p.key === '1,0'), false);
-  eq(gates.length, 1);
+  for (let k = 1; k <= 4; k++) {
+    const { pieces, gates } = opening(k);
+    eq(pieces.some((p) => p.key === '0,0'), false);
+    eq(gates.length, 1);
+  }
   eq(wallLayoutFor(cells([[0, 0], [1, 0]])).gates.length, 0);
+});
+
+test('wallLayoutFor: a spawnpoint joined by a single edge is walled in, the gate is opposite the joined edge', () => {
+  DIRS.forEach(([q, r]) => {
+    const tiles = cells([[q, r]]);
+    tiles.set('0,0', { type: 'spawnpoint' });
+    const { pieces, gates } = wallLayoutFor(tiles);
+    eq(pieces.length, 9);
+    eq(pieces.filter((p) => p.key === '0,0').length, 4);
+    eq(gates.length, 1);
+    const door = hexToPixel(gates[0].entry[0].q, gates[0].entry[0].r, 1);
+    const joined = hexToPixel(q, r, 1);
+    near(door.x, -joined.x / 2, 'door x');
+    near(door.y, -joined.y / 2, 'door y');
+  });
+});
+
+test('wallLayoutFor: the gate of a walled-in spawnpoint avoids impassable terrain', () => {
+  const [q, r] = DIRS[0];
+  const tiles = cells([[q, r]]);
+  tiles.set('0,0', { type: 'spawnpoint' });
+  for (const type of ['lake', 'river', 'rock']) {
+    const { gates } = wallLayoutFor(tiles, new Map([[`${-q},${-r}`, { type }]]));
+    eq(gates.length, 1);
+    const door = hexToPixel(gates[0].entry[0].q, gates[0].entry[0].r, 1);
+    const joined = hexToPixel(q, r, 1);
+    near((door.x * joined.x + door.y * joined.y) / (APOTHEM * 2 * APOTHEM), -0.5, 'next to the opposite edge');
+  }
 });
 
 test('wallLayoutFor: no wall on the shore of a lake', () => {
@@ -144,7 +171,7 @@ test('wallLayoutFor: the way starts in the doorway, at the middle of the opening
   }
 });
 
-test('drawnPath / critterHexPos: with a gate the first segment starts in the doorway, timing unchanged', () => {
+test('drawnPath / critterHexPos: with a gate the first segment starts in the doorway, timing unchanged after it', () => {
   const path = [{ q: 0, r: 0 }, { q: 1, r: 0 }, { q: 2, r: 0 }];
   const { gates } = opening(1);
   const gated = new Map(gates.map((g) => [g.key, { entry: g.entry }]));
@@ -152,7 +179,7 @@ test('drawnPath / critterHexPos: with a gate the first segment starts in the doo
   eq(drawnPath(path, gated).length, 4);
   eq(drawnPath(path, new Map()), path);
   near(critterHexPos(path, 0, entry).q, gate0(gates).q, 'start q');
-  near(critterHexPos(path, 0.5, entry).q, 1, 'second hex at the same progress');
+  near(critterHexPos(path, 0.75, entry).q, 1.5, 'back on time after the turn at the second hex');
   near(critterHexPos(path, 1, entry).q, 2, 'end');
 });
 

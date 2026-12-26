@@ -24,7 +24,7 @@ castle swap with each other; a castle larger than one tile has to be the one mov
 
 from __future__ import annotations
 
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Collection, Iterable, Optional
 
 from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
 from gameserver.models.footprints import resolve_footprint
@@ -49,6 +49,10 @@ def _type(value: Any) -> str:
     if isinstance(value, dict):
         return str(value.get("type", "empty"))
     return str(value) if value else "empty"
+
+
+def _neighbors(q: int, r: int) -> list[Cell]:
+    return [(q + dq, r + dr) for dq, dr in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, -1), (-1, 1))]
 
 
 def footprint_cells(footprint: str, q: int, r: int) -> list[Cell]:
@@ -168,15 +172,22 @@ class PlacementChecker:
         self._battle_path = battle_path or set()
         self._path = _path_cells(hex_map)
 
-    def reason(self, q: int, r: int) -> Optional[str]:
-        """Why the anchor ``(q, r)`` is invalid, or None if it is valid."""
+    def _owned(self, q: int, r: int) -> bool:
+        return _type(self._map.get(_key(q, r), "void")) != "void"
+
+    def reason(self, q: int, r: int, bought: Collection[Cell] = ()) -> Optional[str]:
+        """Why the anchor ``(q, r)`` is invalid, or None if it is valid.
+
+        ``bought``: footprint tiles that are bought together with the placement
+        and count as own empty tiles.
+        """
         cells = footprint_cells(self._footprint, q, r)
-        for cq, cr in cells:
-            tile = self._map.get(_key(cq, cr))
-            if tile is None or _type(tile) == "void":
-                return REASON_OUTSIDE
+        if any(c not in bought and not self._owned(*c) for c in cells):
+            return REASON_OUTSIDE
         covered = _covered_predecessors(self._map, cells, self._predecessors or set())
         for cq, cr in cells:
+            if (cq, cr) in bought:
+                continue
             tile = self._map[_key(cq, cr)]
             below = tile.get("iid") if isinstance(tile, dict) else None
             if _type(tile) != "empty" and below not in covered:
@@ -206,6 +217,36 @@ class PlacementChecker:
             for dq, dr in offsets:
                 found.add((q - dq, r - dr))
         return sorted(found)
+
+    def tiles_to_buy(self, q: int, r: int, is_buyable: Callable[[int, int], bool]) -> list[Cell]:
+        """Tiles to buy so that the anchor ``(q, r)`` becomes valid, in buying order.
+
+        Each tile borders the territory or a tile before it. Empty if nothing has
+        to be bought or if buying does not make the anchor valid.
+        """
+        missing = [c for c in footprint_cells(self._footprint, q, r) if not self._owned(*c)]
+        if not missing or not all(is_buyable(*c) for c in missing):
+            return []
+        order: list[Cell] = []
+        while missing:
+            following = next(
+                (c for c in missing if any(n in order or self._owned(*n) for n in _neighbors(*c))), None)
+            if following is None:
+                return []
+            missing.remove(following)
+            order.append(following)
+        return order if self.reason(q, r, order) is None else []
+
+    def purchases(self, is_buyable: Callable[[int, int], bool]) -> dict[Cell, list[Cell]]:
+        """Every anchor that becomes valid by buying tiles, with :meth:`tiles_to_buy`."""
+        border = {
+            n for key, value in self._map.items() if _type(value) != "void"
+            for n in _neighbors(*(int(v) for v in key.split(",")))
+            if not self._owned(*n)
+        }
+        anchors = {(q - dq, r - dr) for q, r in border for dq, dr in resolve_footprint(self._footprint)}
+        found = {a: self.tiles_to_buy(*a, is_buyable) for a in sorted(anchors)}
+        return {a: tiles for a, tiles in found.items() if tiles}
 
 
 def swap_target(

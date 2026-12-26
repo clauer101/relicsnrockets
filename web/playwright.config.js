@@ -5,13 +5,13 @@ import { defineConfig, devices } from '@playwright/test';
  * Playwright config for smoke tests.
  *
  * Target: DEV environment by default (localhost:8100 web, localhost:8180 gameserver).
- * NEVER run against prod — globalSetup enforces this by rejecting port 8080.
+ * NEVER run against prod — globalSetup rejects the prod ports and hosts.
  *
  * Run:  npx playwright test
  *       BASE_URL=http://localhost:8100 API_URL=http://localhost:8180 npx playwright test
  *
- * Cleanup: set ADMIN_PASS env var so globalTeardown can delete the smoke test user.
- *   ADMIN_PASS=... npx playwright test
+ * Tiers: `npm run test:e2e:smoke` after every dev deploy (tag @smoke, 2 min at most),
+ * one spec file while working on its area, everything before a prod deploy (20 min at most).
  */
 export default defineConfig({
   testDir: './e2e',
@@ -20,7 +20,7 @@ export default defineConfig({
   globalSetup:    './e2e/globalSetup.js',
   globalTeardown: './e2e/globalTeardown.js',
 
-  // Stop on first failure to keep feedback tight
+  // One worker: dev and prod share a small host, a second browser starves both
   fullyParallel: false,
   retries: 1,
   workers: 1,
@@ -39,10 +39,10 @@ export default defineConfig({
       'Accept': 'application/json',
     },
 
-    // Capture evidence on failure
+    // Evidence on failure. Recording video or a trace of every test costs memory, so
+    // the trace is recorded on the retry only.
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
-    trace: 'retain-on-failure',
+    trace: 'on-first-retry',
 
     headless: true,
   },

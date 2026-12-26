@@ -1,47 +1,31 @@
 /**
  * Playwright globalTeardown — runs once after all tests.
  *
- * Deletes the smoke test user from the dev environment so each run
- * starts clean and no test accounts accumulate in the database.
- *
- * Requires ADMIN_USER and ADMIN_PASS env vars (default: eem / from ADMIN_PASS).
- * Silently skips if the admin credentials are not set.
+ * Deletes the throwaway accounts from the dev environment (admin token from
+ * ADMIN_TOKEN or data/dev/admin_token) and prints which player actions were covered.
+ * `world_e2e_user` stays: its unlocked tower is expensive to prepare.
  */
 
-const API_URL    = process.env.API_URL    || 'http://localhost:8180';
-const ADMIN_USER = process.env.ADMIN_USER || 'eem';
-const ADMIN_PASS = process.env.ADMIN_PASS || '';
-const TEST_USERS = ['smoke_test_user', 'smoke_signup_user'];
+import { API_URL, adminToken } from './world_helpers.js';
+import { TEST_USER, SIGNUP_USER } from './fixtures.js';
+import { apiCoverageReport } from './api_coverage.js';
 
 export default async function globalTeardown() {
-  if (!ADMIN_PASS) {
-    console.warn('[teardown] ADMIN_PASS not set — skipping smoke user cleanup');
+  console.log(apiCoverageReport());
+
+  const token = adminToken();
+  if (!token) {
+    console.warn('[teardown] no admin token — skipping test user cleanup');
     return;
   }
-
-  try {
-    // Get admin JWT
-    const loginResp = await fetch(`${API_URL}/api/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: ADMIN_USER, password: ADMIN_PASS }),
-    });
-    const loginBody = await loginResp.json();
-    if (!loginBody.success) {
-      console.warn(`[teardown] Admin login failed: ${loginBody.reason}`);
-      return;
+  const headers = { Authorization: `Bearer ${token}` };
+  for (const user of [TEST_USER, SIGNUP_USER]) {
+    try {
+      const resp = await fetch(`${API_URL}/api/admin/users/${user}`, { method: 'DELETE', headers });
+      // A run that never created the account answers ok: false; only an HTTP error is a problem.
+      if (!resp.ok) console.warn(`[teardown] Could not delete '${user}': HTTP ${resp.status}`);
+    } catch (err) {
+      console.warn(`[teardown] Cleanup error: ${err.message}`);
     }
-
-    for (const user of TEST_USERS) {
-      const delResp = await fetch(`${API_URL}/api/admin/users/${user}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${loginBody.token}` },
-      });
-      const delBody = await delResp.json().catch(() => ({}));
-      if (delBody.ok) console.log(`[teardown] Deleted smoke test user '${user}'`);
-      else console.warn(`[teardown] Could not delete '${user}': ${JSON.stringify(delBody)}`);
-    }
-  } catch (err) {
-    console.warn(`[teardown] Cleanup error: ${err.message}`);
   }
 }

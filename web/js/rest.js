@@ -307,7 +307,7 @@ class RestClient {
    */
   async resolveEmpire(query) {
     const q = query.trim();
-    if (!q) throw new Error('Kein Empfänger angegeben.');
+    if (!q) throw new Error('No target empire given');
 
     // Pure number → treat as UID directly
     if (/^\d+$/.test(q)) {
@@ -331,7 +331,7 @@ class RestClient {
       empires.find((e) => (e.username || '').toLowerCase() === ql) ||
       empires.find((e) => e.name.toLowerCase().startsWith(ql)) ||
       empires.find((e) => (e.username || '').toLowerCase().startsWith(ql));
-    if (!match) throw new Error(`Kein Empire gefunden: "${q}"`);
+    if (!match) throw new Error(`No empire found: "${q}"`);
     return { uid: match.uid, name: match.name };
   }
 
@@ -393,8 +393,8 @@ class RestClient {
    * @param {number} [r]
    * @returns {Promise<object>}
    */
-  async buildItem(iid, q, r) {
-    return this._post('/api/empire/build', q == null ? { iid } : { iid, q, r });
+  async buildItem(iid, q, r, { buyTiles = false } = {}) {
+    return this._post('/api/empire/build', q == null ? { iid } : { iid, q, r, ...(buyTiles && { buy_tiles: true }) });
   }
 
   /**

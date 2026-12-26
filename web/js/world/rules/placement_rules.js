@@ -5,7 +5,7 @@
  * these only index that answer and map it to texts and tile lists.
  */
 
-import { hexKey, hexToPixel } from '../../lib/hex.js';
+import { hexDistance, hexKey, hexToPixel, parseKey } from '../../lib/hex.js';
 
 const REASON_TEXT = {
   outside_territory: 'Outside your territory',
@@ -40,17 +40,38 @@ export function parseSpots(resp) {
     reasons: new Map(Object.entries(resp.reasons || {})),
     /** Valid anchors where another building or tower changes places: anchor → its iid. */
     swaps: new Map(Object.entries(resp.swaps || {})),
+    /** Anchors that only need tiles to be bought: anchor → {tiles, tile_cost, item_cost, total_cost}. */
+    purchases: new Map(Object.entries(resp.purchases || {})),
   };
 }
 
 /**
  * Verdict for an anchor. An anchor the server did not list touches no own tile.
- * @returns {{valid:boolean, reason:string|null}}
+ * `purchase` is set when tiles have to be bought together with the placement.
+ * @returns {{valid:boolean, reason:string|null, purchase?:{tiles:number[][], tile_cost:number, item_cost:number, total_cost:number}}}
  */
 export function spotCheck(spots, anchor) {
   const key = hexKey(anchor.q, anchor.r);
   if (spots.valid.has(key)) return { valid: true, reason: null };
+  const purchase = spots.purchases.get(key);
+  if (purchase) return { valid: true, reason: null, purchase };
   return { valid: false, reason: spots.reasons.get(key) || 'outside_territory' };
+}
+
+/** Valid anchor (nothing to buy) closest to `hex`, or null if there is none. */
+export function nearestValid(spots, hex) {
+  let best = null;
+  for (const key of spots.valid) {
+    const anchor = parseKey(key);
+    if (!best || hexDistance(anchor, hex) < hexDistance(best, hex)) best = anchor;
+  }
+  return best;
+}
+
+/** Label of the button that buys the missing tiles and builds. `cost` is the formatted total. */
+export function purchaseLabel(purchase, cost) {
+  const n = purchase.tiles.length;
+  return `Buy ${n > 1 ? `${n} tiles` : 'tile'} & build · 💰 ${cost}`;
 }
 
 /** Absolute tiles of a footprint anchored at `anchor`. */

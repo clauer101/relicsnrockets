@@ -4,7 +4,7 @@
 # sprite_y_offset: optional vertical sprite shift in battle, as a fraction of the
 #   rendered sprite height (0.1 = 10% up, -0.1 = 10% down; default 0 = no shift)
 # model: 3D model (GLB) of the ruler, relative to the web root (served from
-#   web/assets/3d_high/). Placeholder: the slave model until the final ruler models exist.
+#   web/assets/3d_high/ and 3d_low/): ruler_<folder name of `animation`>.glb
 
 MAJA:
   name: Maja Soulstone
@@ -26,7 +26,7 @@ MAJA:
   aura_min: 1.5
   aura_max: 2.4
   animation: assets/sprites/ruler/maja
-  model: assets/3d/critters/slave.glb
+  model: assets/3d/critters/ruler_maja.glb
   q:
     name: Chrono-Scholar’s Insight
     description: ''
@@ -82,7 +82,7 @@ NANDI:
   aura_min: 1.5
   aura_max: 2.7
   animation: assets/sprites/ruler/nandi
-  model: assets/3d/critters/slave.glb
+  model: assets/3d/critters/ruler_nandi.glb
   q:
     name: Voice of the Commons
     description: ''
@@ -138,7 +138,7 @@ LUCIEN:
   aura_min: 1.5
   aura_max: 2.0
   animation: assets/sprites/ruler/lucien
-  model: assets/3d/critters/slave.glb
+  model: assets/3d/critters/ruler_lucien.glb
   q:
     name: Golden Interest
     description: ''
@@ -194,7 +194,7 @@ BORIN:
   aura_min: 1.5
   aura_max: 2.0
   animation: assets/sprites/ruler/borin
-  model: assets/3d/critters/slave.glb
+  model: assets/3d/critters/ruler_borin.glb
   q:
     name: Juggernauts Resolve
     description: ''
@@ -249,7 +249,7 @@ ALRIC:
   aura_min: 1.5
   aura_max: 2.0
   animation: assets/sprites/ruler/alric
-  model: assets/3d/critters/slave.glb
+  model: assets/3d/critters/ruler_alric.glb
   q:
     name: Shadow Conscription
     description: ''
@@ -312,7 +312,7 @@ MAGNUS:
   aura_min: 1.5
   aura_max: 2.2
   animation: assets/sprites/ruler/magnus
-  model: assets/3d/critters/slave.glb
+  model: assets/3d/critters/ruler_magnus.glb
   q:
     name: Master Mason’s Pace
     description: ''
@@ -368,7 +368,7 @@ SILAS:
   aura_min: 1.5
   aura_max: 2.0
   animation: assets/sprites/ruler/silas
-  model: assets/3d/critters/slave.glb
+  model: assets/3d/critters/ruler_silas.glb
   q:
     name: Hidden Routes
     description: ''

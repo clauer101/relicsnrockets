@@ -458,6 +458,80 @@ async def test_built_over_building_cannot_be_placed_again(svc):
     assert spots["success"] is False
 
 
+# -- Buying the missing tiles together with the building --------------------
+
+@pytest.mark.asyncio
+async def test_spots_list_purchases_with_the_total_cost(svc):
+    empire = _empire(svc)
+    resp = await handle_building_spots(_msg(iid="HUT"), 7)
+    entry = resp["purchases"]["7,1"]
+    count = sum(1 for v in empire.hex_map.values() if v != "void")
+    price = svc.empire_service.tile_price_for(empire, count + 1)
+    assert entry["tiles"] == [[7, 1]]
+    assert entry["tile_cost"] == pytest.approx(price, abs=0.01)
+    assert entry["item_cost"] == 10.0
+    assert entry["total_cost"] == pytest.approx(price + 10.0, abs=0.01)
+    assert [7, 1] not in resp["anchors"]
+    assert "9,1" not in resp["purchases"]  # not adjacent to the territory
+    tower = await handle_tower_spots(_msg(iid="ARROW"), 7)
+    assert tower["purchases"]["7,1"]["item_cost"] == 5.0
+
+
+@pytest.mark.asyncio
+async def test_purchases_cover_several_tiles_in_buying_order(svc):
+    empire = _empire(svc)
+    resp = await handle_building_spots(_msg(iid="LONGHOUSE"), 7)
+    assert resp["purchases"]["6,1"]["tiles"] == [[7, 1]]
+    entry = resp["purchases"]["7,1"]
+    assert entry["tiles"] == [[7, 1], [8, 1]]
+    count = sum(1 for v in empire.hex_map.values() if v != "void")
+    prices = [svc.empire_service.tile_price_for(empire, count + i) for i in (1, 2)]
+    assert entry["tile_cost"] == pytest.approx(sum(prices), abs=0.01)
+
+
+@pytest.mark.asyncio
+async def test_build_buys_the_missing_tiles(svc):
+    empire = _empire(svc)
+    empire.resources["gold"] = 100000.0
+    total = (await handle_building_spots(_msg(iid="HUT"), 7))["purchases"]["7,1"]["total_cost"]
+    resp = await handle_new_item(_msg(iid="HUT", q=7, r=1), 7)  # only when asked to
+    assert resp["success"] is False and REASON_OUTSIDE in resp["error"]
+    resp = await handle_new_item(_msg(iid="HUT", q=7, r=1, buy_tiles=True), 7)
+    assert resp["success"] is True, resp
+    assert empire.hex_map["7,1"] == {"type": "building", "iid": "HUT", "anchor": True}
+    assert empire.resources["gold"] == pytest.approx(100000.0 - total, abs=0.02)
+    assert svc.empire_service.world_tile_owner()[(7, 1)] == 7
+
+
+@pytest.mark.asyncio
+async def test_build_with_purchase_is_all_or_nothing(svc):
+    empire = _empire(svc)
+    total = (await handle_building_spots(_msg(iid="HUT"), 7))["purchases"]["7,1"]["total_cost"]
+    empire.resources["gold"] = total - 1.0  # enough for either one, not for both
+    resp = await handle_new_item(_msg(iid="HUT", q=7, r=1, buy_tiles=True), 7)
+    assert resp["success"] is False and "Not enough gold" in resp["error"]
+    empire.resources["gold"] = 100000.0
+    resp = await handle_new_item(_msg(iid="MANOR", q=7, r=1, buy_tiles=True), 7)  # HUT is missing
+    assert resp["success"] is False
+    assert empire.resources["gold"] == 100000.0
+    assert empire.hex_map["7,1"] == "void"
+
+
+@pytest.mark.asyncio
+async def test_tiles_of_other_empires_and_water_are_no_purchases(svc):
+    from types import SimpleNamespace
+    svc.empire_service.register(Empire(uid=8, name="Other", hex_map={"7,1": "empty"}))
+    assert "7,1" not in (await handle_building_spots(_msg(iid="HUT"), 7))["purchases"]
+    svc.terrain = SimpleNamespace(
+        type_at=lambda q, r: "lake" if (q, r) == (7, 0) else "grass",
+        bridge_tile=lambda q, r: "bridge_0" if (q, r) == (7, 2) else None,
+        is_slope=lambda q, r: (q, r) == (0, 3), price_factor=lambda kind: 1.0,
+    )
+    purchases = (await handle_building_spots(_msg(iid="HUT"), 7))["purchases"]
+    assert not {"7,0", "7,1", "7,2", "0,3"} & set(purchases)
+    assert "1,3" in purchases
+
+
 # -- towers -----------------------------------------------------------------
 
 def test_tower_spots_keep_the_path_open():

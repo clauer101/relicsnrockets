@@ -167,6 +167,13 @@ export class EditorController {
 
   // ── Edits ─────────────────────────────────────────────────
 
+  /** Show a gold change at once. Optimistic: the next summary from the server overwrites it. */
+  _addGold(amount) {
+    if (!amount || !store.summary?.resources) return;
+    store.summary.resources.gold = Math.max(0, this.gold() + amount);
+    this.onSummary(store.summary);
+  }
+
   /** Place a tower or base on an empty tile (optimistic gold update). */
   place(q, r, type) {
     if (this.locked) return false;
@@ -176,20 +183,18 @@ export class EditorController {
     if (!this.canAfford(cost)) return false;
     buildTarget.set(null);
     this.state.applyChanges(changes);
-    if (cost && store.summary?.resources) {
-      // Optimistic; the next summary from the server overwrites it.
-      store.summary.resources.gold = Math.max(0, this.gold() - cost);
-      this.onSummary(store.summary);
-    }
+    this._addGold(-cost);
     this.overlays.close('place');
     this._checkAndSave();
     return true;
   }
 
-  /** Empty a tile (sell a tower, remove a base). */
+  /** Empty a tile: sell a tower (optimistic gold refund) or remove a base. */
   clear(q, r) {
     if (this.locked) return;
+    const refund = this.tower(this.state.getTile(q, r)?.type)?.sell_refund || 0;
     this.state.applyChanges([[hexKey(q, r), { type: 'empty' }]]);
+    this._addGold(refund);
     this.range.hide();
     this._checkAndSave();
   }
@@ -213,6 +218,7 @@ export class EditorController {
   /** Buy a void tile; reloads map and summary on success. */
   async buyTile(q, r) {
     if (this.locked) return { success: false, error: 'Map is locked' };
+    if (this._saveTimer !== null) await this.save(); // the reload below would drop unsaved edits
     const resp = await rest.buyTile(q, r);
     if (resp.success) {
       this.onSummary(await rest.getSummary());

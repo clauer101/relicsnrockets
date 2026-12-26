@@ -56,6 +56,8 @@ Rückgabe: `None` = Erfolg, `str` = Fehlermeldung.
 ```python
 check_placement(hex_map, iid, footprint, q, r, battle_path=None, predecessors=None) -> str | None  # reason code or None
 placement_spots(hex_map, iid, footprint, battle_path=None, predecessors=None) -> {"anchors", "reasons"}
+PlacementChecker.tiles_to_buy(q, r, is_buyable) -> [cell]   # tiles to buy (in order) to make an anchor valid, [] if that does not help
+PlacementChecker.purchases(is_buyable) -> {anchor: [cell]}  # every anchor that becomes valid by buying tiles
 tower_spots(hex_map, q, r, battle_path=None) -> {"anchors", "reasons"}   # one-tile tower moves (own tile counts as free)
 marker_spots(hex_map, q, r) -> {"anchors", "reasons", "swaps"}   # spawnpoint/castle tile: empty target or swap with a one-tile building/tower, path stays open
 marker_reason(hex_map, source, q, r) -> reason | None

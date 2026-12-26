@@ -8,7 +8,7 @@
  */
 
 import * as THREE from 'three';
-import { hexKey, hexToPixel } from '../../lib/hex.js';
+import { critterHexPos, hexKey, hexToPixel } from '../../lib/hex.js';
 import { isCastleTile } from '../rules/map_rules.js';
 import { groundHeight, hasRelief, seatHeight } from './ground.js';
 import { TILE_TOP, TILE_TOP_RADIUS } from './model_rules.js';
@@ -25,13 +25,10 @@ const MAX_RUN = 2.2;
 const HALF_WIDTH = 0.36;
 const SAMPLES_PER_SEGMENT = 12;
 
-/** World x/z (as {x, y}) at `u` along the path. */
+/** World x/z (as {x, y}) at `u` along the path, on the rounded line the critters walk. */
 function pointAt(path, u) {
-  const i = Math.max(0, Math.min(path.length - 2, Math.floor(u)));
-  const a = hexToPixel(path[i].q, path[i].r, 1);
-  const b = hexToPixel(path[i + 1].q, path[i + 1].r, 1);
-  const f = u - i;
-  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+  const p = critterHexPos(path, u / (path.length - 1));
+  return hexToPixel(p.q, p.r, 1);
 }
 
 const groundAt = (path, u) => {

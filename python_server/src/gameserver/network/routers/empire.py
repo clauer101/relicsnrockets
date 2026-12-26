@@ -418,7 +418,7 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
     @limiter.limit("60/minute")
     async def build_item(request: Request, body: BuildRequest, uid: int = Depends(get_current_uid)) -> dict[str, Any]:
         from gameserver.network.handlers import handle_new_item
-        msg = _stub_message(iid=body.iid, q=body.q, r=body.r)
+        msg = _stub_message(iid=body.iid, q=body.q, r=body.r, buy_tiles=body.buy_tiles)
         resp = await handle_new_item(msg, uid)
         return resp or {"success": False, "error": "No response"}
 

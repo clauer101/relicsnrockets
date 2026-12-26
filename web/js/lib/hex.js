@@ -162,6 +162,20 @@ export function drawnPath(path, gated) {
   return entry ? [...entry, ...path.slice(1)] : path;
 }
 
+/** Share of a path segment on each side of a hex center over which a turn is rounded (0.5 = from hex border to hex border). */
+const TURN_REACH = 0.5;
+
+/** Point at `u` path segments along the straight lines between the hex centers. */
+function linearHexPos(path, u, entry) {
+  // A city gate: the first segment leads from the doorway to the second hex, in the same share of the progress
+  if (entry && u < 1) return alongPolyline([...entry, path[1]], u);
+  const idx = Math.min(Math.floor(u), path.length - 2);
+  const frac = u - idx;
+  const a = path[idx];
+  const b = path[idx + 1];
+  return { q: a.q + (b.q - a.q) * frac, r: a.r + (b.r - a.r) * frac };
+}
+
 /**
  * Interpolated continuous hex-coordinate of a critter on its path.
  *
@@ -169,20 +183,24 @@ export function drawnPath(path, gated) {
  * Returns sub-tile-precise floating-point hex coordinates — the critter
  * is between two hex centers, not snapped to a grid tile.
  *
+ * Turns are rounded for display: around each inner hex center the critter follows a quadratic
+ * Bezier curve that touches both straight segments. The server keeps to the straight lines.
+ *
  * @param {Array<{q:number, r:number}>} path  Ordered tile centers.
  * @param {number} path_progress              Normalized [0, 1].
+ * @param {Array<{q:number, r:number}>|null} [entry]  gate entry of the path (pathEntry)
  * @returns {{q: number, r: number}}
  */
 export function critterHexPos(path, path_progress, entry = null) {
   if (!path || path.length === 0) return { q: 0, r: 0 };
   if (path.length === 1) return { q: path[0].q, r: path[0].r };
-  const maxIdx = path.length - 1;
-  const floatIdx = path_progress * maxIdx;
-  // A city gate: the first segment leads from the doorway to the second hex, in the same share of the progress
-  if (entry && floatIdx < 1) return alongPolyline([...entry, path[1]], floatIdx);
-  const idx = Math.min(Math.floor(floatIdx), maxIdx - 1);
-  const frac = floatIdx - idx;
-  const a = path[idx];
-  const b = path[idx + 1];
-  return { q: a.q + (b.q - a.q) * frac, r: a.r + (b.r - a.r) * frac };
+  const last = path.length - 1;
+  const u = path_progress * last;
+  const turn = Math.round(u);
+  if (turn <= 0 || turn >= last || Math.abs(u - turn) >= TURN_REACH) return linearHexPos(path, u, entry);
+  const from = linearHexPos(path, turn - TURN_REACH, entry);
+  const to = linearHexPos(path, turn + TURN_REACH, entry);
+  const t = (u - turn + TURN_REACH) / (2 * TURN_REACH);
+  const mix = (axis) => (1 - t) ** 2 * from[axis] + 2 * t * (1 - t) * path[turn][axis] + t ** 2 * to[axis];
+  return { q: mix('q'), r: mix('r') };
 }

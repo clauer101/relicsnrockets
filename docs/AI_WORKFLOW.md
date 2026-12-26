@@ -66,45 +66,48 @@ There are independent test suites; they do not all run in CI today.
 - GitHub Actions (`.github/workflows/ci.yml`) runs on pushes and pull requests
   to `main`. It checks the uv lockfile, installs Python 3.12 dependencies,
   runs Ruff and mypy, then runs pytest with the 66% coverage gate. It uploads
-  coverage output even on failure. It does not currently run the frontend,
-  Playwright, or bot-player suites.
+  coverage output even on failure. A second job runs the JavaScript unit tests
+  (`npm run test:unit`). Playwright (needs the whole dev stack) and the
+  bot-player suite do not run in CI.
 
 ### Frontend
 
 - `web/tests/` contains Node-executable JavaScript unit tests for shared
   formatting, HTML escaping, era logic, income calculation, and speed logic.
   They use small in-file test harnesses and run directly with Node, for example
-  `cd web && node tests/test_html.test.js`. `package.json` currently has no
-  aggregate `test` script, and CI does not execute these tests.
-- Playwright tests live in `web/e2e/`. The smoke suite covers signup, login,
-  building view, defense canvas, army composer, known empires, and logout.
-  Tests run sequentially in one Firefox worker, with one retry and a 45-second
-  timeout; screenshots, video, traces, and an HTML report are retained as
-  configured in `playwright.config.js`.
+  `cd web && node tests/test_html.test.js`; `npm run test:unit` runs all of
+  them, locally and in CI.
+- Playwright tests live in `web/e2e/` and run in Chromium with software WebGL,
+  one worker, one retry (a trace is recorded on the retry). Dev and prod share
+  one small host, so a second browser at the same time is not an option.
+- Three tiers, each with a time budget:
+
+  | Tier | When | Command (in `web/`) | Budget |
+  |---|---|---|---|
+  | Smoke | after every dev deploy | `npm run test:e2e:smoke` (tag `@smoke`) | 2 min |
+  | Area | while changing that area | `npx playwright test world_army` | 1–3 min |
+  | Full | before every prod deploy | `npm run test:e2e` | 20 min |
+
+- What belongs where: rules and calculations go into a unit test. Panel actions
+  run against a mocked answer and check the request sent, the new state and the
+  error text. Only flows whose failure makes the game unplayable use the real
+  backend. When a tier exceeds its budget, merge or drop tests instead of
+  raising it.
+- Coverage is counted in player actions, not lines: `web/e2e/api_coverage.js`
+  lists the state-changing calls of `js/rest.js`, and every run ends with
+  "x of 36 player actions triggered through the UI" plus the missing ones.
 - E2E defaults target the dev webserver (`localhost:8100`) and gameserver
   (`localhost:8180`). The dev stack must be running. Tests create accounts and
-  mutate server state; never target prod. `globalSetup.js` rejects an
-  `API_URL` whose port is exactly `8080`; this is a narrow guard, not a general
-  production-environment detector. Cleanup only deletes the fixed
-  `smoke_test_user` and only when `ADMIN_PASS` is configured. If credentials
-  are absent or teardown is interrupted, cleanup is not guaranteed. The
-  signup smoke test also creates a timestamped account, which the teardown
-  does not delete.
-
-### Autonomous bot players
-
-- `ai_players/tests/` is a separate pytest suite for planner selection,
-  strategy state, army building, analysis, dispatch, and bot behavior. Run it
-  from the bot project with `cd ai_players && python -m pytest tests/`.
-- The bot suite is not part of `run_tests.sh` or the current GitHub Actions
-  workflow. Do not use the gameserver runner with an `ai_players/tests/` path:
-  it changes directory to `python_server/` before invoking pytest.
-- Bots are configured for dev (`ai_players/config.yaml` defaults to
-  `http://localhost:8180`) and their strategy docs are the behavior spec.
-  `run_bot.py` refuses a non-localhost host by default, but this can be
-  overridden with `--allow-remote` or by setting `SERVER_URL`; treat either as
-  an explicit opt-out from the local-only guard. Bot state files contain
-  persisted account credentials and should not be committed.
+  mutate server state; never target prod. `globalSetup.js` rejects the prod
+  ports (8000, 8080) and the prod domain in `BASE_URL` and `API_URL`, and stops
+  when less than `E2E_MIN_FREE_MB` of memory is available.
+- `globalTeardown.js` deletes the shared test accounts with the admin token
+  (`ADMIN_TOKEN` or `data/dev/admin_token`); specs delete their own throwaway
+  accounts. `world_e2e_user` is kept on purpose. Without a token, or after an
+  aborted run, accounts can remain; the next run replaces them.
+- `withSpeedup()` in `world_helpers.js` speeds up the game time of the whole dev
+  server for some seconds (unlocking the army, marching in `world_pvp.spec.js`):
+  other dev empires advance by some hours of game time in each full run.
 
 ## Context and instruction layers
 

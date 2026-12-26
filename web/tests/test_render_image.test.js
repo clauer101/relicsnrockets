@@ -9,6 +9,7 @@ import { renderUrl } from '../js/lib/render_image.js';
 assert.equal(renderUrl('assets/3d/structures/basic_tower.glb'), '/assets/sprites/renders/towers/basic_tower.webp');
 assert.equal(renderUrl('assets/3d/critters/knight.glb'), '/assets/sprites/renders/critters/knight.webp');
 assert.equal(renderUrl('assets/3d/critters/unknown.glb'), '');
-assert.equal(renderUrl('assets/3d/bases/portal.glb'), '');
+assert.equal(renderUrl('assets/3d/bases/portal.glb'), '/assets/sprites/renders/bases/portal.webp');
+assert.equal(renderUrl('assets/3d/bases/unknown.glb'), '');
 assert.equal(renderUrl(undefined), '');
 console.log('renderUrl: ok');

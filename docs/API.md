@@ -582,6 +582,10 @@ spawnpoint to castle must stay open. A rejected placement costs nothing; its err
 `"Cannot place building: <reason>"` with a reason code from `GET /api/empire/building/spots`.
 On success the footprint tiles become `building` tiles (see `GET /api/map`).
 
+With `"buy_tiles": true` footprint tiles that are not owned yet are bought in the same step (see
+`purchases` in `GET /api/empire/building/spots`). It is all or nothing: if the gold does not cover
+tiles and building, nothing is charged.
+
 **Chains (`builds_on`):** a building that builds on predecessor(s) is built *over* them. A footprint
 tile may be `empty` or belong to a **completed, placed** predecessor, and the footprint must cover at
 least one tile of such a predecessor (`predecessor_required` otherwise). With several predecessors
@@ -624,6 +628,10 @@ building's own tiles then count as free).
 - `current` — anchor of the placed building as `[q, r]`, or `null`.
 - `on_top_of` — completed, placed predecessors the building must be built over (empty when moving).
 - `anchors` — every valid anchor `[q, r]`.
+- `purchases` — first placement only: anchors that become valid by buying tiles, as
+  `{ "7,1": { "tiles": [[7, 1]], "tile_cost": 120.0, "item_cost": 300.0, "total_cost": 420.0 } }` (gold;
+  `tiles` in buying order). They are not in `anchors`. Build there with `buy_tiles: true`. Also in
+  `GET /api/empire/tower/spots?iid=…` for a new tower: buy the tile first, then save the map.
 - `reasons` — invalid candidate anchors (those whose footprint touches an own tile) mapped to a
   reason: `outside_territory`, `occupied`, `battle_path`, `path_blocked`, `predecessor_required`. An anchor in neither
   collection touches no own tile (`outside_territory`).

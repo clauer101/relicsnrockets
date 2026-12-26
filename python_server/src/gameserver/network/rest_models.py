@@ -74,6 +74,8 @@ class BuildRequest(BaseModel):
     # Anchor tile; required when a building is built for the first time.
     q: int | None = None
     r: int | None = None
+    # Also buy the footprint tiles that are not owned yet (all or nothing).
+    buy_tiles: bool = False
 
 
 class MoveBuildingRequest(BaseModel):

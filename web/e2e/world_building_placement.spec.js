@@ -67,6 +67,9 @@ test('build → ghost → tap, drag, place → translucent building → move', a
   await expect.poll(() => placement(page, 'p.iid')).toBe(IID);
   await expect(page.locator('.placement-bar')).toContainText('PLACING · BASE CAMP');
   await expect(panel).toBeHidden(); // the panel made room for the map
+  // The ghost starts on a free spot and only offers it
+  await expect(page.locator('.placement-btn')).toHaveText('✓ Place here');
+  await expect(page.locator('.placement-bar')).toHaveAttribute('data-tone', 'valid');
   await page.locator('[data-dock="buildings"]').click(); // reopened: this item is marked, the others are locked
   await expect(panel.locator('.status-badge--placing')).toBeVisible();
   await page.locator('[data-dock="buildings"]').click();
@@ -85,6 +88,14 @@ test('build → ghost → tap, drag, place → translucent building → move', a
   await page.locator('[data-dock="buildings"]').click();
   await panel.locator(`[data-action="start"][data-iid="${IID}"]`).click();
   await expect.poll(() => placement(page, 'p.iid')).toBe(IID);
+
+  // Tap a tile that can be bought: the button buys it and builds, with the server's total cost
+  const { purchases } = await api(request, 'GET', `/api/empire/building/spots?iid=${IID}`);
+  const buyable = await page.evaluate((keys) => keys.find((k) => window.__world.state.tiles.get(k)?.type === 'void'), Object.keys(purchases));
+  expect(buyable, 'needs a tile that can be bought').toBeTruthy();
+  await clickTile(page, buyable);
+  await expect(page.locator('.placement-btn')).toContainText('Buy tile & build');
+  await expect(page.locator('.placement-bar')).toHaveAttribute('data-tone', 'valid');
 
   // Tap an occupied tile: red, with the reason
   await clickTile(page, baseKey);

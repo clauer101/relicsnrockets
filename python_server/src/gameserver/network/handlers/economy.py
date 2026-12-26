@@ -5,7 +5,7 @@ Contains empire summary, item/structure/citizen/upgrade/map/tile handlers.
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from gameserver.engine.building_boost import boost_cells, boost_tile_count
 from gameserver.engine.structure_stats import effective_structure_stats, sell_refund_rate
@@ -350,6 +350,8 @@ async def handle_new_item(
     A building that is started for the first time must come with an anchor
     tile (``q``, ``r``): its footprint is validated and written to the hex map
     together with the build start. Resuming a paused building needs no tile.
+    With ``buy_tiles`` the footprint tiles that are not owned yet are bought in the
+    same step; if anything fails, neither tiles nor building are charged.
 
     Sends push notification (build_response) to client without request_id.
     Returns build_queue and research_queue so UI can update immediately.
@@ -387,8 +389,12 @@ async def handle_new_item(
 
     async with svc.empire_service.mutation_lock(target_uid):
         battle = _get_active_battles().get(target_uid)
+        to_buy: list[tuple[int, int]] = []
+        prices: list[float] = []
         if needs_position:
-            from gameserver.engine.building_placement import check_placement, placed_predecessors
+            from gameserver.engine.building_placement import (
+                REASON_OUTSIDE, PlacementChecker, check_placement, placed_predecessors,
+            )
             assert item is not None and q is not None and r is not None
             predecessors = (
                 placed_predecessors(empire.hex_map, item.builds_on, empire.buildings) if item.builds_on else None
@@ -396,6 +402,20 @@ async def handle_new_item(
             reason = check_placement(
                 empire.hex_map, iid, item.footprint, q, r, _battle_path_cells(battle), predecessors,
             )
+            if reason == REASON_OUTSIDE and getattr(message, "buy_tiles", False):
+                frozen = _frozen_response("build_response")
+                if frozen:
+                    return _fail(frozen["error"])
+                checker = PlacementChecker(
+                    empire.hex_map, item.footprint, _battle_path_cells(battle), predecessors, iid)
+                to_buy = checker.tiles_to_buy(q, r, _buildable_when_bought(svc, target_uid))
+                if to_buy:
+                    reason = None
+                    prices = _tile_prices(svc, empire, to_buy)
+                    total = sum(prices) + svc.empire_service.building_gold_cost(empire, item)
+                    gold = empire.resources.get("gold", 0.0)
+                    if gold < total:
+                        return _fail(f"Not enough gold (need {total:.1f}, have {gold:.1f})")
             if reason:
                 return _fail(f"Cannot place building: {reason}")
 
@@ -404,6 +424,8 @@ async def handle_new_item(
             log.info("new_item failed uid=%d iid=%s: %s", target_uid, iid, error)
             return _fail(error)
 
+        for (tile_q, tile_r), price in zip(to_buy, prices):
+            _claim_tile(svc, empire, target_uid, tile_q, tile_r, price)
         if needs_position:
             assert item is not None and q is not None and r is not None
             _write_building(svc, empire, battle, iid, item.footprint, q, r, predecessors)
@@ -417,6 +439,61 @@ async def handle_new_item(
         "build_queue": empire.build_queue,
         "research_queue": empire.research_queue,
     }
+
+
+def _tile_prices(svc: Any, empire: Any, cells: list[tuple[int, int]]) -> list[float]:
+    """Price of each tile when they are bought one after the other."""
+    first = paid_tile_count(empire.hex_map) + 1
+    return [
+        svc.empire_service.tile_price_for(empire, first + i)
+        # buying clears forest and field
+        * (svc.terrain.price_factor(svc.terrain.type_at(q, r)) if svc.terrain else 1.0)
+        for i, (q, r) in enumerate(cells)
+    ]
+
+
+def _claim_tile(svc: Any, empire: Any, uid: int, q: int, r: int, tile_price: float) -> str:
+    """Charge and add one (validated) tile to the territory. Returns its new type."""
+    tile_key = f"{q},{r}"
+    empire.resources['gold'] -= tile_price
+    svc.telemetry.spend(uid, "tile", tile_price, key=tile_key)
+    # Empty land, or the bridge or slope that is there
+    new_type: str = (svc.terrain.bridge_tile(q, r) if svc.terrain else None) or (
+        SLOPE_TILE if svc.terrain and svc.terrain.is_slope(q, r) else "empty")
+    empire.hex_map[tile_key] = new_type
+    svc.empire_service.invalidate_tile_index()
+    log.info(f"Tile {tile_key} purchased by empire {empire.name} (uid={uid}) for {tile_price:.1f} gold")
+    return new_type
+
+
+def _buildable_when_bought(svc: Any, uid: int) -> Callable[[int, int], bool]:
+    """Predicate: ``(q, r)`` can be bought by ``uid`` and is empty land afterwards."""
+    from gameserver.engine.terrain import IMPASSABLE
+    owners = svc.empire_service.world_tile_owner()
+
+    def check(q: int, r: int) -> bool:
+        if owners.get((q, r), uid) != uid:
+            return False
+        terrain = svc.terrain
+        return not terrain or not (
+            terrain.type_at(q, r) in IMPASSABLE or terrain.bridge_tile(q, r) or terrain.is_slope(q, r))
+    return check
+
+
+def _purchase_info(svc: Any, empire: Any, uid: int, checker: Any, item_cost: float) -> dict[str, Any]:
+    """``purchases`` of a spots response: anchors that only need tiles to be bought."""
+    if _frozen_response(""):
+        return {}
+    purchases: dict[str, Any] = {}
+    for (q, r), cells in checker.purchases(_buildable_when_bought(svc, uid)).items():
+        tile_cost = sum(_tile_prices(svc, empire, cells))
+        purchases[f"{q},{r}"] = {
+            "tiles": [list(c) for c in cells],
+            "tile_cost": round(tile_cost, 2),
+            "item_cost": round(item_cost, 2),
+            "total_cost": round(tile_cost + item_cost, 2),
+        }
+    return purchases
 
 
 def _battle_path_cells(battle: Any) -> set[tuple[int, int]]:
@@ -476,6 +553,8 @@ async def handle_building_spots(
     ``anchors`` lists every valid anchor ``[q, r]``; ``reasons`` maps each
     invalid candidate anchor ``"q,r"`` to a reason code. The footprint offsets
     are included so clients can draw the footprint without extra lookups.
+    ``purchases`` (first placement only) lists the anchors that become valid by
+    buying tiles, with the total cost.
     """
     svc = _svc()
     iid = getattr(message, "iid", "")
@@ -488,7 +567,7 @@ async def handle_building_spots(
         return {"success": False, "error": error}
 
     from gameserver.engine.building_placement import (
-        add_swaps, building_anchor, built_over, placed_predecessors, placement_spots,
+        PlacementChecker, add_swaps, building_anchor, built_over, placed_predecessors, placement_spots,
     )
     battle = _get_active_battles().get(target_uid)
     current = building_anchor(empire.hex_map, iid)
@@ -499,6 +578,11 @@ async def handle_building_spots(
     chained = bool(item.builds_on) and iid not in empire.buildings
     predecessors = placed_predecessors(empire.hex_map, item.builds_on, empire.buildings) if chained else None
     spots = placement_spots(empire.hex_map, iid, item.footprint, _battle_path_cells(battle), predecessors)
+    purchases: dict[str, Any] = {}
+    if iid not in empire.buildings:
+        checker = PlacementChecker(empire.hex_map, item.footprint, _battle_path_cells(battle), predecessors, iid)
+        purchases = _purchase_info(
+            svc, empire, target_uid, checker, svc.empire_service.building_gold_cost(empire, item))
     if current is not None:
         add_swaps(spots, empire.hex_map, item.footprint, current, _battle_path_cells(battle))
     return {
@@ -508,6 +592,7 @@ async def handle_building_spots(
         "current": list(current) if current else None,
         "builds_on": list(item.builds_on),
         "on_top_of": sorted(predecessors or ()),
+        "purchases": purchases,
         **spots,
     }
 
@@ -595,7 +680,7 @@ async def handle_tower_spots(
     Same response shape as :func:`handle_building_spots`.
     """
     from gameserver.engine.building_placement import (
-        add_swaps, marker_spots, new_tower_spots, tower_spots,
+        PlacementChecker, add_swaps, marker_spots, new_tower_spots, tower_spots,
     )
     from gameserver.models.items import ItemType
     svc = _svc()
@@ -610,7 +695,12 @@ async def handle_tower_spots(
         if item is None or item.item_type != ItemType.STRUCTURE:
             return {"success": False, "error": f"Unknown tower: {iid}"}
         spots = new_tower_spots(empire.hex_map, _battle_path_cells(battle))
-        return {"success": True, "footprint": [[0, 0]], "current": None, "builds_on": [], "on_top_of": [], **spots}
+        checker = PlacementChecker(empire.hex_map, "single", _battle_path_cells(battle))
+        purchases = _purchase_info(svc, empire, target_uid, checker, item.costs.get("gold", 0.0))
+        return {
+            "success": True, "footprint": [[0, 0]], "current": None, "builds_on": [], "on_top_of": [],
+            "purchases": purchases, **spots,
+        }
     q = getattr(message, "q", None)
     r = getattr(message, "r", None)
     if _marker_kind(empire, q, r):
@@ -1299,9 +1389,7 @@ async def handle_buy_tile_request(
             }
 
         # Calculate cost based on number of already purchased tiles
-        tile_price = svc.empire_service.tile_price_for(empire, paid_tile_count(hex_map) + 1)
-        if svc.terrain:
-            tile_price *= svc.terrain.price_factor(terrain_type)  # buying clears forest and field
+        [tile_price] = _tile_prices(svc, empire, [(q, r)])
 
         # Check if player has enough gold
         current_gold = empire.resources.get('gold', 0.0)
@@ -1312,18 +1400,7 @@ async def handle_buy_tile_request(
                 "error": f"Not enough gold (need {tile_price:.1f}, have {current_gold:.1f})",
             }
 
-        # Deduct gold
-        empire.resources['gold'] -= tile_price
-        svc.telemetry.spend(target_uid, "tile", tile_price, key=tile_key)
-
-        # Convert void tile to empty land (or to the bridge or slope that is there)
-        new_type = (svc.terrain.bridge_tile(q, r) if svc.terrain else None) or (
-            SLOPE_TILE if svc.terrain and svc.terrain.is_slope(q, r) else 'empty')
-        hex_map[tile_key] = new_type
-        empire.hex_map = hex_map
-        svc.empire_service.invalidate_tile_index()
-
-        log.info(f"Tile {tile_key} purchased by empire {empire.name} (uid={target_uid}) for {tile_price:.1f} gold")
+        new_type = _claim_tile(svc, empire, target_uid, q, r, tile_price)
 
         return {
             "type": "buy_tile_response",

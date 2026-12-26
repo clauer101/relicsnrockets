@@ -7,13 +7,22 @@
  * hits the gameserver directly.
  *
  * Environment variables:
- *   BASE_URL  — web server URL (default: http://localhost:8000)
- *   API_URL   — gameserver REST URL (default: http://localhost:8080)
+ *   BASE_URL  — web server URL (default: http://localhost:8100)
+ *   API_URL   — gameserver REST URL (default: http://localhost:8180)
  *
  * When BASE_URL and API_URL share the same origin (production via nginx),
  * the ?rest param is omitted. When they differ (local dev), it's appended.
  */
-import { test, expect } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
+import { recordApiActions } from './api_coverage.js';
+
+/** Every page reports its state-changing API calls (coverage summary in globalTeardown). */
+export const test = base.extend({
+  context: async ({ context }, use) => {
+    recordApiActions(context);
+    await use(context);
+  },
+});
 
 export const TEST_USER   = 'smoke_test_user';
 export const TEST_PASS   = 'Smoke_T3st_P@ss!';
@@ -61,4 +70,4 @@ export async function ensureTestUser(request) {
   }
 }
 
-export { test, expect };
+export { expect };

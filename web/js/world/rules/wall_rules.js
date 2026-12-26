@@ -90,9 +90,9 @@ function gateEntry({ c }, door, out) {
  * along the miter planes. Edges are walked with the empire on their left, so a left turn is a convex corner.
  *
  * A gate spans the straight line from the corner where the wall stops to the corner where it goes on, whatever corners of
- * the skipped tile these are. The pieces next to it are mitered to that line.
+ * the skipped edges these are. The pieces next to it are mitered to that line.
  * @param {{key:string, corner:number}[]} edges  from lib/fog_geometry.js empireOutline
- * @param {{skip?:(key:string) => boolean, open?:(edge:object) => boolean}} [opts]  skip: the edges of these tiles
+ * @param {{skip?:(edge:object) => boolean, open?:(edge:object) => boolean}} [opts]  skip: these edges
  *   are the opening; open: these edges get no piece, their neighbors keep the joint as if they had one
  * @returns {{
  *   pieces: {key:string, corner:number, x:number, z:number, yaw:number, clip:boolean,
@@ -119,9 +119,9 @@ export function wallLayout(edges, { skip = () => false, open = () => false } = {
   const atGate = new Map();
   for (const first of items) {
     const before = ending.get(vertexKey(first.a));
-    if (!skip(first.key) || !before || skip(before.key)) continue; // not the start of an opening
+    if (!skip(first) || !before || skip(before)) continue; // not the start of an opening
     let last = first;
-    while (skip(starting.get(vertexKey(last.b)).key)) last = starting.get(vertexKey(last.b));
+    while (skip(starting.get(vertexKey(last.b)))) last = starting.get(vertexKey(last.b));
     const after = starting.get(vertexKey(last.b));
     const along = { x: last.b.x - first.a.x, y: last.b.y - first.a.y };
     const chord = Math.hypot(along.x, along.y);
@@ -145,7 +145,7 @@ export function wallLayout(edges, { skip = () => false, open = () => false } = {
     if (atGate.has(at)) return atGate.get(at);
     return from && to ? turn(from, to) : 'straight';
   };
-  const pieces = items.filter((e) => !skip(e.key) && !open(e)).map((e) => {
+  const pieces = items.filter((e) => !skip(e) && !open(e)).map((e) => {
     const before = ending.get(vertexKey(e.a));
     const after = starting.get(vertexKey(e.b));
     const ends = [joint(before, e, vertexKey(e.a)), joint(e, after, vertexKey(e.b))];
@@ -163,15 +163,38 @@ export function wallLayout(edges, { skip = () => false, open = () => false } = {
 /** Whether an outline edge faces a lake: nothing to defend there, no wall. */
 export const facesLake = (edge, terrain) => terrain?.get(edge.facing)?.type === 'lake';
 
+/** Terrain a gate should not open onto. */
+const IMPASSABLE = new Set(['lake', 'river', 'rock']);
+
 /**
- * Wall of an empire: its whole outline except the lake shores, with a gate where the spawnpoint tile's edges are
- * (the critters' way in).
+ * The edges of the spawnpoint tile that are the opening. Usually all it has on the outline: the gate cuts the tile off.
+ * A tile joined to the empire by a single edge is walled in instead, and only one edge stays open: the one opposite the
+ * joined edge, or the nearest to it that does not face impassable terrain.
+ * @param {{key:string, corner:number, facing:string}[]} edges  outline edges of the tile
+ */
+function spawnOpening(edges, terrain) {
+  if (edges.length !== 5) return edges;
+  const joined = [0, 1, 2, 3, 4, 5].find((corner) => !edges.some((e) => e.corner === corner));
+  const candidates = [3, 2, 4, 1, 5].map((step) => edges.find((e) => e.corner === (joined + step) % 6));
+  return [candidates.find((e) => !IMPASSABLE.has(terrain?.get(e.facing)?.type)) ?? candidates[0]];
+}
+
+/**
+ * Wall of an empire: its whole outline except the lake shores, with a gate at the spawnpoint tile
+ * (the critters' way in, see spawnOpening()).
  * @param {Map<string, {type:string}>} tiles
  * @param {Map<string, {type:string}>} [terrain]  season terrain by hex key
  */
 export function wallLayoutFor(tiles, terrain) {
-  return wallLayout(empireOutline(tiles), {
-    skip: (key) => tiles.get(key)?.type === 'spawnpoint',
+  const edges = empireOutline(tiles);
+  const edgeId = (e) => `${e.key}:${e.corner}`;
+  const opening = new Set();
+  for (const [key, { type }] of tiles) {
+    if (type !== 'spawnpoint') continue;
+    for (const e of spawnOpening(edges.filter((edge) => edge.key === key), terrain)) opening.add(edgeId(e));
+  }
+  return wallLayout(edges, {
+    skip: (edge) => opening.has(edgeId(edge)),
     open: (edge) => facesLake(edge, terrain),
   });
 }

@@ -5,6 +5,8 @@
 
 import { HudBar } from '../js/world/ui/hud_bar.js';
 
+globalThis.window = { addEventListener() {} }; // the bar listens for `messages-read`
+
 let passed = 0, failed = 0;
 function test(name, fn) {
   try { fn(); console.log(`✓ ${name}`); passed++; }

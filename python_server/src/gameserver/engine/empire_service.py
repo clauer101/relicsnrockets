@@ -735,14 +735,13 @@ class EmpireService:
             is_new_start = iid not in empire.buildings
             # Deduct costs only on first start
             if is_new_start:
-                gold_discount = empire.get_effect("building_cost_modifier", 0.0)
                 for res, cost in item.costs.items():
-                    actual_cost = cost * max(0.0, 1.0 - gold_discount) if res == "gold" else cost
+                    actual_cost = self.building_gold_cost(empire, item) if res == "gold" else cost
                     current = empire.resources.get(res, 0.0)
                     if current < actual_cost:
                         return f"Not enough {res} (need {actual_cost:.1f}, have {current:.1f})"
                 for res, cost in item.costs.items():
-                    actual_cost = cost * max(0.0, 1.0 - gold_discount) if res == "gold" else cost
+                    actual_cost = self.building_gold_cost(empire, item) if res == "gold" else cost
                     empire.resources[res] -= actual_cost
                     self._telemetry.spend(empire.uid, "building", actual_cost, key=iid, resource=res)
             # Enqueue (replace current build queue item)
@@ -823,6 +822,12 @@ class EmpireService:
         index = max(1, i - int(free))
         discount = empire.get_effect("citizen_cost_modifier", 0.0)
         return self._citizen_price(index) * max(0.0, 1.0 - discount)
+
+    @staticmethod
+    def building_gold_cost(empire: Empire, item: Any) -> float:
+        """Gold cost of a building with empire's building_cost_modifier applied."""
+        discount = empire.get_effect("building_cost_modifier", 0.0)
+        return float(item.costs.get("gold", 0.0)) * max(0.0, 1.0 - discount)
 
     def tile_price_for(self, empire: Empire, i: int) -> float:
         """Tile price with empire's tile_cost_modifier applied."""

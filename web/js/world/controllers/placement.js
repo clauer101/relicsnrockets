@@ -6,6 +6,8 @@
  * the tile grid. Its footprint is green on a valid spot — then a "Place here"
  * button floats above it — and red otherwise. Whether a spot is valid is the
  * server's call (GET /api/empire/building/spots); this controller only shows it.
+ * On tiles that can be bought but are not owned yet the button buys them and builds,
+ * showing the total cost (`purchases` of the spots response).
  * "Place here" starts the build (POST /api/empire/build with the anchor tile);
  * an already placed building is moved the same way (Move, free of charge). Moving onto
  * a building or tower of the same footprint swaps the two (also decided by the server).
@@ -26,6 +28,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { rest } from '../../rest.js';
 import { state as store } from '../../state.js';
 import { escHtml } from '../../lib/html.js';
+import { fmtRes } from '../../lib/format.js';
 import { apiCall } from '../ui/overlays/dock_panel.js';
 import { hexToWorld } from '../scene/terrain.js';
 import { hexKey, parseKey } from '../../lib/hex.js';
@@ -40,6 +43,7 @@ import { placementButtonHtml } from '../ui/placement_button.js';
 import { placementBridge } from '../state/placement_bridge.js';
 import {
   parseSpots, spotCheck, footprintCells, grabOffset, anchorFromGrab, cellsCenter, reasonText, usableCells, placedBuildings,
+  nearestValid, purchaseLabel,
 } from '../rules/placement_rules.js';
 import { BASE_TYPES, isCastleTile, isTowerType } from '../rules/map_rules.js';
 import { buildTarget } from '../state/build_target.js';
@@ -54,6 +58,8 @@ const ON_PREDECESSOR_LIFT = 0.12;
 /** Panning starts this close to the canvas edge while dragging (px), at this many camera distances per second. */
 const EDGE_PX = 56;
 const EDGE_SPEED = 0.8;
+/** A new ghost closer to the canvas edge than this share of its size is brought into view. */
+const VIEW_MARGIN = 0.15;
 const ERROR_MS = 4000;
 /** Touch: holding this long without moving picks a building up. */
 const LONG_PRESS_MS = 450;
@@ -93,7 +99,7 @@ export class PlacementController {
     this.bar = new PlacementBar(document.getElementById('overlay-root'), { onCancel: () => this.cancel() });
     /** @type {null|{iid:string, moving:boolean, spots:object, anchor:{q:number,r:number}, ghost:THREE.Group,
      *   label:CSS2DObject, dragging:boolean, grab:object|null, pointer:{x:number,y:number}|null,
-     *   quick:boolean, busy:boolean, error:string}} */
+     *   quick:boolean, busy:boolean, error:string, hint:string}} */
     this._session = null;
     /** Quick move that has not created its session yet (long press running, spots loading). */
     this._press = null;
@@ -130,8 +136,8 @@ export class PlacementController {
   /**
    * Start placing a new building or tower picked in the Buildings menu, or move a placed one.
    * A tile tapped before the pick is the target: a single-tile item is placed on it at once,
-   * a larger footprint starts as a ghost on it. Without a target the ghost starts in the
-   * middle of the view.
+   * a larger footprint starts as a ghost on it. Without a target the ghost starts on a free
+   * valid spot and offers "Place here" there (see _startHex).
    * @param {string} iid
    * @param {{moving?:boolean}} [opts]
    */
@@ -159,8 +165,29 @@ export class PlacementController {
       else await this._placeAt(iid, target);
       return;
     }
-    const anchor = (moving && spots.current) || target || this._predecessorHex(spots) || this._viewCenterHex() || { q: 0, r: 0 };
+    const anchor = (moving && spots.current) || target || this._startHex(spots);
     this._begin({ iid, moving, spots, anchor, tower: null });
+    this._reveal(anchor);
+  }
+
+  /**
+   * Where a ghost without a target starts: on its predecessor, else on the free valid spot
+   * closest to the middle of the view, else in the middle of the view.
+   */
+  _startHex(spots) {
+    const center = this._viewCenterHex() || { q: 0, r: 0 };
+    const below = this._predecessorHex(spots);
+    if (below && spotCheck(spots, below).valid) return below;
+    return nearestValid(spots, center) || below || center;
+  }
+
+  /** Move the camera to a tile that is outside the view or close to its edge. */
+  _reveal({ q, r }) {
+    const p = this.picker.projectHex(q, r);
+    const { clientWidth: w, clientHeight: h } = this._canvas;
+    const inside = p && p.x > w * VIEW_MARGIN && p.x < w * (1 - VIEW_MARGIN)
+      && p.y > h * VIEW_MARGIN && p.y < h * (1 - VIEW_MARGIN);
+    if (!inside) this.world.lookAt(hexToWorld(q, r));
   }
 
   /**
@@ -188,9 +215,9 @@ export class PlacementController {
     }
   }
 
-  /** Start a new building on `anchor`; the server validates the spot and charges it. */
-  async _buildAt(iid, anchor) {
-    await apiCall(rest.buildItem(iid, anchor.q, anchor.r));
+  /** Start a new building on `anchor`; the server validates the spot and charges it (and the missing tiles). */
+  async _buildAt(iid, anchor, { buyTiles = false } = {}) {
+    await apiCall(rest.buildItem(iid, anchor.q, anchor.r, { buyTiles }));
     // Summary first: the building must appear as "under construction" right away
     this.onSummary(await rest.getSummary());
     this.state.setFromServer(await rest.loadMap());
@@ -222,7 +249,7 @@ export class PlacementController {
 
     this._session = {
       iid, moving, tower, spots, anchor, ghost, label, dragging: false, grab: null, pointer: null, quick: false,
-      busy: false, error: '',
+      busy: false, error: '', hint: '',
     };
     if (tower) this.structures.setHidden(hexKey(tower.q, tower.r));
     else if (moving) this.buildings.setHidden(iid);
@@ -483,6 +510,7 @@ export class PlacementController {
     if (anchor.q === s.anchor.q && anchor.r === s.anchor.r) return;
     s.anchor = anchor;
     s.error = '';
+    s.hint = '';
     this._render();
   }
 
@@ -490,9 +518,18 @@ export class PlacementController {
 
   async _confirm() {
     const s = this._session;
-    if (!s || s.busy || s.dragging || (!s.wall && !spotCheck(s.spots, s.anchor).valid)) return;
+    if (!s || s.busy || s.dragging) return;
+    const check = s.wall ? null : spotCheck(s.spots, s.anchor);
+    if (check && !check.valid) return;
+    const purchase = check?.purchase;
+    if (purchase && !this.editor.canAfford(purchase.total_cost)) {
+      s.hint = 'Not enough gold';
+      this._render();
+      return;
+    }
     s.busy = true;
     s.error = '';
+    s.hint = '';
     this._render();
     const { iid, moving, anchor, tower } = s;
     try {
@@ -508,10 +545,16 @@ export class PlacementController {
         this.onSummary(await rest.getSummary()); // boost areas and boosted values moved along
         this.state.setFromServer({ tiles: resp.tiles, path: resp.path });
       } else if (isTowerIid(iid)) {
+        if (purchase) {
+          const bought = await this.editor.buyTile(anchor.q, anchor.r);
+          if (!bought.success) throw new Error(bought.error || 'Failed to buy tile');
+          s.spots.purchases.delete(hexKey(anchor.q, anchor.r)); // owned now, also if placing fails
+          s.spots.valid.add(hexKey(anchor.q, anchor.r));
+        }
         // A new tower is saved with the tile map (gold and path are checked there)
         if (!this.editor.place(anchor.q, anchor.r, iid)) throw new Error(`Cannot place ${this._names([iid])[0]} here`);
       } else {
-        await this._buildAt(iid, anchor);
+        await this._buildAt(iid, anchor, { buyTiles: !!purchase });
       }
     } catch (err) {
       if (this._session === s) {
@@ -590,7 +633,10 @@ export class PlacementController {
     let status = `Drag ${target}`;
     if (needs) status = `Build and place ${this._names(s.spots.buildsOn).join(' or ')} first`;
     if (swap) status = `Swaps places with ${swap}`;
-    else if (check.valid) status = 'Valid spot – confirm with Place here';
+    else if (check.purchase) {
+      const { tiles, tile_cost: tileCost, item_cost: itemCost } = check.purchase;
+      status = `${tiles.length > 1 ? 'Tiles' : 'Tile'} 💰 ${fmtRes(tileCost)} + ${name} 💰 ${fmtRes(itemCost)}`;
+    } else if (check.valid) status = 'Valid spot – confirm with Place here';
     else if (s.quick) status = `Not possible here – drag it ${target}`;
     if (s.dragging) status = 'Release to drop – snaps to the nearest tile';
     this.bar.show({
@@ -649,8 +695,11 @@ export class PlacementController {
   }
 
   _confirmHtml(s) {
-    const text = !s.wall && this._swapName(s) ? '⇄ Swap' : '✓ Place here';
-    return placementButtonHtml('confirm', s.busy ? 'Placing…' : text, { disabled: s.busy });
+    const purchase = !s.wall && spotCheck(s.spots, s.anchor).purchase;
+    let text = !s.wall && this._swapName(s) ? '⇄ Swap' : '✓ Place here';
+    if (purchase) text = purchaseLabel(purchase, fmtRes(purchase.total_cost));
+    const hint = s.hint ? `<div class="placement-pill" role="status">${escHtml(s.hint)}</div>` : '';
+    return placementButtonHtml('confirm', s.busy ? 'Placing…' : text, { disabled: s.busy }) + hint;
   }
 
   /** Name of what changes places with the ghost on its anchor, or null. */

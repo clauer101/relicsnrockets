@@ -4,7 +4,7 @@
  */
 
 import {
-  parseSpots, spotCheck, footprintCells, grabOffset, anchorFromGrab, cellsCenter, placedBuildings, reasonText, usableCells, buildingFit,
+  parseSpots, spotCheck, footprintCells, grabOffset, anchorFromGrab, cellsCenter, placedBuildings, reasonText, usableCells, buildingFit, purchaseLabel, nearestValid,
 } from '../js/world/rules/placement_rules.js';
 
 let passed = 0, failed = 0;
@@ -33,6 +33,21 @@ test('spotCheck: listed anchors are valid, others carry the server reason', () =
 
 test('spotCheck: an anchor the server never listed lies outside the territory', () => {
   eq(spotCheck(parseSpots(resp), { q: 40, r: 40 }), { valid: false, reason: 'outside_territory' });
+});
+
+test('spotCheck: an anchor that only needs tiles to be bought is valid with its purchase', () => {
+  const purchase = { tiles: [[6, 1]], tile_cost: 120, item_cost: 300, total_cost: 420 };
+  const spots = parseSpots({ ...resp, purchases: { '6,1': purchase } });
+  eq(spotCheck(spots, { q: 6, r: 1 }), { valid: true, reason: null, purchase });
+  eq(purchaseLabel(purchase, '420'), 'Buy tile & build · 💰 420');
+  eq(purchaseLabel({ ...purchase, tiles: [[6, 1], [7, 1]] }, '1K'), 'Buy 2 tiles & build · 💰 1K');
+});
+
+test('nearestValid: the free spot closest to a tile, ignoring spots that must be bought', () => {
+  const spots = parseSpots({ ...resp, purchases: { '9,1': { tiles: [[9, 1]] } } });
+  eq(nearestValid(spots, { q: 9, r: 1 }), { q: 3, r: 1 });
+  eq(nearestValid(spots, { q: 0, r: 1 }), { q: 2, r: 1 });
+  eq(nearestValid(parseSpots({ anchors: [] }), { q: 0, r: 0 }), null);
 });
 
 test('parseSpots: predecessors the building is built over', () => {

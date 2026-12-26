@@ -47,10 +47,17 @@ Pre-commit runs automatically on `git commit`. Never use `--no-verify` to bypass
 `localhost:8080`) — tests create accounts and mutate state. Use dev:
 
 ```bash
-cd web && BASE_URL=http://localhost:8100 API_URL=http://localhost:8180 npx playwright test
+cd web
+npm run test:e2e:smoke             # after every dev deploy (2 min at most)
+npx playwright test world_army     # the spec of the area you work on
+npm run test:e2e                   # everything, before a prod deploy (20 min at most)
 ```
 
-Test-user cleanup runs automatically via `web/e2e/globalTeardown.js`. Manual fallback:
+The defaults target dev. Run one Playwright process at a time (dev and prod share a small
+host). What to test on which level: `docs/AI_WORKFLOW.md`, section Frontend.
+
+Test-user cleanup runs automatically via `web/e2e/globalTeardown.js` (needs
+`data/dev/admin_token`). Manual fallback:
 
 ```bash
 curl -s -X DELETE http://localhost:8180/api/admin/users/smoke_test_user \

@@ -76,8 +76,8 @@ export class CrittersLayer {
       const ahead = critterHexPos(path, Math.min(1, progress + lookahead), entry);
       item.group.position.copy(hexToWorld(here.q, here.r));
       const u = progress * (path.length - 1);
-      // Off the line between the hex centers on the way from a gate: the ground under the critter itself
-      item.group.position.y += entry && u < 1
+      // Off the profile's line on the way from a gate (up to the end of the first turn): the ground under the critter itself
+      item.group.position.y += entry && u < 1.5
         ? groundHeight(item.group.position.x, item.group.position.z) : this._profile.heightAt(u);
       const target = hexToWorld(ahead.q, ahead.r);
       const dx = target.x - item.group.position.x;

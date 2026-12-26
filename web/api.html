@@ -44,7 +44,7 @@
   "url": "https://relicsnrockets.io/api.html",
   "image": "https://relicsnrockets.io/assets/brand/banner.webp",
   "inLanguage": "en",
-  "dateModified": "2026-12-24",
+  "dateModified": "2026-12-26",
   "audience": {
     "@type": "Audience",
     "audienceType": "Developer"
@@ -937,6 +937,9 @@ must be an own <code>empty</code> tile, not on the critter path of an active bat
 spawnpoint to castle must stay open. A rejected placement costs nothing; its error reads
 <code>&quot;Cannot place building: &lt;reason&gt;&quot;</code> with a reason code from <code>GET /api/empire/building/spots</code>.
 On success the footprint tiles become <code>building</code> tiles (see <code>GET /api/map</code>).</p>
+<p>With <code>&quot;buy_tiles&quot;: true</code> footprint tiles that are not owned yet are bought in the same step (see
+<code>purchases</code> in <code>GET /api/empire/building/spots</code>). It is all or nothing: if the gold does not cover
+tiles and building, nothing is charged.</p>
 <p><strong>Chains (<code>builds_on</code>):</strong> a building that builds on predecessor(s) is built <em>over</em> them. A footprint
 tile may be <code>empty</code> or belong to a <strong>completed, placed</strong> predecessor, and the footprint must cover at
 least one tile of such a predecessor (<code>predecessor_required</code> otherwise). With several predecessors
@@ -975,6 +978,10 @@ building&#39;s own tiles then count as free).</p>
 <li><code>current</code> — anchor of the placed building as <code>[q, r]</code>, or <code>null</code>.</li>
 <li><code>on_top_of</code> — completed, placed predecessors the building must be built over (empty when moving).</li>
 <li><code>anchors</code> — every valid anchor <code>[q, r]</code>.</li>
+<li><code>purchases</code> — first placement only: anchors that become valid by buying tiles, as
+<code>{ &quot;7,1&quot;: { &quot;tiles&quot;: [[7, 1]], &quot;tile_cost&quot;: 120.0, &quot;item_cost&quot;: 300.0, &quot;total_cost&quot;: 420.0 } }</code> (gold;
+<code>tiles</code> in buying order). They are not in <code>anchors</code>. Build there with <code>buy_tiles: true</code>. Also in
+<code>GET /api/empire/tower/spots?iid=…</code> for a new tower: buy the tile first, then save the map.</li>
 <li><code>reasons</code> — invalid candidate anchors (those whose footprint touches an own tile) mapped to a
 reason: <code>outside_territory</code>, <code>occupied</code>, <code>battle_path</code>, <code>path_blocked</code>, <code>predecessor_required</code>. An anchor in neither
 collection touches no own tile (<code>outside_territory</code>).</li>
