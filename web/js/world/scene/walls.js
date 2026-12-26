@@ -29,7 +29,7 @@ import { QUEUES, queueProgress, effortPct } from '../../lib/queue_progress.js';
 import { fmtSecs } from '../../lib/format.js';
 import { icon } from '../ui/icons.js';
 import { applyLabelScale } from './label_scale.js';
-import { currentWall, wallLayoutFor } from '../rules/wall_rules.js';
+import { TAP_LIFT, currentWall, structureClaimsTap, wallLayoutFor } from '../rules/wall_rules.js';
 import {
   APOTHEM, WALL_SCALE, clipWallMaterial, flankMatrix, gateFlanks, gateLength, gateModelUrl, gateSpec, stretchGate,
   wallClipPlanes, wallMatrix,
@@ -160,11 +160,14 @@ export class WallLayer {
   }
 
   /**
-   * Iid of the wall piece under a canvas position, or null.
+   * Iid of the wall piece under a canvas position, or null. A structure on the tile behind it wins (walls are
+   * drawn over the buildings next to them, which made those hard to tap).
    * @param {import('./picking.js').Picker} picker
    */
   pickAt(picker, x, y) {
     if (this._preview || !this._iid) return null;
+    const point = picker.groundAt(x, y, TAP_LIFT);
+    if (point && structureClaimsTap(point, this.state.tiles)) return null;
     const { clientWidth: w, clientHeight: h } = this.world.renderer.domElement;
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(new THREE.Vector2((x / w) * 2 - 1, -(y / h) * 2 + 1), this.world.camera);
@@ -183,7 +186,7 @@ export class WallLayer {
     const wall = this._preview
       ? { iid: this._preview, opacity: PREVIEW_OPACITY }
       : built && { iid: built.iid, opacity: built.underConstruction ? CONSTRUCTION_OPACITY : 1 };
-    const { pieces, gates } = wall ? wallLayoutFor(this.state.tiles) : { pieces: [], gates: [] };
+    const { pieces, gates } = wall ? wallLayoutFor(this.state.tiles, this.state.terrain) : { pieces: [], gates: [] };
     const signature = wall
       ? `${wall.iid}|${wall.opacity}|${pieces.map((p) => `${p.key}:${p.corner}:${p.minus}:${p.plus}`).join(';')}`
         + `|${gates.map((g) => `${g.key}:${g.x.toFixed(3)}:${g.z.toFixed(3)}:${g.chord.toFixed(3)}`).join(';')}`

@@ -115,9 +115,9 @@ export function borderEdges(tiles, neighbors, { inner, ring }) {
 
 /**
  * Outline of the own empire: every edge between an own (non-void) tile and a hex that is not one.
- * This is the frame walls stand on. Edges have the shape of borderEdges().
+ * This is the frame walls stand on. Edges have the shape of borderEdges(), plus the hex they face.
  * @param {Map<string, object>} tiles
- * @returns {{key:string, corner:number}[]}
+ * @returns {{key:string, corner:number, facing:string}[]}
  */
 export function empireOutline(tiles) {
   const edges = [];
@@ -126,7 +126,7 @@ export function empireOutline(tiles) {
     _neighborKeys(key).forEach((nk, i) => {
       const next = tiles.get(nk);
       if (next && next.type !== 'void') return;
-      edges.push({ key, corner: edgeCorner(i) });
+      edges.push({ key, corner: edgeCorner(i), facing: nk });
     });
   }
   return edges;

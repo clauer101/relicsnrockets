@@ -11,6 +11,7 @@ from gameserver.network.jwt_auth import get_current_uid_admin
 from gameserver.network.rest_models import SavedMapRenameBody, GoldAdjustBody, CultureAdjustBody
 from gameserver.network.rest_api import (
     _is_recently_active,
+    is_active_player,
     _ERA_LABELS_EN,
     _STRUCTURE_ERAS,
     _CRITTER_ERAS,
@@ -397,7 +398,10 @@ def make_router(services: "Services") -> APIRouter:
     async def admin_list_users(_uid: int = Depends(require_admin)) -> list[dict[str, Any]]:
         if services.database is None:
             return []
-        return await services.database.list_users()
+        users = await services.database.list_users()
+        for user in users:
+            user["inactive"] = not is_active_player(user["last_seen"])
+        return users
 
     @router.delete("/api/admin/users/{username}")
     async def admin_delete_user(username: str, _uid: int = Depends(require_admin)) -> dict[str, Any]:

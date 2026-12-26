@@ -789,8 +789,8 @@ QUARTERMASTER:
   building_boost_neighbor: [a2, a3]
   effects:
     wave_cost_modifier: 0.2
-    wave_era_cost_modifier: 0.2
-    wave_slot_cost_modifier: 0.15
+    wave_era_cost_modifier: 0.1
+    wave_slot_cost_modifier: 0.1
     tower_boost_effect: 0.3
 
 BASE_IRON:
@@ -1943,7 +1943,7 @@ QUANTUM_COMPUTING_CENTER:
   costs: {gold: 3500000}
   requirements: [QUANTUM_COMPUTING]
   effects:
-    wave_cost_modifier: 0.2
+    wave_cost_modifier: 0.1
     wave_era_cost_modifier: 0.2
     wave_slot_cost_modifier: 0.2
 

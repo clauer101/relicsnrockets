@@ -1,4 +1,4 @@
-import { hexCorners, hexToPixel, parseKey } from '../../lib/hex.js';
+import { hexCorners, hexKey, hexToPixel, parseKey, pixelToHex } from '../../lib/hex.js';
 import { empireOutline } from '../../lib/fog_geometry.js';
 
 /**
@@ -53,14 +53,14 @@ function turn(from, to) {
 const needsClip = (end) => end !== 'convex' && end !== 'straight';
 
 /** An outline edge with its corner points, walked with the empire on its left. */
-function outlineEdge({ key, corner }) {
+function outlineEdge({ key, corner, facing }) {
   const { q, r } = parseKey(key);
   const c = hexToPixel(q, r, 1);
   let a = { x: c.x + CORNERS[corner].x, y: c.y + CORNERS[corner].y };
   const n = CORNERS[(corner + 1) % 6];
   let b = { x: c.x + n.x, y: c.y + n.y };
   if (cross({ x: b.x - a.x, y: b.y - a.y }, { x: c.x - a.x, y: c.y - a.y }) < 0) [a, b] = [b, a];
-  return { key, corner, c, a, b };
+  return { key, corner, facing, c, a, b };
 }
 
 /** Miter slope of the joint where direction `u` turns into direction `v`: tan(half the turn), positive when convex. */
@@ -92,7 +92,8 @@ function gateEntry({ c }, door, out) {
  * A gate spans the straight line from the corner where the wall stops to the corner where it goes on, whatever corners of
  * the skipped tile these are. The pieces next to it are mitered to that line.
  * @param {{key:string, corner:number}[]} edges  from lib/fog_geometry.js empireOutline
- * @param {{skip?:(key:string) => boolean}} [opts]  skip: the edges of these tiles are the opening
+ * @param {{skip?:(key:string) => boolean, open?:(edge:object) => boolean}} [opts]  skip: the edges of these tiles
+ *   are the opening; open: these edges get no piece, their neighbors keep the joint as if they had one
  * @returns {{
  *   pieces: {key:string, corner:number, x:number, z:number, yaw:number, clip:boolean,
  *     minus:(string|number), plus:(string|number)}[],
@@ -104,7 +105,7 @@ function gateEntry({ c }, door, out) {
  *   the opening, miter: summed miter slopes of its two ends (a wall line `d` inside is `d·miter` shorter than the chord),
  *   entry: see gateEntry(), in (fractional) axial coordinates.
  */
-export function wallLayout(edges, { skip = () => false } = {}) {
+export function wallLayout(edges, { skip = () => false, open = () => false } = {}) {
   const items = edges.map(outlineEdge);
   const starting = new Map();
   const ending = new Map();
@@ -144,7 +145,7 @@ export function wallLayout(edges, { skip = () => false } = {}) {
     if (atGate.has(at)) return atGate.get(at);
     return from && to ? turn(from, to) : 'straight';
   };
-  const pieces = items.filter((e) => !skip(e.key)).map((e) => {
+  const pieces = items.filter((e) => !skip(e.key) && !open(e)).map((e) => {
     const before = ending.get(vertexKey(e.a));
     const after = starting.get(vertexKey(e.b));
     const ends = [joint(before, e, vertexKey(e.a)), joint(e, after, vertexKey(e.b))];
@@ -159,10 +160,38 @@ export function wallLayout(edges, { skip = () => false } = {}) {
   return { pieces, gates };
 }
 
+/** Whether an outline edge faces a lake: nothing to defend there, no wall. */
+export const facesLake = (edge, terrain) => terrain?.get(edge.facing)?.type === 'lake';
+
 /**
- * Wall of an empire: its whole outline, with a gate where the spawnpoint tile's edges are (the critters' way in).
+ * Wall of an empire: its whole outline except the lake shores, with a gate where the spawnpoint tile's edges are
+ * (the critters' way in).
+ * @param {Map<string, {type:string}>} tiles
+ * @param {Map<string, {type:string}>} [terrain]  season terrain by hex key
+ */
+export function wallLayoutFor(tiles, terrain) {
+  return wallLayout(empireOutline(tiles), {
+    skip: (key) => tiles.get(key)?.type === 'spawnpoint',
+    open: (edge) => facesLake(edge, terrain),
+  });
+}
+
+/** Tile types without anything on them that could be tapped. */
+const BARE_TILE = new Set(['empty', 'void', 'path', 'slope', 'spawnpoint', 'bridge_0', 'bridge_1', 'bridge_2']);
+/** Height above the tile surface at which a tap is matched against the structure of a tile. */
+export const TAP_LIFT = 0.25;
+/** Radius around the tile center (hex radius 1) that belongs to the tile's structure, not to the wall. */
+const TAP_CORE = 0.6;
+
+/**
+ * Whether a tap belongs to a tile's structure even where a wall is drawn over it.
+ * @param {{x:number, z:number}} point  where the tap's ray is TAP_LIFT above the tiles, in hex-pixel space
  * @param {Map<string, {type:string}>} tiles
  */
-export function wallLayoutFor(tiles) {
-  return wallLayout(empireOutline(tiles), { skip: (key) => tiles.get(key)?.type === 'spawnpoint' });
+export function structureClaimsTap({ x, z }, tiles) {
+  const { q, r } = pixelToHex(x, z, 1);
+  const tile = tiles.get(hexKey(q, r));
+  if (!tile || BARE_TILE.has(tile.type)) return false;
+  const c = hexToPixel(q, r, 1);
+  return Math.hypot(x - c.x, z - c.y) < TAP_CORE;
 }

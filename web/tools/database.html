@@ -268,12 +268,8 @@
         tbody.innerHTML = '<tr><td colspan="8" style="color:var(--text-dim);text-align:center">No users</td></tr>';
         return;
       }
-      const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-      tbody.innerHTML = users.map(u => {
-        const lastSeenMs = u.last_seen ? new Date(u.last_seen.trim().replace(' ', 'T').replace(/Z?$/, 'Z')).getTime() : 0;
-        const inactive = lastSeenMs > 0 && lastSeenMs < oneWeekAgo;
-        return `
-        <tr style="${inactive ? 'color:var(--danger);' : ''}">
+      tbody.innerHTML = users.map(u => `
+        <tr style="${u.inactive ? 'color:var(--danger);' : ''}">
           <td>${u.uid}</td>
           <td>${u.username}</td>
           <td>${u.empire_name || '—'}</td>
@@ -296,7 +292,7 @@
             <button class="btn-danger" onclick="deleteUser('${u.username}')">Delete</button>
           </td>
         </tr>
-      `; }).join('');
+      `).join('');
     }
 
     async function renameEmpire(uid) {

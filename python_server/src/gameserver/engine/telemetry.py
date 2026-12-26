@@ -100,6 +100,7 @@ class TelemetryService:
         empire_service: "EmpireService",
         attack_service: "AttackService | None" = None,
         online_uids: Callable[[], Awaitable[set[int]]] | None = None,
+        active_uids: Callable[[], Awaitable[set[int]]] | None = None,
     ) -> None:
         self._store = store
         self._gc = game_config
@@ -107,6 +108,7 @@ class TelemetryService:
         self._empires = empire_service
         self._attacks = attack_service
         self._online_uids = online_uids
+        self._active_uids = active_uids
         self._buffer: deque[tuple[str, dict[str, Any]]] = deque()
         self._lock = asyncio.Lock()
         self.dropped = 0
@@ -368,10 +370,14 @@ class TelemetryService:
     # -- Samples ---------------------------------------------------------
 
     async def sample_now(self) -> None:
-        """Buffer one state row per player empire (paused while the game is frozen)."""
+        """Buffer one state row per player empire and one server-wide row.
+
+        Paused while the game is frozen.
+        """
         if global_state.is_season_reset_triggered():
             return
         online = await self._online_uids() if self._online_uids else set()
+        active = await self._active_uids() if self._active_uids else None
         season = self._sync_season()
         now = time.time()
         rows: list[dict[str, Any]] = []
@@ -395,6 +401,11 @@ class TelemetryService:
             row["culture_rank"] = rank
         for row in rows:
             self._push("empire_samples", row)
+        if active is not None:
+            players = set(self._empires.all_empires) - set(_SYSTEM_UIDS)
+            self._push("server_samples", {
+                "season": season, "ts": now, "active_players": len(players & active),
+            })
         # Reconcile relic holdings: covers every path without an explicit hook.
         for uid, iid in held - self._held:
             self.artifact_transfer(iid, None, uid, "observed")

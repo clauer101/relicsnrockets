@@ -1105,7 +1105,7 @@ TOTAL_WAR:
   branch: left
   branch_label: "Military"
   effects:
-    wave_slot_cost_modifier: 0.15
+    wave_slot_cost_modifier: 0.1
 
 AVIATION:
   era: modern

@@ -22,6 +22,7 @@ messages, battle reports, trophies and `empire_stats` are unaffected.
 |---|---|---|
 | `players` | player and season | `name`, `is_bot`, `joined_at` |
 | `empire_samples` | empire every `sample_interval_s` | `ts`, `culture`, `gold`, rates, `era_idx`, `buildings_done`, `knowledge_done`, `build_busy`, `research_busy`, `towers`, `tower_value`, `tiles`, `path_len`, citizens, `artifacts`, `army_value`, `ai_heat`, `incoming_attacks`, `online`, `culture_rank` |
+| `server_samples` | every `sample_interval_s` | `ts`, `active_players` (players seen within the last week, bots included) |
 | `events` | thing that happened | `ts`, `kind`, `uid`, `other_uid`, `key`, `amount`, `category`, `data` (JSON) |
 | `battles` | finished battle (AI and PvP) | participants (`attackers` JSON), outcome, critter counts, tower and army value, `loot` JSON, score components |
 | `epic_battles` | selected battle per player, written at season end | `uid`, `rank`, `battle_key`, `epic_score` |

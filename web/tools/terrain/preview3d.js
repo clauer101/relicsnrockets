@@ -462,7 +462,7 @@ export class Preview3D {
 
     const names = [...placements.keys()];
     const loaded = await Promise.all(names.map((n) => this._load(n)));
-    const walls = await this._wallBatches(wallLayoutFor(owned));
+    const walls = await this._wallBatches(wallLayoutFor(owned, tiles));
     if (token !== this._token) return;
 
     if (this.group) {

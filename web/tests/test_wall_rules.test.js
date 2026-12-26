@@ -3,7 +3,7 @@
  * Run with: node tests/test_wall_rules.test.js
  */
 
-import { isWall, currentWall, wallLayout, wallLayoutFor } from '../js/world/rules/wall_rules.js';
+import { isWall, currentWall, wallLayout, wallLayoutFor, structureClaimsTap } from '../js/world/rules/wall_rules.js';
 import { empireOutline } from '../js/lib/fog_geometry.js';
 import { APOTHEM, gateFlanks, gateLength, gateSpec, stretchGate, wallMatrix } from '../js/world/scene/wall_geometry.js';
 import { DIRS, critterHexPos, drawnPath, hexToPixel, pathEntry } from '../js/lib/hex.js';
@@ -96,6 +96,19 @@ test('wallLayoutFor: no wall on the spawnpoint tile, one gate closes the opening
   eq(pieces.some((p) => p.key === '1,0'), false);
   eq(gates.length, 1);
   eq(wallLayoutFor(cells([[0, 0], [1, 0]])).gates.length, 0);
+});
+
+test('wallLayoutFor: no wall on the shore of a lake', () => {
+  const tiles = cells([[0, 0]]);
+  eq(wallLayoutFor(tiles, new Map([['1,0', { type: 'lake' }]])).pieces.length, 5);
+  eq(wallLayoutFor(tiles, new Map([['1,0', { type: 'river' }]])).pieces.length, 6);
+});
+
+test('structureClaimsTap: the middle of a built tile, not its rim or an empty tile', () => {
+  const tiles = new Map([['0,0', { type: 'castle' }]]);
+  eq(structureClaimsTap({ x: 0, z: 0.4 }, tiles), true);
+  eq(structureClaimsTap({ x: 0, z: 0.75 }, tiles), false);
+  eq(structureClaimsTap({ x: 0, z: 0 }, new Map([['0,0', { type: 'empty' }]])), false);
 });
 
 test('wallLayoutFor: the gate spans any two corners of the spawnpoint tile', () => {

@@ -77,6 +77,37 @@ async def test_sample_rows_and_relic_intervals(tmp_path):
     await service.close()
 
 
+async def test_active_player_count_is_sampled(tmp_path):
+    from gameserver.persistence.telemetry_queries import build_report
+
+    service, _, _ = await make_service(tmp_path, empires=3)
+
+    async def _active() -> set[int]:
+        return {1, 3, 99}  # 99 has an account but no empire
+
+    service._active_uids = _active
+    await service.sample_now()
+    await service.flush()
+
+    rows = await service._store.fetch_all("SELECT * FROM server_samples")
+    assert [r["active_players"] for r in rows] == [2]
+    season = rows[0]["season"]
+    await service.close()
+    report = build_report(tmp_path / "telemetry.db", season)
+    assert [r["count"] for r in report["active_players"]] == [2]
+
+
+def test_never_seen_and_long_gone_players_are_inactive():
+    from datetime import datetime, timedelta, timezone
+
+    from gameserver.network.rest_api import is_active_player
+
+    now = datetime.now(timezone.utc)
+    assert not is_active_player("")
+    assert not is_active_player(str(now - timedelta(days=8)))
+    assert is_active_player(str(now - timedelta(days=6)))
+
+
 async def test_era_reached_once_and_rally_start(tmp_path):
     service, empires, _ = await make_service(tmp_path)
     empire = empires.get(1)

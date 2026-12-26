@@ -27,15 +27,15 @@ export class Picker {
     this._plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TILE_TOP);
   }
 
-  /** World point on the tile plane under a canvas position, or null. */
-  groundAt(x, y) {
+  /** World point on the tile plane (or `lift` above it) under a canvas position, or null. */
+  groundAt(x, y, lift = 0) {
     const { clientWidth: w, clientHeight: h } = this.world.renderer.domElement;
     _ndc.set((x / w) * 2 - 1, -(y / h) * 2 + 1);
     this._raycaster.setFromCamera(_ndc, this.world.camera);
     // On slopes: move the plane to the height found under the last hit (they are gentle, so this settles)
     let height = 0;
     for (let i = 0; i < (hasRelief() ? 6 : 1); i++) {
-      this._plane.constant = -(TILE_TOP + height);
+      this._plane.constant = -(TILE_TOP + lift + height);
       if (!this._raycaster.ray.intersectPlane(this._plane, _hit)) return null;
       height = (height + groundHeight(_hit.x, _hit.z)) / 2;
     }

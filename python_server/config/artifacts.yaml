@@ -41,9 +41,9 @@ ASSASSINS_DAGGER:
   description: The blade is clean. It has always been clean. Nobody knows why.
   type: ''
   effects:
-    enemy_siege_time_modifier: 0.1
+    enemy_siege_time_modifier: 0.2
     travel_time_modifier: 0.33
-    wave_slot_cost_modifier: 0.25
+    wave_slot_cost_modifier: 0.15
     culture_modifier: 0.3
 BATTLE_DRUMS:
   name: Battle Drums

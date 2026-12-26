@@ -102,6 +102,14 @@ def _is_recently_active(last_seen_str: str, threshold_s: int) -> bool:
         return False
 
 
+INACTIVE_AFTER_S = 7 * 24 * 3600
+
+
+def is_active_player(last_seen_str: str) -> bool:
+    """True if the player was seen within the last week; never seen is inactive."""
+    return _is_recently_active(last_seen_str, INACTIVE_AFTER_S)
+
+
 def _parse_yaml_era_groups_gs(path: Path) -> dict[str, list[str]]:
     import yaml as _yaml
     result: dict[str, list[str]] = {k: [] for k in _ERA_KEYS}

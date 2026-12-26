@@ -162,6 +162,17 @@ def build_report(
         for row in samples:
             series.setdefault(row.pop("uid"), []).append(row)
 
+        active_players: list[dict[str, Any]] = []
+        # Season copies made by an older version have no server_samples table.
+        if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'server_samples'").fetchone():
+            active_players = _rows(
+                con,
+                "SELECT MAX(ts) AS ts, CAST(ROUND(AVG(active_players)) AS INTEGER) AS count"
+                " FROM server_samples WHERE season = ?"
+                " GROUP BY CAST(ts / ? AS INTEGER) ORDER BY ts",
+                (season, bucket),
+            )
+
         events = _rows(con, "SELECT ts, kind, uid, other_uid, key, amount, category, data"
                             " FROM events WHERE season = ? ORDER BY ts, id", (season,))
         battles = _rows(con, "SELECT * FROM battles WHERE season = ? ORDER BY ended_at", (season,))
@@ -255,6 +266,7 @@ def build_report(
             {"attacker": a, "defender": d, "battles": n}
             for (a, d), n in sorted(rivalries.items(), key=lambda kv: -kv[1])[:20]
         ],
+        "active_players": active_players,
         "activity": activity,
         "online_heatmap": heat,
     }

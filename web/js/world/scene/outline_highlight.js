@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { hexCorners, parseKey } from '../../lib/hex.js';
 import { empireOutline } from '../../lib/fog_geometry.js';
 import { hexToWorld } from './terrain.js';
+import { facesLake } from '../rules/wall_rules.js';
 import { TILE_TOP } from './model_rules.js';
 
 const COLOR = 0x58a6ff; // --accent in css/world.css, same as the tile selection
@@ -56,7 +57,7 @@ export class OutlineHighlight {
   }
 
   _rebuild() {
-    const edges = empireOutline(this.state.tiles);
+    const edges = empireOutline(this.state.tiles).filter((e) => !facesLake(e, this.state.terrain));
     const positions = [];
     const indices = [];
     for (const { key, corner } of edges) {

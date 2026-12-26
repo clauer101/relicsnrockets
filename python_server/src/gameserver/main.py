@@ -434,10 +434,18 @@ async def init_telemetry(services: Services, data_dir: Path) -> None:
                     online.add(row["uid"])
         return online
 
+    async def _active_uids() -> set[int]:
+        if services.database is None:
+            return set()
+        from gameserver.network.rest_api import is_active_player
+        return {row["uid"] for row in await services.database.list_users()
+                if is_active_player(row.get("last_seen", ""))}
+
     try:
         telemetry = TelemetryService(
             TelemetryStore(str(data_dir / "telemetry.db")), gc,
             services.empire_service, services.attack_service, online_uids=_online_uids,
+            active_uids=_active_uids,
         )
         await telemetry.start()
     except Exception:

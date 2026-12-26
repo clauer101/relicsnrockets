@@ -64,6 +64,10 @@
     <div class="card-header">Over time <select id="metric"></select></div>
     <div class="card-body" id="line"></div>
   </div>
+  <div class="card">
+    <div class="card-header">Active players <span class="empty">(seen within the last week, bots included)</span></div>
+    <div class="card-body" id="active"></div>
+  </div>
   <div class="card"><div class="card-header">Latest values</div><div class="card-body" id="standings"></div></div>
   <div class="card"><div class="card-header">Gold spent by category</div><div class="card-body" id="spend"></div></div>
   <div class="card"><div class="card-header">Era timeline</div><div class="card-body" id="eras"></div></div>
@@ -253,6 +257,41 @@
     $('line').replaceChildren(root);
   }
 
+  function renderActivePlayers() {
+    const rows = data.active_players;
+    if (!rows.length) return empty('active');
+    const width = chartWidth('active'), height = 200, left = 52, right = 130, top = 8, bottom = 22;
+    const [t0, t1] = timeRange(rows.map((r) => r.ts));
+    const max = Math.max(4, ...rows.map((r) => r.count));
+    const x = (ts) => left + ((ts - t0) / (t1 - t0)) * (width - left - right);
+    const y = (v) => height - bottom - (v / max) * (height - top - bottom);
+
+    const root = svg('svg', { width, height });
+    for (let i = 0; i <= 4; i++) {
+      const value = Math.round((max * i) / 4);
+      svg('line', { x1: left, x2: width - right, y1: y(value), y2: y(value), class: 'grid' }, root);
+      svg('text', { x: left - 6, y: y(value) + 4, 'text-anchor': 'end' }, root).textContent = fmt(value);
+    }
+    timeAxis(root, x, t0, t1, width - right, height);
+    const d = rows.map((r, i) => `${i ? 'L' : 'M'}${x(r.ts).toFixed(1)},${y(r.count).toFixed(1)}`).join('');
+    svg('path', { d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2,
+      'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, root);
+    const latest = rows[rows.length - 1];
+    svg('circle', { cx: x(latest.ts), cy: y(latest.count), r: 4, fill: 'var(--accent)' }, root);
+    svg('text', { x: x(latest.ts) + 8, y: y(latest.count) + 4 }, root).textContent = `${latest.count} active`;
+
+    const hit = svg('rect', { x: left, y: top, width: width - left - right, height: height - top - bottom, fill: 'transparent' }, root);
+    hit.addEventListener('mousemove', (ev) => {
+      const px = ev.clientX - root.getBoundingClientRect().left;
+      const ts = t0 + ((px - left) / (width - left - right)) * (t1 - t0);
+      let row = rows[0];
+      for (const r of rows) { if (r.ts > ts) break; row = r; }
+      showTip(ev, `${fmtTime(row.ts)} UTC\n${row.count} active players`);
+    });
+    hit.addEventListener('mouseleave', hideTip);
+    $('active').replaceChildren(root);
+  }
+
   function lastSample(uid) {
     const rows = data.series[uid];
     return rows && rows.length ? rows[rows.length - 1] : {};
@@ -426,6 +465,7 @@
   function render() {
     renderChips();
     renderLine();
+    renderActivePlayers();
     renderStandings();
     renderSpend();
     renderEras();

@@ -21,6 +21,7 @@ SAMPLE_COLUMNS: tuple[str, ...] = (
     "scientists", "artists", "artifacts", "ruler_level", "ruler_xp", "armies", "army_value",
     "workshop_levels", "ai_heat", "incoming_attacks", "online", "culture_rank",
 )
+SERVER_SAMPLE_COLUMNS: tuple[str, ...] = ("season", "ts", "active_players")
 EVENT_COLUMNS: tuple[str, ...] = (
     "season", "ts", "kind", "uid", "other_uid", "key", "amount", "category", "data",
 )
@@ -39,6 +40,8 @@ EPIC_COLUMNS: tuple[str, ...] = (
 SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS empire_samples ({", ".join(SAMPLE_COLUMNS)});
 CREATE INDEX IF NOT EXISTS ix_samples_season_uid ON empire_samples(season, uid, ts);
+CREATE TABLE IF NOT EXISTS server_samples ({", ".join(SERVER_SAMPLE_COLUMNS)});
+CREATE INDEX IF NOT EXISTS ix_server_samples_season ON server_samples(season, ts);
 CREATE TABLE IF NOT EXISTS players (
     season INTEGER NOT NULL, uid INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '',
     is_bot INTEGER NOT NULL DEFAULT 0, joined_at REAL, PRIMARY KEY (season, uid)
@@ -55,6 +58,7 @@ CREATE INDEX IF NOT EXISTS ix_epic_season ON epic_battles(season, uid, rank);
 
 _TABLES: dict[str, tuple[str, ...]] = {
     "empire_samples": SAMPLE_COLUMNS,
+    "server_samples": SERVER_SAMPLE_COLUMNS,
     "events": EVENT_COLUMNS,
     "battles": BATTLE_COLUMNS,
     "epic_battles": EPIC_COLUMNS,
