@@ -53,6 +53,7 @@ function isAtlasable(m) {
   if (Array.isArray(m) || m.type !== 'MeshStandardMaterial' || m.transparent) return false;
   if (!m.map?.image || m.normalMap || m.aoMap || m.emissiveMap || m.alphaMap || m.bumpMap) return false;
   if (m.roughnessMap !== m.metalnessMap) return false;
+  if (m.map.isCompressedTexture || m.metalnessMap?.isCompressedTexture) return false; // KTX2: nothing a canvas could draw
   const t = m.map;
   return t.offset.x === 0 && t.offset.y === 0 && t.repeat.x === 1 && t.repeat.y === 1 && t.rotation === 0;
 }

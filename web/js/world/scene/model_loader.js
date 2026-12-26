@@ -32,7 +32,8 @@ export function loadModelOverrides(url = '/assets/3d_meta/models.json') {
 
 /**
  * Downscale oversized textures before they are uploaded to the GPU.
- * The files stay untouched; this only bounds GPU memory.
+ * The files stay untouched; this only bounds GPU memory. Compressed textures (KTX2) have no image a canvas could
+ * draw: they stay as delivered (the export keeps them at 1024 px or less).
  */
 export function capTextureSize(root, maxSize) {
   const done = new Set();
@@ -42,7 +43,7 @@ export function capTextureSize(root, maxSize) {
     for (const mat of materials) {
       for (const slot of TEXTURE_SLOTS) {
         const tex = mat[slot];
-        if (!tex || done.has(tex)) continue;
+        if (!tex || tex.isCompressedTexture || done.has(tex)) continue;
         done.add(tex);
         const img = tex.image;
         const w = img?.width ?? 0;

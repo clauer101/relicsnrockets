@@ -107,10 +107,9 @@ export class ModelCache {
 
 /**
  * Cheaper materials for weak GPUs (the mobile quality profile): a physical material becomes a standard one
- * (the glTF specular extension is not worth its shader), and the normal, ambient-occlusion and emissive maps are
- * dropped — a dropped map is never uploaded, which saves GPU memory and texture reads. Transparent materials
- * (flags, fire, smoke) keep every map: their look sits in the emissive map. Where an emissive map goes, the
- * emissive color goes with it (without the map it would light the whole mesh). Materials stay shared: one
+ * (the glTF specular extension is not worth its shader), and the normal and ambient-occlusion maps are
+ * dropped — a dropped map is never uploaded, which saves GPU memory and texture reads. The emissive map stays:
+ * lit windows and lamps. Transparent materials (flags, fire, smoke) keep every map. Materials stay shared: one
  * simplified material per original, so the later merges still find equal materials.
  * @param {THREE.Object3D} root
  */
@@ -126,10 +125,6 @@ export function simplifyMaterials(root) {
       if (!m.transparent) {
         out.normalMap = null;
         out.aoMap = null;
-        if (out.emissiveMap) {
-          out.emissiveMap = null;
-          out.emissive.setHex(0x000000);
-        }
       }
       done.set(m, out);
     }

@@ -16,7 +16,7 @@ export const PHONE_SHORT_SIDE = 768;
  * @property {boolean} shadows  sun shadow map (a second pass over every shadow caster)
  * @property {boolean} ambient  looping ambient clips (flags, fire)
  * @property {boolean} antialias  MSAA on the canvas
- * @property {boolean} simpleMaterials  cheaper materials: no normal/AO/emissive maps, standard instead of physical
+ * @property {boolean} simpleMaterials  cheaper materials: no normal/AO maps, standard instead of physical
  * @property {'hi'|'low'} models  asset variant of the near models and the terrain tile (assets/3d_high or assets/3d_low)
  * @property {number} maxPixelRatio  cap of the device pixel ratio
  * @property {{on:number, off:number}} effects

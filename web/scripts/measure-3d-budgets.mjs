@@ -75,7 +75,7 @@ const frame = () => page.evaluate(() => {
         const t = m[k];
         if (t?.isTexture && !seen.has(t)) {
           seen.add(t);
-          if (t.image?.width) bytes += t.image.width * t.image.height * 4 * 1.33; // RGBA8 + mipmaps
+          if (t.image?.width) bytes += t.image.width * t.image.height * (t.isCompressedTexture ? 1 : 4) * 1.33; // BC7/ASTC or RGBA8, + mipmaps
         }
       }
     }

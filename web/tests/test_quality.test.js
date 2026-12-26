@@ -53,11 +53,12 @@ test('mobile profile: no shadows, no MSAA, lower pixel ratio, simple materials',
 const tex = () => new THREE.Texture();
 const meshOf = (m) => new THREE.Mesh(new THREE.BoxGeometry(), m);
 
-test('simplifyMaterials: physical becomes standard, normal/AO/emissive maps and emissive color go', () => {
+test('simplifyMaterials: physical becomes standard, normal/AO maps go, emissive stays', () => {
   const map = tex();
   const rough = tex();
+  const glow = tex();
   const phys = new THREE.MeshPhysicalMaterial({
-    map, roughnessMap: rough, metalnessMap: rough, normalMap: tex(), aoMap: tex(), emissiveMap: tex(),
+    map, roughnessMap: rough, metalnessMap: rough, normalMap: tex(), aoMap: tex(), emissiveMap: glow,
     emissive: new THREE.Color(1, 1, 1), roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide, specularIntensity: 0.5,
   });
   const root = new THREE.Group();
@@ -67,8 +68,8 @@ test('simplifyMaterials: physical becomes standard, normal/AO/emissive maps and 
   const m = mesh.material;
   eq(m.isMeshPhysicalMaterial, undefined);
   eq(m.isMeshStandardMaterial, true);
-  eq([m.normalMap, m.aoMap, m.emissiveMap], [null, null, null]);
-  eq(m.emissive.getHex(), 0);
+  eq([m.normalMap, m.aoMap], [null, null]);
+  eq([m.emissiveMap === glow, m.emissive.getHex()], [true, 0xffffff]); // lit windows
   // what the look depends on stays
   eq([m.map === map, m.roughnessMap === rough, m.metalnessMap === rough], [true, true, true]);
   eq([m.roughness, m.metalness, m.side], [0.4, 0.2, THREE.DoubleSide]);

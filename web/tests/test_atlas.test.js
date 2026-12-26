@@ -1,9 +1,11 @@
 /**
- * Tests for packRects in js/world/scene/atlas.js
+ * Tests for js/world/scene/atlas.js and the handling of compressed textures
  * Run with: node tests/test_atlas.test.js
  */
 
-import { packRects } from '../js/world/scene/atlas.js';
+import * as THREE from 'three';
+import { atlasSkinnedMaterials, packRects } from '../js/world/scene/atlas.js';
+import { capTextureSize } from '../js/world/scene/model_loader.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -31,6 +33,23 @@ test('packRects: rects keep a border so neighbors cannot bleed into each other',
   const { rects } = packRects([{ w: 16, h: 16 }, { w: 16, h: 16 }]);
   const gap = Math.max(Math.abs(rects[0].x - rects[1].x) - 16, Math.abs(rects[0].y - rects[1].y) - 16);
   eq(gap >= 4, true);
+});
+
+const ktx2 = (size) => new THREE.CompressedTexture([{ data: new Uint8Array(16), width: size, height: size }], size, size);
+
+test('atlasSkinnedMaterials: compressed textures cannot be drawn on a canvas, the materials stay', () => {
+  const root = new THREE.Group();
+  const mats = [256, 512].map((size) => new THREE.MeshStandardMaterial({ map: ktx2(size) }));
+  root.add(...mats.map((m) => new THREE.SkinnedMesh(new THREE.BoxGeometry(), m)));
+  atlasSkinnedMaterials(root);
+  eq(root.children.map((o, i) => o.material === mats[i]), [true, true]);
+});
+
+test('capTextureSize: compressed textures stay as delivered', () => {
+  const map = ktx2(2048);
+  const image = map.image;
+  capTextureSize(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ map })), 512);
+  eq(map.image === image, true);
 });
 
 test('packRects: one rect still works', () => {
