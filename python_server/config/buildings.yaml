@@ -24,7 +24,7 @@
 # footprint: named hex shape (see gameserver/models/footprints.py)
 # placement: tile (default, footprint on the hex map) | border (walls: no tile, they stand on
 #   the outline of the empire; one wall level at a time, a successor replaces its predecessor)
-# waterside: true = one of its tiles must border a lake or river (harbor)
+# waterside: true = one of its tiles must border a lake or river, none may be a slope (harbor)
 # model: logical path of the 3D model (GLB) relative to the web root, like towers:
 #   assets/3d/buildings/<name>.glb (served from web/assets/3d_high/buildings/). Optional —
 #   buildings without one are drawn as a placeholder on the map.
@@ -1077,6 +1077,22 @@ COLONIAL_OFFICE:
     building_cost_modifier: 0.33
     tower_boost_effect: 0.35
 
+TOLL_HARBOR:
+  era: medieval
+  footprint: 2-strip
+  waterside: true
+  image: assets/sprites/buildings/harbor  # interim: harbor artwork
+  model: assets/3d/buildings/toll_harbor.glb
+  name: "Toll Harbor"
+  description: "A heavy chain bars the harbor mouth. Merchants pay to pass, raiders have to wait."
+  effort: 190000
+  costs: {gold: 88000}
+  requirements: [ECONOMY, COMPASS]
+  builds_on: HARBOR
+  effects:
+    gold_offset: 1.0
+    siege_offset: 600
+
 BASE_MEDIEVAL:
   era: medieval
   footprint: 3-triangle
@@ -1150,18 +1166,6 @@ ARCHIVES:
   #   effects:
   #     build_speed_offset: 0.4
 
-  # SHIPYARD:
-  #   era: renaissance
-  #   image: assets/sprites/buildings/shipyard
-  #   name: "Shipyard"
-  #   description: "A major shipyard equips long-distance voyages and improves coastal surveillance."
-  #   effort: 375000
-  #   costs: {gold: 340000}
-  #   requirements: [NAVIGATION]
-  #   effects:
-  #     travel_offset: -1800
-  #     map_vision_radius_offset: 1
-
   # STAR_FORT:
   #   era: renaissance
   #   image: assets/sprites/buildings/star_fort
@@ -1195,6 +1199,22 @@ ARCHIVES:
 #   costs: {gold: 283500}
 #   requirements: [STEALTH_SECRECY]
 #   effects: {}
+
+SHIPYARD:
+  era: renaissance
+  footprint: 2-strip
+  waterside: true
+  image: assets/sprites/buildings/harbor  # interim: harbor artwork
+  model: assets/3d/buildings/shipyard.glb
+  name: "Shipyard"
+  description: "Ocean-going ships leave the slipway here, faster and with a wider horizon than before."
+  effort: 300000
+  costs: {gold: 290000}
+  requirements: [NAVIGATION]
+  builds_on: TOLL_HARBOR
+  effects:
+    travel_offset: -600
+    map_vision_radius_offset: 1
 
 UNIVERSITY:
   era: renaissance
@@ -1579,6 +1599,22 @@ BROADCASTING_STATION:
     culture_offset: 2.5
     building_boost_effect: 0.45
 
+STEAMSHIP_DOCKS:
+  era: industrial
+  footprint: 3-strip
+  waterside: true
+  image: assets/sprites/buildings/harbor  # interim: harbor artwork
+  model: assets/3d/buildings/steamship_docks.glb
+  name: "Steamship Docks"
+  description: "Steam cranes and brick warehouses keep freight moving, whatever the wind."
+  effort: 450000
+  costs: {gold: 750000}
+  requirements: [STEAM_ENGINE]
+  builds_on: SHIPYARD
+  effects:
+    gold_offset: 2.0
+    travel_offset: -600
+
 BASE_INDUSTRIAL:
   era: industrial
   footprint: 4-block
@@ -1871,6 +1907,22 @@ ELITE_ACADEMY:
 #   requirements: [MILITARY_SERVICE]
 #   effects:
 #     culture_offset: 0.4
+
+CONTAINER_PORT:
+  era: modern
+  footprint: 3-strip
+  waterside: true
+  image: assets/sprites/buildings/harbor  # interim: harbor artwork
+  model: assets/3d/buildings/container_port.glb
+  name: "Container Port"
+  description: "Gantry cranes stack the goods of the whole world and turn ships around within hours."
+  effort: 620000
+  costs: {gold: 1850000}
+  requirements: [GLOBALIZATION_STRATEGIES]
+  builds_on: STEAMSHIP_DOCKS
+  effects:
+    gold_offset: 4.0
+    travel_offset: -600
 
 BASE_MODERN:
   era: modern

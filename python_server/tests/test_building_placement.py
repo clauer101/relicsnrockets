@@ -792,6 +792,26 @@ async def test_swaps_do_not_take_the_harbor_off_the_water(harbor_svc):
     assert building_anchor(tiles, "HARBOR") == (3, 2)
 
 
+async def test_harbor_is_not_built_on_a_slope(harbor_svc):
+    from gameserver.engine.building_placement import REASON_SLOPE
+    tiles = _empire(harbor_svc).hex_map
+    # Buildable slopes: closed to the harbor only
+    harbor_svc.terrain._all_slopes = {(4, 2)}
+    spots = await handle_building_spots(_msg(iid="HARBOR"), 7)
+    assert spots["anchors"] == [[3, 2]]
+    assert (spots["reasons"]["4,2"], spots["reasons"]["1,2"]) == (REASON_SLOPE, REASON_WATER)
+    assert [4, 2] in (await handle_building_spots(_msg(iid="HUT"), 7))["anchors"]
+    resp = await handle_new_item(_msg(iid="HARBOR", q=4, r=2), 7)
+    assert resp["success"] is False and REASON_SLOPE in resp["error"]
+    # Neither by moving nor by a swap
+    place_building(tiles, "HARBOR", [(3, 2)], (3, 2))
+    _empire(harbor_svc).buildings["HARBOR"] = 0.0
+    resp = await handle_building_move(_msg(iid="HARBOR", q=4, r=2), 7)
+    assert resp["success"] is False and REASON_SLOPE in resp["error"]
+    tiles["4,2"] = "ARROW"
+    assert "3,2" not in (await handle_tower_spots(_msg(q=4, r=2), 7))["swaps"]
+
+
 async def test_harbor_stands_anywhere_in_a_world_without_terrain(harbor_svc):
     harbor_svc.terrain._tiles = {}
     assert [1, 2] in (await handle_building_spots(_msg(iid="HARBOR"), 7))["anchors"]

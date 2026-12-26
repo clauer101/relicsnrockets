@@ -12,7 +12,7 @@
 <body>
   <!--
     The harbor with every kind of water around it, drawn by the game's own layers.
-      ?set=lake (default) | river | mixed | world | relief   ?only=<index>: one case, large   ?models=low   ?view=top   ?zoom=<factor>
+      ?set=lake (default) | river | mixed | strip | world | relief   ?only=<index>: one case, large   ?model=toll_harbor   ?models=low   ?strip=2|3 (world, relief)   ?view=top   ?zoom=<factor>
     Serve with the Vite dev server: npx vite, then /tools/harbor-check.html
   -->
   <canvas></canvas>
@@ -28,7 +28,7 @@
     import { PlinthLayer } from '/js/world/scene/plinths.js';
     import { WallLayer } from '/js/world/scene/walls.js';
     import { setGround, groundHeight } from '/js/world/scene/ground.js';
-    import { harborLinks } from '/js/world/rules/harbor_rules.js';
+    import { harborSite } from '/js/world/rules/harbor_rules.js';
     import { waterVariant } from '/tools/terrain/autotile.js';
     import { generate, serialize } from '/tools/terrain/generator.js';
     import { buildTerraces } from '/tools/terrain/terraces.js';
@@ -105,8 +105,22 @@
       ],
     };
 
+    const STRIP2 = [[0, 0], [1, 0]];
+    const STRIP3 = [[-1, 0], [0, 0], [1, 0]];
+    const WORLD_FOOTPRINT = { 2: STRIP2, 3: STRIP3 }[params.get('strip')] ?? [[0, 0]];
+    SETS.strip = [
+      ['2-strip: anchor at the water', { lakes: [[-1, 1], [-1, 2], [-2, 2]] }, { footprint: STRIP2 }],
+      ['2-strip: anchor dry', { lakes: [[2, 0], [3, 0], [3, -1], [2, 1]] }, { footprint: STRIP2 }],
+      ['3-strip: only the left tile', { lakes: [[-2, 1], [-2, 2], [-3, 2]] }, { footprint: STRIP3 }],
+      ['3-strip: only the right tile', { lakes: [[2, 0], [3, 0], [3, -1], [2, 1]] }, { footprint: STRIP3 }],
+      ['3-strip: along a lake', { lakes: [[-2, 1], [-1, 1], [0, 1], [1, 1], [-1, 2], [0, 2]] }, { footprint: STRIP3 }],
+      ['3-strip: along a river', { rivers: [[[-3, 1], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1]]] }, { footprint: STRIP3 }],
+      ['3-strip: both ends, middle dry', { lakes: [[2, 0], [3, 0], [3, -1], [-2, 0], [-3, 0], [-3, 1]] }, { footprint: STRIP3 }],
+      ['3-strip: city walls', { lakes: [[2, 0], [3, 0], [3, -1], [2, 1]] }, { footprint: STRIP3, wall: true }],
+    ];
+
     const CATALOG = {
-      HARBOR: { waterside: true, era: 'bronze', model: 'assets/3d/buildings/harbor.glb', placement: 'tile', name: 'Harbor' },
+      HARBOR: { waterside: true, era: 'bronze', model: `assets/3d/buildings/${params.get('model') || 'harbor'}.glb`, placement: 'tile', name: 'Harbor' },
       CITY_WALLS: { placement: 'border', model: 'assets/3d/buildings/city_walls.glb', name: 'City Walls' },
     };
     const LAND = [[0, 0], [1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1], [2, -1], [-2, 1], [1, 1], [-1, -1], [2, -2], [-2, 2], [0, -2], [1, -2]];
@@ -122,17 +136,17 @@
       const slopes = new Set(terraces.slopes.map(([q, r]) => hexKey(q, r)));
       const seen = new Map();
       for (const { q, r } of hexDisk(0, 0, 32)) {
-        const type = world.tiles.get(hexKey(q, r))?.type;
-        if (type && type !== 'forest' && type !== 'field') continue;
+        const cells = WORLD_FOOTPRINT.map(([dq, dr]) => ({ q: q + dq, r: r + dr }));
+        if (cells.some((c) => [undefined, 'forest', 'field'].indexOf(world.tiles.get(hexKey(c.q, c.r))?.type) < 0)) continue;
         if (relief !== slopes.has(hexKey(q, r))) continue;
-        const links = harborLinks({ q, r }, world.tiles);
-        if (!links) continue;
-        const kinds = [...links.shores.keys()].map((k) => world.tiles.get(k).variant.split('_')[0]).sort().join('+');
-        const id = `${links.open.filter(Boolean).length}|${kinds}`;
+        const site = harborSite(cells, world.tiles);
+        if (!site) continue;
+        const kinds = [...new Set(site.flatMap((l) => [...l.shores.keys()]))].map((k) => world.tiles.get(k).variant.split('_')[0]).sort().join('+');
+        const id = `${site.map((l) => l.open.filter(Boolean).length)}|${kinds}`;
         if (!seen.has(id)) seen.set(id, { q, r, kinds });
       }
       const list = [...seen.values()].sort((a, b) => new Set(b.kinds.split('+')).size - new Set(a.kinds.split('+')).size);
-      return list.slice(0, 6).map(({ q, r, kinds }) => [`${q},${r}: ${kinds}`, { data: { tiles: data.tiles, height, terraces, seed: 11 } }, { q, r }]);
+      return list.slice(0, 6).map(({ q, r, kinds }) => [`${q},${r}: ${kinds}`, { data: { tiles: data.tiles, height, terraces, seed: 11 } }, { q, r, footprint: WORLD_FOOTPRINT }]);
     }
 
     const cases = set === 'world' || set === 'relief' ? worldCases(set === 'relief') : SETS[set];
@@ -159,7 +173,7 @@
     window.__errors = [];
 
     async function draw([label, water, opts = {}], index) {
-      const { q = 0, r = 0, wall = false, building = false } = opts;
+      const { q = 0, r = 0, wall = false, building = false, footprint = [[0, 0]] } = opts;
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x26303d);
       scene.add(new THREE.HemisphereLight(0xdfefff, 0x3a3020, 1.5));
@@ -196,7 +210,7 @@
         if (water.data && Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr)) > 1) continue;
         tiles[hexKey(q + dq, r + dr)] = 'empty';
       }
-      tiles[hexKey(q, r)] = { type: 'building', iid: 'HARBOR', anchor: true };
+      for (const [dq, dr] of footprint) tiles[hexKey(q + dq, r + dr)] = { type: 'building', iid: 'HARBOR', ...(dq || dr ? {} : { anchor: true }) };
       state.setFromServer({ tiles, path: [] });
       for (let i = 0; i < 40 && [...terrain._models.values()].includes(null); i++) await wait(50);
       await wait(wall ? 600 : 120);

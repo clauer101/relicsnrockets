@@ -14,6 +14,7 @@ const REASON_TEXT = {
   path_blocked: 'Path would be blocked',
   predecessor_required: 'Must be built on its predecessor',
   water_required: 'Must be next to a lake or river',
+  level_ground_required: 'Cannot be built on a slope',
 };
 
 /**

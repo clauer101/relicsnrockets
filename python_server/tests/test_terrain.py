@@ -216,6 +216,17 @@ def test_map_save_cannot_add_or_remove_slopes(tmp_path: Path) -> None:
     assert _terrain_save_error(svc, {"1,0": "void"}, {"1,0": "empty"})
 
 
+def test_every_slope_counts_for_a_harbor(tmp_path: Path) -> None:
+    service = _service(tmp_path)
+    data = {"params": {}, "tiles": [], "terraces": {"levels": [], "slopes": [[1, 0]]}}
+    for buildable in (True, False):
+        service._adopt({**data, "slopes_buildable": buildable})
+        assert service.on_slope([(0, 0), (1, 0)]) and not service.on_slope([(0, 0)])
+        assert service.is_slope(1, 0) is not buildable
+    service._adopt(None)
+    assert not service.on_slope([(1, 0)])
+
+
 def test_only_lakes_and_rivers_are_water_for_a_harbor(tmp_path: Path) -> None:
     service = _with_tiles(
         _service(tmp_path), {"q": 0, "r": 0, "type": "river"}, {"q": 5, "r": 0, "type": "bridge"},
@@ -227,10 +238,13 @@ def test_only_lakes_and_rivers_are_water_for_a_harbor(tmp_path: Path) -> None:
     assert _service(tmp_path).at_water([(50, 50)])  # world without terrain
 
 
-def test_the_harbor_of_the_game_is_waterside() -> None:
+def test_the_harbor_chain_of_the_game_is_waterside() -> None:
     from gameserver.loaders.item_loader import load_items
     items = {i.iid: i for i in load_items(str(Path(__file__).parents[1] / "config"))}
-    assert [iid for iid, i in items.items() if i.waterside] == ["HARBOR"]
+    chain = ["HARBOR", "TOLL_HARBOR", "SHIPYARD", "STEAMSHIP_DOCKS", "CONTAINER_PORT"]
+    assert [iid for iid, i in items.items() if i.waterside] == chain
+    assert [items[iid].footprint for iid in chain] == ["single", "2-strip", "2-strip", "3-strip", "3-strip"]
+    assert [items[iid].builds_on for iid in chain[1:]] == [[iid] for iid in chain[:-1]]
 
 
 def test_saving_the_height_style() -> None:

@@ -19,6 +19,7 @@ import {
   createBuildingPlaceholder, createCastle, createSpawnpoint, createTowerPlaceholder, disposeBuildingPlaceholder, disposePlaceholder,
 } from './placeholders.js';
 import { harborsInView } from '../rules/harbor_rules.js';
+import { DRY_LINKS } from './harbor_assembly.js';
 import { showBuildingModel } from './building_models.js';
 import { ModelBatches } from './model_batches.js';
 import { aimAt, animatedNodes, clipTargetNode } from './model_loader.js';
@@ -153,13 +154,15 @@ export class StructuresLayer {
   _addHarbor(key, type) {
     const { q, r } = parseKey(key);
     const links = harborsInView(this.state, this.catalog).get(key) ?? null;
-    const footprint = [{ dq: 0, dr: 0 }];
+    const footprint = [{ dq: 0, dr: 0 }]; // foreign buildings come tile by tile
+    // Dry tile of a harbor whose tiles at the water are still in the fog: no docks on land
+    const drawn = links ?? (this.state.terrain.size ? DRY_LINKS : null);
     const object = createBuildingPlaceholder(footprint, { opacity: this.opacity });
     const item = { type, object, instance: null, yaw: 0, firing: 0, building: true, mixer: null };
     object.position.copy(hexToWorld(q, r, TILE_TOP + (links ? 0 : seatHeight([{ q, r }]))));
     this.world.scene.add(object);
     this._items.set(key, item);
-    showBuildingModel(this.models, object, this.catalog[type].model, footprint, { anchor: { q, r }, links }).then((shown) => {
+    showBuildingModel(this.models, object, this.catalog[type].model, footprint, { anchor: { q, r }, links: drawn && [drawn] }).then((shown) => {
       if (!shown || this._items.get(key) !== item) return;
       item.mixer = object.userData.mixer ?? null;
       if (item.mixer) {

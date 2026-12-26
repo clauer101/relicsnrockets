@@ -470,11 +470,18 @@ def _claim_tile(svc: Any, empire: Any, uid: int, q: int, r: int, tile_price: flo
     return new_type
 
 
-def _site_rule(svc: Any) -> Callable[[str, Any], bool]:
-    """``(iid, cells)`` -> whether the building may stand there: ``waterside`` ones only next to a lake or river."""
-    def check(iid: str, cells: Any) -> bool:
+def _site_rule(svc: Any) -> Callable[[str, Any], Optional[str]]:
+    """``(iid, cells)`` -> why the building may not stand there, or None: ``waterside`` ones only next to a lake or
+    river, with no tile on a slope."""
+    from gameserver.engine.building_placement import REASON_SLOPE, REASON_WATER
+
+    def check(iid: str, cells: Any) -> Optional[str]:
         item = svc.upgrade_provider.get(iid) if iid and svc.upgrade_provider else None
-        return item is None or not item.waterside or not svc.terrain or bool(svc.terrain.at_water(cells))
+        if item is None or not item.waterside or not svc.terrain:
+            return None
+        if not svc.terrain.at_water(cells):
+            return REASON_WATER
+        return REASON_SLOPE if svc.terrain.on_slope(cells) else None
     return check
 
 
@@ -589,17 +596,17 @@ async def handle_building_spots(
     # building has been started its predecessor is gone and must not be required again.
     chained = bool(item.builds_on) and iid not in empire.buildings
     predecessors = placed_predecessors(empire.hex_map, item.builds_on, empire.buildings) if chained else None
-    site_ok = _site_rule(svc)
+    site_rule = _site_rule(svc)
     spots = placement_spots(
-        empire.hex_map, iid, item.footprint, _battle_path_cells(battle), predecessors, site_ok)
+        empire.hex_map, iid, item.footprint, _battle_path_cells(battle), predecessors, site_rule)
     purchases: dict[str, Any] = {}
     if iid not in empire.buildings:
         checker = PlacementChecker(
-            empire.hex_map, item.footprint, _battle_path_cells(battle), predecessors, iid, site_ok)
+            empire.hex_map, item.footprint, _battle_path_cells(battle), predecessors, iid, site_rule)
         purchases = _purchase_info(
             svc, empire, target_uid, checker, svc.empire_service.building_gold_cost(empire, item))
     if current is not None:
-        add_swaps(spots, empire.hex_map, item.footprint, current, _battle_path_cells(battle), site_ok)
+        add_swaps(spots, empire.hex_map, item.footprint, current, _battle_path_cells(battle), site_rule)
     return {
         "success": True,
         "iid": iid,
@@ -649,13 +656,13 @@ async def handle_building_move(
             return {"success": False, "error": f"{item.name} has been built over and cannot be placed again"}
         battle = _get_active_battles().get(target_uid)
         # Paid for already: the chain was checked at the first placement, not again here
-        site_ok = _site_rule(svc)
+        site_rule = _site_rule(svc)
         reason = check_placement(
-            empire.hex_map, iid, item.footprint, q, r, _battle_path_cells(battle), site_ok=site_ok)
+            empire.hex_map, iid, item.footprint, q, r, _battle_path_cells(battle), site_rule=site_rule)
         swapped = None
         if reason == REASON_OCCUPIED and source is not None:
             swapped = swap_target(
-                empire.hex_map, item.footprint, source, q, r, _battle_path_cells(battle), site_ok)
+                empire.hex_map, item.footprint, source, q, r, _battle_path_cells(battle), site_rule)
         if swapped and source is not None:
             swap_tiles(empire.hex_map, item.footprint, source, (q, r))
             _refresh_after_move(svc, empire, battle, label="building_swap")

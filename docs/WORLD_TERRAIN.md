@@ -125,14 +125,18 @@ same vertices. Open edges reach the full hex radius; land edges keep the gap and
 `hex_tile`. The material `M_Water` takes its texture coordinates from the world position,
 so the ripples continue across tiles.
 
-**Harbor.** A building with `waterside: true` (`HARBOR`) must have a lake or river next to one of its tiles
+**Harbor.** A building with `waterside: true` (`HARBOR` and its successors) must have a lake or river next to one of its tiles
 (`TerrainService.at_water`, reason `water_required`; bridges do not count, a world without terrain has no such rule).
+None of its tiles may be a slope tile of a terraced map (`TerrainService.on_slope`, reason `level_ground_required`),
+whatever `slopes_buildable` says; harbors that already stand on one stay.
 `rules/harbor_rules.js` works out what it is joined to: its own hex is drawn as the lake tile that is open to all of
 these neighbors, and each of them as the variant with one more open edge. The season map itself does not change.
 The model is put together from modules in `scene/harbor_assembly.js`: a dock on every open edge, a quay on every other
-one, a mole on a corner between two waters that are not joined there. On a slope the hex is dug out to water level and
+one, a mole on a corner between two waters that are not joined there. A harbor of several tiles is put together tile by
+tile: tiles at the water share one basin, the others are a dry yard, and quays reach across the edges between them
+(a model may bring its own `part_yard` and `part_link` for these, and a `part_chain` for the front water edge). On a slope (older harbors, `hills` maps) the hex is dug out to water level and
 the ground next to it becomes the bank (`setBasins` in `scene/ground.js`). City walls leave the docks open.
-`web/tools/harbor-check.html` shows all cases (`?set=lake|river|mixed|world|relief`).
+`web/tools/harbor-check.html` shows all cases (`?set=lake|river|mixed|strip|world|relief`).
 
 **Build** (in `rnr_artwork`):
 

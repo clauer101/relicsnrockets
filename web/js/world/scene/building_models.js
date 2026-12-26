@@ -22,9 +22,9 @@ const SMOKE_TIME_SCALE = 0.05;
  * @param {THREE.Group} group  building placeholder (origin = anchor tile on the tile surface)
  * @param {string|null|undefined} model  logical model path from the catalog
  * @param {{dq:number, dr:number}[]} footprint
- * @param {{anchor?:{q:number, r:number}, path?:{q:number, r:number}[], links?:object|null}} [where]  modular era bases: the gate goes on the
+ * @param {{anchor?:{q:number, r:number}, path?:{q:number, r:number}[], links?:object[]|null}} [where]  modular era bases: the gate goes on the
  *   edge(s) where the critter path enters the footprint (scene/base_assembly.js). links: water next to a harbor
- *   (rules/harbor_rules.js harborLinks)
+ *   (rules/harbor_rules.js harborSite), one entry per hex of the footprint
  * @returns {Promise<boolean>} whether the model is now shown; a modular base leaves its mixer in group.userData.mixer
  */
 export async function showBuildingModel(models, group, model, footprint, { anchor = null, path = [], links = null } = {}) {
@@ -40,7 +40,7 @@ export async function showBuildingModel(models, group, model, footprint, { ancho
   if (isModularBase(entry.scene)) {
     const harbor = isHarbor(entry.scene);
     const { object, clips } = harbor
-      ? assembleHarbor(entry.scene, entry.animations, links)
+      ? assembleHarbor(entry.scene, entry.animations, footprint, links)
       : assembleBase(entry.scene, entry.animations, footprint, anchor ? gateEdges(footprint, anchor, path) : []);
     if (!harbor) trimObjectPlates(object, footprint); // the jetties of a harbor reach over the edge of the tile
     const holder = new THREE.Group();

@@ -93,6 +93,7 @@ class TerrainService:
         self._params: dict[str, Any] = {}
         self._data: Optional[dict[str, Any]] = None
         self._slopes: set[tuple[int, int]] = set()
+        self._all_slopes: set[tuple[int, int]] = set()
 
     # -- Configuration -----------------------------------------------
 
@@ -131,9 +132,9 @@ class TerrainService:
         self._params = dict(data["params"]) if data else {}
         self._tiles = {(t["q"], t["r"]): t for t in data["tiles"]} if data else {}
         terraces = (data or {}).get("terraces") or {}
-        # Only slopes that restrict building matter to the rules
-        closed = [] if (data or {}).get("slopes_buildable", True) else terraces.get("slopes", [])
-        self._slopes = {(q, r) for q, r in closed}
+        self._all_slopes = {(q, r) for q, r in terraces.get("slopes", [])}
+        # Slopes that are closed to every building
+        self._slopes = set() if (data or {}).get("slopes_buildable", True) else self._all_slopes
 
     def load(self) -> bool:
         """Load the season map from disk. Returns False if there is none."""
@@ -222,6 +223,10 @@ class TerrainService:
     def is_slope(self, q: int, r: int) -> bool:
         """A slope nothing can be built on (``slopes_buildable: false``): path only."""
         return (q, r) in self._slopes
+
+    def on_slope(self, cells: Iterable[tuple[int, int]]) -> bool:
+        """Whether one of the cells is a slope of a terraced map, buildable for others or not."""
+        return any(cell in self._all_slopes for cell in cells)
 
     def bridge_tile(self, q: int, r: int) -> Optional[str]:
         """Hex-map tile type of a bridge (``bridge_<axis>``), or None."""

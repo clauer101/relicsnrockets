@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { DIRS, hexKey, hexToPixel, parseKey } from '../js/lib/hex.js';
-import { harborFront, harborLinks, harborsInView, harborsOn } from '../js/world/rules/harbor_rules.js';
+import { harborFront, harborLinks, harborSite, harborsInView, harborsOn } from '../js/world/rules/harbor_rules.js';
 import { wallLayoutFor } from '../js/world/rules/wall_rules.js';
 import { setGround, setBasins, groundHeight, seatHeight } from '../js/world/scene/ground.js';
 import { LAKE, WATER_VARIANTS, statesOf, waterVariant } from '../tools/terrain/autotile.js';
@@ -99,6 +99,37 @@ for (let mask = 1; mask < 64; mask++) {
   assert.deepEqual(statesOf(last.variant, last.rot), [LAKE, 0, 0, LAKE, 0, 0]);
   assert.deepEqual([...harborsInView({ tiles, neighbors: new Map(), terrain }, catalog).keys()], ['0,0']);
   assert.equal(terrain.get('1,0').variant, waterVariant([0, 0, 0, 0, 0, 0]).variant, 'the season terrain stays as it is');
+}
+
+// Several hexes: linked one by one. Water next to one of them is enough, the others are a dry yard.
+{
+  const cells = [{ q: -1, r: 0 }, { q: 0, r: 0 }, { q: 1, r: 0 }];
+  const lone = [0, 0, 0, 0, 0, 0];
+  assert.equal(harborSite(cells, new Map()), null);
+  const [west, middle, east] = harborSite(cells, new Map([['2,0', tile('lake', lone)]]));
+  assert.deepEqual([west.basin, middle.basin], [null, null]);
+  assert.deepEqual(east.open, [true, false, false, false, false, false]);
+  assert.deepEqual(statesOf(east.basin.variant, east.basin.rot), [LAKE, 0, 0, 0, 0, 0], 'closed toward the yard');
+  assert.deepEqual(middle.joint, [true, false, false, true, false, false]);
+
+  // A lake tile that touches two of them opens to both, and their basins are one: no mole at the common corner
+  const [, left, right] = harborSite(cells, new Map([['0,1', tile('lake', lone)]]));
+  const shore = right.shores.get('0,1') ?? left.shores.get('0,1');
+  assert.ok(left.open[5] && left.basin && !left.moles.length);
+  assert.equal(statesOf(shore.variant, shore.rot)[2], LAKE);
+  const both = harborSite(cells, new Map([['1,-1', tile('lake', lone)]]));
+  const last = both[2].shores.get('1,-1');
+  assert.deepEqual(statesOf(last.variant, last.rot), [0, 0, 0, 0, LAKE, LAKE]);
+  assert.deepEqual(statesOf(both[1].basin.variant, both[1].basin.rot), [LAKE, LAKE, 0, 0, 0, 0]);
+  assert.deepEqual([both[1].moles, both[2].moles], [[], []]);
+
+  // On the map every hex counts, also for a neighbor empire
+  const catalog = { PORT: { waterside: true } };
+  const terrain = new Map([['2,0', tile('lake', lone)]]);
+  const tiles = new Map(cells.map(({ q }) => [`${q},0`, { type: 'building', iid: 'PORT', anchor: q === 0 }]));
+  assert.deepEqual([...harborsOn(tiles, catalog, terrain).keys()], ['-1,0', '0,0', '1,0']);
+  const neighbors = new Map(cells.map(({ q }) => [`${q},0`, { uid: 9, iid: 'PORT', tile_type: 'building' }]));
+  assert.deepEqual([...harborsInView({ tiles: new Map(), neighbors, terrain }, catalog).keys()], ['-1,0', '0,0', '1,0']);
 }
 
 // The harbor's hex is level at the water; the hexes around it keep their seat and rise again behind the bank.

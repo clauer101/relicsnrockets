@@ -22,7 +22,7 @@ footprint. A spawnpoint swaps with a one-tile building or tower. Spawnpoint and
 castle swap with each other; a castle larger than one tile has to be the one moved.
 
 Sites: some buildings only stand on certain ground (a harbor needs water next to
-it). ``site_ok`` answers that for a building and its cells; it is asked for every
+it and no slope under it). ``site_rule`` answers that for a building and its cells; it is asked for every
 building that is placed, moved or displaced by a swap.
 """
 
@@ -36,8 +36,8 @@ from gameserver.models.tile_types import BUILDING_TILE, NON_TOWER_TILE_TYPES, is
 
 HexMap = dict[str, Any]
 Cell = tuple[int, int]
-# (iid, cells) -> whether that building may stand there
-SiteRule = Callable[[str, Iterable[Cell]], bool]
+# (iid, cells) -> reason code why that building may not stand there, or None
+SiteRule = Callable[[str, Collection[Cell]], Optional[str]]
 
 # Reason codes returned to clients (the frontend maps them to texts).
 REASON_OUTSIDE = "outside_territory"
@@ -46,6 +46,7 @@ REASON_BATTLE_PATH = "battle_path"
 REASON_PATH_BLOCKED = "path_blocked"
 REASON_PREDECESSOR = "predecessor_required"
 REASON_WATER = "water_required"
+REASON_SLOPE = "level_ground_required"
 
 
 def _key(q: int, r: int) -> str:
@@ -188,11 +189,11 @@ class PlacementChecker:
 
     def __init__(
         self, hex_map: HexMap, footprint: str, battle_path: Optional[set[Cell]] = None,
-        predecessors: Optional[set[str]] = None, iid: str = "", site_ok: Optional[SiteRule] = None,
+        predecessors: Optional[set[str]] = None, iid: str = "", site_rule: Optional[SiteRule] = None,
     ):
         self._map = hex_map
         self._iid = iid
-        self._site_ok = site_ok
+        self._site_rule = site_rule
         self._footprint = footprint
         # None: no chain, nothing is required. A set (possibly empty): the footprint must cover one of them.
         self._predecessors = predecessors
@@ -221,8 +222,9 @@ class PlacementChecker:
                 return REASON_OCCUPIED
         if self._predecessors is not None and not covered:
             return REASON_PREDECESSOR
-        if self._site_ok is not None and not self._site_ok(self._iid, cells):
-            return REASON_WATER
+        site_reason = self._site_rule(self._iid, cells) if self._site_rule is not None else None
+        if site_reason:
+            return site_reason
         if self._battle_path and any(c in self._battle_path for c in cells):
             return REASON_BATTLE_PATH
         if self._path is None or any(c in self._path for c in cells):
@@ -280,7 +282,7 @@ class PlacementChecker:
 
 def swap_target(
     hex_map: HexMap, footprint: str, source: Cell, q: int, r: int, battle_path: Optional[set[Cell]] = None,
-    site_ok: Optional[SiteRule] = None,
+    site_rule: Optional[SiteRule] = None,
 ) -> Optional[str]:
     """What changes places when what is anchored on ``source`` moves to ``(q, r)``.
 
@@ -322,18 +324,18 @@ def swap_target(
         return None
     trial = dict(hex_map)
     swap_tiles(trial, footprint, source, (q, r))
-    if not _sites_ok(trial, own + cells, site_ok):
+    if not _sites_ok(trial, own + cells, site_rule):
         return None
     return ",".join(others) if _path_cells(trial) is not None else None
 
 
-def _sites_ok(hex_map: HexMap, cells: Iterable[Cell], site_ok: Optional[SiteRule]) -> bool:
+def _sites_ok(hex_map: HexMap, cells: Iterable[Cell], site_rule: Optional[SiteRule]) -> bool:
     """Whether every building on one of ``cells`` may stand where it stands on ``hex_map``."""
-    if site_ok is None:
+    if site_rule is None:
         return True
     tiles = [hex_map.get(_key(*c)) for c in cells]
     iids = {str(t["iid"]) for t in tiles if isinstance(t, dict) and t.get("type") == BUILDING_TILE and t.get("iid")}
-    return all(site_ok(iid, building_cells(hex_map, iid)) for iid in iids)
+    return not any(site_rule(iid, building_cells(hex_map, iid)) for iid in iids)
 
 
 def swap_tiles(hex_map: HexMap, footprint: str, source: Cell, target: Cell) -> None:
@@ -344,7 +346,7 @@ def swap_tiles(hex_map: HexMap, footprint: str, source: Cell, target: Cell) -> N
 
 def add_swaps(
     spots: dict[str, Any], hex_map: HexMap, footprint: str, source: Cell, battle_path: Optional[set[Cell]] = None,
-    site_ok: Optional[SiteRule] = None,
+    site_rule: Optional[SiteRule] = None,
 ) -> dict[str, Any]:
     """Turn occupied anchors of a move into valid ones where a swap is possible.
 
@@ -355,7 +357,7 @@ def add_swaps(
         if why != REASON_OCCUPIED:
             continue
         q, r = (int(v) for v in key.split(","))
-        other = swap_target(hex_map, footprint, source, q, r, battle_path, site_ok)
+        other = swap_target(hex_map, footprint, source, q, r, battle_path, site_rule)
         if other:
             swaps[key] = other
             del spots["reasons"][key]
@@ -374,7 +376,7 @@ def map_without_building(hex_map: HexMap, iid: str) -> HexMap:
 def check_placement(
     hex_map: HexMap, iid: str, footprint: str, q: int, r: int,
     battle_path: Optional[set[Cell]] = None, predecessors: Optional[set[str]] = None,
-    site_ok: Optional[SiteRule] = None,
+    site_rule: Optional[SiteRule] = None,
 ) -> Optional[str]:
     """Reason code why ``iid`` cannot be anchored at ``(q, r)``, or None if valid.
 
@@ -382,7 +384,7 @@ def check_placement(
     placed (move); otherwise :func:`placed_predecessors` — an empty set means
     there is nothing to build on, so no spot is valid.
     """
-    checker = PlacementChecker(map_without_building(hex_map, iid), footprint, battle_path, predecessors, iid, site_ok)
+    checker = PlacementChecker(map_without_building(hex_map, iid), footprint, battle_path, predecessors, iid, site_rule)
     return checker.reason(q, r)
 
 
@@ -395,14 +397,14 @@ def map_without_tower(hex_map: HexMap, q: int, r: int) -> HexMap:
 
 def placement_spots(
     hex_map: HexMap, iid: str, footprint: str, battle_path: Optional[set[Cell]] = None,
-    predecessors: Optional[set[str]] = None, site_ok: Optional[SiteRule] = None,
+    predecessors: Optional[set[str]] = None, site_rule: Optional[SiteRule] = None,
 ) -> dict[str, Any]:
     """All valid anchors plus a reason per invalid candidate anchor.
 
     Anchors that are not listed in either collection touch no own tile at all
     (outside the territory).
     """
-    checker = PlacementChecker(map_without_building(hex_map, iid), footprint, battle_path, predecessors, iid, site_ok)
+    checker = PlacementChecker(map_without_building(hex_map, iid), footprint, battle_path, predecessors, iid, site_rule)
     return _spots_of(checker)
 
 
@@ -433,7 +435,7 @@ def _spots_of(checker: PlacementChecker) -> dict[str, Any]:
 
 
 def marker_reason(
-    hex_map: HexMap, source: Cell, q: int, r: int, site_ok: Optional[SiteRule] = None,
+    hex_map: HexMap, source: Cell, q: int, r: int, site_rule: Optional[SiteRule] = None,
 ) -> Optional[str]:
     """Why the spawnpoint or castle tile on ``source`` cannot move to ``(q, r)``, or None.
 
@@ -453,12 +455,12 @@ def marker_reason(
         return REASON_OCCUPIED
     trial = dict(hex_map)
     swap_tiles(trial, "single", source, (q, r))
-    if not _sites_ok(trial, [source], site_ok):
+    if not _sites_ok(trial, [source], site_rule):
         return REASON_OCCUPIED
     return REASON_PATH_BLOCKED if _path_cells(trial) is None else None
 
 
-def marker_spots(hex_map: HexMap, q: int, r: int, site_ok: Optional[SiteRule] = None) -> dict[str, Any]:
+def marker_spots(hex_map: HexMap, q: int, r: int, site_rule: Optional[SiteRule] = None) -> dict[str, Any]:
     """Like :func:`tower_spots` for the spawnpoint or castle tile on ``(q, r)``."""
     anchors: list[list[int]] = []
     reasons: dict[str, str] = {}
@@ -467,7 +469,7 @@ def marker_spots(hex_map: HexMap, q: int, r: int, site_ok: Optional[SiteRule] = 
         if _type(value) == "void":
             continue
         cq, cr = (int(v) for v in key.split(","))
-        why = marker_reason(hex_map, (q, r), cq, cr, site_ok)
+        why = marker_reason(hex_map, (q, r), cq, cr, site_rule)
         if why is not None:
             reasons[key] = why
             continue

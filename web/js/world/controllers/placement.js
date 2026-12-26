@@ -34,7 +34,7 @@ import { hexToWorld } from '../scene/terrain.js';
 import { hexKey, parseKey } from '../../lib/hex.js';
 import { TILE_TOP } from '../scene/model_rules.js';
 import { createBuildingPlaceholder, disposeBuildingPlaceholder } from '../scene/placeholders.js';
-import { harborLinks } from '../rules/harbor_rules.js';
+import { harborSite } from '../rules/harbor_rules.js';
 import { showBuildingModel } from '../scene/building_models.js';
 import { TargetArrows } from '../scene/target_arrows.js';
 import { FootprintOverlay } from '../scene/footprint_overlay.js';
@@ -259,12 +259,12 @@ export class PlacementController {
     this._render();
   }
 
-  /** Load the ghost's model. A harbor turns its docks to the water around the anchor: it is put together again per tile. */
+  /** Load the ghost's model. A harbor turns its docks to the water around its tiles: it is put together again per tile. */
   _showGhostModel() {
     const s = this._session;
     const entry = store.items?.catalog?.[s.iid];
-    const links = entry?.waterside ? harborLinks(s.anchor, this.state.terrain) : null;
-    const water = links ? `${links.open}|${links.moles}` : '';
+    const links = entry?.waterside ? harborSite(footprintCells(s.anchor, s.spots.footprint), this.state.terrain) : null;
+    const water = links ? links.map((l) => `${l.open}|${l.moles}`).join(';') : '';
     if (s.water === water) return;
     if (s.water !== undefined) {
       this.world.scene.remove(s.ghost);
