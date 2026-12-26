@@ -170,7 +170,14 @@ export function modelPath(model, quality) {
   return `${MODEL_ROOTS[quality]}/${rel}`;
 }
 
+/**
+ * Browsers keep model files for a week without asking again. A model that changes under the same name gets the next
+ * number here (by logical id), so that it is loaded anew.
+ */
+const MODEL_REVISIONS = { 'assets/3d/buildings/harbor.glb': 2 };
+
 /** File URL of a model variant (see modelPath). */
 export function modelUrl(model, quality) {
-  return `/${modelPath(model, quality)}`;
+  const rev = MODEL_REVISIONS[model];
+  return `/${modelPath(model, quality)}${rev ? `?v=${rev}` : ''}`;
 }

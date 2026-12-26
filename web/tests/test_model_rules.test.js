@@ -87,6 +87,7 @@ test('modelUrl: logical model id → per-quality file URL', () => {
   eq(modelUrl('assets/3d/critters/mech_warrior.glb', 'hi'), '/assets/3d_high/critters/mech_warrior.glb');
   eq(modelUrl('assets/3d/structures/basic_tower.glb', 'low'), '/assets/3d_low/towers/basic_tower.glb');
   eq(modelUrl('assets/3d/tiles/hex_tile.glb', 'low'), '/assets/3d_low/tiles/hex_tile.glb');
+  eq(modelUrl('assets/3d/buildings/harbor.glb', 'hi'), '/assets/3d_high/buildings/harbor.glb?v=2');
 });
 
 test('castle bases: footprint fits one tile, every clip ambient', () => {
