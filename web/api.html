@@ -974,7 +974,7 @@ building&#39;s own tiles then count as free).</p>
 <li><code>builds_on</code> — iids of the predecessors a building must be built over (also in <code>items.catalog[iid]</code>). The loader also adds them to <code>requirements</code>, so a building is neither available nor buildable until all of them are built, and clients list them under &quot;Requires&quot;.</li>
 <li><code>effects</code> (buildings) — the effects the building grants: its own plus those of every building it replaced (<code>builds_on</code>, transitively), since a replaced building&#39;s effects end. <code>effect_sources</code> — the breakdown as <code>[[iid, {key: value}], …]</code>, the building itself first, then its predecessors nearest first (both in <code>items.buildings[iid]</code> and <code>items.catalog[iid]</code>).</li>
 <li><code>placement</code> — <code>tile</code> (footprint on the map) or <code>border</code> (walls: no tile, they stand on the empire&#39;s outline; no position on <code>POST /api/empire/build</code>, <code>building/spots</code> and <code>building/move</code> reject them).</li>
-<li><code>waterside</code> — <code>true</code>: one of the building&#39;s tiles must border a lake or river (<code>water_required</code> otherwise). Holds for
+<li><code>waterside</code> — <code>true</code>: one of the building&#39;s tiles must border a lake or river (<code>water_required</code> otherwise) and none may be a slope (<code>level_ground_required</code>). Holds for
 moves and swaps too; on a world without terrain it has no effect.</li>
 <li><code>items.catalog[iid].model</code> — logical GLB path of a building (<code>assets/3d/buildings/&lt;name&gt;.glb</code>) or
 <code>null</code>; the 3D map shows it fitted into the footprint, a placeholder until it has loaded.</li>
@@ -987,7 +987,7 @@ moves and swaps too; on a world without terrain it has no effect.</li>
 <code>GET /api/empire/tower/spots?iid=…</code> for a new tower: buy the tile first, then save the map.</li>
 <li><code>reasons</code> — invalid candidate anchors (those whose footprint touches an own tile) mapped to a
 reason: <code>outside_territory</code>, <code>occupied</code>, <code>battle_path</code>, <code>path_blocked</code>, <code>predecessor_required</code>,
-<code>water_required</code>. An anchor in neither
+<code>water_required</code>, <code>level_ground_required</code>. An anchor in neither
 collection touches no own tile (<code>outside_territory</code>).</li>
 </ul>
 <hr>
