@@ -336,7 +336,8 @@ export class BattleController {
     this.shots.update();
     this.hud.update();
     this.rulerCam.update();
-    if (this.battle.phase === 'finished') this._stopTickerIfIdle();
+    // Every frame: a new battle_setup cancels the pending end of the last battle, which would have stopped it
+    this._stopTickerIfIdle();
   }
 
   _clearLayers() {

@@ -287,7 +287,8 @@ function itemHtml({ iid, info, status }, summary, q, panel, discount, placement)
     return `<span class="cost${short ? ' text-danger' : ''}${paid ? ' cost--paid' : ''}" title="${escAttr(r)}">${RES_ICON[r] ? icon(RES_ICON[r], { size: 13 }) : escHtml(r)} ${fmtRes(c)}</span>`;
   }).join('');
   const era = info.era ? ERA_ROMAN[ERA_YAML_TO_KEY[info.era]] || '' : '';
-  const effects = Object.entries(info.effects || {})
+  // Buildings list only their own effects (first source), not those inherited from predecessors
+  const effects = Object.entries(info.effect_sources?.[0]?.[1] ?? info.effects ?? {})
     .map(([k, v]) => `<li>${escHtml(formatEffect(k, v, info.boost_tiles))}</li>`)
     .join('');
   const unlocks = (info.unlocks || []).map((u) => u.name || u.iid).join(', ');
