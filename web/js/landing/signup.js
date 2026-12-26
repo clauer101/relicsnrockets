@@ -14,7 +14,7 @@ function init(el) {
 
   container.innerHTML = `
     <div class="lp-auth">
-      <a href="#login" class="lp-brand">Relics<span>’n’</span>Rockets</a>
+      <a href="#login" class="lp-brand"><img src="/favicon.svg" alt="" width="512" height="512">Relics<span>’n’</span>Rockets</a>
       <div class="login-card">
         <h2 class="battle-title">Create your Empire</h2>
         <div id="signup-error" class="error-msg" hidden></div>

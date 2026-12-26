@@ -113,7 +113,7 @@ function init(el) {
     <!-- ── Top nav (moved above #app while the view is active) ── -->
     <div class="lp-topnav">
       <div class="lp-topnav-inner">
-        <a href="#login" class="lp-brand">Relics<span>’n’</span>Rockets</a>
+        <a href="#login" class="lp-brand"><img src="/favicon.svg" alt="" width="512" height="512">Relics<span>’n’</span>Rockets</a>
         <button type="button" class="lp-btn lp-btn--ghost lp-signin-toggle" aria-expanded="false">Sign In</button>
         <div class="lp-signin">
           <div class="lp-signin-fields">
@@ -152,6 +152,7 @@ function init(el) {
       <header class="lp-hero">
         <video class="lp-hero-video" muted loop playsinline preload="none" aria-hidden="true"></video>
         <div class="lp-hero-content">
+          <img class="lp-hero-crest" src="/favicon.svg" alt="" width="512" height="512">
           <div class="lp-kicker">Free browser strategy MMO</div>
           <h1 class="lp-title">Relics<span>’n’</span>Rockets</h1>
           <div class="lp-motto">Build · Research · Defend</div>

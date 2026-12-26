@@ -216,7 +216,7 @@ async function boot() {
       import('./dev/coord_labels.js'),
       import('./dev/stress.js'),
     ]);
-    new DebugOverlay(app.world);
+    new DebugOverlay(app.world, app.input);
     new CoordLabels(app.world, app.state);
     // Test/debug hook for Playwright contract tests — dev only.
     window.__world = {

@@ -269,6 +269,7 @@ body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
   font: 11px/1.4 'JetBrains Mono', ui-monospace, monospace;
   color: #7ee787; background: rgba(0, 0, 0, 0.6); padding: 6px 8px; border-radius: 6px;
   pointer-events: none;
+  box-sizing: border-box; max-width: calc(100vw - 16px); white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .debug-overlay[hidden] { display: none; }
 
