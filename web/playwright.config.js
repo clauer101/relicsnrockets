@@ -45,6 +45,9 @@ export default defineConfig({
     trace: 'on-first-retry',
 
     headless: true,
+
+    // No hero video on the landing page: decoding it in software takes about 300 MB.
+    contextOptions: { reducedMotion: 'reduce' },
   },
 
   projects: [

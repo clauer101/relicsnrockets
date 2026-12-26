@@ -16,7 +16,8 @@ const ATTACKER = 'pvp_attacker_e2e';
 const DEFENDER = 'pvp_defender_e2e';
 const PASS = 'Pvp_E2e_P@ss!';
 const ARMY_CHAIN = ['BASE_CAMP', 'FIRE_PLACE', 'HUNTING', 'TERRITORIALITY', 'WARFARE', 'WARRIORS_LODGE'];
-const FAST = 30;
+const UNLOCK_SPEED = 600;
+const MARCH_SPEED = 300; // slower: the siege must not pass, too, before the speed is reset
 
 test.afterAll(async () => {
   await deleteAccount(ATTACKER);
@@ -31,7 +32,9 @@ test('pvp — army, attack, spectate, battle report, replay', async ({ page, req
   const attacker = await createAccount(ATTACKER, PASS, 'PvpAttackerE2E');
   const defender = await createAccount(DEFENDER, PASS, 'PvpDefenderE2E');
   await adminApi(request, 'POST', `/api/admin/empire/${attacker.uid}/gold-adjust`, { amount: 50000, reason: 'pvp e2e' });
-  await withSpeedup(FAST, () => complete(request, attacker.token, ARMY_CHAIN, { interval: 500 }));
+  // The empire list hides empires that never played and have no culture
+  await adminApi(request, 'POST', `/api/admin/empire/${defender.uid}/culture-adjust`, { amount: 10, reason: 'pvp e2e' });
+  await withSpeedup(UNLOCK_SPEED, () => complete(request, attacker.token, ARMY_CHAIN, { interval: 500 }));
 
   // Army with one wave
   await openWorld(page, attacker.token);
@@ -54,10 +57,12 @@ test('pvp — army, attack, spectate, battle report, replay', async ({ page, req
 
   // Attack by name; march at high speed
   await panel.locator('#army-target').fill('PvpDefenderE2E');
+  const launched = page.waitForResponse((r) => r.url().endsWith('/api/attack'), { timeout: 15000 });
   await card.locator('[data-action="attack"]').click();
+  expect(await (await launched).json()).toMatchObject({ success: true });
   await expect(card.locator('.army-status')).toContainText('PvpDefenderE2E');
   const phase = async () => (await api(request, attacker.token, 'GET', '/api/empire/military')).attacks_outgoing?.[0]?.phase;
-  await withSpeedup(FAST, () => expect.poll(phase, { timeout: 60000, intervals: [100] }).not.toBe('traveling'));
+  await withSpeedup(MARCH_SPEED, () => expect.poll(phase, { timeout: 60000, intervals: [100] }).not.toBe('traveling'));
 
   // Watch the own attack
   await page.goto('about:blank'); // else only the hash changes and the app reloads itself later
@@ -65,6 +70,9 @@ test('pvp — army, attack, spectate, battle report, replay', async ({ page, req
   await expectWorldReady(page);
   await expect.poll(() => page.evaluate(() => window.__world.state.tiles.size), { timeout: 30000 }).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.__world.editor.locked)).toBe(true);
+  // The defender ends the siege, which takes minutes at normal speed
+  const { attacks_outgoing: [attack] } = await api(request, attacker.token, 'GET', '/api/empire/military');
+  expect(await api(request, defender.token, 'POST', `/api/attack/${attack.attack_id}/skip-siege`, {})).toMatchObject({ success: true });
   await expect.poll(() => page.evaluate(() => window.__world.critters.count), { timeout: 60000 }).toBeGreaterThan(0);
 
   // Both sides get their report; the attacker opens it in the game

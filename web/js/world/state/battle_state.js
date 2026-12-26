@@ -1,12 +1,13 @@
 /**
- * Live battle state for the 3D world (critters, shots, towers by sid, castle
+ * Live battle state for the 3D world (critters, towers by sid, castle
  * life, debuffs, wave info). Fed by the battle controller from WS messages or
- * replay events; read by the critter/shot/HUD layers every frame.
+ * replay events; read by the critter/shot/HUD layers every frame. Shots are
+ * not kept here: each arrives once and the shot layer flies it.
  *
  * Merging and smoothing use the helpers in lib/critter_motion.js.
  */
 
-import { mergeCritter, shotFromUpdate, shotKey } from '../../lib/critter_motion.js';
+import { mergeCritter, shotFromUpdate } from '../../lib/critter_motion.js';
 
 export class BattleState {
   constructor() {
@@ -16,8 +17,6 @@ export class BattleState {
   reset() {
     /** @type {Map<number, object>} cid → merged critter */
     this.critters = new Map();
-    /** @type {Map<string, object>} "sid_cid" → shot */
-    this.shots = new Map();
     /** @type {Map<number, object>} sid → structure from battle_setup/structure_update */
     this.structures = new Map();
     /** @type {Set<number>} tower sids under a ruler aura */
@@ -34,20 +33,21 @@ export class BattleState {
     this.waveQueue = [];
     /** Playback speed multiplier for critter smoothing (replay; live = 1). */
     this.playbackSpeed = 1;
+    /** A paused replay: shots in flight stand still. */
+    this.paused = false;
     /** @type {Record<string, object>} shot key → projectile entry (battle_setup.shots) */
     this.shotCatalog = {};
   }
 
-  /** Critters/shots only — keeps towers, phase and life (end of a battle). */
+  /** Critters only — keeps towers, phase and life (end of a battle). */
   clearUnits() {
     this.critters.clear();
-    this.shots.clear();
     this.debuffedSids.clear();
     this.focusTargets = [];
   }
 
   get active() {
-    return this.critters.size > 0 || this.shots.size > 0;
+    return this.critters.size > 0;
   }
 
   /** @param {object[]} structures  battle_setup / structure_update `structures` */
@@ -63,11 +63,10 @@ export class BattleState {
   /**
    * Apply a battle_update message.
    * @returns {{removed:object[], newShots:object[]}} removed critters (for flying
-   *   icons) and shots that appeared in this update (towers fire)
+   *   icons) and the shots fired since the last update
    */
   applyUpdate(msg, now = performance.now()) {
     const removed = [];
-    const newShots = [];
     if (msg.critters != null || msg.new_critters != null) {
       const active = new Set();
       for (const c of [...(msg.new_critters || []), ...(msg.critters || [])]) {
@@ -77,21 +76,7 @@ export class BattleState {
       for (const cid of [...this.critters.keys()]) if (!active.has(cid)) this.critters.delete(cid);
       if (Array.isArray(msg.removed_critters)) removed.push(...msg.removed_critters);
     }
-    if (Array.isArray(msg.shots)) {
-      const active = new Set();
-      for (const data of msg.shots) {
-        const key = shotKey(data);
-        const shot = shotFromUpdate(data, this.structures.get(data.source_sid));
-        if (!shot) {
-          this.shots.delete(key);
-          continue;
-        }
-        if (!this.shots.has(key) || shot.instant) newShots.push(shot);
-        this.shots.set(key, shot);
-        active.add(key);
-      }
-      for (const key of [...this.shots.keys()]) if (!active.has(key)) this.shots.delete(key);
-    }
+    const newShots = (msg.shots || []).map((data) => shotFromUpdate(data, this.structures.get(data.source_sid)));
     if (msg.defender_life != null) {
       this.defenderLife = msg.defender_life;
       if (msg.defender_max_life != null) this.defenderMaxLife = msg.defender_max_life;

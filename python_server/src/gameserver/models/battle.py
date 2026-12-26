@@ -55,8 +55,8 @@ class BattleState:
     critters: dict[int, Critter] = field(default_factory=dict)
     structures: dict[int, Structure] = field(default_factory=dict)
     pending_shots: list[Shot] = field(default_factory=list)
-    # Shots that arrived before any broadcast carried them (flight shorter than the interval); sent once, then dropped
-    unreported_shots: list[Shot] = field(default_factory=list)
+    # Shots fired since the last broadcast; each is sent to the clients exactly once, then dropped from this list
+    new_shots: list[Shot] = field(default_factory=list)
 
     critter_path: list[HexCoord] = field(default_factory=list)
 

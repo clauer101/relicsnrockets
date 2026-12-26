@@ -13,7 +13,7 @@ import { _ERA_COLORS } from '../lib/era_data.js';
 import { WorldScene } from './scene/world_scene.js';
 import { TerrainLayer } from './scene/terrain.js';
 import { PathLayer } from './scene/path_layer.js';
-import { WallLayer } from './scene/walls.js';
+import { NeighborWalls, WallLayer } from './scene/walls.js';
 import { OutlineHighlight } from './scene/outline_highlight.js';
 import { FogController } from './controllers/fog.js';
 import { clipPaths, enemyStructures } from '../lib/fog_geometry.js';
@@ -98,6 +98,7 @@ export async function startWorld({
     catalog,
     eraColor: _ERA_COLORS[summary.current_era] || _ERA_COLORS.stone,
     era: _ERA_COLORS[summary.current_era] ? summary.current_era : 'stone',
+    ambient: QUALITY.ambient,
   });
   const plinths = new PlinthLayer(world, state, {
     catalog, ownEra: () => structures.era, simpleMaterials: QUALITY.simpleMaterials,
@@ -114,7 +115,7 @@ export async function startWorld({
   }
 
   // Replays and spectated battles show another empire's map: its buildings are not ours to build or to progress
-  const buildings = new BuildingsLayer(world, state, models, { foreign: !!replay || !!spectate });
+  const buildings = new BuildingsLayer(world, state, models, { foreign: !!replay || !!spectate, ambient: QUALITY.ambient });
   const walls = new WallLayer(world, state, models);
   const outline = new OutlineHighlight(world, state);
   let outlineToken = null; // the latest wall panel; an older one closing must not hide the outline
@@ -122,17 +123,20 @@ export async function startWorld({
 
   // Fog of war & neighbors (F23–F24): enemy paths and towers
   const enemyPaths = new PathLayer(world, {
-    segments: () => clipPaths(state.enemyPaths.values(), state.clearKeys()),
-    subscribe: (fn) => state.on('fog', fn),
+    // Clipped first: a gate's entry lies between hexes
+    segments: () => clipPaths(state.enemyPaths.values(), state.clearKeys()).map((s) => drawnPath(s, state.gated)),
+    subscribe: (fn) => { state.on('fog', fn); state.on('gates', fn); },
     opacity: ENEMY_OPACITY,
   });
   const enemyStructuresLayer = new StructuresLayer(world, state, models, {
     catalog,
     eraColor: ENEMY_BANNER,
     source: () => enemyStructures(state.neighbors).map(({ key, iid }) => [key, iid]),
-    events: ['fog'],
+    events: ['fog', 'gates'],
     opacity: ENEMY_OPACITY,
+    ambient: QUALITY.ambient,
   });
+  const neighborWalls = new NeighborWalls(world, state, models, { opacity: ENEMY_OPACITY });
   await terrain.init();
 
   // The camera frames the own map; panning and shadows also cover the vision rings.
@@ -250,7 +254,7 @@ export async function startWorld({
 
   return {
     world, state, picker, terrain, structures, buildings, walls, outline, placement, models, input, clicks, editor, range, banner,
-    enemyPaths, enemyStructures: enemyStructuresLayer, fog,
+    enemyPaths, enemyStructures: enemyStructuresLayer, neighborWalls, fog,
     battle, critters, shots, hud, flying, status, battleCtl, rulerCam, replay: replayCtl,
   };
 }

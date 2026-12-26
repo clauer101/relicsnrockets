@@ -21,11 +21,11 @@ web/
 │   ├── icon-192.png, icon-512.png, apple-touch-icon.png   PWA icons (single copy; /icon-192.png ...)
 │   ├── basis/, fonts/, sw.js, sitemap.xml, robots.txt, tower-critter-changes.json
 └── assets/
-    ├── 3d_high/                desktop models + 1024px renders (not in git)
+    ├── 3d_high/                models of the High graphics setting + 1024px renders (not in git)
     │   ├── {buildings,bases,critters,towers}/<name>.glb  + <name>.webp   model + its render
     │   ├── citizen/<role>_<era>_<f|m>.webp                                 citizen renders
     │   ├── projectiles/, tiles/, textures/                                 GLBs, textures as named in the GLBs
-    ├── 3d_low/                 phone models, same names as 3d_high, GLB only (not in git)
+    ├── 3d_low/                 models of the Low setting (default on phones), same names as 3d_high, GLB only (not in git)
     ├── 3d_meta/models.json     per-model fine tuning (tracked)
     ├── brand/                  banner.webp (README + OG image), banner1.webp, RnR.webp
     ├── media/                  videos and the landing page (media/landing/)
@@ -86,7 +86,7 @@ any more).
   back to the config picture (`sprite:` for towers, `image:` for buildings).
 - Splash pictures of buildings and research: `splashUrl(info)` = `/<image>.webp`.
 - Models: configs say `model: assets/3d/<kind>/<name>.glb` (`structures` is `towers` on disk);
-  the web server maps `/assets/3d/…` to `3d_high` (desktop) or `3d_low` (phones).
+  the web server maps `/assets/3d/…` to `3d_high` (setting High) or `3d_low` (setting Low).
 
 ## Adding a new building, tower or critter
 

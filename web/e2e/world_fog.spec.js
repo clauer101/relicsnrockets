@@ -51,7 +51,7 @@ test('fog — vision rings, enemy towers and path from the neighbors response', 
   await page.waitForFunction(() => window.__world.enemyStructures.stats().placeholders === 0, null, { timeout: 60000 });
 
   // Clicking an enemy tile opens the enemy-territory overlay, not the buy dialog
-  await page.evaluate(() => window.__world.structures.setAmbientEnabled(false));
+  await page.evaluate(() => [window.__world.structures, window.__world.buildings].forEach((l) => l.setAmbientEnabled(false)));
   const target = enemyTiles.find((t) => t.tile_type === 'ARROW_TOWER');
   const box = await page.locator('#world-stage canvas').boundingBox();
   const p = await page.evaluate(([q, r]) => window.__world.picker.projectHex(q, r), [target.q, target.r]);

@@ -46,12 +46,12 @@ export class EditorController {
     this.moveHint = null;
     /** Gold marking of a selected building's boost area (set by the app). */
     this.boostArea = null;
-    // A panel that is not about a tile (dock) takes the hint away
-    overlays.onChange?.((panel) => { if (panel && !this._selected) this.moveHint?.hide(); });
   }
 
   /**
-   * Show how to move what stands on the tile. Bases stay put during a battle.
+   * Show how to move what stands on the tile. Like the range ring, the hint stays
+   * after the details are closed, until something else is clicked.
+   * Bases stay put during a battle.
    */
   _hintMove({ q, r }, tile) {
     const isBase = BASE_TYPES.includes(tile.type) || isCastleTile(tile);
@@ -77,7 +77,6 @@ export class EditorController {
       if (this._selected !== hex) return; // another tile was selected meanwhile
       this._selected = null;
       this.onTileSelected?.(null);
-      this.moveHint?.hide();
       this.boostArea?.hide();
     });
   }
@@ -196,6 +195,7 @@ export class EditorController {
     this.state.applyChanges([[hexKey(q, r), { type: 'empty' }]]);
     this._addGold(refund);
     this.range.hide();
+    this.moveHint?.hide();
     this._checkAndSave();
   }
 

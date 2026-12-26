@@ -29,14 +29,10 @@ test('applyUpdate: new critters merge, missing critters are dropped', () => {
 test('applyUpdate: removed critters and new shots are reported', () => {
   const b = new BattleState();
   b.setStructures(SETUP_STRUCTS);
-  const r1 = b.applyUpdate({ critters: [], removed_critters: [{ cid: 9, reason: 'reached', damage: 1 }], shots: [{ source_sid: 1, target_cid: 5, path_progress: 0.2 }] });
+  const r1 = b.applyUpdate({ critters: [], removed_critters: [{ cid: 9, reason: 'reached', damage: 1 }], shots: [{ source_sid: 1, target_cid: 5, flight_ms: 300 }] });
   eq(r1.removed, [{ cid: 9, reason: 'reached', damage: 1 }]);
   eq(r1.newShots.map((s) => [s.source_sid, s.origin_q, s.projectile_y_offset]), [[1, 0, 0.2]]);
-  const r2 = b.applyUpdate({ shots: [{ source_sid: 1, target_cid: 5, path_progress: 0.6 }] });
-  eq(r2.newShots, []); // same shot, not new
-  eq(b.shots.get('1_5').path_progress, 0.6);
-  b.applyUpdate({ shots: [{ source_sid: 1, target_cid: 5, path_progress: 1 }] });
-  eq(b.shots.size, 0);
+  eq(b.applyUpdate({ shots: [] }).newShots, []); // a shot arrives in one update only
 });
 
 test('applyUpdate: castle life, debuffs and wave info', () => {

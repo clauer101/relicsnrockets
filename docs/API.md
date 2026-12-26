@@ -786,6 +786,14 @@ defender_uid     — which empire to spectate (requires spectating=1)
   "vision_radius": 2,
   "enemy_paths": {
     "99": [{"q": 5, "r": -3}, {"q": 6, "r": -3}, ...]  // attack path from spawn to castle
+  },
+  "enemy_walls": {            // only visible empires with a wall
+    "99": {
+      "iid": "EARTH_WALL",
+      "model": "assets/3d/buildings/earth_wall.glb",
+      "under_construction": false,
+      "tiles": [{"q": 5, "r": -3, "type": "spawnpoint"}, ...]  // all tiles of the empire (outline and gate)
+    }
   }
 }
 ```

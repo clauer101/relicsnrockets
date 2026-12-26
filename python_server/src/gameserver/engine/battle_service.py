@@ -266,27 +266,11 @@ class BattleService:
         shots_to_remove = []
         
         for shot in battle.pending_shots:
-            # Store original flight time for path_progress calculation
-            if shot.path_progress == 0.0:
-                # First tick, store total flight time in a way we can access it
-                # We'll use the ratio of flight_remaining_ms to calculate progress
-                shot._total_flight_ms = shot.flight_remaining_ms
-            
-            # Decrement flight time
             shot.flight_remaining_ms -= dt_ms
-            
-            # Update path_progress (0.0 at start, 1.0 at arrival)
-            if hasattr(shot, '_total_flight_ms') and shot._total_flight_ms > 0:
-                shot.path_progress = 1.0 - (shot.flight_remaining_ms / shot._total_flight_ms)
-                shot.path_progress = max(0.0, min(1.0, shot.path_progress))
-            
-            # Check if shot has arrived
             if shot.flight_remaining_ms <= 0:
                 self._apply_shot_damage(battle, shot)
                 shots_to_remove.append(shot)
-                if not shot.reported:
-                    battle.unreported_shots.append(shot)
-        
+
         # Remove resolved shots
         for shot in shots_to_remove:
             battle.pending_shots.remove(shot)
@@ -501,11 +485,11 @@ class BattleService:
                         effects=shot_effects,
                         flight_remaining_ms=flight_time_ms,
                         origin=structure.position,
-                        path_progress=0.0,
                     )
                     
                     # Add to pending shots
                     battle.pending_shots.append(shot)
+                    battle.new_shots.append(shot)
                     
                     # Update tower state
                     structure.focus_cid = target.cid
@@ -1050,21 +1034,17 @@ class BattleService:
         for rc in battle.removed_critters:
             battle.seen_cids.discard(rc["cid"])
 
-        # Opt 3: shots carry only mutable fields; static fields come from battle_setup
-        # Shots that were fired and arrived between two broadcasts are sent once as "instant" (the client plays them
-        # as a short flight). They come first: a newer pending shot of the same tower/target pair wins on the client.
+        # Opt 3: every shot is sent once, with the time it still needs; the client computes the flight itself
+        # (static fields come from battle_setup). 0 = it arrived before this broadcast.
         shot_updates: list[dict[str, Any]] = [
-            {"source_sid": shot.source_sid, "target_cid": shot.target_cid, "path_progress": 0.99, "instant": True}
-            for shot in battle.unreported_shots
-        ]
-        battle.unreported_shots = []
-        for shot in battle.pending_shots:
-            shot.reported = True
-            shot_updates.append({
+            {
                 "source_sid": shot.source_sid,
                 "target_cid": shot.target_cid,
-                "path_progress": round(shot.path_progress, 3),  # Opt 4
-            })
+                "flight_ms": max(0, round(shot.flight_remaining_ms)),
+            }
+            for shot in battle.new_shots
+        ]
+        battle.new_shots = []
 
         defender_life = battle.defender.resources.get("life", 0) if battle.defender else 0
         # Opt 5: defender_max_life sent once in battle_setup, not repeated here

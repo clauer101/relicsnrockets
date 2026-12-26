@@ -22,7 +22,7 @@ test('world boot — signing in reloads the page exactly once', async ({ page })
   expect(reloads).toBe(1);
 });
 
-test('world boot — reloads once by itself, then offers a tap, when the app script does not load', async ({ page }) => {
+test('world boot — reloads once by itself, then offers a tap, when the app script does not load', { tag: '@smoke' }, async ({ page }) => {
   let loads = 0;
   page.on('request', (request) => { if (request.isNavigationRequest()) loads += 1; });
   await page.route(/\/(assets\/world-[^/]*|js\/world\/main)\.js$/, (route) => route.abort());

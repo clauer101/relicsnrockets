@@ -1,36 +1,36 @@
 /**
- * Render settings of the 3D world: shadows, looping ambient clips (flags, fire), antialiasing,
- * simplified materials and the pixel-ratio cap. There are two profiles: `desktop` and `mobile`
- * (phones: no shadow pass, no MSAA, a lower pixel-ratio cap, cheaper materials). The models
- * come from assets/3d_high (desktop) or assets/3d_low (phones).
+ * Render settings of the 3D world. There are two profiles, `high` and `low`, the same on every
+ * device; the player picks one in the settings, and that choice is kept in this browser.
  *
- * The profile follows the device (a phone: coarse pointer and a short screen side below
- * PHONE_SHORT_SIDE); `?quality=mobile|desktop` overrides it for testing.
+ * Without a choice the device decides: a phone (coarse pointer and a short screen side below
+ * PHONE_SHORT_SIDE) starts on `low`, everything else on `high`. `?quality=high|low` overrides
+ * both for testing.
+ *
+ * Only `high` animates fire, smoke and flags (the low models have no such clips).
  */
 
-/** CSS px: a touch device whose shorter screen side is below this is a phone (tablets keep the desktop profile). */
+/** CSS px: a touch device whose shorter screen side is below this is a phone (tablets start on high). */
 export const PHONE_SHORT_SIDE = 768;
 
 /**
  * @typedef {object} QualityProfile
  * @property {boolean} shadows  sun shadow map (a second pass over every shadow caster)
- * @property {boolean} ambient  looping ambient clips (flags, fire)
+ * @property {boolean} ambient  looping ambient clips (fire, smoke, flags)
  * @property {boolean} antialias  MSAA on the canvas
  * @property {boolean} simpleMaterials  cheaper materials: no normal/AO maps, standard instead of physical
  * @property {'hi'|'low'} models  asset variant of the near models and the terrain tile (assets/3d_high or assets/3d_low)
  * @property {number} maxPixelRatio  cap of the device pixel ratio
- * @property {{on:number, off:number}} effects
  */
 
 /** @type {QualityProfile} */
-const DESKTOP = {
-  shadows: true, ambient: true, antialias: true, simpleMaterials: false, models: 'hi', maxPixelRatio: 2, effects: { on: 160, off: 130 },
-};
+const HIGH = { shadows: true, ambient: true, antialias: true, simpleMaterials: false, models: 'hi', maxPixelRatio: 2 };
 
 /** @type {QualityProfile} */
-const MOBILE = { ...DESKTOP, shadows: false, antialias: false, simpleMaterials: true, models: 'low', maxPixelRatio: 1.5 };
+const LOW = { shadows: false, ambient: false, antialias: false, simpleMaterials: true, models: 'low', maxPixelRatio: 1.5 };
 
-export const PROFILES = { desktop: DESKTOP, mobile: MOBILE };
+export const PROFILES = { high: HIGH, low: LOW };
+
+const QUALITY_KEY = 'e3_quality';
 
 /** The device as seen by the profile choice: coarse (touch) pointer and the shorter screen side in CSS px. */
 function deviceInfo() {
@@ -40,16 +40,34 @@ function deviceInfo() {
 }
 
 /**
- * Name of the profile for this page: `?quality=` wins, otherwise phones get 'mobile'.
+ * Name of the profile for this page: `?quality=` wins, then the player's choice, then the device.
  * @param {string} [search]  location.search
  * @param {{coarse:boolean, shortSide:number}} [device]
- * @returns {'desktop'|'mobile'}
+ * @param {string|null} [stored]  the player's choice; anything but a profile name is ignored
+ * @returns {'high'|'low'}
  */
-export function qualityName(search = typeof window === 'undefined' ? '' : window.location.search, device = deviceInfo()) {
+export function qualityName(search = typeof window === 'undefined' ? '' : window.location.search, device = deviceInfo(), stored = storedQuality()) {
   const asked = new URLSearchParams(search).get('quality');
   if (Object.hasOwn(PROFILES, asked)) return asked;
-  return device.coarse && device.shortSide < PHONE_SHORT_SIDE ? 'mobile' : 'desktop';
+  if (Object.hasOwn(PROFILES, stored)) return stored;
+  return device.coarse && device.shortSide < PHONE_SHORT_SIDE ? 'low' : 'high';
 }
 
+/** The player's choice, or null (none made, or storage is blocked). */
+function storedQuality() {
+  try { return globalThis.localStorage?.getItem(QUALITY_KEY) ?? null; } catch { return null; }
+}
+
+/**
+ * Keep the player's choice. It applies on the next page load: loaded models stay as they are.
+ * @param {'high'|'low'} name
+ */
+export function storeQuality(name) {
+  try { globalThis.localStorage?.setItem(QUALITY_KEY, name); } catch { /* storage blocked: the device default stays */ }
+}
+
+/** Name of the active profile. */
+export const QUALITY_NAME = qualityName();
+
 /** @type {QualityProfile} */
-export const QUALITY = PROFILES[qualityName()];
+export const QUALITY = PROFILES[QUALITY_NAME];

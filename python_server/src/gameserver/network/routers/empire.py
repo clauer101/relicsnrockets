@@ -792,9 +792,12 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
             result.append({"q": c.q, "r": c.r, "uid": owner_uid, "iid": iid, "tile_type": tile_type})
 
         # Compute paths for all visible enemy empires
+        from gameserver.engine.building_placement import current_wall
         from gameserver.engine.hex_pathfinding import find_path_from_spawn_to_castle
         visible_uids = {r["uid"] for r in result if r["uid"] is not None}
         enemy_paths = {}
+        enemy_walls = {}
+        items = empire_service._upgrades.items
         for euid in visible_uids:
             owner_emp = uid_to_empire.get(euid)
             if not owner_emp:
@@ -806,11 +809,27 @@ def make_router(services: "Services", limiter: Limiter) -> APIRouter:
                     normalized[k] = tile_type if isinstance(tile_type, str) else ""
                 else:
                     normalized[k] = v
+            wall = current_wall(owner_emp.buildings, items)
+            if wall:
+                wall_iid, under_construction = wall
+                # All tiles, not only the visible ones: corners and gates depend on the whole outline
+                enemy_walls[euid] = {
+                    "iid": wall_iid,
+                    "model": items[wall_iid].model,
+                    "under_construction": under_construction,
+                    "tiles": [
+                        {"q": int(k.split(",")[0]), "r": int(k.split(",")[1]), "type": tile_type}
+                        for k, tile_type in normalized.items()
+                    ],
+                }
             path = find_path_from_spawn_to_castle(normalized)
             if path:
                 enemy_paths[euid] = [{"q": c.q, "r": c.r} for c in path]
 
-        return {"neighbor_tiles": result, "vision_radius": radius, "enemy_paths": enemy_paths}
+        return {
+            "neighbor_tiles": result, "vision_radius": radius,
+            "enemy_paths": enemy_paths, "enemy_walls": enemy_walls,
+        }
 
     @router.get("/api/global-map")
     async def global_map(

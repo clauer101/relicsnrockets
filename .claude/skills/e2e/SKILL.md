@@ -18,9 +18,13 @@ npm run test:e2e                   # full tier: before a prod deploy, 20 min at 
 The defaults target dev (`BASE_URL=http://localhost:8100 API_URL=http://localhost:8180`).
 Prerequisite: the dev stack must be running (`./deploy.sh dev`).
 
-- Run one Playwright process at a time. Dev and prod share a small host; the run stops at
-  the start when memory is short (`E2E_MIN_FREE_MB`). To protect prod, cap the run:
-  `systemd-run --user --scope -p MemoryMax=1G npm run test:e2e`
+- Run one Playwright process at a time (a second one is refused). Dev and prod share a small
+  host on which `earlyoom` kills processes when memory is short, other servers included. The
+  run therefore refuses to start below `E2E_MIN_FREE_MB` and stops itself below
+  `E2E_ABORT_FREE_MB`. Do not lower these limits; close editor windows or agent sessions.
+- Do not deploy dev during a run: the restart fails the running tests.
+- Tests use the `low` render profile (small models); the full models
+  (`test.use({ quality: 'high' })`) need more memory than this host has.
 - The full tier runs the dev server at high game speed for some seconds
   (`world_pvp.spec.js`): other dev empires advance by some hours of game time.
 - The last lines show how many player actions the run covered (`web/e2e/api_coverage.js`).

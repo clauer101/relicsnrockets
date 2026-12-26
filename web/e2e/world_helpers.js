@@ -2,8 +2,8 @@
  * Shared helpers for the 3D world E2E tests (dev only).
  *
  * The persistent account `world_e2e_user` is prepared once: BASIC_TOWER is
- * unlocked by researching BASE_CAMP → FIRE_PLACE → HUNTING in real game time
- * (slow on the first run only); gold is topped up via the admin API (token from
+ * unlocked by researching BASE_CAMP → FIRE_PLACE → HUNTING on a sped-up dev server
+ * (in real game time without an admin token); gold is topped up via the admin API (token from
  * ADMIN_TOKEN or data/dev/admin_token).
  */
 
@@ -39,6 +39,50 @@ export async function adminApi(request, method, path, data) {
   return api(request, token, method, path, data);
 }
 
+// Plain fetch for set-up and clean-up: unlike the `request` fixture it still works in a
+// `finally` after a test ran into its timeout.
+async function call(method, path, data, token) {
+  const resp = await fetch(`${API_URL}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: data === undefined ? undefined : JSON.stringify(data),
+  });
+  return resp.json();
+}
+
+/** Delete a throwaway account (no-op without an admin token or when it does not exist). */
+export async function deleteAccount(username) {
+  if (adminToken()) await call('DELETE', `/api/admin/users/${username}`, undefined, adminToken()).catch(() => {});
+}
+
+/** Create a fresh account, replacing one a crashed run left behind. */
+export async function createAccount(username, password, empireName) {
+  await deleteAccount(username);
+  const signup = await call('POST', '/api/auth/signup', { username, password, empire_name: empireName });
+  if (!signup.success) throw new Error(`signup of ${username} failed: ${JSON.stringify(signup)}`);
+  const { token, uid } = await call('POST', '/api/auth/login', { username, password });
+  return { token, uid };
+}
+
+/**
+ * Run `fn` while the game time of the WHOLE dev server runs faster, then restore the
+ * previous speed: 600 → ten minutes of game time per second (server limit 1000). A battle
+ * that starts meanwhile keeps the high speed until it ends.
+ */
+export async function withSpeedup(factor, fn) {
+  const { speedup: before } = await call('GET', '/api/admin/status', undefined, adminToken());
+  const set = async (f) => {
+    const resp = await call('POST', '/api/admin/speedup', { factor: f }, adminToken());
+    if (!resp.success) throw new Error(`speedup failed: ${JSON.stringify(resp)}`);
+  };
+  await set(factor);
+  try {
+    return await fn();
+  } finally {
+    await set(before);
+  }
+}
+
 const NEIGHBORS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
 /**
@@ -66,6 +110,25 @@ async function anchorFor(request, token, iid) {
   throw new Error(`no free tile for ${iid}`);
 }
 
+/** Build / research the items in order and wait for each to finish (real game time). */
+export async function complete(request, token, iids, { interval = 5000 } = {}) {
+  const done = async () => {
+    const s = await api(request, token, 'GET', '/api/empire/summary');
+    return new Set([...(s.completed_buildings || []), ...(s.completed_research || [])]);
+  };
+  for (const iid of iids) {
+    if ((await done()).has(iid)) continue;
+    const [q, r] = (await anchorFor(request, token, iid)) ?? [];
+    const started = await api(request, token, 'POST', '/api/empire/build', q === undefined ? { iid } : { iid, q, r });
+    // Rejected although it already runs or just finished is fine; anything else would only time out
+    if (started.success === false && !(await done()).has(iid)) {
+      const s = await api(request, token, 'GET', '/api/empire/summary');
+      if (![s.build_queue, s.research_queue].includes(iid)) throw new Error(`${iid} did not start: ${JSON.stringify(started)}`);
+    }
+    await expect.poll(async () => (await done()).has(iid), { timeout: 8 * 60 * 1000, intervals: [interval], message: `${iid} finished` }).toBe(true);
+  }
+}
+
 /**
  * Log in (signing up if needed), unlock BASIC_TOWER and top up gold.
  * @param {{gold?:number, plusTilePrice?:boolean}} [opts]
@@ -77,16 +140,11 @@ export async function prepareE2eUser(request, { gold = 3000, plusTilePrice = fal
   const login = await (await request.post(`${API_URL}/api/auth/login`, { data: { username: E2E_USER, password: E2E_PASS } })).json();
   if (!login.success) throw new Error(`login failed: ${JSON.stringify(login)}`);
   const token = login.token;
-  const done = (s) => new Set([...(s.completed_buildings || []), ...(s.completed_research || [])]);
 
   let items = await api(request, token, 'GET', '/api/empire/items');
-  for (const iid of UNLOCK_CHAIN) {
-    if (items.structures?.[TOWER]) break;
-    if (done(await api(request, token, 'GET', '/api/empire/summary')).has(iid)) continue;
-    const [q, r] = (await anchorFor(request, token, iid)) ?? [];
-    await api(request, token, 'POST', '/api/empire/build', q === undefined ? { iid } : { iid, q, r });
-    await expect.poll(async () => done(await api(request, token, 'GET', '/api/empire/summary')).has(iid),
-      { timeout: 8 * 60 * 1000, intervals: [5000] }).toBe(true);
+  if (!items.structures?.[TOWER]) {
+    if (adminToken()) await withSpeedup(300, () => complete(request, token, UNLOCK_CHAIN, { interval: 500 }));
+    else await complete(request, token, UNLOCK_CHAIN);
     items = await api(request, token, 'GET', '/api/empire/items');
   }
   expect(items.structures?.[TOWER], `${TOWER} must be unlocked`).toBeTruthy();
@@ -101,12 +159,12 @@ export async function prepareE2eUser(request, { gold = 3000, plusTilePrice = fal
 
 const typeOf = (v) => (typeof v === 'string' ? v : v.type);
 
-/** Map tiles of the user without towers (keeps bought tiles and bases). */
+/** Map tiles of the user without towers (keeps bought tiles, spawnpoint and buildings). */
 export async function clearTowers(request, token) {
   const map = await api(request, token, 'GET', '/api/map');
   const tiles = Object.fromEntries(Object.entries(map.tiles).map(([k, v]) => {
     const type = typeOf(v);
-    return [k, ['castle', 'spawnpoint', 'empty'].includes(type) ? type : 'empty'];
+    return [k, ['castle', 'building', 'spawnpoint', 'empty'].includes(type) ? type : 'empty'];
   }));
   return api(request, token, 'PUT', '/api/map', { tiles });
 }
@@ -117,7 +175,7 @@ export async function openWorld(page, token, { viewport = { width: 1280, height:
   await page.addInitScript((tok) => localStorage.setItem('e3_jwt_token', tok), token);
   await page.goto(worldUrl(hash));
   await page.waitForFunction(() => window.__world?.ready, null, { timeout: 30000 });
-  await page.evaluate(() => window.__world.structures.setAmbientEnabled(false));
+  await page.evaluate(() => [window.__world.structures, window.__world.buildings].forEach((l) => l.setAmbientEnabled(false)));
 }
 
 /** Click the center of a tile on the canvas. */
@@ -153,7 +211,7 @@ export async function ctrlDrag(page, from, to) {
   };
 }
 
-// Cached: the auth endpoint is rate-limited to 5 requests/minute.
+// Cached: one login per run.
 let _token = null;
 
 /** JWT of the smoke test account (log in once per run). */

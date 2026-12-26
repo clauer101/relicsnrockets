@@ -31,7 +31,6 @@ class TestShotDamageApplication:
             source_sid=1,
             flight_remaining_ms=50.0,  # Will arrive after 50ms
             origin=HexCoord(0, 0),
-            path_progress=0.0,
         )
         
         battle = BattleState(
@@ -51,48 +50,6 @@ class TestShotDamageApplication:
         service._step_shots(battle, 30.0)
         assert len(battle.pending_shots) == 0  # Shot removed
         assert critter.health == pytest.approx(40.0)  # Damaged
-    
-    def test_shot_path_progress_updates(self):
-        """Shot path_progress should increase from 0.0 to 1.0 during flight."""
-        service = BattleService()
-        
-        critter = Critter(
-            cid=100,
-            iid="orc",
-            health=50.0,
-            max_health=50.0,
-            speed=2.0,
-            path=[HexCoord(2, 0), HexCoord(1, 0), HexCoord(0, 0)],
-            path_progress=0.5,
-        )
-        
-        shot = Shot(
-            damage=10.0,
-            target_cid=100,
-            source_sid=1,
-            flight_remaining_ms=100.0,
-            origin=HexCoord(0, 0),
-            path_progress=0.0,
-        )
-        
-        battle = BattleState(
-            bid=1,
-            defender=None,
-            critters={100: critter},
-            pending_shots=[shot],
-        )
-        
-        # Step 1: 25% through flight
-        service._step_shots(battle, 25.0)
-        assert shot.path_progress == pytest.approx(0.25, abs=0.01)
-        
-        # Step 2: 50% through flight
-        service._step_shots(battle, 25.0)
-        assert shot.path_progress == pytest.approx(0.50, abs=0.01)
-        
-        # Step 3: 75% through flight
-        service._step_shots(battle, 25.0)
-        assert shot.path_progress == pytest.approx(0.75, abs=0.01)
     
     def test_shot_respects_armour(self):
         """Normal damage should be reduced by critter armour."""

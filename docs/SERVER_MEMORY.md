@@ -15,6 +15,7 @@ memory exhaustion and swap thrashing, not CPU load.
 |---|---|
 | 2026-12-18 | The prod gameserver grew past 3 GB and was OOM-killed several times; the host later froze. Likely cause: the replay recorder buffered 15 minutes of battle updates in RAM. |
 | 2026-12-19 | Development load exhausted memory: VS Code server processes (about 2.2 GB incl. swap) and headless Chrome from Playwright (about 1.4 GB). The gameserver was not the cause. |
+| 2026-12-26 | A Playwright run used up the memory. earlyoom killed the browser and then the systemd user manager, which took another project's gameserver down. Since then the E2E run checks memory itself (`web/e2e/globalSetup.js`). |
 
 ## Safeguards
 

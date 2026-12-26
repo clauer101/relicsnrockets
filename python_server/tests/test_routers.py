@@ -517,6 +517,29 @@ class TestMapNeighborsRouter:
         tiles = {(t["q"], t["r"]): t["uid"] for t in resp.json()["neighbor_tiles"]}
         assert tiles[(1, 0)] == 99
 
+    async def test_neighbors_include_enemy_wall(self, client, svc):
+        emp = svc.empire_service.all_empires[TEST_UID]
+        emp.hex_map = {"0,0": "castle"}
+
+        items = svc.empire_service._upgrades.items
+        wall_iid = "TEST_WALL"
+        items[wall_iid] = ItemDetails(
+            iid=wall_iid, name="Wall", item_type=ItemType.BUILDING,
+            placement="border", model="assets/3d/buildings/earth_wall.glb",
+        )
+        enemy = _make_empire(uid=99, name="Enemy")
+        enemy.hex_map = {"1,0": "spawnpoint", "9,0": "castle"}
+        enemy.buildings = {wall_iid: 0.0}
+        svc.empire_service.register(enemy)
+
+        resp = await client.get("/api/map/neighbors", headers=_auth())
+        wall = resp.json()["enemy_walls"]["99"]
+        assert wall["iid"] == wall_iid
+        assert wall["model"] == items[wall_iid].model
+        assert wall["under_construction"] is False
+        # The whole outline, including tiles beyond the fog
+        assert {(t["q"], t["r"]) for t in wall["tiles"]} == {(1, 0), (9, 0)}
+
     async def test_neighbors_index_refreshes_after_invalidate(self, client, svc):
         emp = svc.empire_service.all_empires[TEST_UID]
         emp.hex_map = {"0,0": "castle"}

@@ -54,14 +54,7 @@ export class StructuresLayer {
     /** @type {Map<THREE.Material, THREE.Material>} shared see-through material copies */
     this._fadedMaterials = new Map();
     this._batches = new ModelBatches(world.scene);
-    /** A copy was added: decide its level on the next frame even if the camera stands still. */
-    this._lodDirty = false;
-    /** Flags/fire/smoke currently drawn (zoom level, see _updateEffects). */
-    this._fx = true;
-    world.addPreRender(() => {
-      this._updateZoom();
-      this._batches.flush();
-    });
+    world.addPreRender(() => this._batches.flush());
     /** @type {Map<string, {type:string, object:THREE.Object3D, instance:object|null}>} */
     this._items = new Map();
     /** @type {Set<THREE.AnimationMixer>} */
@@ -69,7 +62,7 @@ export class StructuresLayer {
     this._stopTicker = null;
     /** Hex key of the tower hidden while it is moved (null = none). */
     this._hidden = null;
-    /** Ambient clips (flags, fire) loop while enabled; off = static towers, idle rendering. */
+    /** Ambient clips (fire, smoke, flags) loop while enabled; off = static towers, idle rendering. */
     this.ambientEnabled = ambient;
     /** Number of fire clips currently playing (keeps mixers updating). */
     this._firing = 0;
@@ -180,19 +173,13 @@ export class StructuresLayer {
     item.aimNode = aimClip ? clipTargetNode(instance.root, aimClip) : null;
     item.restQuat = item.aimNode?.quaternion.clone() ?? null;
     this.world.scene.add(instance.object);
-    // Low quality (no ambient clips): flags and fire stand still, so they can be batched;
+    // Low quality (no ambient clips): flags, fire and smoke stand still, so they can be batched;
     // morph meshes a fire clip moves stay separate so the shot stays visible.
     const fireClips = entry.animations.filter((c) => entry.clips.fire.includes(c.name));
     item.batch = this._batches.add(entry, instance.object, animatedNodes(instance.root, entry.animations), {
       staticMorphs: !this.ambientEnabled,
       keep: animatedNodes(instance.root, fireClips),
     });
-    // Flags, fire and smoke: morph meshes the batches left visible; switched off by zoom (_updateEffects).
-    item.fxMeshes = [];
-    instance.object.traverse((o) => {
-      if (o.isMesh && o.visible && Object.keys(o.geometry.morphAttributes).length) item.fxMeshes.push(o);
-    });
-    this._lodDirty = true;
     if (instance.mixer) {
       for (const name of entry.clips.ambient) {
         const action = instance.actions[name];
@@ -200,8 +187,11 @@ export class StructuresLayer {
         action.setEffectiveTimeScale(!flipbook ? 1 : /smoke/i.test(name) ? SMOKE_TIME_SCALE : FIRE_TIME_SCALE);
         action.time = Math.random() * action.getClip().duration; // flames out of step
         action.play();
-        action.paused = !this.ambientEnabled;
       }
+      this._pauseAmbient(item);
+      // Pose the first frame: a flipbook without weights shows nothing while the clips stand still
+      instance.mixer.update(0);
+      this._batches.markDirty(item.batch);
       for (const name of entry.clips.fire) {
         instance.actions[name].setLoop(THREE.LoopOnce, 1);
         instance.actions[name].clampWhenFinished = false;
@@ -213,31 +203,13 @@ export class StructuresLayer {
       });
       this._addMixer(instance.mixer);
     }
-    if (!this._fx) this._applyEffects(item, false); // loaded while zoomed out
     this.world.requestRender();
   }
 
-  /** Re-decide the zoom effects when the camera moved or copies were added. Runs right before the batches flush. */
-  _updateZoom() {
-    const view = this.world.lodView;
-    if (!view.changed && !this._lodDirty) return;
-    this._lodDirty = false;
-    this._updateEffects(view);
-  }
-
-  /** Zoomed out: do not draw (or animate) flags, fire and smoke — each is a draw call of its own. */
-  _updateEffects(view) {
-    const on = view.wantsEffects(this._fx);
-    if (on === this._fx) return;
-    this._fx = on;
-    for (const item of this._items.values()) this._applyEffects(item, on);
-    this.world.requestRender();
-  }
-
-  _applyEffects(item, on) {
-    if (!item.fxMeshes?.length) return;
-    for (const mesh of item.fxMeshes) mesh.visible = on;
-    for (const name of item.entry.clips.ambient) item.instance.actions[name].paused = !on || !this.ambientEnabled;
+  /** Ambient clips loop all the time, unless the quality profile switches them off. */
+  _pauseAmbient(item) {
+    const paused = !this.ambientEnabled;
+    for (const name of item.entry?.clips.ambient || []) item.instance.actions[name].paused = paused;
   }
 
   /** See-through layers swap in translucent material copies (shared per original). */
@@ -287,9 +259,7 @@ export class StructuresLayer {
    */
   setAmbientEnabled(enabled) {
     this.ambientEnabled = enabled;
-    for (const item of this._items.values()) {
-      for (const name of item.entry?.clips.ambient || []) item.instance.actions[name].paused = !enabled;
-    }
+    for (const item of this._items.values()) this._pauseAmbient(item);
     this._updateTicker();
     this.world.requestRender();
   }
@@ -334,14 +304,17 @@ export class StructuresLayer {
     this._updateTicker();
   }
 
-  /** Does any copy run clips? */
+  /** Does any copy loop an ambient clip? Aim and fire clips alone keep nothing running. */
   _animating() {
-    for (const item of this._items.values()) if (item.instance?.mixer) return true;
+    for (const item of this._items.values()) {
+      const { instance, entry } = item;
+      if (instance?.mixer && entry.clips.ambient.some((name) => !instance.actions[name].paused)) return true;
+    }
     return false;
   }
 
   _updateTicker() {
-    const run = this._mixers.size > 0 && ((this.ambientEnabled && this._animating()) || this._firing > 0);
+    const run = this._mixers.size > 0 && (this._animating() || this._firing > 0);
     if (run && !this._stopTicker) {
       this._stopTicker = this.world.addTicker((dt) => {
         for (const item of this._items.values()) {
@@ -350,10 +323,11 @@ export class StructuresLayer {
           mixer.update(dt);
           this._batches.markDirty(item.batch);
         }
-      });
+      }, { ambient: true });
     } else if (!run && this._stopTicker) {
       this._stopTicker();
       this._stopTicker = null;
+      this.world.requestRender(); // the last pose may not be drawn yet
     }
   }
 

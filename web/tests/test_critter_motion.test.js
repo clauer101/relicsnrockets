@@ -4,7 +4,7 @@
  * Run with: node tests/test_critter_motion.test.js
  */
 
-import { mergeCritter, advanceRenderProgress, shotFromUpdate, shotKey } from '../js/lib/critter_motion.js';
+import { mergeCritter, advanceRenderProgress, shotFromUpdate } from '../js/lib/critter_motion.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -64,19 +64,17 @@ test('advanceRenderProgress: snaps without speed info', () => {
   near(advanceRenderProgress(c, 16), 0.7);
 });
 
-test('shotFromUpdate: visuals from the tower, arrived shots are dropped', () => {
+test('shotFromUpdate: visuals from the tower', () => {
   const tower = { sid: 4, q: 2, r: -1, shot_type: 2, shot_sprite: 'assets/sprites/hud/fireball.webp', shot_sprite_scale: 1.5, projectile_y_offset: 0.3 };
-  eq(shotFromUpdate({ source_sid: 4, target_cid: 9, path_progress: 0.4 }, tower), {
+  eq(shotFromUpdate({ source_sid: 4, target_cid: 9, flight_ms: 400 }, tower), {
     source_sid: 4, target_cid: 9, shot_type: 2, shot_sprite: 'assets/sprites/hud/fireball.webp', shot_sprite_scale: 1.5,
-    path_progress: 0.4, origin_q: 2, origin_r: -1, projectile_y_offset: 0.3,
+    flight_ms: 400, origin_q: 2, origin_r: -1, projectile_y_offset: 0.3,
     shot: '', shot_scale: 1, shot_arc: null,
   });
-  eq(shotFromUpdate({ source_sid: 4, target_cid: 9, path_progress: 1 }, tower), null);
-  eq(shotKey({ source_sid: 4, target_cid: 9 }), '4_9');
 });
 
 test('shotFromUpdate: per-shot fields (old replays) win over the tower', () => {
-  const s = shotFromUpdate({ source_sid: 1, target_cid: 2, path_progress: 0, shot_type: 1, origin_q: 7, origin_r: 8 }, { q: 0, r: 0, shot_type: 0 });
+  const s = shotFromUpdate({ source_sid: 1, target_cid: 2, flight_ms: 0, shot_type: 1, origin_q: 7, origin_r: 8 }, { q: 0, r: 0, shot_type: 0 });
   eq([s.shot_type, s.origin_q, s.origin_r, s.shot_sprite_scale], [1, 7, 8, 1.0]);
 });
 

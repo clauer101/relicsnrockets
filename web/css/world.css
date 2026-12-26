@@ -306,6 +306,8 @@ body { touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
   text-transform: uppercase; color: var(--muted);
 }
 .menu-section:first-child { margin-top: 0; }
+.menu-section--row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.menu-section--row .check { margin: 0; font-weight: 400; letter-spacing: normal; text-transform: none; }
 .card-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .build-card {

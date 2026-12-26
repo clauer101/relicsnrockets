@@ -397,7 +397,6 @@ def _deserialize_shot(d: dict[str, Any]) -> Shot:
         effects=dict(d.get("effects", {})),
         flight_remaining_ms=d.get("flight_remaining_ms", 0.0),
         origin=origin,
-        path_progress=d.get("path_progress", 0.0),
     )
 
 

@@ -203,7 +203,7 @@ export class BattleController {
     const { removed, newShots } = this.battle.applyUpdate(msg);
     this._renderWaves();
     if (this.battle.phase !== 'in_battle' && this.battle.critters.size) this._setPhase('in_battle');
-    this.shots.sync(); // before the critters layer drops the dead: their position is still needed
+    this.shots.add(newShots); // before the critters layer drops the dead: their position is still needed
     for (const shot of newShots) this.structures.fire(this.shots.towerKey(shot));
     const path = this.mapState.path;
     for (const rc of removed) {

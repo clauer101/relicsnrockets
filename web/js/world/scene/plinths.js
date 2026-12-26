@@ -118,7 +118,7 @@ export class PlinthLayer {
       if (n.uid == null || this.state.tiles.get(key)?.type !== undefined && this.state.tiles.get(key).type !== 'void') continue;
       if (n.tile_type === 'building') add(`b:${n.uid}:${n.iid}`, key, this.catalog[n.iid]?.era);
       // the era of a foreign castle or spawnpoint is unknown: first era
-      else if (isBase(n.tile_type)) add(key, key, null);
+      else if (isBase(n.tile_type)) { if (!this.state.gated.has(key)) add(key, key, null); }
       else if (n.tile_type && !NON_TOWER_TYPES.has(n.tile_type)) add(key, key, this.catalog[n.iid ?? n.tile_type]?.era);
     }
     return groups.values();

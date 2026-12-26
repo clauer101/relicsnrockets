@@ -1,13 +1,16 @@
 /**
- * Settings panel (ribbon gear button): community link, empire rename, account
+ * Settings panel (ribbon gear button): community link, graphics quality, empire rename, account
  * (password, email, log out), and the devlog and legal pages.
  */
 
 import { rest } from '../../../rest.js';
 import { escAttr } from '../../../lib/html.js';
 import { renameAllowed } from '../../../lib/empire_rename.js';
+import { QUALITY_NAME, storeQuality } from '../../quality.js';
 
 const DISCORD_URL = 'https://discord.gg/RUebKrsJYn';
+
+const QUALITY_CHOICES = [['high', 'High'], ['low', 'Low']];
 
 /**
  * @param {import('../overlay_manager.js').OverlayManager} overlays
@@ -28,6 +31,15 @@ export function registerSettingsPanel(overlays, { onLogout, onRenamed }) {
             <a class="btn btn--block" href="${escAttr(DISCORD_URL)}" target="_blank" rel="noopener">Join our Discord</a>
             <p class="muted setting-hint">link updated ;)</p>
           </section>
+          <section class="setting-section">
+            <h3 class="setting-title">Graphics</h3>
+            <div class="segmented" role="group" aria-label="Graphics quality">
+              ${QUALITY_CHOICES.map(([value, label]) => `
+              <button type="button" class="segmented__btn${value === QUALITY_NAME ? ' is-active' : ''}"
+                data-quality="${value}" aria-pressed="${value === QUALITY_NAME}">${label}</button>`).join('')}
+            </div>
+            <p class="muted setting-hint">High: detailed models, shadows, animated fire. Changing it reloads the game.</p>
+          </section>
           ${renameAllowed(summary) ? `
           <section class="setting-section">
             <h3 class="setting-title">Empire</h3>
@@ -46,6 +58,14 @@ export function registerSettingsPanel(overlays, { onLogout, onRenamed }) {
           </section>`;
 
         body.querySelector('[data-action="logout"]').addEventListener('click', onLogout);
+        body.querySelectorAll('[data-quality]').forEach((btn) => btn.addEventListener('click', () => {
+          if (btn.dataset.quality === QUALITY_NAME) return;
+          storeQuality(btn.dataset.quality);
+          // ?quality= would win over the stored choice: drop it for the reload
+          const url = new URL(window.location.href);
+          url.searchParams.delete('quality');
+          window.location.replace(url);
+        }));
         body.querySelector('[data-go="rename"]')?.addEventListener('click', () => showRename());
         body.querySelector('[data-go="password"]').addEventListener('click', () => showPassword());
         body.querySelector('[data-go="email"]').addEventListener('click', () => showEmail());

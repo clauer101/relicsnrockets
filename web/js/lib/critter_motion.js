@@ -55,27 +55,20 @@ export function advanceRenderProgress(critter, dtMs) {
   return progress;
 }
 
-/** Key of a shot in battle state: one shot per tower/target pair. */
-export function shotKey(data) {
-  return `${data.source_sid}_${data.target_cid}`;
-}
-
 /**
- * Build a shot entry from battle_update; static visuals come from the tower
- * (battle_setup structure), per-shot fields win for old replays.
- * @param {object} data  `{source_sid, target_cid, path_progress, …}`
+ * Build a shot entry from battle_update (sent once per shot); static visuals come
+ * from the tower (battle_setup structure), per-shot fields win for old replays.
+ * @param {object} data  `{source_sid, target_cid, flight_ms, …}`
  * @param {object} [struct]  structure from battle_setup with this sid
- * @returns {object|null} null when the shot has arrived (path_progress ≥ 1)
  */
 export function shotFromUpdate(data, struct = {}) {
-  if (data.path_progress >= 1.0) return null;
   return {
     source_sid:          data.source_sid,
     target_cid:          data.target_cid,
     shot_type:           data.shot_type           ?? struct.shot_type           ?? 0,
     shot_sprite:         data.shot_sprite          ?? struct.shot_sprite         ?? null,
     shot_sprite_scale:   data.shot_sprite_scale   ?? struct.shot_sprite_scale   ?? 1.0,
-    path_progress:       data.path_progress,
+    flight_ms:           data.flight_ms,
     origin_q:            data.origin_q            ?? struct.q                   ?? 0,
     origin_r:            data.origin_r            ?? struct.r                   ?? 0,
     projectile_y_offset: data.projectile_y_offset ?? struct.projectile_y_offset ?? 0.0,
@@ -83,6 +76,5 @@ export function shotFromUpdate(data, struct = {}) {
     shot:                struct.shot ?? '',  // shot key in shots.yaml (battle_setup.shots)
     shot_scale:          struct.shot_scale ?? 1.0,
     shot_arc:            struct.shot_arc ?? null,
-    ...(data.instant ? { instant: true } : {}), // fired and arrived between two updates
   };
 }

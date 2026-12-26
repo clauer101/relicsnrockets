@@ -15,8 +15,7 @@
 import * as THREE from 'three';
 import { hexKey } from '../../lib/hex.js';
 import {
-  BEAM_MIN_MS, SPRAY_MIN_MS, projectileFor, newFlight, sameShot, feedFlight, endFlight, advanceFlight,
-  flightPoint, flightDirection, releasedProgress,
+  BEAM_MIN_MS, SPRAY_MIN_MS, projectileFor, newFlight, advanceFlight, flightPoint, flightDirection, flightProgress,
 } from '../../lib/projectiles.js';
 
 export const PROJECTILES_URL = '/assets/3d_high/projectiles/projectiles.glb';
@@ -83,9 +82,7 @@ export class ShotsLayer {
     this.structures = structures;
     /** @type {Map<string, THREE.InstancedMesh>} node name → all instances of it */
     this._batches = new Map();
-    /** @type {Map<string, object>} shot key → its flight */
-    this._live = new Map();
-    /** @type {Set<object>} live flights and those still finishing */
+    /** @type {Set<object>} shots in flight */
     this._flights = new Set();
     /** @type {Array<{origin:THREE.Vector3, born:number, spec:object, color:THREE.Color}>} explosions */
     this._booms = [];
@@ -102,45 +99,29 @@ export class ShotsLayer {
   }
 
   /**
-   * Take over the shots of the battle state. Called right after a battle_update
-   * as well: a shot that killed its target arrives in the same message as the
-   * death, and the target's position must be read before the critter is removed.
+   * Start the flights of the shots of a battle_update (each shot arrives there once). Called before the critters
+   * layer drops the dead: a shot that killed its target comes in the same message as the death.
    */
-  sync(now = performance.now()) {
-    for (const [key, data] of this.battle.shots) {
-      let flight = this._live.get(key);
-      if (flight && flight.data !== data) {
-        if (sameShot(flight.motion, data)) feedFlight(flight.motion, data, now);
-        else {
-          endFlight(flight.motion);
-          flight = null;
-        }
-      }
-      if (!flight) {
-        const look = projectileFor(data, this.battle.shotCatalog);
-        if (!look.spec) continue; // no entry for this tower: nothing to draw
-        flight = {
-          id: this._nextId++, look, motion: newFlight(data, now, this.battle.playbackSpeed || 1),
-          origin: new THREE.Vector3(), target: null,
-        };
-        this._live.set(key, flight);
-        this._flights.add(flight);
-      }
-      flight.data = data;
+  add(shots, now = performance.now()) {
+    for (const data of shots) {
+      const look = projectileFor(data, this.battle.shotCatalog);
+      if (!look.spec) continue; // no entry for this tower: nothing to draw
+      const flight = {
+        id: this._nextId++, data, look, motion: newFlight(data, now, this.battle.playbackSpeed || 1),
+        origin: new THREE.Vector3(), target: null,
+      };
+      this._flights.add(flight);
       this._locate(flight);
-    }
-    for (const [key, flight] of this._live) {
-      if (this.battle.shots.has(key)) continue;
-      endFlight(flight.motion);
-      this._live.delete(key);
     }
   }
 
   update(now = performance.now()) {
-    this.sync(now);
     for (const mesh of this._batches.values()) mesh.count = 0;
+    const speed = this.battle.paused ? 0 : this.battle.playbackSpeed || 1;
     for (const flight of this._flights) {
-      if (!advanceFlight(flight.motion, now, MIN_VISIBLE_MS[flight.look.spec.motion])) {
+      const flying = advanceFlight(flight.motion, now, speed, MIN_VISIBLE_MS[flight.look.spec.motion]);
+      this._locate(flight); // the target moves on; a dead one keeps its last place
+      if (!flying) {
         this._flights.delete(flight);
         this._explode(flight, now);
         continue;
@@ -156,7 +137,6 @@ export class ShotsLayer {
   }
 
   clear() {
-    this._live.clear();
     this._flights.clear();
     this._booms = [];
     for (const mesh of this._batches.values()) {
@@ -182,8 +162,7 @@ export class ShotsLayer {
   _draw(flight, now) {
     const { look, origin, target, motion } = flight;
     const spec = look.spec;
-    if (this._live.get(`${flight.data.source_sid}_${flight.data.target_cid}`) === flight) this._locate(flight);
-    const t = releasedProgress(motion, now);
+    const t = flightProgress(motion);
     if (t === null) return;
     const age = (now - motion.born) / 1000;
     const distance = origin.distanceTo(target);

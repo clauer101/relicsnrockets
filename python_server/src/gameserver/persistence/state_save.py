@@ -344,7 +344,6 @@ def _serialize_shot(shot: Shot) -> dict[str, Any]:
         "effects": dict(shot.effects),
         "flight_remaining_ms": shot.flight_remaining_ms,
         "origin": _hex(shot.origin) if shot.origin else None,
-        "path_progress": shot.path_progress,
     }
 
 

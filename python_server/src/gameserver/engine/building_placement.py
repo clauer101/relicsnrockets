@@ -111,6 +111,25 @@ def built_over(buildings: dict[str, float], items: dict[str, Any]) -> set[str]:
     }
 
 
+def current_wall(buildings: dict[str, float], items: dict[str, Any]) -> tuple[str, bool] | None:
+    """The wall level standing on an empire's outline as ``(iid, under_construction)``.
+
+    The one under construction wins (it replaces its predecessor), otherwise the
+    highest completed one. ``None`` without a wall.
+    """
+    walls = {
+        iid: remaining for iid, remaining in buildings.items()
+        if (item := items.get(iid)) is not None and item.placement == "border"
+    }
+    for under_construction in (True, False):
+        iids = [iid for iid, remaining in walls.items() if (remaining > 0) == under_construction]
+        replaced = {pred for iid in iids for pred in items[iid].builds_on}
+        for iid in iids:
+            if iid not in replaced:
+                return iid, under_construction
+    return None
+
+
 def remove_building(hex_map: HexMap, iid: str) -> None:
     """Turn every tile of building ``iid`` back into an empty tile."""
     for q, r in building_cells(hex_map, iid):

@@ -99,8 +99,13 @@ There are independent test suites; they do not all run in CI today.
 - E2E defaults target the dev webserver (`localhost:8100`) and gameserver
   (`localhost:8180`). The dev stack must be running. Tests create accounts and
   mutate server state; never target prod. `globalSetup.js` rejects the prod
-  ports (8000, 8080) and the prod domain in `BASE_URL` and `API_URL`, and stops
-  when less than `E2E_MIN_FREE_MB` of memory is available.
+  ports (8000, 8080) and the prod domain in `BASE_URL` and `API_URL`, a second run
+  at the same time, and a start with less than `E2E_MIN_FREE_MB` of free memory. A
+  run stops itself below `E2E_ABORT_FREE_MB`, before earlyoom kills other servers
+  (`docs/SERVER_MEMORY.md`).
+- Tests use the `low` render profile (small models, see `fixtures.js`). The full
+  models do not fit into this host's memory; that their files exist is checked by
+  `python_server/tests/test_models_3d.py`.
 - `globalTeardown.js` deletes the shared test accounts with the admin token
   (`ADMIN_TOKEN` or `data/dev/admin_token`); specs delete their own throwaway
   accounts. `world_e2e_user` is kept on purpose. Without a token, or after an

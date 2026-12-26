@@ -2,8 +2,7 @@
  * 3D map editor (P3 of tasks/3D_MAP_MIGRATION.md) against a real map on dev.
  *
  * Uses the persistent account `world_e2e_user`. Placing towers needs HUNTING;
- * if the account does not have BASIC_TOWER yet, beforeAll researches the chain
- * (BASE_CAMP → FIRE_PLACE → HUNTING) in real game time — slow once, then cached.
+ * if the account does not have BASIC_TOWER yet, beforeAll researches the chain.
  * Gold is topped up through the admin API (token from ADMIN_TOKEN or
  * data/dev/admin_token). Dev only.
  */
@@ -32,7 +31,7 @@ const serverTile = async (request, key) => {
   return typeof v === 'string' ? { type: v } : v;
 };
 
-test('editor — buy a void tile, place a tower, change target mode, sell it', async ({ page, request }) => {
+test('editor — buy a void tile, place a tower, change target mode, move and sell it', { tag: '@smoke' }, async ({ page, request }) => {
   test.setTimeout(180000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -75,12 +74,27 @@ test('editor — buy a void tile, place a tower, change target mode, sell it', a
   await selectSaved;
   await expect.poll(() => serverTile(request, voidKey)).toMatchObject({ type: TOWER, select: 'last' });
 
+  // Ctrl+drag moves the tower (free) and it keeps its target mode
+  const [q0, r0] = voidKey.split(',');
+  const spots = await api(request, 'GET', `/api/empire/tower/spots?q=${q0}&r=${r0}`);
+  const towerKey = spots.anchors.map((a) => a.join(',')).find((k) => k !== voidKey);
+  expect(towerKey, 'needs a second free tile').toBeTruthy();
+  const drop = await ctrlDrag(page, voidKey, towerKey);
+  const moved = page.waitForResponse((r) => r.url().endsWith('/api/empire/tower/move'));
+  await drop();
+  expect((await (await moved).json()).success).toBe(true);
+  await expect.poll(() => serverTile(request, towerKey)).toMatchObject({ type: TOWER, select: 'last' });
+  expect((await serverTile(request, voidKey)).type).toBe('empty');
+  await page.waitForTimeout(450); // click dedupe window
+  await clickTile(page, towerKey);
+  await expect(panel).toBeVisible();
+
   // Sell (F7): tile becomes empty, refund label matches the server value
   await expect(panel.locator('[data-action="sell"]')).toContainText(String(Math.round(items.structures[TOWER].sell_refund)));
   const sold = page.waitForResponse(isMapPut);
   await panel.locator('[data-action="sell"]').click();
   await sold;
-  await expect.poll(() => serverTile(request, voidKey)).toMatchObject({ type: 'empty' });
+  await expect.poll(() => serverTile(request, towerKey)).toMatchObject({ type: 'empty' });
   expect(await page.evaluate(() => window.__world.range.current)).toBeNull();
   expect(errors).toEqual([]);
 });
@@ -97,6 +111,10 @@ test('editor — Ctrl+drag moves the base to another tile', async ({ page, reque
 
   await clickTile(page, oldKey);
   await expect(page.locator('.move-hint')).toContainText('drag to move');
+  // Closing the details keeps the hint
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-overlay="building"]')).toBeHidden();
+  await expect(page.locator('.move-hint')).toBeVisible();
   const drop = await ctrlDrag(page, oldKey, empty);
   expect(await page.evaluate(() => window.__world.placement.iid)).toBe(base);
   const moved = page.waitForResponse((r) => r.url().includes('/api/empire/building/move'));
@@ -114,9 +132,9 @@ test('editor — Ctrl+drag moves the spawnpoint', async ({ page, request }) => {
   expect(empty, 'needs an empty tile').toBeTruthy();
 
   const drop = await ctrlDrag(page, oldKey, empty);
-  const saved = page.waitForResponse(isMapPut);
+  const moved = page.waitForResponse((r) => r.url().endsWith('/api/empire/tower/move')); // same endpoint as towers
   await drop();
-  await saved;
+  expect((await (await moved).json()).success).toBe(true);
   await expect.poll(() => serverTile(request, empty)).toMatchObject({ type: 'spawnpoint' });
   expect((await serverTile(request, oldKey)).type).toBe('empty');
 });

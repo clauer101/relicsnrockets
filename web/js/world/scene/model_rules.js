@@ -154,7 +154,7 @@ export function baseModel(era) {
   return `assets/3d/bases/${era}.glb`;
 }
 
-/** Asset root per variant: `hi` (desktop) -> assets/3d_high; `low` (phones) -> assets/3d_low. */
+/** Asset root per variant: `hi` -> assets/3d_high; `low` -> assets/3d_low. */
 export const MODEL_ROOTS = { hi: 'assets/3d_high', low: 'assets/3d_low' };
 
 /**

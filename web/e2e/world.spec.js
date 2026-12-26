@@ -15,7 +15,7 @@ test.beforeAll(async ({ request }) => {
   await ensureTestUser(request);
 });
 
-test('world — landing page signs in and shows the 3D map with HUD', async ({ page }) => {
+test('world — landing page signs in and shows the 3D map with HUD', { tag: '@smoke' }, async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(worldUrl());
@@ -32,7 +32,7 @@ test('world — landing page signs in and shows the 3D map with HUD', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('world — stored token skips the login and logout returns to it', async ({ page, request }) => {
+test('world — stored token skips the login and logout returns to it', { tag: '@smoke' }, async ({ page, request }) => {
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
   await expect(page.locator('#login-user')).toHaveCount(0);
@@ -67,7 +67,7 @@ test('world HUD — ribbon shows the summary, rankings button toggles its panel'
   await expect(btn).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('world HUD — dock opens one panel at a time and toggles it closed', async ({ page, request }) => {
+test('world HUD — dock opens one panel at a time and toggles it closed', { tag: '@smoke' }, async ({ page, request }) => {
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
 
@@ -316,7 +316,7 @@ test('world HUD — phone: own attacks are listed with the incoming armies and k
   await expect(card).toBeHidden();
 });
 
-test('world HUD — desktop: own attacks alone do not show the battle card', async ({ page, request }) => {
+test('world HUD — desktop: own attacks alone show the battle card in neutral colors', async ({ page, request }) => {
   await openWithToken(page, await tokenFor(request));
   await expectWorldReady(page);
   await page.evaluate(() => {
@@ -326,7 +326,10 @@ test('world HUD — desktop: own attacks alone do not show the battle card', asy
       eta_seconds: 600, total_eta_seconds: 900, siege_remaining_seconds: 0, total_siege_seconds: 0,
     }]);
   });
-  await expect(page.locator('#hud-left .battle-status')).toBeHidden(); // unchanged: the card is for a battle
+  const card = page.locator('#hud-left .battle-status');
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute('data-mode', 'outgoing');
+  await expect(card).toContainText('Vanguard → AI');
 });
 
 // ── Army panel (design A · PanelA "army") ─────────────────────────────────
@@ -683,6 +686,69 @@ test('world empire — ruler section: server skill-up state, spending a point, l
   expect(errors).toEqual([]);
 });
 
+test('world empire — choose a ruler, change it, select the aura', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  let ruler = { name: '', type: '' };
+  const make = (type) => ({
+    name: type, type, xp: 0, level: 1, next_level_xp: 500, level_xp_start: 0, xp_target: 500, level_progress: 0,
+    q: 0, w: 0, e: 0, r: 0, free_points: 0, can_change: true, skill_up: {},
+    aura_choice: '', aura_effects: { gold_modifier: 0.1, culture_modifier: 0.2 },
+  });
+  await mockSummary(page, (body) => ({ effects: { ...(body.effects || {}), ruler_unlock: 1 }, ruler }));
+  await page.route('**/api/empire/items', async (route) => {
+    const resp = await route.fetch();
+    await route.fulfill({ response: resp, json: { ...(await resp.json()), rulers: {
+      MAJA: { name: 'Maja', splash: '', skills: {} }, OTTO: { name: 'Otto', splash: '', skills: {} },
+    } } });
+  });
+  const sent = [];
+  let reject = 'Ruler is in battle';
+  await page.route(/\/api\/empire\/ruler\/(choose|change|aura-choice)$/, async (route) => {
+    const name = route.request().url().split('/').pop();
+    const body = route.request().postDataJSON();
+    sent.push([name, body]);
+    if (name === 'change' && reject) {
+      await route.fulfill({ json: { success: false, error: reject } });
+      reject = null;
+      return;
+    }
+    if (name === 'aura-choice') ruler = { ...ruler, aura_choice: body.aura_effect };
+    else ruler = make(body.ruler_iid);
+    await route.fulfill({ json: { success: true } });
+  });
+
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+  await page.locator('#hud-bar .hud-bar__crest').click();
+  const panel = page.locator('[data-overlay="empire"]');
+  const picker = page.locator('[data-overlay="ruler-picker"]');
+  await panel.locator('[data-action="pick"]').click();
+  await picker.locator('.ruler-card[data-iid="MAJA"]').click();
+  await expect(picker.locator('.ruler-card[data-iid="MAJA"]')).toHaveClass(/is-selected/);
+  await picker.locator('[data-action="confirm"]').click();
+  await expect(picker).toHaveCount(0);
+  await expect(panel.locator('.ruler-hero__title')).toContainText('Maja');
+
+  // A rejected change keeps the picker open with the server's reason
+  await panel.locator('[data-action="change"]').click();
+  await picker.locator('.ruler-card[data-iid="OTTO"]').click();
+  await picker.locator('[data-action="confirm"]').click();
+  await expect(picker.locator('.overlay-msg')).toHaveText('Ruler is in battle');
+  await picker.locator('[data-action="confirm"]').click();
+  await expect(picker).toHaveCount(0);
+  await expect(panel.locator('.ruler-hero__title')).toContainText('Otto');
+
+  await panel.locator('[data-action="aura"]').click();
+  await page.locator('[data-overlay="aura-choice"] [data-aura="culture_modifier"]').click();
+  await expect(panel.locator('.ruler-aura')).toHaveClass(/is-set/);
+  expect(sent).toEqual([
+    ['choose', { ruler_iid: 'MAJA' }], ['change', { ruler_iid: 'OTTO' }], ['change', { ruler_iid: 'OTTO' }],
+    ['aura-choice', { aura_effect: 'culture_modifier' }],
+  ]);
+  expect(errors).toEqual([]);
+});
+
 test('world empire — citizens section: slider by keyboard sends the distribution, grow button', async ({ page, request }) => {
   await mockSummary(page, (body) => ({
     citizens: { merchant: 2, scientist: 1, artist: 0 }, citizen_price: 100,
@@ -755,4 +821,62 @@ test('world rankings — trophies tab: grid, detail view and navigation', async 
   await panel.locator('[data-action="back"]').click();
   await expect(panel.locator('.trophy-tile')).toHaveCount(2);
   expect(errors).toEqual([]);
+});
+
+// ── Research queue and failing requests ─────────────────────────────
+
+test('world research — start and pause; the server error is shown in the row', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const IID = 'E2E_RESEARCH';
+  let active = null;
+  await mockSummary(page, (body) => ({
+    effects: { ...(body.effects || {}), enable_techtree: 0 }, // the plain list
+    research_queue: active, knowledge: active ? { [IID]: 90 } : {},
+  }));
+  await page.route('**/api/empire/items', async (route) => {
+    const resp = await route.fetch();
+    const body = await resp.json();
+    await route.fulfill({ response: resp, json: { ...body, knowledge: { [IID]: { name: 'Test Lore', effort: 100, costs: {}, effects: {} } } } });
+  });
+  const sent = [];
+  let reject = 'Research not possible now';
+  await page.route(/\/api\/empire\/(build|research)$/, async (route) => {
+    const req = route.request();
+    sent.push([req.method(), new URL(req.url()).pathname, req.postDataJSON()?.iid]);
+    if (reject) {
+      await route.fulfill({ json: { success: false, error: reject } });
+      reject = null;
+      return;
+    }
+    active = req.method() === 'POST' ? IID : null;
+    await route.fulfill({ json: { success: true } });
+  });
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+  await page.locator('#hud-dock [data-dock="research"]').click();
+  const panel = page.locator('[data-overlay="research"]');
+  const row = panel.locator(`.queue-item[data-iid="${IID}"]`);
+  await row.locator('[data-action="start"]').click();
+  await expect(row.locator('[data-msg]')).toHaveText('Research not possible now');
+  await row.locator('[data-action="start"]').click();
+  await expect(panel.locator('.queue-active')).toContainText('Test Lore');
+  await panel.locator('.queue-active [data-action="pause"]').click();
+  await expect(panel.locator('.queue-active')).toHaveCount(0);
+  expect(sent).toEqual([
+    ['POST', '/api/empire/build', IID], ['POST', '/api/empire/build', IID], ['DELETE', '/api/empire/research', undefined],
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('world — a failing request shows its reason, an expired session leads to the sign-in', async ({ page, request }) => {
+  await openWithToken(page, await tokenFor(request));
+  await expectWorldReady(page);
+  await page.route('**/api/empires', (route) => route.fulfill({ status: 500, json: { detail: 'Database is busy' } }));
+  await page.locator('#hud-bar [data-action="rankings"]').click();
+  await expect(page.locator('[data-overlay="rankings"] .overlay-msg')).toHaveText('Database is busy');
+
+  await page.route('**/api/empire/summary', (route) => route.fulfill({ status: 401, json: { detail: 'expired' } }));
+  await expect(page.locator('#login-user')).toBeVisible({ timeout: 30000 }); // noticed by the 10 s refresh
+  expect(await page.evaluate(() => localStorage.getItem('e3_jwt_token'))).toBeNull();
 });

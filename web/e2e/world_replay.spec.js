@@ -1,27 +1,41 @@
 /**
  * Replay in the 3D world (P6 of tasks/3D_MAP_MIGRATION.md) — dev only.
  *
- * Opens `#replay=<key>` for a recorded battle (preferably one of
- * `world_e2e_user`, e.g. from world_battle.spec.js), plays it at 4× and checks
- * map, critters, the end state and the summary overlay.
+ * Opens `#replay=<key>` for the shortest recorded battle of `world_e2e_user` (records
+ * one with a small AI attack when there is none), plays it at 4× and checks map,
+ * critters, the end state and the summary overlay.
  */
 
 import { test, expect, worldUrl } from './fixtures.js';
-import { api, prepareE2eUser } from './world_helpers.js';
+import { adminApi, api, prepareE2eUser } from './world_helpers.js';
 
 let token = null;
 let uid = null;
+
+const ownReplays = async (request) =>
+  ((await api(request, token, 'GET', '/api/replays')).replays ?? []).filter((r) => r.defender_uid === uid);
+
+/** Fight a small AI attack without a browser, so that there is a replay to open. */
+async function recordBattle(request) {
+  await adminApi(request, 'POST', '/api/admin/send-ai-attack', {
+    defender_uid: uid, army_name: 'Replay E2E', travel_time: 1, waves: [{ critter: 'SLAVE', slots: 5 }],
+  });
+  const incoming = async () => (await api(request, token, 'GET', '/api/empire/military')).attacks_incoming ?? [];
+  let siege;
+  await expect.poll(async () => (siege = (await incoming()).find((a) => a.phase === 'in_siege')), { timeout: 30000 }).toBeTruthy();
+  await api(request, token, 'POST', `/api/attack/${siege.attack_id}/skip-siege`, {});
+  await expect.poll(async () => (await ownReplays(request)).length, { timeout: 180000, intervals: [2000] }).toBeGreaterThan(0);
+}
+
 test.beforeAll(async ({ request }) => {
   test.setTimeout(20 * 60 * 1000);
   ({ token, uid } = await prepareE2eUser(request));
+  if (!(await ownReplays(request)).length) await recordBattle(request);
 });
 
 test('replay — download, map, 4× playback with critters, summary, restart', async ({ page, request }) => {
   test.setTimeout(240000);
-  const { replays = [] } = await api(request, token, 'GET', '/api/replays');
-  expect(replays.length, 'needs at least one recorded battle on dev').toBeGreaterThan(0);
-  const own = replays.filter((r) => r.defender_uid === uid);
-  const pick = (own.length ? own : replays).reduce((a, b) => (a.event_count <= b.event_count ? a : b));
+  const pick = (await ownReplays(request)).reduce((a, b) => (a.event_count <= b.event_count ? a : b));
 
   const errors = [];
   const mapLoads = [];

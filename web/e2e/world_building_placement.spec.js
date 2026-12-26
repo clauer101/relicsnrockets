@@ -49,7 +49,7 @@ const serverTile = async (request, k) => {
   return typeof v === 'string' ? { type: v } : v;
 };
 
-test('build → ghost → tap, drag, place → translucent building → move', async ({ page, request }) => {
+test('build → ghost → tap, drag, place → translucent building → move', { tag: '@smoke' }, async ({ page, request }) => {
   test.setTimeout(120000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -138,7 +138,17 @@ test('build → ghost → tap, drag, place → translucent building → move', a
   expect(await page.evaluate((i) => window.__world.buildings.isUnderConstruction(i), IID)).toBe(true);
   // The GLB of the building replaces the placeholder (BASE_CAMP has assets/3d_high/buildings/base_camp.glb)
   await expect.poll(() => page.evaluate((i) => !!window.__world.buildings._items.get(i)?.object.userData.model, IID)).toBe(true);
-  await api(request, 'DELETE', '/api/empire/build'); // pause: the building stays under construction while we test
+
+  // Pause in the panel: the building stays under construction while we test
+  // (after the first progress: before it, the panel has nothing to show as paused)
+  const effort = (await api(request, 'GET', '/api/empire/items')).buildings[IID].effort;
+  await expect.poll(async () => (await api(request, 'GET', '/api/empire/summary')).buildings[IID]).toBeLessThan(effort);
+  await page.locator('[data-dock="buildings"]').click();
+  await panel.locator(`[data-active="${IID}"] [data-action="pause"]`).click();
+  await expect(panel.locator('.queue-active')).toHaveCount(0);
+  await expect(panel.locator(`.queue-item[data-iid="${IID}"] .queue-item__paused`)).toBeVisible();
+  expect((await api(request, 'GET', '/api/empire/summary')).build_queue ?? null).toBeNull();
+  await page.locator('[data-dock="buildings"]').click();
 
   // The map editor cannot touch building tiles
   const tiles = (await api(request, 'GET', '/api/map')).tiles;

@@ -1,5 +1,6 @@
 /**
- * Walls (buildings with `placement: border`) on the outline of the own empire.
+ * Walls (buildings with `placement: border`) on the outline of the own empire (WallLayer) and of the
+ * neighbor empires in view (NeighborWalls).
  *
  * Where the spawnpoint tile opens the outline, the wall's city gate spans the opening (wall_geometry.js)
  * in place of the spawnpoint's portal (MapState.setGated).
@@ -50,8 +51,11 @@ export class WallLayer {
    * @param {import('./world_scene.js').WorldScene} world
    * @param {import('../state/map_state.js').MapState} state
    * @param {import('./models.js').ModelCache} models
+   * @param {{uid:number, opacity:number}|null} [neighbor]  draw this neighbor's wall instead of the own one
+   *   (no progress bar, synced by NeighborWalls)
    */
-  constructor(world, state, models) {
+  constructor(world, state, models, neighbor = null) {
+    this._neighbor = neighbor;
     this.world = world;
     this.state = state;
     this.models = models;
@@ -69,14 +73,20 @@ export class WallLayer {
     this._buildIid = null;
     /** @type {{remainSecs:number, fullEffort:number, multiplier:number, at:number}|null} countdown while the queue builds the wall */
     this._active = null;
+    this._label = null;
+    if (!neighbor) this._initOwn();
+    this.sync();
+  }
+
+  /** The own wall follows the own map and build queue. */
+  _initOwn() {
     this._label = this._createLabel();
-    state.on('tiles', () => this.sync());
+    this.state.on('tiles', () => this.sync());
     eventBus.on('state:summary', () => this.sync());
     eventBus.on('state:items', () => this.sync());
     this._timer = setInterval(() => this._tick(), 1000);
     this._onZoom = () => applyLabelScale(this._label.element, this.world);
-    world.controls.addEventListener('change', this._onZoom);
-    this.sync();
+    this.world.controls.addEventListener('change', this._onZoom);
   }
 
   /** Progress bar like the one of a building under construction (pause symbol while the queue works elsewhere). */
@@ -100,6 +110,7 @@ export class WallLayer {
 
   /** Show the bar while `iid` is under construction (null: hide), on the front-most wall piece. */
   _updateLabel(iid, pieces) {
+    if (!this._label) return;
     this._buildIid = iid;
     const visible = !!iid && pieces.length > 0;
     this._label.visible = visible;
@@ -180,18 +191,50 @@ export class WallLayer {
     return { iid: this._iid ?? null, segments: this._pieceCount, gates: this._gateCount, drawCalls: this._group.children.filter((m) => m.visible).length };
   }
 
-  sync() {
+  /** The wall to draw and where: {iid, model, opacity, underConstruction, pieces, gates}, or null for none. */
+  _ownWall() {
     const catalog = store.items?.catalog || {};
     const built = currentWall(store.summary, catalog);
     const wall = this._preview
       ? { iid: this._preview, opacity: PREVIEW_OPACITY }
       : built && { iid: built.iid, opacity: built.underConstruction ? CONSTRUCTION_OPACITY : 1 };
-    const { pieces, gates } = wall ? wallLayoutFor(this.state.tiles, this.state.terrain) : { pieces: [], gates: [] };
+    if (!wall) return null;
+    return {
+      ...wall,
+      model: catalog[wall.iid]?.model,
+      underConstruction: !this._preview && built.underConstruction,
+      ...wallLayoutFor(this.state.tiles, this.state.terrain),
+    };
+  }
+
+  /** A neighbor's wall: laid out on its whole outline, drawn only on the tiles in view. */
+  _neighborWall() {
+    const { uid, opacity } = this._neighbor;
+    const wall = this.state.enemyWalls.get(uid);
+    if (!wall) return null;
+    const inView = ({ key }) => this.state.neighbors.get(key)?.uid === uid;
+    const { pieces, gates } = wallLayoutFor(wall.tiles, this.state.terrain);
+    return {
+      iid: wall.iid,
+      model: wall.model,
+      opacity: wall.underConstruction ? CONSTRUCTION_OPACITY : opacity,
+      pieces: pieces.filter(inView),
+      gates: gates.filter(inView),
+    };
+  }
+
+  _setGated(gates) {
+    this.state.setGated(gates, this._neighbor?.uid);
+  }
+
+  sync() {
+    const wall = this._neighbor ? this._neighborWall() : this._ownWall();
+    const { pieces, gates } = wall || { pieces: [], gates: [] };
     const signature = wall
       ? `${wall.iid}|${wall.opacity}|${pieces.map((p) => `${p.key}:${p.corner}:${p.minus}:${p.plus}`).join(';')}`
         + `|${gates.map((g) => `${g.key}:${g.x.toFixed(3)}:${g.z.toFixed(3)}:${g.chord.toFixed(3)}`).join(';')}`
       : '';
-    this._updateLabel(!this._preview && built?.underConstruction ? built.iid : null, pieces);
+    this._updateLabel(wall?.underConstruction ? wall.iid : null, pieces);
     if (signature === this._signature) return;
     this._signature = signature;
     this._clear();
@@ -199,8 +242,8 @@ export class WallLayer {
     this._pieceCount = pieces.length;
     this._gateCount = gates.length;
     // No gate to come: the portal is back. Otherwise _showGates decides once the gate is loaded.
-    const model = wall && catalog[wall.iid]?.model;
-    if (!gates.length || !model || !gateSpec(model)) this.state.setGated([]);
+    const model = wall?.model;
+    if (!gates.length || !model || !gateSpec(model)) this._setGated([]);
     if (!wall) {
       this.world.requestRender();
       return;
@@ -268,7 +311,7 @@ export class WallLayer {
       ]);
     } catch (err) {
       console.warn(`[walls] gate of ${model} failed to load, leaving the opening:`, err.message);
-      if (signature === this._signature) this.state.setGated([]);
+      if (signature === this._signature) this._setGated([]);
       return;
     }
     if (signature !== this._signature) return;
@@ -279,7 +322,7 @@ export class WallLayer {
         this._addVariant(wall, planes, [flankMatrix(opening, offset)], opacity);
       }
     }
-    this.state.setGated(gates);
+    this._setGated(gates);
     this.world.requestRender();
   }
 
@@ -319,7 +362,7 @@ export class WallLayer {
   _fade(material, opacity) {
     material.transparent = opacity < 1;
     material.opacity = opacity;
-    material.depthWrite = opacity >= 1;
+    material.depthWrite = opacity >= 1 || opacity === this._neighbor?.opacity;
   }
 
   _clear() {
@@ -333,12 +376,53 @@ export class WallLayer {
   }
 
   destroy() {
-    clearInterval(this._timer);
-    this.world.controls.removeEventListener('change', this._onZoom);
-    this.world.scene.remove(this._label);
-    this._label.element.remove();
+    if (this._label) {
+      clearInterval(this._timer);
+      this.world.controls.removeEventListener('change', this._onZoom);
+      this.world.scene.remove(this._label);
+      this._label.element.remove();
+    }
+    this._signature = ''; // a model still loading must not be added any more
     this._clear();
     this._boxGeometry.dispose();
     this.world.scene.remove(this._group);
+  }
+}
+
+/** The walls of the neighbor empires in view: one WallLayer per empire. */
+export class NeighborWalls {
+  /**
+   * @param {import('./world_scene.js').WorldScene} world
+   * @param {import('../state/map_state.js').MapState} state
+   * @param {import('./models.js').ModelCache} models
+   * @param {{opacity:number}} opts
+   */
+  constructor(world, state, models, { opacity }) {
+    this.world = world;
+    this.state = state;
+    this.models = models;
+    this.opacity = opacity;
+    /** @type {Map<number, WallLayer>} by enemy uid */
+    this._layers = new Map();
+    state.on('fog', () => this.sync());
+  }
+
+  sync() {
+    for (const [uid, layer] of this._layers) {
+      if (this.state.enemyWalls.has(uid)) continue;
+      layer.sync(); // clears its meshes and gates
+      layer.destroy();
+      this._layers.delete(uid);
+    }
+    for (const uid of this.state.enemyWalls.keys()) {
+      const layer = this._layers.get(uid);
+      if (layer) layer.sync();
+      else this._layers.set(uid, new WallLayer(this.world, this.state, this.models, { uid, opacity: this.opacity }));
+    }
+  }
+
+  /** Piece and gate counts by enemy uid (read by tests). */
+  get shown() {
+    return Object.fromEntries([...this._layers].map(([uid, layer]) => [uid, layer.shown]));
   }
 }

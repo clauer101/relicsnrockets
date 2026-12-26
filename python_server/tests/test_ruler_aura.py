@@ -251,7 +251,7 @@ class TestAuraDamageReduction:
         shot = Shot(
             damage=shot_damage, target_cid=1, source_sid=1,
             effects={}, flight_remaining_ms=0.0,
-            origin=HexCoord(0, 0), path_progress=1.0,
+            origin=HexCoord(0, 0),
         )
         svc._apply_shot_damage(battle, shot)
         return 100.0 - critter.health

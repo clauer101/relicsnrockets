@@ -5,9 +5,11 @@
  */
 
 import { test, expect, ensureTestUser, worldUrl, webUrl, TEST_USER, SIGNUP_USER } from './fixtures.js';
-import { tokenFor, openWithToken } from './world_helpers.js';
+import { adminToken, deleteAccount, tokenFor, openWithToken } from './world_helpers.js';
 
-test('landing — sign up creates an account and returns to the sign-in form', async ({ page }) => {
+test('landing — sign up creates an account and returns to the sign-in form', { tag: '@smoke' }, async ({ page }) => {
+  test.skip(!adminToken(), 'admin token required to delete the test account');
+  await deleteAccount(SIGNUP_USER);
   await page.goto(worldUrl('#signup'));
   await page.waitForSelector('#signup-user', { timeout: 15000 });
   const pass = 'Smoke_N3w_P@ss!';
@@ -15,9 +17,59 @@ test('landing — sign up creates an account and returns to the sign-in form', a
   await page.fill('#signup-user', SIGNUP_USER);
   await page.fill('#signup-pwd', pass);
   await page.fill('#signup-pwd2', pass);
+  await page.fill('#signup-pwd2', 'something else');
   await page.click('#signup-btn');
-  // A re-run without teardown (no ADMIN_PASS) finds the account already there; that is fine too.
-  await expect(page.locator('#login-user:visible, #signup-error:not([hidden])').first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#signup-error')).toHaveText('Passwords do not match');
+  await page.fill('#signup-pwd2', pass);
+  const created = page.waitForResponse((r) => r.url().endsWith('/api/auth/signup') && r.request().method() === 'POST');
+  await page.click('#signup-btn');
+  expect(await (await created).json()).toMatchObject({ success: true });
+  await expect(page.locator('#login-user')).toBeVisible({ timeout: 15000 });
+});
+
+test('landing — wrong password: the reason is shown and nobody is signed in', async ({ page, request }) => {
+  await ensureTestUser(request);
+  await page.goto(worldUrl());
+  await page.fill('#login-user', TEST_USER);
+  await page.fill('#login-pwd', 'not the password');
+  await page.click('#login-btn');
+  await expect(page.locator('#login-error')).toBeVisible();
+  await expect(page.locator('#login-error')).not.toHaveText('');
+  expect(await page.evaluate(() => localStorage.getItem('e3_jwt_token'))).toBeNull();
+});
+
+// The answers are faked: no reset mail may leave the server
+test('landing — forgot and reset password send the entered data and show the outcome', async ({ page }) => {
+  const sent = [];
+  const answers = { 'reset-password': [{ success: false, error: 'Link expired' }, { success: true }], 'forgot-password': [{ success: true }] };
+  await page.route(/\/api\/auth\/(forgot|reset)-password$/, (route) => {
+    const name = route.request().url().split('/').pop();
+    sent.push([name, route.request().postDataJSON()]);
+    return route.fulfill({ json: answers[name].shift() });
+  });
+  await page.goto(worldUrl());
+  await page.locator('#forgot-pwd-link').click();
+  await page.fill('#forgot-email', 'someone');
+  await page.click('#forgot-confirm');
+  await expect(page.locator('#forgot-msg')).toContainText('a reset link has been sent');
+
+  await page.goto('about:blank');
+  await page.goto(worldUrl('#reset-password/abc123'));
+  await page.fill('#rp-new', 'N3w_P@ss!');
+  await page.fill('#rp-new2', 'something else');
+  await page.click('#rp-confirm');
+  await expect(page.locator('#rp-msg')).toHaveText('New passwords do not match');
+  await page.fill('#rp-new2', 'N3w_P@ss!');
+  await page.click('#rp-confirm');
+  await expect(page.locator('#rp-msg')).toContainText('Link expired');
+  await page.click('#rp-confirm');
+  await expect(page.locator('#rp-msg')).toContainText('Password reset!');
+  await expect(page.locator('#login-user')).toBeVisible({ timeout: 5000 }); // back to the sign-in by itself
+  expect(sent).toEqual([
+    ['forgot-password', { identifier: 'someone' }],
+    ['reset-password', { token: 'abc123', new_password: 'N3w_P@ss!' }], // pragma: allowlist secret
+    ['reset-password', { token: 'abc123', new_password: 'N3w_P@ss!' }], // pragma: allowlist secret
+  ]);
 });
 
 test('landing — forgot-password overlay opens and closes', async ({ page }) => {
@@ -43,13 +95,12 @@ test('landing — the reset form shows even with a stored token', async ({ page,
 
 test('landing — the legal link leads to the legal page', async ({ page }) => {
   await page.goto(worldUrl());
-  const link = page.locator('a[href$="legal.html"], a[href="#legal"]').first();
-  await expect(link).toBeAttached();
-  await page.goto(webUrl('/legal.html'));
+  await page.locator('.lp-footer-link[href="/legal.html"]').click();
+  await expect(page).toHaveURL(webUrl('/legal.html'));
   await expect(page.locator('body')).toContainText(/Impressum|Legal/i);
 });
 
-test('shell — SEO head is complete and only the production site is indexable', async ({ request }) => {
+test('shell — SEO head is complete and only the production site is indexable', { tag: '@smoke' }, async ({ request }) => {
   const html = await (await request.get(webUrl('/'))).text();
   expect(html).toContain('<title>Relics &amp; Rockets');
   expect(html).toContain('name="description"');

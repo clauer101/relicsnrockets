@@ -9,6 +9,7 @@
 
 import { ReplayClock } from '../../lib/replay_clock.js';
 import { fetchReplay } from '../../lib/replay_fetch.js';
+import { upgradeShotEvents } from '../../lib/replay_shots.js';
 import { parseReplayKey } from '../../lib/battle_reports.js';
 import { state } from '../../state.js';
 import { feedBannerFromBattleMessage } from '../ui/replay_banner.js';
@@ -44,7 +45,7 @@ export class ReplayController {
       this.panel.setStatus('Replay not found or empty');
       return false;
     }
-    this.clock = new ReplayClock(data.events);
+    this.clock = new ReplayClock(upgradeShotEvents(data.events));
     this._dispatch(this.clock.due(performance.now())); // battle_setup: the map appears right away
     this.panel.setTime(0, this.clock.totalMs);
     this.panel.setRecordedAt(parseReplayKey(this.key)?.recordedAt ?? null);
@@ -63,12 +64,14 @@ export class ReplayController {
     } else if (this.clock.playing) {
       this.clock.pause(now);
       this._stop();
+      this.battleCtl.battle.paused = true;
       this.panel.setButton('play');
       this.panel.setStatus('⏸ Paused');
       return;
     } else {
       this.clock.play(now);
     }
+    this.battleCtl.battle.paused = false;
     this.panel.setButton('pause');
     this.panel.setStatus('⚔ Playing…');
     this._stopTicker ??= this.world.addTicker(() => this._tick());

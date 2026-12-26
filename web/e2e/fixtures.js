@@ -16,10 +16,18 @@
 import { test as base, expect } from '@playwright/test';
 import { recordApiActions } from './api_coverage.js';
 
-/** Every page reports its state-changing API calls (coverage summary in globalTeardown). */
+/**
+ * Every page reports its state-changing API calls (coverage summary in globalTeardown) and
+ * runs on the `low` render profile: its small models need far less memory and time in
+ * software WebGL. `test.use({ quality: 'high' })` loads the full models, if the machine has the memory.
+ */
 export const test = base.extend({
-  context: async ({ context }, use) => {
+  quality: ['low', { option: true }],
+  context: async ({ context, quality }, use) => {
     recordApiActions(context);
+    await context.addInitScript((q) => {
+      try { localStorage.getItem('e3_quality') ?? localStorage.setItem('e3_quality', q); } catch { /* about:blank */ }
+    }, quality);
     await use(context);
   },
 });

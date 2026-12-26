@@ -1,6 +1,6 @@
 /**
  * Projectiles of the 3D world, pure logic (no three.js): how a shot's kind
- * flies and how it moves between two battle_updates.
+ * flies and how it moves from its tower to its target.
  *
  * The kinds come from the server's config/shots.yaml (battle_setup.shots); a
  * tower names its kind with `shot:` in structures.yaml. The meshes come from
@@ -30,80 +30,48 @@ export function projectileFor(shot, catalog = {}) {
   return { kind, spec, scale, arc: shot.shot_arc ?? spec.arc ?? 0 };
 }
 
-// ── Motion between updates ───────────────────────────────────
-// The server reports path_progress every broadcast interval (250 ms); a flight
-// estimates the speed from that and moves on every frame.
+// ── Motion ───────────────────────────────────────────────────
+// The server sends a shot once, with the time until it arrives (flight_ms, battle time). From then on the
+// flight only depends on the frame clock, so it runs evenly however often or irregularly updates arrive.
 
-const INSTANT_MS = 220; // shot fired and resolved between two updates
-const MAX_AHEAD_MS = 300; // never run further ahead of the server than this (paused replay, lag)
-const FINISH_MS = 300; // a shot the server dropped arrives within this time
+const MIN_FLIGHT_MS = 200; // a shot that (nearly) arrived before its update is still seen flying
 export const BEAM_MIN_MS = 180; // beams and waves stay visible at least this long
 export const SPRAY_MIN_MS = 500; // a flame burst lasts at least this long
 
 /** Towers whose fire clip swings before it lets go: ms from the start of the clip to the release. */
 export const RELEASE_MS = { CATAPULTS: 330 };
 
-/** @param {{path_progress:number, instant?:boolean, iid?:string}} data  shot of the battle state */
-export function newFlight(data, now, playbackSpeed = 1) {
-  const p = data.instant ? 0 : data.path_progress;
-  // first sample: the shot left within the last interval, on average 125 ms ago
-  const perMs = Math.min(0.005, Math.max(0.0003 * playbackSpeed, p / 125));
-  return {
-    instantMs: data.instant ? INSTANT_MS / Math.max(playbackSpeed, 0.1) : 0,
-    born: now, last: now, at: now, server: p, shown: p, rate: perMs, ending: false,
-    // the fire clip starts with the flight; it always runs in real time, also in a fast replay
-    releaseAt: now + (data.instant ? 0 : RELEASE_MS[data.iid] ?? 0), releasedFrom: null,
-  };
-}
-
 /**
- * Progress (0..1) to draw, or null while the tower still holds the projectile. The server's flight time stays:
- * after the release the projectile covers the whole way in the rest of it, so it arrives as before.
+ * @param {{flight_ms:number, iid?:string}} data  shot of the battle state
+ * @param {number} now  performance.now()
+ * @param {number} [playbackSpeed]  battle ms per real ms
  */
-export function releasedProgress(flight, now) {
-  // a shot that arrives before the release is shown anyway
-  if (now < flight.releaseAt && !flight.ending) return null;
-  flight.releasedFrom ??= Math.min(flight.releaseAt > flight.born ? flight.shown : 0, 0.8);
-  return Math.max(0, (flight.shown - flight.releasedFrom) / (1 - flight.releasedFrom));
-}
-
-/** True when `data` belongs to the same shot as the flight (and not to the next one of this tower/target pair). */
-export function sameShot(flight, data) {
-  return !flight.instantMs && !data.instant && data.path_progress >= flight.server;
-}
-
-export function feedFlight(flight, data, now) {
-  const dt = now - flight.at;
-  if (dt > 1 && data.path_progress > flight.server) flight.rate = (data.path_progress - flight.server) / dt;
-  flight.server = data.path_progress;
-  flight.at = now;
-}
-
-/** The server no longer lists the shot: it has arrived (or a newer one took its place). */
-export function endFlight(flight) {
-  if (flight.ending) return;
-  flight.ending = true;
-  if (!flight.instantMs) flight.rate = Math.max(flight.rate, (1 - flight.shown) / FINISH_MS);
+export function newFlight(data, now, playbackSpeed = 1) {
+  const duration = Math.max(MIN_FLIGHT_MS, data.flight_ms || 0);
+  // the fire clip always runs in real time, also in a fast replay; the projectile keeps some flight after it
+  const release = Math.min((RELEASE_MS[data.iid] ?? 0) * playbackSpeed, duration * 0.8);
+  return { born: now, last: now, age: 0, duration, release };
 }
 
 /**
  * Move a flight to `now`.
+ * @param {number} speed  battle ms per real ms, 0 while paused
+ * @param {number} [minMs]  real time the shot stays visible at least
  * @returns {boolean} false once it is over and can be dropped
  */
-export function advanceFlight(flight, now, minMs = 0) {
-  const step = now - flight.last;
+export function advanceFlight(flight, now, speed = 1, minMs = 0) {
+  flight.age += Math.max(0, now - flight.last) * speed;
   flight.last = now;
-  if (flight.instantMs) {
-    flight.shown = Math.min(1, (now - flight.born) / flight.instantMs);
-    return flight.shown < 1;
-  }
-  if (flight.ending) {
-    flight.shown = Math.min(1, flight.shown + flight.rate * step);
-    return flight.shown < 1 || now - flight.born < minMs;
-  }
-  const ahead = Math.min(now - flight.at, MAX_AHEAD_MS);
-  flight.shown = Math.max(flight.shown, Math.min(1, flight.server + flight.rate * ahead));
-  return true;
+  return flight.age < flight.duration || now - flight.born < minMs;
+}
+
+/**
+ * Progress (0..1) to draw, or null while the tower still holds the projectile. After the release it covers
+ * the whole way in the rest of the flight time, so it arrives when the server applies the hit.
+ */
+export function flightProgress(flight) {
+  if (flight.age < flight.release) return null;
+  return Math.min(1, (flight.age - flight.release) / (flight.duration - flight.release));
 }
 
 /** Point of a flight at `t` (0..1) with an arc of `height` in the middle, written into `out`. */

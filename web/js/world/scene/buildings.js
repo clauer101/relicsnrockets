@@ -37,9 +37,9 @@ export class BuildingsLayer {
    * @param {import('./world_scene.js').WorldScene} world
    * @param {import('../state/map_state.js').MapState} state
    * @param {import('./models.js').ModelCache} models  loads the GLB of a building (placeholder until then)
-   * @param {{foreign?: boolean}} [opts]  foreign: another empire's map (replay, spectate) — no build progress from our summary
+   * @param {{foreign?: boolean, ambient?: boolean}} [opts]  ambient: animate flames, smoke and flags; foreign: another empire's map (replay, spectate) — no build progress from our summary
    */
-  constructor(world, state, models, { foreign = false } = {}) {
+  constructor(world, state, models, { foreign = false, ambient = true } = {}) {
     this.world = world;
     this.state = state;
     this.models = models;
@@ -54,6 +54,7 @@ export class BuildingsLayer {
     /** @type {Set<THREE.AnimationMixer>} flames, smoke and flags of the modular era bases */
     this._mixers = new Set();
     this._stopTicker = null;
+    this.ambientEnabled = ambient;
 
     state.on('tiles', () => this.sync());
     state.on('path', () => this._onPath());
@@ -198,10 +199,25 @@ export class BuildingsLayer {
 
   _addMixer(mixer) {
     this._mixers.add(mixer);
-    if (!this._stopTicker) {
+    mixer.update(0); // pose the first frame: it stays visible while the clips stand still
+    this._updateTicker();
+  }
+
+  /** Pause/resume flames, smoke and flags; without them the map renders on demand. */
+  setAmbientEnabled(enabled) {
+    this.ambientEnabled = enabled;
+    this._updateTicker();
+  }
+
+  _updateTicker() {
+    const run = this.ambientEnabled && this._mixers.size > 0;
+    if (run && !this._stopTicker) {
       this._stopTicker = this.world.addTicker((dt) => {
         for (const m of this._mixers) m.update(dt);
-      });
+      }, { ambient: true });
+    } else if (!run && this._stopTicker) {
+      this._stopTicker();
+      this._stopTicker = null;
     }
   }
 
@@ -212,10 +228,7 @@ export class BuildingsLayer {
     if (mixer) {
       mixer.stopAllAction();
       this._mixers.delete(mixer);
-      if (!this._mixers.size && this._stopTicker) {
-        this._stopTicker();
-        this._stopTicker = null;
-      }
+      this._updateTicker();
     }
     this.world.scene.remove(item.object);
     this.world.scene.remove(item.label);

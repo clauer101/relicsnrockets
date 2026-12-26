@@ -26,12 +26,15 @@ export class MapState {
     this.tiles = new Map();
     /** @type {Map<string, {entry:object[]}>} by spawnpoint key, see setGated() */
     this.gated = new Map();
+    this._gates = new Map();
     /** @type {{q:number, r:number}[]} own path, castle ← … ← spawnpoint order as sent by the server */
     this.path = [];
     /** @type {Map<string, {uid:number|null, iid:string|null, tile_type:string|null}>} viewport-bounded non-owned tiles */
     this.neighbors = new Map();
     /** @type {Map<number, {q:number,r:number}[]>} enemy uid → its critter path */
     this.enemyPaths = new Map();
+    /** @type {Map<number, {iid:string, model:string, underConstruction:boolean, tiles:Map<string, {type:string}>}>} by enemy uid */
+    this.enemyWalls = new Map();
     this.visionRadius = 1;
     /** Season terrain, non-grass hexes only (GET /api/map/terrain). @type {Map<string, object>} */
     this.terrain = new Map();
@@ -49,9 +52,11 @@ export class MapState {
    * The city gates the wall layer has put up. Their spawnpoint tiles draw no portal, plinth or ramp, and the path
    * starts in their doorway.
    * @param {{key:string, entry:{q:number, r:number}[]}[]} gates
+   * @param {string|number} [owner]  whose wall the gates belong to; each owner replaces only its own
    */
-  setGated(gates) {
-    const next = new Map(gates.map(({ key, entry }) => [key, { entry }]));
+  setGated(gates, owner = 'self') {
+    this._gates.set(owner, gates);
+    const next = new Map([...this._gates.values()].flat().map(({ key, entry }) => [key, { entry }]));
     if (JSON.stringify([...next]) === JSON.stringify([...this.gated])) return;
     this.gated = next;
     this._emit('gates');
@@ -92,7 +97,8 @@ export class MapState {
 
   /**
    * Replace the fog-of-war data with a GET /api/map/neighbors response.
-   * @param {{neighbor_tiles?:object[], vision_radius?:number, enemy_paths?:Object<string, {q:number,r:number}[]>}} data
+   * @param {{neighbor_tiles?:object[], vision_radius?:number, enemy_paths?:Object<string, {q:number,r:number}[]>,
+   *   enemy_walls?:Object<string, object>}} data
    */
   setNeighbors(data) {
     if (data?.vision_radius != null) this.visionRadius = data.vision_radius;
@@ -100,6 +106,12 @@ export class MapState {
     this.enemyPaths = new Map(Object.entries(data?.enemy_paths || {})
       .filter(([, path]) => path?.length > 1)
       .map(([uid, path]) => [Number(uid), path]));
+    this.enemyWalls = new Map(Object.entries(data?.enemy_walls || {}).map(([uid, wall]) => [Number(uid), {
+      iid: wall.iid,
+      model: wall.model,
+      underConstruction: wall.under_construction,
+      tiles: new Map(wall.tiles.map((t) => [hexKey(t.q, t.r), { type: t.type }])),
+    }]));
     this._updateFog();
   }
 

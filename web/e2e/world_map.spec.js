@@ -38,7 +38,7 @@ async function openHarness(page, request, errors) {
   await page.waitForFunction(() => window.__world?.ready, null, { timeout: 30000 });
   await page.waitForFunction(() => window.__world.structures.stats().placeholders === 0, null, { timeout: 120000 });
   // Software WebGL is slow; static towers keep the render loop idle between interactions.
-  await page.evaluate(() => window.__world.structures.setAmbientEnabled(false));
+  await page.evaluate(() => [window.__world.structures, window.__world.buildings].forEach((l) => l.setAmbientEnabled(false)));
 }
 
 test('map — fixture tiles, void ring and all tower models are shown', async ({ page, request }) => {

@@ -13,7 +13,6 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { initGltfLoader } from './gltf_loader.js';
-import { LodView } from './lod.js';
 
 const PITCH_DEG = 55;
 const FOV_DEG = 40;
@@ -22,12 +21,17 @@ const MAX_DISTANCE = 45;
 const START_DISTANCE = 18;
 const SHADOW_MARGIN = 4;
 
+/** Seconds between frames while only ambient clips move (20 fps). */
+const AMBIENT_FRAME_S = 1 / 20;
+/** Display refresh jitters: a frame this much early still counts, or 60 Hz would drop to 15 fps. */
+const FRAME_SLACK_S = 0.004;
+
 export class WorldScene {
   /**
    * @param {HTMLElement} container
-   * @param {{shadows?:boolean, antialias?:boolean, maxPixelRatio?:number, effects?:{on:number, off:number}}} [quality]  see world/quality.js
+   * @param {{shadows?:boolean, antialias?:boolean, maxPixelRatio?:number}} [quality]  see world/quality.js
    */
-  constructor(container, { shadows = true, antialias = true, maxPixelRatio = 2, effects } = {}) {
+  constructor(container, { shadows = true, antialias = true, maxPixelRatio = 2 } = {}) {
     this.container = container;
     this.renderer = new THREE.WebGLRenderer({ antialias });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
@@ -49,8 +53,6 @@ export class WorldScene {
     this.scene.fog = new THREE.Fog(0x1b2430, 40, 90);
 
     this.camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.1, 300);
-    /** Zoom state for the ambient effects (scene/lod.js); prepared once per rendered frame. */
-    this.lodView = new LodView(this.camera, this.renderer, { target: () => this.controls.target, effects });
     this.controls = this._createControls();
     this._setupLights();
     this._setupGround();
@@ -67,6 +69,10 @@ export class WorldScene {
     this._fpsT0 = performance.now();
     /** @type {Set<(dt:number) => void>} per-frame callbacks */
     this._tickers = new Set();
+    /** @type {Set<(dt:number) => void>} the tickers that only move ambient clips (subset of _tickers) */
+    this._ambientTickers = new Set();
+    /** Seconds since the tickers last ran. */
+    this._pendingDt = 0;
     /** @type {Set<() => void>} called right before each rendered frame (after the tickers) */
     this._preRender = new Set();
     this._clock = new THREE.Clock();
@@ -244,10 +250,18 @@ export class WorldScene {
     return () => this._preRender.delete(fn);
   }
 
-  /** Register a per-frame callback; keeps the loop rendering while registered. */
-  addTicker(fn) {
+  /**
+   * Register a per-frame callback; keeps the loop rendering while registered.
+   * @param {(dt:number) => void} fn
+   * @param {{ambient?:boolean}} [opts]  ambient: flags, fire, smoke — 20 fps are enough while nothing else moves
+   */
+  addTicker(fn, { ambient = false } = {}) {
     this._tickers.add(fn);
-    return () => this._tickers.delete(fn);
+    if (ambient) this._ambientTickers.add(fn);
+    return () => {
+      this._tickers.delete(fn);
+      this._ambientTickers.delete(fn);
+    };
   }
 
   _resize() {
@@ -264,9 +278,13 @@ export class WorldScene {
   }
 
   _frame() {
-    const dt = Math.min(this._clock.getDelta(), 0.1);
+    this._pendingDt += this._clock.getDelta();
     // controls.update() returns true while damping still moves the camera
     const moving = this._cameraDriver ? true : this.controls.update();
+    const ambientOnly = !this._dirty && !moving && this._tickers.size > 0 && this._tickers.size === this._ambientTickers.size;
+    if (ambientOnly && this._pendingDt < AMBIENT_FRAME_S - FRAME_SLACK_S) return;
+    const dt = Math.min(this._pendingDt, 0.1);
+    this._pendingDt = 0;
     for (const fn of this._tickers) fn(dt);
     // After the tickers: the critters have moved this frame
     this._cameraDriver?.(dt);
@@ -279,7 +297,6 @@ export class WorldScene {
     }
     if (!(this._dirty || moving || this._tickers.size)) return;
     this._dirty = false;
-    this.lodView.prepare();
     for (const fn of this._preRender) fn();
     if (this._shadowsDirty) {
       this._shadowsDirty = false;

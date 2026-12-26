@@ -1,5 +1,5 @@
 /**
- * Tests for js/world/quality.js (device profiles) and simplifyMaterials in js/world/scene/models.js
+ * Tests for js/world/quality.js (quality profiles) and simplifyMaterials in js/world/scene/models.js
  * Run with: node tests/test_quality.test.js
  */
 
@@ -20,34 +20,35 @@ const PHONE = { coarse: true, shortSide: 390 };
 const TABLET = { coarse: true, shortSide: 820 };
 const DESKTOP = { coarse: false, shortSide: 1080 };
 
-test('qualityName: a phone gets mobile, tablets and desktops keep desktop', () => {
-  eq(qualityName('', PHONE), 'mobile');
-  eq(qualityName('', TABLET), 'desktop');
-  eq(qualityName('', DESKTOP), 'desktop');
+test('qualityName: without a choice a phone starts on low, tablets and desktops on high', () => {
+  eq(qualityName('', PHONE, null), 'low');
+  eq(qualityName('', TABLET, null), 'high');
+  eq(qualityName('', DESKTOP, null), 'high');
 });
 
 test('qualityName: a touch screen on a small window is not a phone without a coarse pointer', () => {
-  eq(qualityName('', { coarse: false, shortSide: 390 }), 'desktop');
-  eq(qualityName('', { coarse: true, shortSide: PHONE_SHORT_SIDE }), 'desktop'); // the limit itself is a tablet
-  eq(qualityName('', { coarse: true, shortSide: PHONE_SHORT_SIDE - 1 }), 'mobile');
+  eq(qualityName('', { coarse: false, shortSide: 390 }, null), 'high');
+  eq(qualityName('', { coarse: true, shortSide: PHONE_SHORT_SIDE }, null), 'high'); // the limit itself is a tablet
+  eq(qualityName('', { coarse: true, shortSide: PHONE_SHORT_SIDE - 1 }, null), 'low');
 });
 
-test('qualityName: ?quality= overrides the device, unknown values are ignored', () => {
-  eq(qualityName('?quality=mobile', DESKTOP), 'mobile');
-  eq(qualityName('?x=1&quality=desktop', PHONE), 'desktop');
-  eq(qualityName('?quality=bogus', PHONE), 'mobile');
-  eq(qualityName('?quality=bogus', DESKTOP), 'desktop');
-  eq(qualityName('?quality=constructor', PHONE), 'mobile'); // not an inherited property of the profile table
+test('qualityName: the stored choice wins over the device, unknown values are ignored', () => {
+  eq(qualityName('', PHONE, 'high'), 'high');
+  eq(qualityName('', DESKTOP, 'low'), 'low');
+  eq(qualityName('', PHONE, 'bogus'), 'low');
+  eq(qualityName('', DESKTOP, 'constructor'), 'high'); // not an inherited property of the profile table
 });
 
-test('mobile profile: no shadows, no MSAA, lower pixel ratio, simple materials', () => {
-  const { desktop, mobile } = PROFILES;
-  eq([mobile.shadows, mobile.antialias, mobile.simpleMaterials, mobile.maxPixelRatio], [false, false, true, 1.5]);
-  eq([desktop.shadows, desktop.antialias, desktop.simpleMaterials, desktop.maxPixelRatio], [true, true, false, 2]);
-  // phones load the low models (assets/3d_low), desktop the high ones (assets/3d_high)
-  eq([mobile.models, desktop.models], ['low', 'hi']);
-  // everything else is shared with desktop
-  eq([mobile.ambient, mobile.effects], [desktop.ambient, desktop.effects]);
+test('qualityName: ?quality= wins over the choice and the device', () => {
+  eq(qualityName('?quality=low', DESKTOP, 'high'), 'low');
+  eq(qualityName('?x=1&quality=high', PHONE, 'low'), 'high');
+  eq(qualityName('?quality=bogus', PHONE, 'high'), 'high');
+});
+
+test('profiles: low drops shadows, MSAA, animated fire, detail and pixel ratio', () => {
+  const { high, low } = PROFILES;
+  eq(high, { shadows: true, ambient: true, antialias: true, simpleMaterials: false, models: 'hi', maxPixelRatio: 2 });
+  eq(low, { shadows: false, ambient: false, antialias: false, simpleMaterials: true, models: 'low', maxPixelRatio: 1.5 });
 });
 
 const tex = () => new THREE.Texture();

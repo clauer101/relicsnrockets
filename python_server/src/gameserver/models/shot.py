@@ -21,7 +21,6 @@ class Shot:
         source_sid: SID of the firing structure (-1 for splash sub-shots).
         effects: Effect map from the source structure (determines what happens on hit).
         flight_remaining_ms: Time until shot arrives at target.
-        path_progress: For visual purposes, between 0 and 1, updated by battle_service during flight.
         origin: For visual purposes, set by battle_service on shot creation.
     """
 
@@ -31,6 +30,3 @@ class Shot:
     effects: dict[str, float] = field(default_factory=dict)
     flight_remaining_ms: float = 0.0  # Time until shot arrives (ms)
     origin: HexCoord | None = None  # For visual purposes, set by battle_service on shot creation
-    path_progress: float = 0.0  # For visual purposes between 0 and 1, updated by battle_service during flight
-    _total_flight_ms: float = 0.0  # Set on first tick to track total flight duration for path_progress
-    reported: bool = False  # True once a battle_update has carried the shot (visual only)
