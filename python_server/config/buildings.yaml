@@ -448,7 +448,7 @@ HARBOR:
   costs: {gold: 1200}
   requirements: [SAILING]
   effects:
-    gold_offset: 1.0
+    gold_offset: 0.5
     travel_offset: -900
     map_vision_radius_offset: 1
 
@@ -1090,7 +1090,7 @@ TOLL_HARBOR:
   requirements: [ECONOMY, COMPASS]
   builds_on: HARBOR
   effects:
-    gold_offset: 1.0
+    gold_offset: 0.8
     siege_offset: 600
 
 BASE_MEDIEVAL:
@@ -1214,7 +1214,7 @@ SHIPYARD:
   builds_on: TOLL_HARBOR
   effects:
     travel_offset: -600
-    map_vision_radius_offset: 1
+    map_vision_radius_offset: 1.2
 
 UNIVERSITY:
   era: renaissance
@@ -1342,7 +1342,7 @@ STOCK_MARKET:
   requirements: [ECONOMY, CAPITALISM]
   builds_on: BANK
   effects:
-    gold_offset: 4
+    gold_offset: 3
 
 HEAVY_EQUIPMENT:
   era: industrial
@@ -1368,7 +1368,6 @@ RAIL_ROADS:
   effort: 397236
   costs: {gold: 664855}
   requirements: [STEAM_ENGINE]
-
   effects:
     travel_offset: -1800
     map_vision_radius_offset: 2
@@ -1478,7 +1477,6 @@ FACTORY:
   effects:
     build_speed_modifier: 0.4
     build_speed_offset: 0.4
-    gold_offset: 1
 
 EMERGENCY_ROOM:
   era: industrial
@@ -1516,7 +1514,7 @@ FEDERAL_RESERVE:
   requirements: [ECONOMY, ELECTRICITY, BUREAUCRACY]
   builds_on: TRADING_POST
   effects:
-    gold_offset: 4
+    gold_offset: 2
 
 CENSUS_BUREAU:
   era: industrial
@@ -1612,7 +1610,7 @@ STEAMSHIP_DOCKS:
   requirements: [STEAM_ENGINE]
   builds_on: SHIPYARD
   effects:
-    gold_offset: 2.0
+    gold_offset: 2
     travel_offset: -600
 
 BASE_INDUSTRIAL:
@@ -1627,7 +1625,7 @@ BASE_INDUSTRIAL:
   requirements: [INDUSTRIAL]
   builds_on: BASE_RENAISSANCE
   effects:
-    gold_offset: 1.3
+    gold_offset: 2
     culture_offset: 0.65
 
 # ============================================================
@@ -1760,7 +1758,7 @@ EXECUTIVE_CARPOOL:
   costs: {gold: 1918100}
   requirements: [SATELLITE_SYSTEMS, KNO_ARMOUR]
   effects:
-    gold_offset: 6
+    gold_offset: 3
 
 NAVIGATION_SYSTEM:
   era: modern
@@ -1789,7 +1787,7 @@ DERIVATIVE_MARKET:
   requirements: [ECONOMY, GLOBALIZATION_STRATEGIES]
   builds_on: [STOCK_MARKET, FEDERAL_RESERVE]
   effects:
-    gold_offset: 6
+    gold_offset: 3
 
 NATIONAL_ARCHIVE:
   era: modern
@@ -1921,7 +1919,7 @@ CONTAINER_PORT:
   requirements: [GLOBALIZATION_STRATEGIES]
   builds_on: STEAMSHIP_DOCKS
   effects:
-    gold_offset: 4.0
+    gold_offset: 2.0
     travel_offset: -600
 
 BASE_MODERN:
@@ -1936,7 +1934,7 @@ BASE_MODERN:
   requirements: [MODERN]
   builds_on: BASE_INDUSTRIAL
   effects:
-    gold_offset: 1.3
+    gold_offset: 2.0
     culture_offset: 0.35
 
 # ============================================================

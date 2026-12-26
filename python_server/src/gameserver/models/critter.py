@@ -128,7 +128,6 @@ class Critter:
 
     @property
     def effective_speed(self) -> float:
-        """Current speed accounting for slow effects."""
-        if self.slow_remaining_ms > 0:
-            return self.slow_speed
-        return self.speed
+        """Current speed (hex/s) accounting for slow effects and ruler auras."""
+        speed = self.slow_speed if self.slow_remaining_ms > 0 else self.speed
+        return speed * (1.0 + self.aura_speed_modifier)

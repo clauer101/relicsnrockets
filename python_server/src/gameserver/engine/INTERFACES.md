@@ -88,6 +88,12 @@ build_upcoming_waves(armies) -> list[dict]  # armies keyed by attack_id; unstart
 #   iid, critter_name, critter_count, animation (sprite folder), eta_ms
 ```
 
+`battle_update` carries changes only. `new_critters` has the full entry; `critters` lists just the critters with
+a changed field: `health`, `in_aura`, `slow_remaining_ms` / `burn_remaining_ms` (when the effect starts and
+ends), and `path_progress` + `speed` together (speed changed, or the position computed from the last pair at
+`elapsed_ms` is off by more than 0.05 tiles). Critters leave only through `removed_critters`. `debuffed_sids`,
+`focus_targets`, `wave_info(s)` are sent when they change. `BattleState.reset_sent_state()` resends everything.
+
 ### AttackService
 ```python
 step(attack, dt) -> None                                    # ETA-Countdown

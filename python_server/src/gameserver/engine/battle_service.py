@@ -40,6 +40,8 @@ from gameserver.engine.structure_stats import upgrade_multipliers, upgraded_effe
 
 # Visual shot type constants (sent to client for rendering only)
 _VISUAL_NORMAL = 0
+_MAX_DRIFT_TILES = 0.05  # resend a position when the client's own computation is off by more
+
 _VISUAL_SLOW   = 1
 _VISUAL_BURN   = 2
 _VISUAL_SPLASH = 3
@@ -387,15 +389,9 @@ class BattleService:
         if not critter.path or len(critter.path) < 2:
             return
         
-        # Calculate effective speed (reduced by slow effects, boosted by aura)
-        effective_speed = critter.speed
-        if critter.slow_remaining_ms > 0:
-            effective_speed = critter.slow_speed
-        effective_speed *= (1.0 + critter.aura_speed_modifier)
-        
         # Distance traveled in this tick (in hex tiles)
         dt_s = dt_ms / 1000.0
-        distance = effective_speed * dt_s
+        distance = critter.effective_speed * dt_s
         
         # Normalize by path length to get progress in [0, 1]
         path_length = len(critter.path) - 1
@@ -994,27 +990,58 @@ class BattleService:
 
     # -- Broadcasting (delta-based, like Java) ---------------------------
 
+    @staticmethod
+    def _critter_changes(critter: Critter, sent: dict[str, Any], elapsed_ms: float) -> dict[str, Any]:
+        """Fields of a critter the observers do not know yet; updates ``sent``.
+
+        ``path_progress`` and ``speed`` are sent together, and only when the
+        speed changed or the position the client computes from the last pair is
+        off. Slow and burn are sent when they start and end.
+        """
+        changes: dict[str, Any] = {}
+        health = round(critter.health, 1)
+        if sent.get("health") != health:
+            changes["health"] = sent["health"] = health
+        for key, value in (("slow_remaining_ms", critter.slow_remaining_ms),
+                           ("burn_remaining_ms", critter.burn_remaining_ms)):
+            if sent.get(key) != (value > 0):
+                sent[key] = value > 0
+                changes[key] = max(0, int(value))
+        if sent.get("in_aura") != critter.in_aura:
+            changes["in_aura"] = sent["in_aura"] = critter.in_aura
+
+        speed = round(critter.effective_speed, 3)
+        path_length = max(1, len(critter.path) - 1)
+        if sent.get("speed") == speed:
+            travelled = speed * (elapsed_ms - sent["at_ms"]) / 1000.0
+            predicted = min(1.0, sent["path_progress"] + travelled / path_length)
+            if abs(predicted - critter.path_progress) * path_length <= _MAX_DRIFT_TILES:
+                return changes
+        changes["speed"] = sent["speed"] = speed
+        changes["path_progress"] = sent["path_progress"] = round(critter.path_progress, 4)
+        sent["at_ms"] = elapsed_ms
+        return changes
+
     async def _broadcast(
         self,
         battle: BattleState,
         send_fn: Callable[[int, dict[str, Any]], Awaitable[bool]],
     ) -> None:
-        """Send battle_update delta to all observers with current critter positions."""
+        """Send battle_update to all observers: only what changed since the last one.
+
+        Positions are dead-reckoned by the client (path_progress + speed at
+        ``elapsed_ms``), see ``_critter_changes``.
+        """
         # Opt 1: static fields (iid, max_health, scale) only for first-seen critters
         new_critters: list[dict[str, Any]] = []
         critter_updates: list[dict[str, Any]] = []
         for cid, critter in battle.critters.items():
-            dyn: dict[str, Any] = {
-                "cid": cid,
-                "health": round(critter.health, 1),          # Opt 4
-                "path_progress": round(critter.path_progress, 3),  # Opt 4
-                "slow_remaining_ms": max(0, int(critter.slow_remaining_ms)),
-                "burn_remaining_ms": max(0, int(critter.burn_remaining_ms)),
-                "in_aura": critter.in_aura,
-            }
-            if cid not in battle.seen_cids:
+            sent = battle.sent_critters.get(cid)
+            if sent is None:
+                sent = battle.sent_critters[cid] = {}
                 new_critters.append({
-                    **dyn,
+                    "cid": cid,
+                    **self._critter_changes(critter, sent, battle.elapsed_ms),
                     "iid": critter.iid,
                     "max_health": critter.max_health,
                     "scale": critter.scale,
@@ -1023,16 +1050,18 @@ class BattleService:
                     "aura_radius": critter.aura_radius,
                     "is_ruler": critter.is_ruler,
                     "owner_uid": critter.owner_uid,
-                    "speed": critter.speed,
                     "path_length": max(1, len(critter.path) - 1),
                 })
             else:
-                critter_updates.append(dyn)
+                changes = self._critter_changes(critter, sent, battle.elapsed_ms)
+                if changes:
+                    critter_updates.append({"cid": cid, **changes})
 
-        # Update seen_cids: add all active, remove newly dead
-        battle.seen_cids.update(battle.critters.keys())
-        for rc in battle.removed_critters:
-            battle.seen_cids.discard(rc["cid"])
+        # Take the list before sending: the battle loop keeps running during the
+        # awaits below, and a removal must never get lost.
+        removed_critters, battle.removed_critters = battle.removed_critters, []
+        for rc in removed_critters:
+            battle.sent_critters.pop(rc["cid"], None)
 
         # Opt 3: every shot is sent once, with the time it still needs; the client computes the flight itself
         # (static fields come from battle_setup). 0 = it arrived before this broadcast.
@@ -1066,11 +1095,12 @@ class BattleService:
             "new_critters": new_critters,
             "critters": critter_updates,
             "shots": shot_updates,
-            "removed_critters": battle.removed_critters,
+            "removed_critters": removed_critters,
             "defender_life": round(defender_life, 1),
-            "debuffed_sids": debuffed_sids,
-            "focus_targets": focus_targets,
         }
+        for key, value in (("debuffed_sids", debuffed_sids), ("focus_targets", focus_targets)):
+            if battle.sent_tower_lists.get(key) != value:
+                msg[key] = battle.sent_tower_lists[key] = value
 
         if wave_infos_json != battle.last_wave_infos_json:
             msg["wave_info"] = upcoming_waves[0] if upcoming_waves else None
@@ -1087,9 +1117,6 @@ class BattleService:
         # Send to all observers (snapshot to avoid mutation during async iteration)
         for uid in list(battle.observer_uids):
             await send_fn(uid, msg)
-
-        # Clear removed_critters after broadcast
-        battle.removed_critters = []
 
     def _ruler_steal_bonus_per_attacker(self, battle: BattleState) -> dict[str, float]:
         """Return per-attacker ruler steal bonus (already stacked in empire.effects) as {str(uid): value}."""

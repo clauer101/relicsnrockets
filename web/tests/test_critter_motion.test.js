@@ -21,7 +21,7 @@ const NEW = { cid: 1, iid: 'SLAVE', max_health: 10, scale: 0.9, sprite_y_offset:
 
 test('mergeCritter: first appearance snaps render progress to the server', () => {
   const c = mergeCritter(undefined, NEW, 1000);
-  eq([c.iid, c.scale, c._renderProgress, c._progressTs], ['SLAVE', 0.9, 0.2, 1000]);
+  eq([c.iid, c.scale, c._renderProgress, c._anchorMs], ['SLAVE', 0.9, 0.2, 1000]);
 });
 
 test('mergeCritter: dynamic update keeps static fields and render progress', () => {
@@ -38,30 +38,41 @@ test('mergeCritter: defaults for missing static fields', () => {
     [1.0, 0, '', 0, 0, 1, 0, false]);
 });
 
-test('advanceRenderProgress: moves at speed/path_length per second', () => {
-  const c = mergeCritter(undefined, { ...NEW, path_progress: 0.5 }, 0);
-  c._renderProgress = 0.2;
-  near(advanceRenderProgress(c, 1000), 0.25); // 0.5 tiles/s over 10 tiles = 0.05/s
-  near(c._renderProgress, 0.25);
+test('mergeCritter: an update without a field keeps the last value', () => {
+  const first = mergeCritter(undefined, { ...NEW, slow_remaining_ms: 500 }, 1000);
+  const c = mergeCritter(first, { cid: 1, health: 4 }, 2000);
+  eq([c.health, c.path_progress, c.speed, c.slow_remaining_ms, c._anchorMs], [4, 0.2, 0.5, 500, 1000]);
 });
 
-test('advanceRenderProgress: never runs ahead of the server', () => {
+test('advanceRenderProgress: computes the position from the last pair and the battle clock', () => {
   const c = mergeCritter(undefined, NEW, 0);
-  c._renderProgress = 0.19;
-  near(advanceRenderProgress(c, 10000), 0.2);
+  near(advanceRenderProgress(c, 1000, 1000), 0.25); // 0.5 tiles/s over 10 tiles = 0.05/s
+  near(advanceRenderProgress(c, 1000, 2000), 0.3);
 });
 
-test('advanceRenderProgress: playback speed is part of dt', () => {
-  const a = mergeCritter(undefined, { ...NEW, path_progress: 1 }, 0);
-  const b = mergeCritter(undefined, { ...NEW, path_progress: 1 }, 0);
-  a._renderProgress = b._renderProgress = 0;
-  near(advanceRenderProgress(a, 100 * 4), advanceRenderProgress(b, 400));
+test('advanceRenderProgress: a slowed critter moves evenly, never backwards', () => {
+  const c = mergeCritter(undefined, NEW, 0);
+  advanceRenderProgress(c, 1000, 1000);
+  const slowed = mergeCritter(c, { cid: 1, path_progress: 0.245, speed: 0.25 }, 1000);
+  let last = slowed._renderProgress;
+  for (let t = 1016; t <= 3000; t += 16) {
+    const p = advanceRenderProgress(slowed, 16, t);
+    if (p < last) throw new Error(`moved backwards at ${t}`);
+    last = p;
+  }
+  near(last, 0.295, 1e-3);
 });
 
-test('advanceRenderProgress: snaps without speed info', () => {
-  const c = mergeCritter(undefined, { cid: 3, path_progress: 0.7, health: 1 }, 0);
-  c._renderProgress = 0.1;
-  near(advanceRenderProgress(c, 16), 0.7);
+test('advanceRenderProgress: jumps when far off', () => {
+  const c = mergeCritter(undefined, NEW, 0);
+  c._renderProgress = 0.9;
+  near(advanceRenderProgress(c, 16, 0), 0.2);
+});
+
+test('advanceRenderProgress: a paused clock stands still', () => {
+  const c = mergeCritter(undefined, NEW, 0);
+  near(advanceRenderProgress(c, 0, 0), 0.2);
+  near(advanceRenderProgress(c, 0, 0), 0.2);
 });
 
 test('shotFromUpdate: visuals from the tower', () => {

@@ -18,10 +18,12 @@ function eq(a, b) {
 
 const SETUP_STRUCTS = [{ sid: 1, iid: 'BASIC_TOWER', q: 0, r: 0, shot_type: 0, projectile_y_offset: 0.2 }];
 
-test('applyUpdate: new critters merge, missing critters are dropped', () => {
+test('applyUpdate: changes only — critters stay until removed', () => {
   const b = new BattleState();
   b.applyUpdate({ new_critters: [{ cid: 1, iid: 'SLAVE', max_health: 5, health: 5, path_progress: 0 }, { cid: 2, iid: 'SLAVE', health: 5, path_progress: 0 }] }, 0);
   b.applyUpdate({ critters: [{ cid: 1, health: 3, path_progress: 0.1 }], removed_critters: [{ cid: 2, reason: 'died', path_progress: 0.05, value: 4 }] }, 100);
+  eq([...b.critters.keys()], [1]);
+  b.applyUpdate({ critters: [{ cid: 7, health: 1 }] }, 200); // unchanged critters are not listed, unknown ones ignored
   eq([...b.critters.keys()], [1]);
   eq([b.critters.get(1).iid, b.critters.get(1).health, b.critters.get(1).max_health], ['SLAVE', 3, 5]);
 });

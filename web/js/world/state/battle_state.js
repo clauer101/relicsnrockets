@@ -9,6 +9,10 @@
 
 import { mergeCritter, shotFromUpdate } from '../../lib/critter_motion.js';
 
+const CLOCK_LEAD_MS = 600;   // the battle clock stops this far past the last battle_update
+const CLOCK_SNAP_MS = 1000;  // further off than this: jump to the server's time
+const CLOCK_GAIN = 0.1;      // share of the offset removed per battle_update
+
 export class BattleState {
   constructor() {
     this.reset();
@@ -17,6 +21,9 @@ export class BattleState {
   reset() {
     /** @type {Map<number, object>} cid → merged critter */
     this.critters = new Map();
+    /** Battle time of the last battle_update, and the clock running on from it per frame (ms) */
+    this.serverMs = 0;
+    this.clockMs = null;
     /** @type {Map<number, object>} sid → structure from battle_setup/structure_update */
     this.structures = new Map();
     /** @type {Set<number>} tower sids under a ruler aura */
@@ -46,6 +53,18 @@ export class BattleState {
     this.focusTargets = [];
   }
 
+  /** Advance the battle clock by one frame. @returns {number} battle time in ms */
+  advanceClock(dtMs) {
+    if (this.clockMs != null) this.clockMs = Math.min(this.clockMs + dtMs, this.serverMs + CLOCK_LEAD_MS);
+    return this.clockMs ?? 0;
+  }
+
+  _syncClock(serverMs) {
+    this.serverMs = serverMs;
+    if (this.clockMs == null || Math.abs(serverMs - this.clockMs) > CLOCK_SNAP_MS) this.clockMs = serverMs;
+    else this.clockMs += (serverMs - this.clockMs) * CLOCK_GAIN;
+  }
+
   get active() {
     return this.critters.size > 0;
   }
@@ -66,16 +85,16 @@ export class BattleState {
    *   icons) and the shots fired since the last update
    */
   applyUpdate(msg, now = performance.now()) {
-    const removed = [];
-    if (msg.critters != null || msg.new_critters != null) {
-      const active = new Set();
-      for (const c of [...(msg.new_critters || []), ...(msg.critters || [])]) {
-        this.critters.set(c.cid, mergeCritter(this.critters.get(c.cid), c, now));
-        active.add(c.cid);
-      }
-      for (const cid of [...this.critters.keys()]) if (!active.has(cid)) this.critters.delete(cid);
-      if (Array.isArray(msg.removed_critters)) removed.push(...msg.removed_critters);
+    if (msg.elapsed_ms != null) this._syncClock(msg.elapsed_ms);
+    // Changes only: a critter stays until it is listed in removed_critters
+    for (const c of msg.new_critters || []) this.critters.set(c.cid, mergeCritter(this.critters.get(c.cid), c, this.serverMs));
+    for (const c of msg.critters || []) {
+      const existing = this.critters.get(c.cid);
+      // Unknown right after joining a battle: the full entry follows with new_critters
+      if (existing) this.critters.set(c.cid, mergeCritter(existing, c, this.serverMs));
     }
+    const removed = msg.removed_critters || [];
+    for (const rc of removed) this.critters.delete(rc.cid);
     const newShots = (msg.shots || []).map((data) => shotFromUpdate(data, this.structures.get(data.source_sid)));
     if (msg.defender_life != null) {
       this.defenderLife = msg.defender_life;

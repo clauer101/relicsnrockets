@@ -104,12 +104,21 @@ class BattleState:
     broadcast_interval_ms: float = 250.0
     recorder: ReplayRecorder | None = None
 
-    # Opt: tracks cids already introduced to observers (static fields omitted after first send)
-    seen_cids: set[int] = field(default_factory=set)
+    # What the observers already know: battle_update carries changes only.
+    # cid → last sent values (see BattleService._critter_changes)
+    sent_critters: dict[int, dict[str, Any]] = field(default_factory=dict)
+    # "debuffed_sids" / "focus_targets" → last sent list
+    sent_tower_lists: dict[str, list[Any]] = field(default_factory=dict)
     # Opt: last serialised wave_infos — only retransmit when changed
     last_wave_infos_json: str = ""
 
     MIN_KEEP_ALIVE_MS: float = 10_000.0
+
+    def reset_sent_state(self) -> None:
+        """Send everything again with the next battle_update (an observer joined)."""
+        self.sent_critters.clear()
+        self.sent_tower_lists.clear()
+        self.last_wave_infos_json = ""
 
     # -- Backward-compat properties (single-attacker callers) ------------
 

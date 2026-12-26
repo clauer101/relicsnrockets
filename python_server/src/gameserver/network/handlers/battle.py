@@ -216,10 +216,9 @@ async def _send_battle_setup_to_observer(attack: "Attack", observer_uid: int) ->
             await svc.server.send_to(observer_uid, setup_msg)
             log.info("_send_battle_setup: sent to uid=%d (battle bid=%d, %d attackers)",
                      observer_uid, battle.bid, len(battle.attacker_uids))
-        # New observer joining mid-battle: clear seen_cids so next broadcast
-        # delivers full static critter data to all observers (including the new one).
-        battle.seen_cids.clear()
-        battle.last_wave_infos_json = ""
+        # New observer joining mid-battle: the next broadcast delivers the full
+        # state to all observers (including the new one).
+        battle.reset_sent_state()
         return
 
     # Fallback: no active battle yet (still in siege) — build from defender map

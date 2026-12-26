@@ -24,12 +24,16 @@ export function createStress(app, catalog) {
   let started = 0;
   let run = 0; // fresh critter ids per run, so a new mix never reuses the previous models
 
+  let cids = [];
+
   return (count, iids = allIids) => {
     clearInterval(timer);
+    // battle_update carries changes only: critters leave by removed_critters
+    app.battleCtl.handleMessage({ type: 'battle_update', removed_critters: cids.map((cid) => ({ cid })) });
+    cids = [];
     timer = null;
     const pathLength = app.state.path.length - 1;
     if (!count || pathLength < 1) {
-      app.battleCtl.handleMessage({ type: 'battle_update', critters: [], new_critters: [], shots: [] });
       return;
     }
     started = performance.now();
@@ -39,16 +43,18 @@ export function createStress(app, catalog) {
       health: 10,
       path_progress: ((now - started) / 1000 * SPEED / pathLength + i / count) % 1,
     });
+    cids = Array.from({ length: count }, (_, i) => base + i);
     const now = performance.now();
     app.battleCtl.handleMessage({
       type: 'battle_update',
+      elapsed_ms: 0,
       new_critters: Array.from({ length: count }, (_, i) => ({
         ...critter(i, now), iid: iids[i % iids.length], max_health: 10, speed: SPEED, path_length: pathLength,
       })),
     });
     timer = setInterval(() => {
       const t = performance.now();
-      app.battleCtl.handleMessage({ type: 'battle_update', critters: Array.from({ length: count }, (_, i) => critter(i, t)) });
+      app.battleCtl.handleMessage({ type: 'battle_update', elapsed_ms: t - started, critters: Array.from({ length: count }, (_, i) => critter(i, t)) });
     }, TICK_MS);
   };
 }

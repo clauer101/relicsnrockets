@@ -65,12 +65,13 @@ export class CrittersLayer {
     if (path.length < 2) return;
 
     this._profile ??= walkProfile(path, this.mapState.tiles, this.mapState.gated);
-    const dtMs = dt * 1000 * this.battle.playbackSpeed;
+    const dtMs = this.battle.paused ? 0 : dt * 1000 * this.battle.playbackSpeed;
+    const clockMs = this.battle.advanceClock(dtMs);
     const lookahead = LOOKAHEAD / (path.length - 1);
     for (const [cid, critter] of this.battle.critters) {
       if (!critter.iid) continue;
       const item = this._items.get(cid) || this._add(cid, critter);
-      const progress = advanceRenderProgress(critter, dtMs);
+      const progress = advanceRenderProgress(critter, dtMs, clockMs);
       const entry = pathEntry(path, this.mapState.gated);
       const here = critterHexPos(path, progress, entry);
       const ahead = critterHexPos(path, Math.min(1, progress + lookahead), entry);

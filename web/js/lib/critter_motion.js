@@ -1,21 +1,24 @@
 /**
- * Battle state helpers for the 3D world: merging critter/shot updates from `battle_update` and smoothing
- * critter movement between server ticks.
+ * Battle state helpers for the 3D world: merging critter/shot updates from `battle_update` and moving
+ * critters between them.
  *
- * Smoothing: each critter keeps a `_renderProgress` that advances at the
- * critter's own speed and is clamped to the server's `path_progress`, so the
- * drawn position never runs ahead of the server.
+ * `battle_update` carries changes only. A critter's position is computed here from the last
+ * `path_progress` + `speed` the server sent (valid at that message's `elapsed_ms`) and the battle clock.
  */
+
+const SNAP_TILES = 1;    // further off than this: jump instead of gliding
+const CORRECT_MS = 300;  // time constant of gliding onto the computed position
 
 /**
  * Merge a critter entry from battle_update into the previous state.
- * Static fields (iid, max_health, scale, …) are only sent with `new_critters`.
+ * Static fields (iid, max_health, scale, …) are only sent with `new_critters`,
+ * all others only when they changed.
  * @param {object|undefined} existing  previous merged entry
  * @param {object} data  critter from `new_critters` or `critters`
- * @param {number} now  performance.now()
+ * @param {number} elapsedMs  battle time of the message
  */
-export function mergeCritter(existing = {}, data, now) {
-  const isNew = existing._progressTs == null;
+export function mergeCritter(existing = {}, data, elapsedMs) {
+  const moved = data.path_progress != null;
   return {
     iid:               data.iid         ?? existing.iid,
     max_health:        data.max_health  ?? existing.max_health,
@@ -27,30 +30,35 @@ export function mergeCritter(existing = {}, data, now) {
     owner_uid:         data.owner_uid   ?? existing.owner_uid   ?? 0,
     speed:             data.speed       ?? existing.speed       ?? 0,
     path_length:       data.path_length ?? existing.path_length ?? 1,
-    path_progress:     data.path_progress,
-    health:            data.health,
-    slow_remaining_ms: data.slow_remaining_ms || 0,
-    burn_remaining_ms: data.burn_remaining_ms || 0,
-    in_aura:           data.in_aura ?? false,
-    _renderProgress:   isNew ? data.path_progress : (existing._renderProgress ?? data.path_progress),
-    _progressTs:       now,
+    path_progress:     data.path_progress ?? existing.path_progress,
+    health:            data.health      ?? existing.health,
+    slow_remaining_ms: data.slow_remaining_ms ?? existing.slow_remaining_ms ?? 0,
+    burn_remaining_ms: data.burn_remaining_ms ?? existing.burn_remaining_ms ?? 0,
+    in_aura:           data.in_aura     ?? existing.in_aura     ?? false,
+    _anchorMs:         moved ? elapsedMs : existing._anchorMs,
+    _renderProgress:   existing._renderProgress ?? data.path_progress,
   };
 }
 
 /**
- * Advance a critter's smoothed progress by one frame and write it back.
+ * Advance a critter's drawn progress by one frame and write it back. It glides onto
+ * the computed position and never moves backwards, except for a jump.
  * @param {object} critter  merged entry (mutated: `_renderProgress`)
  * @param {number} dtMs  frame time in ms, already multiplied by playback speed
+ * @param {number} clockMs  battle time of this frame
  * @returns {number} the new render progress (0..1)
  */
-export function advanceRenderProgress(critter, dtMs) {
-  const progressPerMs = critter.speed > 0 && critter.path_length > 0
-    ? (critter.speed / 1000) / critter.path_length
-    : 0;
-  let progress = critter._renderProgress ?? critter.path_progress;
-  progress = progressPerMs > 0
-    ? Math.min(critter.path_progress, progress + progressPerMs * dtMs)
-    : critter.path_progress; // no speed info: snap to the server
+export function advanceRenderProgress(critter, dtMs, clockMs) {
+  const length = critter.path_length > 0 ? critter.path_length : 1;
+  const perMs = Math.max(0, critter.speed) / 1000 / length;
+  const since = clockMs - critter._anchorMs || 0; // 0 without a battle clock
+  const target = Math.min(1, Math.max(0, critter.path_progress + perMs * since));
+  const prev = critter._renderProgress ?? target;
+  let progress = target;
+  if (Math.abs(target - prev) * length <= SNAP_TILES) {
+    const moved = prev + perMs * dtMs;
+    progress = Math.min(1, Math.max(prev, moved + (target - moved) * Math.min(1, dtMs / CORRECT_MS)));
+  }
   critter._renderProgress = progress;
   return progress;
 }
