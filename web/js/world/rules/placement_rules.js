@@ -13,6 +13,7 @@ const REASON_TEXT = {
   battle_path: 'Enemy path – battle active',
   path_blocked: 'Path would be blocked',
   predecessor_required: 'Must be built on its predecessor',
+  water_required: 'Must be next to a lake or river',
 };
 
 /**

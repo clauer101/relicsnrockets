@@ -86,7 +86,7 @@ export async function startWorld({
     },
   });
 
-  const terrain = new TerrainLayer(world, state);
+  const terrain = new TerrainLayer(world, state, { catalog });
   const path = new PathLayer(world, {
     segments: () => [drawnPath(state.path, state.gated)],
     era: () => structures.era,

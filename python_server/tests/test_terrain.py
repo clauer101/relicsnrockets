@@ -216,6 +216,23 @@ def test_map_save_cannot_add_or_remove_slopes(tmp_path: Path) -> None:
     assert _terrain_save_error(svc, {"1,0": "void"}, {"1,0": "empty"})
 
 
+def test_only_lakes_and_rivers_are_water_for_a_harbor(tmp_path: Path) -> None:
+    service = _with_tiles(
+        _service(tmp_path), {"q": 0, "r": 0, "type": "river"}, {"q": 5, "r": 0, "type": "bridge"},
+        {"q": 9, "r": 0, "type": "rock"})
+    assert service.at_water([(1, 0)]) and service.at_water([(-1, 1)])
+    assert service.at_water([(3, 0), (1, 0)])  # one tile at the water is enough
+    assert not service.at_water([(2, 0)])
+    assert not service.at_water([(6, 0)]) and not service.at_water([(10, 0)])
+    assert _service(tmp_path).at_water([(50, 50)])  # world without terrain
+
+
+def test_the_harbor_of_the_game_is_waterside() -> None:
+    from gameserver.loaders.item_loader import load_items
+    items = {i.iid: i for i in load_items(str(Path(__file__).parents[1] / "config"))}
+    assert [iid for iid, i in items.items() if i.waterside] == ["HARBOR"]
+
+
 def test_saving_the_height_style() -> None:
     text = "terrain:\n  height:\n    amplitude: 1\n"
     new = replace_terrain_params(text, "height", {"style": "terraces", "amplitude": 2.0})

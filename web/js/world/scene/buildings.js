@@ -22,6 +22,7 @@ import { fmtSecs } from '../../lib/format.js';
 import { icon } from '../ui/icons.js';
 import { applyLabelScale } from './label_scale.js';
 import { placedBuildings, footprintCells, cellsCenter } from '../rules/placement_rules.js';
+import { harborLinks } from '../rules/harbor_rules.js';
 import { hexToWorld } from './terrain.js';
 import { TILE_TOP } from './model_rules.js';
 import { showBuildingModel } from './building_models.js';
@@ -115,11 +116,13 @@ export class BuildingsLayer {
 
   _add(iid, anchor, footprint, signature, underConstruction) {
     const object = createBuildingPlaceholder(footprint, { opacity: underConstruction ? CONSTRUCTION_OPACITY : 1 });
-    // Level on the highest ground under any of its hexes (see plinths.js)
-    const seat = seatHeight(footprintCells(anchor, footprint));
+    const entry = store.items?.catalog?.[iid];
+    const links = entry?.waterside ? harborLinks(anchor, this.state.terrain) : null;
+    // Level on the highest ground under any of its hexes (see plinths.js); a harbor stands in the water of its basin
+    const seat = links ? 0 : seatHeight(footprintCells(anchor, footprint));
     object.position.copy(hexToWorld(anchor.q, anchor.r, TILE_TOP + seat));
     this.world.scene.add(object);
-    showBuildingModel(this.models, object, store.items?.catalog?.[iid]?.model, footprint, { anchor, path: this.state.path })
+    showBuildingModel(this.models, object, entry?.model, footprint, { anchor, path: this.state.path, links })
       .then((shown) => {
         if (!shown) return;
         if (this._reassembleIfGateMoved(iid)) return; // built without the path that arrived meanwhile

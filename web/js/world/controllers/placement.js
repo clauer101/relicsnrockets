@@ -34,6 +34,7 @@ import { hexToWorld } from '../scene/terrain.js';
 import { hexKey, parseKey } from '../../lib/hex.js';
 import { TILE_TOP } from '../scene/model_rules.js';
 import { createBuildingPlaceholder, disposeBuildingPlaceholder } from '../scene/placeholders.js';
+import { harborLinks } from '../rules/harbor_rules.js';
 import { showBuildingModel } from '../scene/building_models.js';
 import { TargetArrows } from '../scene/target_arrows.js';
 import { FootprintOverlay } from '../scene/footprint_overlay.js';
@@ -243,20 +244,37 @@ export class PlacementController {
   _begin({ iid, moving, spots, anchor, tower }) {
     const ghost = createBuildingPlaceholder(spots.footprint, { opacity: GHOST_OPACITY });
     this.world.scene.add(ghost);
-    showBuildingModel(this.models, ghost, store.items?.catalog?.[iid]?.model, spots.footprint)
-      .then((shown) => shown && this.world.requestRender());
     const label = this._addLabel();
 
     this._session = {
       iid, moving, tower, spots, anchor, ghost, label, dragging: false, grab: null, pointer: null, quick: false,
       busy: false, error: '', hint: '',
     };
+    this._showGhostModel();
     if (tower) this.structures.setHidden(hexKey(tower.q, tower.r));
     else if (moving) this.buildings.setHidden(iid);
     document.addEventListener('keydown', this._onKey);
     placementBridge.setActive({ iid, moving });
     this.overlay.showAvailable(usableCells(spots));
     this._render();
+  }
+
+  /** Load the ghost's model. A harbor turns its docks to the water around the anchor: it is put together again per tile. */
+  _showGhostModel() {
+    const s = this._session;
+    const entry = store.items?.catalog?.[s.iid];
+    const links = entry?.waterside ? harborLinks(s.anchor, this.state.terrain) : null;
+    const water = links ? `${links.open}|${links.moles}` : '';
+    if (s.water === water) return;
+    if (s.water !== undefined) {
+      this.world.scene.remove(s.ghost);
+      disposeBuildingPlaceholder(s.ghost);
+      s.ghost = createBuildingPlaceholder(s.spots.footprint, { opacity: GHOST_OPACITY });
+      this.world.scene.add(s.ghost);
+    }
+    s.water = water;
+    showBuildingModel(this.models, s.ghost, entry?.model, s.spots.footprint, { links })
+      .then((shown) => shown && this.world.requestRender());
   }
 
   /** Walls: the outline shows the wall, nothing to drag. */
@@ -511,6 +529,7 @@ export class PlacementController {
     s.anchor = anchor;
     s.error = '';
     s.hint = '';
+    this._showGhostModel();
     this._render();
   }
 

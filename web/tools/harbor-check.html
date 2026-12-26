@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <base href="/">
+  <title>Harbor check</title>
+  <style>
+    body { margin: 0; background: #14181f; color: #e8e8e8; font: 14px/1.4 system-ui, sans-serif; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <!--
+    The harbor with every kind of water around it, drawn by the game's own layers.
+      ?set=lake (default) | river | mixed | world | relief   ?only=<index>: one case, large   ?models=low   ?view=top   ?zoom=<factor>
+    Serve with the Vite dev server: npx vite, then /tools/harbor-check.html
+  -->
+  <canvas></canvas>
+  <script type="module">
+    import * as THREE from 'three';
+    import { state as store } from '/js/state.js';
+    import { DIRS, hexDisk, hexKey, hexToPixel, parseKey } from '/js/lib/hex.js';
+    import { initGltfLoader } from '/js/world/scene/gltf_loader.js';
+    import { ModelCache } from '/js/world/scene/models.js';
+    import { MapState } from '/js/world/state/map_state.js';
+    import { TerrainLayer } from '/js/world/scene/terrain.js';
+    import { BuildingsLayer } from '/js/world/scene/buildings.js';
+    import { PlinthLayer } from '/js/world/scene/plinths.js';
+    import { WallLayer } from '/js/world/scene/walls.js';
+    import { setGround, groundHeight } from '/js/world/scene/ground.js';
+    import { harborLinks } from '/js/world/rules/harbor_rules.js';
+    import { waterVariant } from '/tools/terrain/autotile.js';
+    import { generate, serialize } from '/tools/terrain/generator.js';
+    import { buildTerraces } from '/tools/terrain/terraces.js';
+
+    const params = new URLSearchParams(location.search);
+    const set = params.get('set') || 'lake';
+    const only = params.has('only') ? Number(params.get('only')) : null;
+    const top = params.get('view') === 'top';
+    const zoom = Number(params.get('zoom')) || 1;
+
+    const at = (d, n = 1) => [DIRS[d][0] * n, DIRS[d][1] * n];
+    /** Lake cells touching the harbor in these directions, two hexes deep. */
+    const shore = (dirs) => dirs.flatMap((d) => [at(d), at(d, 2), ...dirs.filter((e) => e === (d + 1) % 6).map((e) => [at(d)[0] + at(e)[0], at(d)[1] + at(e)[1]])]);
+
+    /** Season terrain from lake cells and river courses (a course ending at a lake cell gets a mouth). */
+    function terrainOf({ lakes = [], rivers = [] }) {
+      const lake = new Set(lakes.map(([q, r]) => hexKey(q, r)));
+      const states = new Map([...lake].map((k) => [k, [0, 0, 0, 0, 0, 0]]));
+      const dirTo = ([q, r], [a, b]) => DIRS.findIndex(([dq, dr]) => q + dq === a && r + dr === b);
+      for (const k of lake) {
+        const { q, r } = parseKey(k);
+        DIRS.forEach(([dq, dr], d) => { if (lake.has(hexKey(q + dq, r + dr))) states.get(k)[d] = 1; });
+      }
+      for (const course of rivers) {
+        course.forEach((cell, i) => {
+          const k = hexKey(...cell);
+          if (lake.has(k)) return;
+          if (!states.has(k)) states.set(k, [0, 0, 0, 0, 0, 0]);
+          for (const other of [course[i - 1], course[i + 1]]) {
+            if (!other) continue;
+            const d = dirTo(cell, other);
+            const mouth = lake.has(hexKey(...other));
+            states.get(k)[d] = mouth ? 1 : 2;
+            if (mouth) states.get(hexKey(...other))[(d + 3) % 6] = 1;
+          }
+        });
+      }
+      return [...states].map(([k, s]) => {
+        const { q, r } = parseKey(k);
+        const model = waterVariant(s);
+        if (!model) throw new Error(`no water model for ${s.join('')} at ${k}`);
+        return { q, r, type: lake.has(k) ? 'lake' : 'river', ...model };
+      });
+    }
+
+    const SETS = {
+      lake: [
+        ['1 lake side', { lakes: shore([5]) }],
+        ['2 sides, joined', { lakes: shore([5, 0]) }],
+        ['2 sides, opposite', { lakes: shore([4, 1]) }],
+        ['3 sides', { lakes: shore([4, 5, 0]) }],
+        ['3 separate lakes', { lakes: shore([5, 1, 3]) }],
+        ['4 sides', { lakes: shore([3, 4, 5, 0]) }],
+        ['5 sides (headland)', { lakes: shore([3, 4, 5, 0, 1]) }],
+        ['6 sides (island)', { lakes: shore([0, 1, 2, 3, 4, 5]) }],
+      ],
+      river: [
+        ['river passing by', { rivers: [[[-2, 2], [-1, 1], [0, 1], [1, 0], [2, 0], [3, 0]]] }],
+        ['straight river, 2 tiles', { rivers: [[[-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1]]] }],
+        ['outer bend, 1 tile', { rivers: [[[-1, 3], [-1, 2], [0, 1], [1, 1], [2, 1]]] }],
+        ['river fork', { rivers: [[[-2, 1], [-1, 1], [0, 1], [1, 0], [2, 0]], [[0, 1], [0, 2], [0, 3]]] }],
+        ['river spring', { rivers: [[[0, 1], [0, 2], [0, 3]]] }],
+        ['river around the tile', { rivers: [[[-2, 0], [-1, 0], [-1, 1], [0, 1], [1, 0], [2, -1], [3, -2]]] }],
+        ['between two rivers', { rivers: [[[-2, 2], [-1, 2], [0, 1], [1, 1], [2, 1]], [[-2, -1], [-1, -1], [0, -1], [1, -2], [2, -2]]] }],
+        ['river behind', { rivers: [[[-2, 0], [-1, 0], [0, -1], [1, -1], [2, -1]]] }],
+      ],
+      mixed: [
+        ['lake + river mouth', { lakes: [[0, 1], [0, 2], [-1, 2], [-1, 1]], rivers: [[[3, -1], [2, 0], [1, 0], [0, 1]]] }],
+        ['mouth only', { lakes: [[-1, 3], [0, 2], [1, 2]], rivers: [[[1, 0], [0, 1], [0, 2]]] }],
+        ['lake in front, river behind', { lakes: shore([4, 5]), rivers: [[[-1, -1], [0, -1], [1, -1], [2, -1]]] }],
+        ['with city walls', { lakes: shore([5, 0]), rivers: [[[-3, 1], [-2, 1], [-1, 0], [-1, -1]]] }, { wall: true }],
+        ['no water', {}],
+        ['under construction', { lakes: shore([4, 5]) }, { building: true }],
+      ],
+    };
+
+    const CATALOG = {
+      HARBOR: { waterside: true, era: 'bronze', model: 'assets/3d/buildings/harbor.glb', placement: 'tile', name: 'Harbor' },
+      CITY_WALLS: { placement: 'border', model: 'assets/3d/buildings/city_walls.glb', name: 'City Walls' },
+    };
+    const LAND = [[0, 0], [1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1], [2, -1], [-2, 1], [1, 1], [-1, -1], [2, -2], [-2, 2], [0, -2], [1, -2]];
+
+    /** Harbor spots of a generated season map, the most different ones. */
+    function worldCases(relief) {
+      const params_ = { seed: 11, radius: 40, spawnSpacing: 11, spawnClear: 3, lakeDensity: 0.07, lakeMin: 3, lakeMax: 30, riverDensity: 1.4,
+        meander: 0.4, tributaries: 0.4, bridgeSpacing: 7, forestDensity: 0.14, forestCluster: 4, fieldDensity: 0.1, fieldCluster: 3, rockDensity: 0.04, rockSize: 0.5 };
+      const world = generate(params_);
+      const data = serialize(world);
+      const height = { style: 'terraces', density: 1.65, amplitude: 1.1, wavelength: 6, spacing: 5, shore: 1 };
+      const terraces = buildTerraces(world, height);
+      const slopes = new Set(terraces.slopes.map(([q, r]) => hexKey(q, r)));
+      const seen = new Map();
+      for (const { q, r } of hexDisk(0, 0, 32)) {
+        const type = world.tiles.get(hexKey(q, r))?.type;
+        if (type && type !== 'forest' && type !== 'field') continue;
+        if (relief !== slopes.has(hexKey(q, r))) continue;
+        const links = harborLinks({ q, r }, world.tiles);
+        if (!links) continue;
+        const kinds = [...links.shores.keys()].map((k) => world.tiles.get(k).variant.split('_')[0]).sort().join('+');
+        const id = `${links.open.filter(Boolean).length}|${kinds}`;
+        if (!seen.has(id)) seen.set(id, { q, r, kinds });
+      }
+      const list = [...seen.values()].sort((a, b) => new Set(b.kinds.split('+')).size - new Set(a.kinds.split('+')).size);
+      return list.slice(0, 6).map(({ q, r, kinds }) => [`${q},${r}: ${kinds}`, { data: { tiles: data.tiles, height, terraces, seed: 11 } }, { q, r }]);
+    }
+
+    const cases = set === 'world' || set === 'relief' ? worldCases(set === 'relief') : SETS[set];
+    const shown = only === null ? cases : [cases[only]];
+    const columns = only === null ? Math.ceil(shown.length / 2) : 1;
+    const CELL = only === null ? { w: 560, h: 440, label: 26 } : { w: 1500, h: 1000, label: 30 };
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(CELL.w, CELL.h);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.localClippingEnabled = true;
+    initGltfLoader(renderer);
+    const sheet = document.querySelector('canvas');
+    sheet.width = CELL.w * columns;
+    sheet.height = (CELL.h + CELL.label) * Math.ceil(shown.length / columns);
+    const ctx = sheet.getContext('2d');
+    ctx.fillStyle = '#14181f';
+    ctx.fillRect(0, 0, sheet.width, sheet.height);
+
+    const models = new ModelCache({ quality: params.get('models') === 'low' ? 'low' : 'hi' });
+    await models.get(CATALOG.HARBOR.model, 'building', 1, { grid: true, footprint: [{ dq: 0, dr: 0 }], center: { x: 0, z: 0 } });
+    const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    window.__errors = [];
+
+    async function draw([label, water, opts = {}], index) {
+      const { q = 0, r = 0, wall = false, building = false } = opts;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x26303d);
+      scene.add(new THREE.HemisphereLight(0xdfefff, 0x3a3020, 1.5));
+      const center = hexToPixel(q, r, 1);
+      const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
+      sun.position.set(center.x + 4, 8, center.y + 5);
+      sun.target.position.set(center.x, 0, center.y);
+      sun.castShadow = true;
+      sun.shadow.mapSize.setScalar(2048);
+      sun.shadow.bias = -0.0008;
+      Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 });
+      scene.add(sun, sun.target);
+      const tickers = [];
+      const world = {
+        scene, renderer, requestRender() {}, addTicker(fn) { tickers.push(fn); return () => {}; },
+        controls: { addEventListener() {}, removeEventListener() {}, target: new THREE.Vector3() }, camera: new THREE.PerspectiveCamera(),
+      };
+      const data = water.data ?? { tiles: terrainOf(water) };
+      setGround(data);
+      store.items = { catalog: CATALOG };
+      store.summary = { buildings: { HARBOR: building ? 100 : 0, ...(wall ? { CITY_WALLS: 0 } : {}) } };
+      const state = new MapState();
+      state.visionRadius = 5;
+      state.setTerrain(data);
+      const terrain = new TerrainLayer(world, state, { catalog: CATALOG });
+      const plinths = new PlinthLayer(world, state, { catalog: CATALOG });
+      const buildings = new BuildingsLayer(world, state, models);
+      const walls = new WallLayer(world, state, models);
+      await terrain.init();
+      const tiles = {};
+      for (const [dq, dr] of LAND) {
+        const type = state.terrain.get(hexKey(q + dq, r + dr))?.type;
+        if (['lake', 'river', 'rock', 'bridge'].includes(type)) continue;
+        if (water.data && Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr)) > 1) continue;
+        tiles[hexKey(q + dq, r + dr)] = 'empty';
+      }
+      tiles[hexKey(q, r)] = { type: 'building', iid: 'HARBOR', anchor: true };
+      state.setFromServer({ tiles, path: [] });
+      for (let i = 0; i < 40 && [...terrain._models.values()].includes(null); i++) await wait(50);
+      await wait(wall ? 600 : 120);
+      terrain.rebuild();
+      tickers.forEach((fn) => fn(0.4));
+      const camera = new THREE.PerspectiveCamera(30, CELL.w / CELL.h, 0.1, 200);
+      const pitch = THREE.MathUtils.degToRad(top ? 89.9 : 48);
+      const distance = 8 / zoom;
+      const y = 0.3 + (groundHeight(center.x, center.y) || 0);
+      camera.position.set(center.x, y + Math.sin(pitch) * distance, center.y + Math.cos(pitch) * distance);
+      camera.lookAt(center.x, y, center.y);
+      renderer.render(scene, camera);
+      const x0 = (index % columns) * CELL.w;
+      const y0 = Math.floor(index / columns) * (CELL.h + CELL.label);
+      ctx.drawImage(renderer.domElement, x0, y0 + CELL.label);
+      ctx.fillStyle = '#e8e8e8';
+      ctx.font = '16px system-ui';
+      ctx.fillText(label, x0 + 8, y0 + 18);
+      buildings.destroy();
+      walls.destroy();
+      plinths._meshes.clear();
+    }
+
+    for (const [i, entry] of shown.entries()) {
+      try { await draw(entry, i); } catch (err) { window.__errors.push(`${entry[0]}: ${err.stack}`); }
+    }
+    window.__done = true;
+  </script>
+</body>
+</html>

@@ -24,6 +24,7 @@
 # footprint: named hex shape (see gameserver/models/footprints.py)
 # placement: tile (default, footprint on the hex map) | border (walls: no tile, they stand on
 #   the outline of the empire; one wall level at a time, a successor replaces its predecessor)
+# waterside: true = one of its tiles must border a lake or river (harbor)
 # model: logical path of the 3D model (GLB) relative to the web root, like towers:
 #   assets/3d/buildings/<name>.glb (served from web/assets/3d_high/buildings/). Optional —
 #   buildings without one are drawn as a placeholder on the map.
@@ -438,16 +439,18 @@ PHYSICIANS_HOUSE:
 HARBOR:
   era: bronze
   footprint: single
+  waterside: true
   image: assets/sprites/buildings/harbor
   model: assets/3d/buildings/harbor.glb
   name: "Harbor"
-  description: "A coastal trade hub where ships bring in gold and shorten travel."
+  description: "A trade hub on a lake or river where ships bring in gold and shorten travel."
   effort: 8865
   costs: {gold: 1200}
   requirements: [SAILING]
   effects:
-    gold_offset: 0.5
-    travel_offset: -900
+    gold_offset: 1.0
+    travel_offset: -1800
+    map_vision_radius_offset: 1
 
 # SWORD_MAKER:
 #   era: bronze
@@ -1345,7 +1348,7 @@ RAIL_ROADS:
   effort: 397236
   costs: {gold: 664855}
   requirements: [STEAM_ENGINE]
-  builds_on: HARBOR
+
   effects:
     travel_offset: -1800
     map_vision_radius_offset: 2
@@ -1373,7 +1376,6 @@ TELEGRAPH_OFFICE:
   effort: 540000
   costs: {gold: 940000}
   requirements: [TELEGRAPH]
-  builds_on: [LORE_COLLECTION, CARTOGRAPHER]
   builds_on: [LORE_COLLECTION, CARTOGRAPHER]
   effects:
     travel_offset: -600

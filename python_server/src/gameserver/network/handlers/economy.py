@@ -180,6 +180,7 @@ async def handle_item_request(
             "era": item.era,
             "footprint": [list(t) for t in resolve_footprint(item.footprint)],
             "placement": item.placement,
+            "waterside": item.waterside,
             "builds_on": list(item.builds_on),
             "advances_era": _advances_era(item),
         }
@@ -317,6 +318,7 @@ async def handle_item_request(
                 "excludes": list(item.excludes),
                 "footprint": [list(t) for t in resolve_footprint(item.footprint)],
                 "placement": item.placement,
+                "waterside": item.waterside,
                 "builds_on": list(item.builds_on),
                 "model": item.model,
             })
@@ -401,13 +403,15 @@ async def handle_new_item(
             )
             reason = check_placement(
                 empire.hex_map, iid, item.footprint, q, r, _battle_path_cells(battle), predecessors,
+                _site_rule(svc),
             )
             if reason == REASON_OUTSIDE and getattr(message, "buy_tiles", False):
                 frozen = _frozen_response("build_response")
                 if frozen:
                     return _fail(frozen["error"])
                 checker = PlacementChecker(
-                    empire.hex_map, item.footprint, _battle_path_cells(battle), predecessors, iid)
+                    empire.hex_map, item.footprint, _battle_path_cells(battle), predecessors, iid,
+                    _site_rule(svc))
                 to_buy = checker.tiles_to_buy(q, r, _buildable_when_bought(svc, target_uid))
                 if to_buy:
                     reason = None
@@ -464,6 +468,14 @@ def _claim_tile(svc: Any, empire: Any, uid: int, q: int, r: int, tile_price: flo
     svc.empire_service.invalidate_tile_index()
     log.info(f"Tile {tile_key} purchased by empire {empire.name} (uid={uid}) for {tile_price:.1f} gold")
     return new_type
+
+
+def _site_rule(svc: Any) -> Callable[[str, Any], bool]:
+    """``(iid, cells)`` -> whether the building may stand there: ``waterside`` ones only next to a lake or river."""
+    def check(iid: str, cells: Any) -> bool:
+        item = svc.upgrade_provider.get(iid) if iid and svc.upgrade_provider else None
+        return item is None or not item.waterside or not svc.terrain or bool(svc.terrain.at_water(cells))
+    return check
 
 
 def _buildable_when_bought(svc: Any, uid: int) -> Callable[[int, int], bool]:
@@ -577,14 +589,17 @@ async def handle_building_spots(
     # building has been started its predecessor is gone and must not be required again.
     chained = bool(item.builds_on) and iid not in empire.buildings
     predecessors = placed_predecessors(empire.hex_map, item.builds_on, empire.buildings) if chained else None
-    spots = placement_spots(empire.hex_map, iid, item.footprint, _battle_path_cells(battle), predecessors)
+    site_ok = _site_rule(svc)
+    spots = placement_spots(
+        empire.hex_map, iid, item.footprint, _battle_path_cells(battle), predecessors, site_ok)
     purchases: dict[str, Any] = {}
     if iid not in empire.buildings:
-        checker = PlacementChecker(empire.hex_map, item.footprint, _battle_path_cells(battle), predecessors, iid)
+        checker = PlacementChecker(
+            empire.hex_map, item.footprint, _battle_path_cells(battle), predecessors, iid, site_ok)
         purchases = _purchase_info(
             svc, empire, target_uid, checker, svc.empire_service.building_gold_cost(empire, item))
     if current is not None:
-        add_swaps(spots, empire.hex_map, item.footprint, current, _battle_path_cells(battle))
+        add_swaps(spots, empire.hex_map, item.footprint, current, _battle_path_cells(battle), site_ok)
     return {
         "success": True,
         "iid": iid,
@@ -634,10 +649,13 @@ async def handle_building_move(
             return {"success": False, "error": f"{item.name} has been built over and cannot be placed again"}
         battle = _get_active_battles().get(target_uid)
         # Paid for already: the chain was checked at the first placement, not again here
-        reason = check_placement(empire.hex_map, iid, item.footprint, q, r, _battle_path_cells(battle))
+        site_ok = _site_rule(svc)
+        reason = check_placement(
+            empire.hex_map, iid, item.footprint, q, r, _battle_path_cells(battle), site_ok=site_ok)
         swapped = None
         if reason == REASON_OCCUPIED and source is not None:
-            swapped = swap_target(empire.hex_map, item.footprint, source, q, r, _battle_path_cells(battle))
+            swapped = swap_target(
+                empire.hex_map, item.footprint, source, q, r, _battle_path_cells(battle), site_ok)
         if swapped and source is not None:
             swap_tiles(empire.hex_map, item.footprint, source, (q, r))
             _refresh_after_move(svc, empire, battle, label="building_swap")
@@ -707,14 +725,14 @@ async def handle_tower_spots(
         if battle is not None:
             return {"success": False, "error": "Cannot move during a battle"}
         assert q is not None and r is not None
-        spots = marker_spots(empire.hex_map, q, r)
+        spots = marker_spots(empire.hex_map, q, r, _site_rule(svc))
     else:
         _tile, error = _placed_tower(svc, empire, q, r)
         if error:
             return {"success": False, "error": error}
         assert q is not None and r is not None
         spots = tower_spots(empire.hex_map, q, r, _battle_path_cells(battle))
-        add_swaps(spots, empire.hex_map, "single", (q, r), _battle_path_cells(battle))
+        add_swaps(spots, empire.hex_map, "single", (q, r), _battle_path_cells(battle), _site_rule(svc))
     return {
         "success": True,
         "footprint": [[0, 0]],
@@ -768,7 +786,7 @@ async def handle_tower_move(
         if marker:
             if battle is not None:
                 return {"success": False, "error": "Cannot move during a battle"}
-            reason = marker_reason(empire.hex_map, (from_q, from_r), q, r)
+            reason = marker_reason(empire.hex_map, (from_q, from_r), q, r, _site_rule(svc))
             if reason:
                 return {"success": False, "error": f"Cannot move {marker}: {reason}"}
             swap_tiles(empire.hex_map, "single", (from_q, from_r), (q, r))
@@ -779,7 +797,8 @@ async def handle_tower_move(
         reason = checker.reason(q, r)
         swapped = None
         if reason == REASON_OCCUPIED:
-            swapped = swap_target(empire.hex_map, "single", (from_q, from_r), q, r, _battle_path_cells(battle))
+            swapped = swap_target(
+                empire.hex_map, "single", (from_q, from_r), q, r, _battle_path_cells(battle), _site_rule(svc))
         if swapped:
             swap_tiles(empire.hex_map, "single", (from_q, from_r), (q, r))
         elif reason:

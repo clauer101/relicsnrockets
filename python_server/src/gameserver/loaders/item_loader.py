@@ -132,6 +132,7 @@ def _parse_section(type_key: str, section: dict[str, Any]) -> list[ItemDetails]:
             image=attrs.get("image", ""),
             footprint=_footprint_name(iid, attrs),
             placement=_placement(iid, attrs),
+            waterside=bool(attrs.get("waterside", False)),
             building_boost_neighbor=_boost_neighbors(iid, attrs),
             era=attrs.get("era", ""),
             branch=attrs.get("branch", "main"),

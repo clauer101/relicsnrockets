@@ -6,6 +6,7 @@
  * up to the own castle and spawnpoint (base_ramp.js).
  */
 
+import { harborsInView } from '../rules/harbor_rules.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ERA_KEYS } from '../../lib/eras.js';
@@ -108,15 +109,16 @@ export class PlinthLayer {
       if (!groups.has(id)) groups.set(id, { era: ERA_KEYS.includes(era) ? era : ERA_KEYS[0], cells: [] });
       groups.get(id).cells.push(parseKey(key));
     };
+    const harbors = harborsInView(this.state, this.catalog); // these stand in their basin
     const isBase = (type) => type === 'castle' || type === 'spawnpoint';
     for (const [key, t] of this.state.tiles) {
-      if (t.type === 'building') add(`b:${t.iid}`, key, this.catalog[t.iid]?.era);
+      if (t.type === 'building') { if (!harbors.has(key)) add(`b:${t.iid}`, key, this.catalog[t.iid]?.era); }
       else if (isBase(t.type)) { if (!this.state.gated.has(key)) add(key, key, this.ownEra()); }
       else if (!NON_TOWER_TYPES.has(t.type)) add(key, key, this.catalog[t.type]?.era);
     }
     for (const [key, n] of this.state.neighbors) {
       if (n.uid == null || this.state.tiles.get(key)?.type !== undefined && this.state.tiles.get(key).type !== 'void') continue;
-      if (n.tile_type === 'building') add(`b:${n.uid}:${n.iid}`, key, this.catalog[n.iid]?.era);
+      if (n.tile_type === 'building') { if (!harbors.has(key)) add(`b:${n.uid}:${n.iid}`, key, this.catalog[n.iid]?.era); }
       // the era of a foreign castle or spawnpoint is unknown: first era
       else if (isBase(n.tile_type)) { if (!this.state.gated.has(key)) add(key, key, null); }
       else if (n.tile_type && !NON_TOWER_TYPES.has(n.tile_type)) add(key, key, this.catalog[n.iid ?? n.tile_type]?.era);

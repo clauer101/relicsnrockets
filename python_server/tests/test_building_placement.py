@@ -9,6 +9,7 @@ from gameserver.engine.building_placement import (
     REASON_OCCUPIED,
     REASON_OUTSIDE,
     REASON_PATH_BLOCKED,
+    REASON_WATER,
     add_swaps,
     building_anchor,
     building_cells,
@@ -725,3 +726,74 @@ async def test_spawnpoint_swaps_with_a_castle_tile(svc):
     resp = await handle_tower_move(_msg(from_q=0, from_r=0, q=6, r=0), 7)
     assert resp["success"] is True
     assert (tiles["0,0"], tiles["6,0"]) == ("castle", "spawnpoint")
+
+
+# -- waterside buildings (harbor) -------------------------------------------
+
+
+@pytest.fixture
+def harbor_svc(svc, tmp_path):
+    """A harbor in the catalog and a lake on (3,3): it borders (3,2) and (4,2)."""
+    from types import SimpleNamespace
+
+    from gameserver.engine.terrain import TerrainService
+    harbor = ItemDetails(
+        iid="HARBOR", name="Harbor", item_type=ItemType.BUILDING, effort=20, costs={"gold": 10.0},
+        requirements=["INIT"], effects={}, footprint="single", waterside=True)
+    svc.upgrade_provider.load([*_items(), harbor])
+    svc.terrain = TerrainService(tmp_path, lambda: SimpleNamespace(terrain={}))
+    svc.terrain._tiles = {(3, 3): {"q": 3, "r": 3, "type": "lake"}}
+    return svc
+
+
+async def test_harbor_needs_water_next_to_it(harbor_svc):
+    empire = _empire(harbor_svc)
+    spots = await handle_building_spots(_msg(iid="HARBOR"), 7)
+    assert sorted(spots["anchors"]) == [[3, 2], [4, 2]]
+    assert spots["reasons"]["1,2"] == REASON_WATER
+    assert [1, 2] in (await handle_building_spots(_msg(iid="HUT"), 7))["anchors"]
+
+    resp = await handle_new_item(_msg(iid="HARBOR", q=1, r=2), 7)
+    assert resp["success"] is False and REASON_WATER in resp["error"]
+    assert empire.resources["gold"] == 100.0 and empire.hex_map["1,2"] == "empty"
+    resp = await handle_new_item(_msg(iid="HARBOR", q=3, r=2), 7)
+    assert resp["success"] is True, resp
+
+    resp = await handle_building_move(_msg(iid="HARBOR", q=1, r=2), 7)
+    assert resp["success"] is False and REASON_WATER in resp["error"]
+    resp = await handle_building_move(_msg(iid="HARBOR", q=4, r=2), 7)
+    assert resp["success"] is True, resp
+
+
+async def test_harbor_purchases_only_list_tiles_at_the_water(harbor_svc):
+    purchases = (await handle_building_spots(_msg(iid="HARBOR"), 7))["purchases"]
+    assert "2,3" in purchases  # next to the lake
+    assert "0,3" not in purchases and "7,1" not in purchases
+    _empire(harbor_svc).resources["gold"] = 100000.0
+    resp = await handle_new_item(_msg(iid="HARBOR", q=7, r=1, buy_tiles=True), 7)
+    assert resp["success"] is False
+    assert _empire(harbor_svc).hex_map["7,1"] == "void"
+
+
+async def test_swaps_do_not_take_the_harbor_off_the_water(harbor_svc):
+    tiles = _empire(harbor_svc).hex_map
+    place_building(tiles, "HARBOR", [(3, 2)], (3, 2))
+    _empire(harbor_svc).buildings["HARBOR"] = 0.0
+    tiles["1,2"] = tiles["4,2"] = "ARROW"
+    assert (await handle_building_spots(_msg(iid="HARBOR"), 7))["swaps"] == {"4,2": "ARROW"}
+    assert "3,2" not in (await handle_tower_spots(_msg(q=1, r=2), 7))["swaps"]
+    assert (await handle_tower_spots(_msg(q=4, r=2), 7))["swaps"]["3,2"] == "HARBOR"
+    resp = await handle_tower_move(_msg(from_q=1, from_r=2, q=3, r=2), 7)
+    assert resp["success"] is False
+    # the spawnpoint is not at the water either
+    assert "3,2" not in (await handle_tower_spots(_msg(q=0, r=0), 7))["swaps"]
+    resp = await handle_tower_move(_msg(from_q=0, from_r=0, q=3, r=2), 7)
+    assert resp["success"] is False
+    assert building_anchor(tiles, "HARBOR") == (3, 2)
+
+
+async def test_harbor_stands_anywhere_in_a_world_without_terrain(harbor_svc):
+    harbor_svc.terrain._tiles = {}
+    assert [1, 2] in (await handle_building_spots(_msg(iid="HARBOR"), 7))["anchors"]
+    harbor_svc.terrain = None
+    assert [1, 2] in (await handle_building_spots(_msg(iid="HARBOR"), 7))["anchors"]

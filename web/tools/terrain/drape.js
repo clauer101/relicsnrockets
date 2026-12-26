@@ -89,8 +89,8 @@ export class HeightDrape {
   }
 
   /** Drape `material` itself (for materials that are changed later, e.g. pulsing). */
-  patch(material, { shade = false } = {}) {
-    this._patch(material, material, shade);
+  patch(material, { shade = false, level = false } = {}) {
+    this._patch(material, material, shade, level);
     material.needsUpdate = true;
   }
 
@@ -103,7 +103,8 @@ export class HeightDrape {
     return this._depth;
   }
 
-  _patch(material, source, shade = true) {
+  /** level: shaded like the ground at height 0, but not lifted (water). */
+  _patch(material, source, shade = true, level = false) {
     const before = source?.onBeforeCompile;
     const key = source?.customProgramCacheKey?.() ?? '';
     material.onBeforeCompile = (shader, renderer) => {
@@ -124,7 +125,7 @@ export class HeightDrape {
             #endif
             return modelMatrix * p;
           }`)
-        .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
+        .replace('#include <defaultnormal_vertex>', level ? '#include <defaultnormal_vertex>' : `#include <defaultnormal_vertex>
           {
             vec2 at = drapeWorld(position).xz;
             vec2 e = vec2(${TEXEL.toFixed(2)}, 0.0);
@@ -136,7 +137,7 @@ export class HeightDrape {
           }`)
         .replace('#include <project_vertex>', `
           vec4 draped = drapeWorld(transformed);
-          vLift = terrainHeight(draped.xz);
+          vLift = ${level ? '0.0' : 'terrainHeight(draped.xz)'};
           draped.y += vLift;
           vec4 mvPosition = viewMatrix * draped;
           gl_Position = projectionMatrix * mvPosition;`)
@@ -150,6 +151,6 @@ export class HeightDrape {
         .replace('#include <color_fragment>', `#include <color_fragment>
           diffuseColor.rgb *= 0.85 + 0.3 * clamp(vLift, 0.0, 1.5);`);
     };
-    material.customProgramCacheKey = () => `${key}|draped|${shade}`;
+    material.customProgramCacheKey = () => `${key}|draped|${shade}|${level}`;
   }
 }

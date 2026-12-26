@@ -15,7 +15,11 @@ import * as THREE from 'three';
 import { parseKey } from '../../lib/hex.js';
 import { NON_TOWER_TYPES } from '../state/map_state.js';
 import { hexToWorld } from './terrain.js';
-import { createCastle, createSpawnpoint, createTowerPlaceholder, disposePlaceholder } from './placeholders.js';
+import {
+  createBuildingPlaceholder, createCastle, createSpawnpoint, createTowerPlaceholder, disposeBuildingPlaceholder, disposePlaceholder,
+} from './placeholders.js';
+import { harborsInView } from '../rules/harbor_rules.js';
+import { showBuildingModel } from './building_models.js';
 import { ModelBatches } from './model_batches.js';
 import { aimAt, animatedNodes, clipTargetNode } from './model_loader.js';
 import { TILE_TOP, baseModel } from './model_rules.js';
@@ -83,7 +87,8 @@ export class StructuresLayer {
       seen.add(key);
       if (this._items.get(key)?.type === type && this._items.get(key).yaw === this._yaw(key, type)) continue;
       this._remove(key);
-      this._add(key, type);
+      if (this.catalog[type]?.waterside) this._addHarbor(key, type);
+      else this._add(key, type);
     }
     for (const key of [...this._items.keys()]) if (!seen.has(key)) this._remove(key);
     this.world.requestRender();
@@ -142,6 +147,27 @@ export class StructuresLayer {
     }
     const model = !NON_TOWER_TYPES.has(type) && this.catalog[type]?.model;
     if (model) this._loadModel(key, item, model, 'structure', this.catalog[type].scale_factor ?? 1);
+  }
+
+  /** A neighbor's harbor: put together for the water around it, as the own one (scene/buildings.js). */
+  _addHarbor(key, type) {
+    const { q, r } = parseKey(key);
+    const links = harborsInView(this.state, this.catalog).get(key) ?? null;
+    const footprint = [{ dq: 0, dr: 0 }];
+    const object = createBuildingPlaceholder(footprint, { opacity: this.opacity });
+    const item = { type, object, instance: null, yaw: 0, firing: 0, building: true, mixer: null };
+    object.position.copy(hexToWorld(q, r, TILE_TOP + (links ? 0 : seatHeight([{ q, r }]))));
+    this.world.scene.add(object);
+    this._items.set(key, item);
+    showBuildingModel(this.models, object, this.catalog[type].model, footprint, { anchor: { q, r }, links }).then((shown) => {
+      if (!shown || this._items.get(key) !== item) return;
+      item.mixer = object.userData.mixer ?? null;
+      if (item.mixer) {
+        item.mixer.update(0); // pose the first frame: it stays visible while the clips stand still
+        this._addMixer(item.mixer);
+      }
+      this.world.requestRender();
+    });
   }
 
   async _loadModel(key, item, model, kind, scaleFactor = 1) {
@@ -241,6 +267,11 @@ export class StructuresLayer {
       item.instance.mixer?.stopAllAction();
       this._mixers.delete(item.instance.mixer);
       this._updateTicker();
+    } else if (item.building) {
+      item.mixer?.stopAllAction();
+      this._mixers.delete(item.mixer);
+      this._updateTicker();
+      disposeBuildingPlaceholder(item.object);
     } else {
       disposePlaceholder(item.object);
     }
@@ -308,6 +339,7 @@ export class StructuresLayer {
   _animating() {
     for (const item of this._items.values()) {
       const { instance, entry } = item;
+      if (item.mixer && this.ambientEnabled) return true; // harbor
       if (instance?.mixer && entry.clips.ambient.some((name) => !instance.actions[name].paused)) return true;
     }
     return false;
@@ -318,6 +350,7 @@ export class StructuresLayer {
     if (run && !this._stopTicker) {
       this._stopTicker = this.world.addTicker((dt) => {
         for (const item of this._items.values()) {
+          if (this.ambientEnabled) item.mixer?.update(dt); // harbor
           const mixer = item.instance?.mixer;
           if (!mixer) continue;
           mixer.update(dt);
@@ -335,7 +368,7 @@ export class StructuresLayer {
   stats() {
     let placeholders = 0;
     for (const item of this._items.values()) {
-      if (!item.instance && item.type !== 'castle' && item.type !== 'spawnpoint') placeholders++;
+      if (!item.instance && !item.building && item.type !== 'castle' && item.type !== 'spawnpoint') placeholders++;
     }
     return { structures: this._items.size, placeholders, batched: this._batches.stats() };
   }

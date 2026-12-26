@@ -180,12 +180,13 @@ function spawnOpening(edges, terrain) {
 }
 
 /**
- * Wall of an empire: its whole outline except the lake shores, with a gate at the spawnpoint tile
+ * Wall of an empire: its whole outline except the lake shores and the docks of a harbor, with a gate at the spawnpoint tile
  * (the critters' way in, see spawnOpening()).
  * @param {Map<string, {type:string}>} tiles
  * @param {Map<string, {type:string}>} [terrain]  season terrain by hex key
+ * @param {Map<string, {shores:Map<string, object>}>} [harbors]  rules/harbor_rules.js harborsOn
  */
-export function wallLayoutFor(tiles, terrain) {
+export function wallLayoutFor(tiles, terrain, harbors) {
   const edges = empireOutline(tiles);
   const edgeId = (e) => `${e.key}:${e.corner}`;
   const opening = new Set();
@@ -195,7 +196,7 @@ export function wallLayoutFor(tiles, terrain) {
   }
   return wallLayout(edges, {
     skip: (edge) => opening.has(edgeId(edge)),
-    open: (edge) => facesLake(edge, terrain),
+    open: (edge) => facesLake(edge, terrain) || !!harbors?.get(edge.key)?.shores.has(edge.facing),
   });
 }
 

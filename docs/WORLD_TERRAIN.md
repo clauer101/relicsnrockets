@@ -109,6 +109,7 @@ Water tiles replace `hex_tile`; forest, field and rock are overlays on top of it
 | Lake | `lake_<mask>`: the 14 rotation-distinct 6-bit masks, `1` = that edge is open water |
 | River | `river_source`, `river_straight`, `river_bend`, `river_fork` |
 | River into lake | `mouth_straight`, `mouth_left`, `mouth_right` |
+| River next to a harbor | `river_<mask>`: 18 masks, `2` = river edge, `1` = open to the harbor (or to a lake). Placed by the game only, never by the generator |
 | Bridge | `bridge_a`, `bridge_b` (mirrored deck directions) |
 | Forest | `forest_1` to `forest_3` (more pines with each) |
 | Field | `field_1` wheat, `field_2` corn, `field_3` ploughed |
@@ -123,6 +124,15 @@ only on the edge type and on which of its corners touch land, so both neighbors 
 same vertices. Open edges reach the full hex radius; land edges keep the gap and bevel of
 `hex_tile`. The material `M_Water` takes its texture coordinates from the world position,
 so the ripples continue across tiles.
+
+**Harbor.** A building with `waterside: true` (`HARBOR`) must have a lake or river next to one of its tiles
+(`TerrainService.at_water`, reason `water_required`; bridges do not count, a world without terrain has no such rule).
+`rules/harbor_rules.js` works out what it is joined to: its own hex is drawn as the lake tile that is open to all of
+these neighbors, and each of them as the variant with one more open edge. The season map itself does not change.
+The model is put together from modules in `scene/harbor_assembly.js`: a dock on every open edge, a quay on every other
+one, a mole on a corner between two waters that are not joined there. On a slope the hex is dug out to water level and
+the ground next to it becomes the bank (`setBasins` in `scene/ground.js`). City walls leave the docks open.
+`web/tools/harbor-check.html` shows all cases (`?set=lake|river|mixed|world|relief`).
 
 **Build** (in `rnr_artwork`):
 

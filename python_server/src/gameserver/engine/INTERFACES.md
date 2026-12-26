@@ -54,24 +54,26 @@ Rückgabe: `None` = Erfolg, `str` = Fehlermeldung.
 
 ### building_placement (pure functions on `Empire.hex_map`)
 ```python
-check_placement(hex_map, iid, footprint, q, r, battle_path=None, predecessors=None) -> str | None  # reason code or None
-placement_spots(hex_map, iid, footprint, battle_path=None, predecessors=None) -> {"anchors", "reasons"}
+check_placement(hex_map, iid, footprint, q, r, battle_path=None, predecessors=None, site_ok=None) -> str | None  # reason code or None
+placement_spots(hex_map, iid, footprint, battle_path=None, predecessors=None, site_ok=None) -> {"anchors", "reasons"}
 PlacementChecker.tiles_to_buy(q, r, is_buyable) -> [cell]   # tiles to buy (in order) to make an anchor valid, [] if that does not help
 PlacementChecker.purchases(is_buyable) -> {anchor: [cell]}  # every anchor that becomes valid by buying tiles
 tower_spots(hex_map, q, r, battle_path=None) -> {"anchors", "reasons"}   # one-tile tower moves (own tile counts as free)
-marker_spots(hex_map, q, r) -> {"anchors", "reasons", "swaps"}   # spawnpoint/castle tile: empty target or swap with a one-tile building/tower, path stays open
-marker_reason(hex_map, source, q, r) -> reason | None
+marker_spots(hex_map, q, r, site_ok=None) -> {"anchors", "reasons", "swaps"}   # spawnpoint/castle tile: empty target or swap with a one-tile building/tower, path stays open
+marker_reason(hex_map, source, q, r, site_ok=None) -> reason | None
 map_without_tower(hex_map, q, r) -> HexMap              # copy with the tower on (q, r) turned into "empty"
 placed_predecessors(hex_map, builds_on, buildings) -> set[str]  # completed + placed: must be built over
 built_over(buildings, items) -> set[str]  # predecessors replaced by a started successor: finished, but gone from the map for good
 place_building(hex_map, iid, cells, anchor, predecessors=()) -> None   # writes tiles; covered predecessors are removed
 remove_building(hex_map, iid) -> None                 # tiles back to "empty"
-swap_target(hex_map, footprint, source, q, r, battle_path=None) -> str | None  # iid that changes places, or None
+swap_target(hex_map, footprint, source, q, r, battle_path=None, site_ok=None) -> str | None  # iid that changes places, or None
 swap_tiles(hex_map, footprint, source, target) -> None                        # exchange two footprints
-add_swaps(spots, hex_map, footprint, source, battle_path=None) -> spots       # swappable anchors become valid
+add_swaps(spots, hex_map, footprint, source, battle_path=None, site_ok=None) -> spots       # swappable anchors become valid
 reconcile_building_tiles(old_map, new_tiles) -> str | None  # PUT /api/map must not change building tiles
 ```
-Reason codes: `outside_territory`, `occupied`, `battle_path`, `path_blocked`, `predecessor_required`. A placed building
+Reason codes: `outside_territory`, `occupied`, `battle_path`, `path_blocked`, `predecessor_required`,
+`water_required`. `site_ok(iid, cells) -> bool` says whether a building may stand on these cells (catalog `waterside`:
+next to a lake or river); without it every site is fine. A placed building
 occupies every footprint tile (tile type `building`, see `models/tile_types.py`), so it blocks
 critters like a tower. The network handlers (`handle_new_item`, `handle_building_move`,
 `handle_building_spots`) call these under `EmpireService.mutation_lock(uid)`.
@@ -160,6 +162,6 @@ GameLoop lauscht auf Events → reagiert im nächsten Tick ◄─────┘
 ## terrain.py — `TerrainService`
 
 Frozen season terrain (see `docs/WORLD_TERRAIN.md`): `load()`, `new_season_map(season)` (season wipe
-only), `type_at(q, r)`, `bridge_tile(q, r)`, `client_data()`, `spawn_spacing`, `spawn_clear`,
+only), `type_at(q, r)`, `at_water(cells)`, `bridge_tile(q, r)`, `client_data()`, `spawn_spacing`, `spawn_clear`,
 `price_factor(terrain_type)`. `replace_terrain_params(yaml_text, section, params)` rewrites
 `terrain.generator` or `terrain.height`.

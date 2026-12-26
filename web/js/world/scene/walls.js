@@ -31,6 +31,7 @@ import { fmtSecs } from '../../lib/format.js';
 import { icon } from '../ui/icons.js';
 import { applyLabelScale } from './label_scale.js';
 import { TAP_LIFT, currentWall, structureClaimsTap, wallLayoutFor } from '../rules/wall_rules.js';
+import { harborsInView } from '../rules/harbor_rules.js';
 import {
   APOTHEM, WALL_SCALE, clipWallMaterial, flankMatrix, gateFlanks, gateLength, gateModelUrl, gateSpec, stretchGate,
   wallClipPlanes, wallMatrix,
@@ -203,7 +204,7 @@ export class WallLayer {
       ...wall,
       model: catalog[wall.iid]?.model,
       underConstruction: !this._preview && built.underConstruction,
-      ...wallLayoutFor(this.state.tiles, this.state.terrain),
+      ...wallLayoutFor(this.state.tiles, this.state.terrain, harborsInView(this.state, catalog)),
     };
   }
 
@@ -213,7 +214,7 @@ export class WallLayer {
     const wall = this.state.enemyWalls.get(uid);
     if (!wall) return null;
     const inView = ({ key }) => this.state.neighbors.get(key)?.uid === uid;
-    const { pieces, gates } = wallLayoutFor(wall.tiles, this.state.terrain);
+    const { pieces, gates } = wallLayoutFor(wall.tiles, this.state.terrain, harborsInView(this.state, store.items?.catalog));
     return {
       iid: wall.iid,
       model: wall.model,

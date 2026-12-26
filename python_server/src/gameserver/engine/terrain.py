@@ -16,12 +16,14 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Iterable, Mapping, Optional
 
 log = logging.getLogger(__name__)
 
 # Terrain types that can never be bought or built on
 IMPASSABLE = frozenset({"lake", "river", "rock"})
+# Terrain types a waterside building (harbor) opens to; under a bridge there is no room for it
+WATER = frozenset({"lake", "river"})
 # Edge (index into HEX_DIRS) where the deck of a bridge model starts at rotation 0
 _DECK_BASE = {"bridge_a": 1, "bridge_b": 2}
 _GENERATE_ATTEMPTS = 5
@@ -208,6 +210,14 @@ class TerrainService:
     def type_at(self, q: int, r: int) -> str:
         tile = self._tiles.get((q, r))
         return str(tile["type"]) if tile else "grass"
+
+    def at_water(self, cells: Iterable[tuple[int, int]]) -> bool:
+        """Whether one of the cells borders a lake or river. A world without terrain has no water to ask for: True."""
+        if not self._tiles:
+            return True
+        return any(
+            self.type_at(q + dq, r + dr) in WATER
+            for q, r in cells for dq, dr in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, -1), (-1, 1)))
 
     def is_slope(self, q: int, r: int) -> bool:
         """A slope nothing can be built on (``slopes_buildable: false``): path only."""

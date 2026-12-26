@@ -16,7 +16,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { animatedNodes, loadModel, loadModelOverrides, placeNormalized } from './model_loader.js';
 import { atlasSkinnedMaterials } from './atlas.js';
-import { isModularBase } from './base_assembly.js';
+import { MODULE_NAME, isModularBase } from './base_assembly.js';
 import { trimObjectPlates } from './plates.js';
 import { modelUrl } from './model_rules.js';
 
@@ -336,7 +336,7 @@ export function mergeByAnimatedGroup(root, animations) {
   // Modular era bases (scene/base_assembly.js): the module roots (part_core, part_wall_cc ...) are assembled per
   // placement, so nothing may be merged across them.
   const groupOf = (obj) => {
-    for (let o = obj; o && o !== root; o = o.parent) if (animated.has(o) || /part_[a-z]+(_[cf]{2})?$/.test(o.name)) return o;
+    for (let o = obj; o && o !== root; o = o.parent) if (animated.has(o) || MODULE_NAME.test(o.name)) return o;
     return root;
   };
 

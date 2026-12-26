@@ -9,12 +9,13 @@
  * around the own tiles) keep the plain grass; only bought tiles get the own tint.
  */
 
-import { bendable, coverGround, drape, hasRelief } from './ground.js';
+import { bendable, coverGround, drape, hasRelief, setBasins } from './ground.js';
 import * as THREE from 'three';
 import { loadGltf } from './gltf_loader.js';
 import { hexToPixel, hexCorners, parseKey } from '../../lib/hex.js';
 import { capTextureSize, DEFAULT_MAX_TEXTURE_SIZE } from './model_loader.js';
 import { TILE_TOP, modelUrl } from './model_rules.js';
+import { harborsInView } from '../rules/harbor_rules.js';
 import { worldSpaceWater } from './water_material.js';
 import { QUALITY } from '../quality.js';
 
@@ -52,10 +53,12 @@ export class TerrainLayer {
   /**
    * @param {import('./world_scene.js').WorldScene} world
    * @param {import('../state/map_state.js').MapState} state
+   * @param {{catalog?:Object<string, {waterside?:boolean}>}} [opts]  item catalog: which buildings are harbors
    */
-  constructor(world, state) {
+  constructor(world, state, { catalog = {} } = {}) {
     this.world = world;
     this.state = state;
+    this.catalog = catalog;
     /** @type {{geometry:THREE.BufferGeometry, material:THREE.Material}[]} */
     this._parts = [];
     /** @type {THREE.InstancedMesh[]} */
@@ -66,6 +69,13 @@ export class TerrainLayer {
     world.scene.add(this._hover);
     this._selection = this._createSelection();
     world.scene.add(this._selection);
+    // Before every other layer: they stand on the ground as it is with the harbor basins
+    for (const event of ['tiles', 'fog']) state.on(event, () => setBasins(this._harbors().keys()));
+  }
+
+  /** The harbors on the map; each stands in a basin that is open to the lakes and rivers next to it. */
+  _harbors() {
+    return harborsInView(this.state, this.catalog);
   }
 
   async init() {
@@ -114,13 +124,26 @@ export class TerrainLayer {
 
     /** model name ('' = grass tile) → instances */
     const batches = new Map();
-    const add = (name, key, color, rot = 0) => {
+    const add = (name, key, color, rot = 0, waterColor = color) => {
       if (!batches.has(name)) batches.set(name, []);
-      batches.get(name).push({ key, color, rot });
+      batches.get(name).push({ key, color, rot, waterColor });
     };
+    const harbors = this._harbors();
+    const shores = new Map([...harbors.values()].flatMap((links) => [...links.shores]));
+    setBasins(harbors.keys());
     const rocks = new Map(); // anchor key → color; one model covers several hexes
     for (const { key, color } of hexes) {
       const t = this.state.terrain.get(key);
+      const basin = harbors.get(key)?.basin;
+      if (basin && this._model(basin.variant)) {
+        add(basin.variant, key, color, basin.rot, COLORS.neutral); // no seam between its water and the lake
+        continue;
+      }
+      const shore = shores.get(key);
+      if (shore && this._model(shore.variant)) {
+        add(shore.variant, key, color, shore.rot);
+        continue;
+      }
       if (t && WATER_TYPES.has(t.type) && this._model(t.variant)) {
         add(t.variant, key, color, t.rot);
         continue;
@@ -154,20 +177,21 @@ export class TerrainLayer {
       const bend = hasRelief() && !/^(lake|river|mouth|bridge)_/.test(name);
       for (const part of parts || []) {
         const { material } = part;
+        const water = material.name.startsWith('M_Water');
         const geometry = bend ? bendable(part.geometry, part.local) : part.geometry;
         const local = bend ? identity : part.local;
         const im = new THREE.InstancedMesh(geometry, material, list.length);
         im.receiveShadow = true;
         im.castShadow = name !== '' && !FLAT_MODEL.test(name);
-        list.forEach(({ key, color, rot }, i) => {
+        list.forEach(({ key, color, rot, waterColor }, i) => {
           const { q, r } = parseKey(key);
           rotation.setFromAxisAngle(UP, (rot * Math.PI) / 3);
           matrix.compose(hexToWorld(q, r, 0), rotation, ONE).multiply(local);
           im.setMatrixAt(i, matrix);
-          im.setColorAt(i, color);
+          im.setColorAt(i, water ? waterColor : color);
         });
         im.computeBoundingSphere();
-        drape(im, { shade: true });
+        drape(im, { shade: true, level: water });
         this.world.scene.add(im);
         this._meshes.push(im);
       }

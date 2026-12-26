@@ -623,6 +623,8 @@ building's own tiles then count as free).
 - `builds_on` — iids of the predecessors a building must be built over (also in `items.catalog[iid]`). The loader also adds them to `requirements`, so a building is neither available nor buildable until all of them are built, and clients list them under "Requires".
 - `effects` (buildings) — the effects the building grants: its own plus those of every building it replaced (`builds_on`, transitively), since a replaced building's effects end. `effect_sources` — the breakdown as `[[iid, {key: value}], …]`, the building itself first, then its predecessors nearest first (both in `items.buildings[iid]` and `items.catalog[iid]`).
 - `placement` — `tile` (footprint on the map) or `border` (walls: no tile, they stand on the empire's outline; no position on `POST /api/empire/build`, `building/spots` and `building/move` reject them).
+- `waterside` — `true`: one of the building's tiles must border a lake or river (`water_required` otherwise). Holds for
+  moves and swaps too; on a world without terrain it has no effect.
 - `items.catalog[iid].model` — logical GLB path of a building (`assets/3d/buildings/<name>.glb`) or
   `null`; the 3D map shows it fitted into the footprint, a placeholder until it has loaded.
 - `current` — anchor of the placed building as `[q, r]`, or `null`.
@@ -633,7 +635,8 @@ building's own tiles then count as free).
   `tiles` in buying order). They are not in `anchors`. Build there with `buy_tiles: true`. Also in
   `GET /api/empire/tower/spots?iid=…` for a new tower: buy the tile first, then save the map.
 - `reasons` — invalid candidate anchors (those whose footprint touches an own tile) mapped to a
-  reason: `outside_territory`, `occupied`, `battle_path`, `path_blocked`, `predecessor_required`. An anchor in neither
+  reason: `outside_territory`, `occupied`, `battle_path`, `path_blocked`, `predecessor_required`,
+  `water_required`. An anchor in neither
   collection touches no own tile (`outside_territory`).
 
 ---

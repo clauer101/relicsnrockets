@@ -121,11 +121,14 @@ function cornerFrame(cell, corner) {
   return { pos: new THREE.Vector3(x, 0, -y), yaw: (corner + 90) * DEG };
 }
 
-/** Module roots of a loaded base scene by kind ('core', 'wall_cc', ...); empty when the base is not modular. */
+/** Name of a module root: part_core, part_wall_cc, part_dock_a, ... */
+export const MODULE_NAME = /part_([a-z]+(?:_[a-z]{1,2})?)$/;
+
+/** Module roots of a loaded scene by kind ('core', 'wall_cc', 'dock_a', ...); empty when the model is not modular. */
 export function moduleParts(scene) {
   const parts = {};
   scene.traverse((o) => {
-    const m = /part_([a-z]+(?:_[cf]{2})?)$/.exec(o.name);
+    const m = MODULE_NAME.exec(o.name);
     if (m && !parts[m[1]]) parts[m[1]] = o;
   });
   return parts;
@@ -217,6 +220,17 @@ export function assembleBase(scene, animations, cells, gates = []) {
     put(`${gate ? 'gate' : 'wall'}_${e.ends}`, edgeFrame(e.cell, e.normal));
   }
   if (parts.corner) for (const c of convexCorners(cells)) put('corner', cornerFrame(c.cell, c.corner));
+  return mergeModules(holder, animations, 'modular_base');
+}
+
+/**
+ * Merge placed module copies into few draws.
+ * @param {THREE.Group} holder  the copies, in model space
+ * @param {THREE.AnimationClip[]} animations  clips of the model
+ * @param {string} name
+ * @returns {{object:THREE.Group, clips:THREE.AnimationClip[], draws:number}}
+ */
+export function mergeModules(holder, animations, name) {
   holder.updateMatrixWorld(true);
 
   // merge per material (static) and per material + morph layout (effects)
@@ -232,7 +246,7 @@ export function assembleBase(scene, animations, cells, gates = []) {
     b.sources.push(o.name);
   });
   const object = new THREE.Group();
-  object.name = 'modular_base';
+  object.name = name;
   const clips = [];
   let i = 0;
   for (const b of buckets.values()) {
@@ -241,6 +255,7 @@ export function assembleBase(scene, animations, cells, gates = []) {
       console.warn('[base_assembly] could not merge a material group; keeping parts separate');
       continue;
     }
+    merged.morphTargetsRelative = b.geometries[0].morphTargetsRelative; // mergeGeometries drops it
     const mesh = new THREE.Mesh(merged, b.material);
     mesh.name = `${b.morph ? 'fx' : 'static'}_${i++}`;
     mesh.castShadow = !b.morph;
