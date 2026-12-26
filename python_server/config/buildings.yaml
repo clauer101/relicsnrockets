@@ -449,7 +449,7 @@ HARBOR:
   requirements: [SAILING]
   effects:
     gold_offset: 1.0
-    travel_offset: -1800
+    travel_offset: -900
     map_vision_radius_offset: 1
 
 # SWORD_MAKER:
