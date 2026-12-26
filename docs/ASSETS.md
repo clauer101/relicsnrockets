@@ -18,7 +18,8 @@ Status: current. Rules for where image and model files live and how they are mad
 ```
 web/
 ├── public/                     copied 1:1 to the web root by Vite
-│   ├── favicon.svg, favicon.ico    browser tab icon (simplified crest)
+│   ├── crest.svg                   logo on the site (landing page, sign-up, reset)
+│   ├── favicon.svg, favicon.ico    browser tab icon only (simplified crest)
 │   ├── icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png   PWA icons (single copy; /icon-192.png ...)
 │   ├── basis/, fonts/, sw.js, sitemap.xml, robots.txt, tower-critter-changes.json
 └── assets/

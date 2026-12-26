@@ -24,7 +24,7 @@ function enter() {
 
   container.innerHTML = `
     <div class="lp-auth">
-      <a href="#login" class="lp-brand"><img src="/favicon.svg" alt="" width="512" height="512">Relics<span>’n’</span>Rockets</a>
+      <a href="#login" class="lp-brand"><img src="/crest.svg" alt="" width="512" height="512">Relics<span>’n’</span>Rockets</a>
       <div class="login-card">
         <h2>Reset Password</h2>
         <div class="form-group">
