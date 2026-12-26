@@ -43,7 +43,7 @@ Layout and rules of `web/assets/`: see `docs/ASSETS.md`. Never keep a PNG next t
 The repo keeps images as WebP only. New JPG/PNG sprites: run
 `npm run assets:optimize` once, then delete the JPG/PNG source (the build does
 not convert). Exceptions: PWA icons (`apple-touch-icon.png`, `icon-192.png`,
-`icon-512.png`) and the generated artifact icon
+`icon-512.png`, `icon-maskable-512.png`) and the generated artifact icon
 (`sprites/hud/artifact.png`) stay PNG, `og.jpg` stays JPG, and the 3D model textures stay as
 the GLB files name them.
 
