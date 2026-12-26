@@ -1,5 +1,5 @@
 /**
- * Dev-only render statistics (FPS, draw calls, triangles, GPU resources).
+ * Dev-only render statistics (FPS, draw calls, triangles, GPU resources, zoom).
  * Only created when the server summary reports `is_dev`. Toggle with ` or F9.
  */
 
@@ -24,8 +24,8 @@ export class DebugOverlay {
     const s = this.scene.stats();
     this.el.textContent =
       `fps ${s.fps ? s.fps.toFixed(0) : 'idle'}  calls ${s.calls}  tris ${s.triangles}\n` +
-      `geo ${s.geometries}  tex ${s.textures}  dpr ${s.pixelRatio}  shadows ${s.shadows ? 'on (calls x2)' : 'off'}
-` +
+      `geo ${s.geometries}  tex ${s.textures}  dpr ${s.pixelRatio}  shadows ${s.shadows ? 'on (calls x2)' : 'off'}\n` +
+      `zoom ${s.zoom.distance.toFixed(1)} (${s.zoom.min} near .. ${s.zoom.max} far)\n` +
       `drawables: ${Object.entries(s.parts).map(([k, v]) => `${k} ${v}`).join('  ')}`;
   }
 

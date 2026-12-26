@@ -301,6 +301,12 @@ export class WorldScene {
       textures: memory.textures,
       pixelRatio: this.renderer.getPixelRatio(),
       shadows: this.renderer.shadowMap.enabled,
+      // Camera distance to the look-at point (smaller = closer), with the limits of the controls
+      zoom: {
+        distance: this.camera.position.distanceTo(this.controls.target),
+        min: this.controls.minDistance,
+        max: this.controls.maxDistance,
+      },
       parts: this._drawParts(),
     };
   }
