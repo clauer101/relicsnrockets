@@ -2,7 +2,7 @@ UNBROKEN:
   name: Unbroken
   description: When the first wave crashed against your gates, you did not flinch.
     Steel held, towers roared, and the enemy learned what it costs to test you.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/unbroken.webp
   condition:
     type: defense_won
     threshold: 1
@@ -12,7 +12,7 @@ CENTURION:
   description: One hundred battles. One hundred victories. Lesser rulers would have
     sued for peace after the third siege. You turned each assault into a lesson in
     futility for all who dared challenge you.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/centurion.webp
   condition:
     type: defense_won
     threshold: 100
@@ -21,7 +21,7 @@ IRON_WALL:
   name: Iron Wall
   description: Storms broke against your ramparts and dissolved into dust. Invaders
     whisper your name to their children as a warning, not a war cry.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/iron_wall.webp
   condition:
     type: defense_won
     threshold: 500
@@ -32,7 +32,7 @@ GUARDIAN_AGAINST_AI:
   description: Fifty times the machines have come with cold logic and infinite patience,
     and fifty times your walls have answered with fire. The algorithm does not learn
     from defeat — but it has learned to dread your name.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/guardian_against_ai.webp
   condition:
     type: defense_won_ai
     threshold: 50
@@ -42,7 +42,7 @@ MACHINE_WARDEN:
   description: One hundred times cold logic marshalled its forces and marched on your
     walls. One hundred times it left with nothing. You are not merely a defender —
     you are a recurring nightmare in the algorithm's training data.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/machine_warden.webp
   condition:
     type: defense_won_ai
     threshold: 100
@@ -52,7 +52,7 @@ SILICON_SLAYER:
   description: Two hundred victories against the machine. The algorithm has run every
     permutation, tested every approach, and found the same answer each time — your
     walls do not fall. Its patience is infinite; yours, apparently, is indestructible.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/silicon_slayer.webp
   condition:
     type: defense_won_ai
     threshold: 200
@@ -63,7 +63,7 @@ HUMAN_BASTION:
   description: When flesh-and-blood commanders threw their finest armies at your gates,
     you met each one with the same unyielding answer. Rivals speak of you not as a
     defender but as a force of nature.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/human_bastion.webp
   condition:
     type: defense_won_human
     threshold: 10
@@ -73,7 +73,7 @@ IRON_HOST:
   description: Fifty commanders sent their finest and returned with nothing but lessons.
     Your gates have become a pilgrimage site for strategists seeking to understand
     what perfect defense looks like.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/iron_host.webp
   condition:
     type: defense_won_human
     threshold: 50
@@ -84,7 +84,7 @@ THE_IMMOVABLE:
     best strategies, their sharpest armies, their most daring gambits — and you filed
     each one under 'insufficient.' History will run out of words before your walls
     run out of resolve.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/the_immovable.webp
   condition:
     type: defense_won_human
     threshold: 100
@@ -94,17 +94,17 @@ FIRST_BLOOD:
   name: First Blood
   description: Your army marched, your banners flew, and when the dust settled the
     enemy's walls were yours. Every conquest begins with a single decisive strike.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/first_blood.webp
   condition:
     type: attacks_won_human
     threshold: 1
   effects: []
 MACHINE_BREAKER:
   name: Machine Breaker
-  description: The AI threw wave upon wave of coldly optimized monsters at foreign
-    walls — and you dismantled them all the same. You have shown that no algorithm
-    substitutes for the art of war.
-  image: assets/sprites/trophies/trophy_v2.webp
+  description: Five times a human ruler trusted cogs, cannons, and cold
+    calculation to keep you out — and five times your army took it all apart.
+    You have shown that no machinery substitutes for the art of war.
+  image: assets/sprites/trophies/machine_breaker.webp
   condition:
     type: attacks_won_human
     threshold: 5
@@ -112,10 +112,10 @@ MACHINE_BREAKER:
     culture_modifier: 0.02
 CONQUEROR_OF_KINGS:
   name: Conqueror of Kings
-  description: One hundred human commanders fell before your onslaught. Each one believed
-    their strategy was the key — you proved that tactics matter less than sheer audacity
-    at the head of a superior force.
-  image: assets/sprites/trophies/trophy_v2.webp
+  description: Two hundred human commanders fell before your onslaught. Each one
+    believed their strategy was the key — you proved that tactics matter less
+    than sheer audacity at the head of a superior force.
+  image: assets/sprites/trophies/conqueror_of_kings.webp
   condition:
     type: attacks_won_human
     threshold: 200
@@ -123,10 +123,10 @@ CONQUEROR_OF_KINGS:
     gold_modifier: 0.02
 EXTERMINATOR:
   name: Exterminator
-  description: A thousand creatures met their end at the towers you built and the
-    traps you laid. Poets struggle to romanticize the sheer mechanical efficiency
-    with which you dismantled every wave sent against you.
-  image: assets/sprites/trophies/trophy_v2.webp
+  description: One hundred thousand creatures met their end at the towers you
+    built and the traps you laid. Poets struggle to romanticize the sheer
+    mechanical efficiency with which you dismantled every wave sent against you.
+  image: assets/sprites/trophies/exterminator.webp
   condition:
     type: critters_killed
     threshold: 100000
@@ -134,10 +134,11 @@ EXTERMINATOR:
     max_life_modifier: 1.0
 MASS_MURDERER:
   name: Mass Murderer
-  description: Ten thousand. The number staggers the mind. Generals have won entire
-    wars with fewer casualties on the opposing side. Your kingdom is a graveyard for
-    ambitions and a paradise for survivors who learned to look elsewhere.
-  image: assets/sprites/trophies/trophy_v2.webp
+  description: Two hundred thousand. The number staggers the mind. Generals have
+    won entire wars with fewer casualties on the opposing side. Your kingdom is
+    a graveyard for ambitions and a paradise for survivors who learned to look
+    elsewhere.
+  image: assets/sprites/trophies/mass_murderer.webp
   condition:
     type: critters_killed
     threshold: 200000
@@ -148,7 +149,7 @@ LANDGRABBER:
   description: Seventy-five hexes bear your seal. Neighbors eye their borders nervously
     over their morning tea, wondering which ridge or valley catches your eye next.
     Ambition, they say, is a fire that feeds on maps.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/landgrabber.webp
   condition:
     type: hexes_owned
     threshold: 75
@@ -159,7 +160,7 @@ EMPIRE_BUILDER:
   description: One hundred and fifty hexes, each one a story of negotiation, conquest,
     or sheer audacity. Cartographers have had to redraw their maps twice since you
     started. This is not an empire anymore — it is a statement.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/empire_builder.webp
   condition:
     type: hexes_owned
     threshold: 150
@@ -170,7 +171,7 @@ MAZE_ARCHITECT:
   description: Fifty tiles of winding corridors, blind turns, and overlapping fields
     of fire — a masterwork of defensive geometry. Invaders enter your maze with confidence
     and leave as statistics.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/maze_architect.webp
   condition:
     type: path_length
     threshold: 50
@@ -181,7 +182,7 @@ GRAND_LABYRINTH:
   description: Seventy-five tiles of interlocking corridors and overlapping kill zones
     — a masterpiece of hostile architecture. Cartographers have refused to map it.
     Invaders have simply refused to enter.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/grand_labyrinth.webp
   condition:
     type: path_length
     threshold: 75
@@ -192,7 +193,7 @@ COWARD:
   description: You chose the easy prey, the smaller kingdoms, the weaker eras. Perhaps
     efficiency is its own kind of brilliance — or perhaps you simply enjoy watching
     fires you know you can start.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/coward.webp
   condition:
     type: coward_attacks
     threshold: 1
@@ -200,10 +201,10 @@ COWARD:
     increase_start_gold: -1.0
 LUCKY_PUNCH:
   name: Lucky Punch
-  description: You marched uphill into a superior civilization and walked home with
-    their banners. That is not luck — that is the audacity of someone who never received
-    the memo that they were supposed to lose.
-  image: assets/sprites/trophies/trophy_v2.webp
+  description: You marched uphill into a civilization two eras ahead of yours
+    and walked home with their banners. That is not luck — that is the audacity
+    of someone who never received the memo that they were supposed to lose.
+  image: assets/sprites/trophies/lucky_punch.webp
   condition:
     type: max_lucky_punch_levels
     threshold: 2
@@ -211,10 +212,10 @@ LUCKY_PUNCH:
     increase_start_gold: 50.0
 UNDERDOG:
   name: Underdog
-  description: Three times you picked a fight above your weight class and three times
-    you walked away with someone else's trophy. The word impossible appears to have
-    been redacted from your tactical vocabulary.
-  image: assets/sprites/trophies/trophy_v2.webp
+  description: You picked a fight three eras above your weight class and walked
+    away with someone else's trophy. The word impossible appears to have been
+    redacted from your tactical vocabulary.
+  image: assets/sprites/trophies/underdog.webp
   condition:
     type: max_lucky_punch_levels
     threshold: 3
@@ -222,10 +223,11 @@ UNDERDOG:
     gold_offset: 0.05
 GIANT_SLAYER:
   name: Giant Slayer
-  description: Four victories against empires that should have crushed you on paper.
-    At this point the era gap is not a disadvantage — it is your preferred fighting
-    condition. Legends are built on exactly this kind of audacity.
-  image: assets/sprites/trophies/trophy_v2.webp
+  description: Four eras stood between you and an empire that should have
+    crushed you on paper — and you won anyway. For you, the era gap is not a
+    disadvantage — it is your preferred fighting condition. Legends are built on
+    exactly this kind of audacity.
+  image: assets/sprites/trophies/giant_slayer.webp
   condition:
     type: max_lucky_punch_levels
     threshold: 4
@@ -236,7 +238,7 @@ SHADOW_HAND:
   description: One hundred missions. One hundred silent departures into the dark.
     Half your enemies never knew you were there until the secrets were already gone.
     The other half will never forget.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/shadow_hand.webp
   condition:
     type: spies_sent
     threshold: 100
@@ -246,7 +248,7 @@ SPYMASTER:
   description: Two hundred missions. A shadow network that stretches across every
     rival court in the known world. You have made intelligence gathering into an art
     form, and your enemies have made paranoia into a lifestyle.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/spymaster.webp
   condition:
     type: spies_sent
     threshold: 200
@@ -256,7 +258,7 @@ FIRST_HEIST:
   name: First Heist
   description: One artifact taken from foreign hands and carried home. The first theft
     is always the hardest — now you know how easy the second one feels.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/first_heist.webp
   condition:
     type: artifacts_stolen
     threshold: 1
@@ -266,7 +268,7 @@ RELIC_HUNTER:
   description: Five artifacts stripped from foreign vaults and carried home in triumph.
     Historians will debate their provenance; you will display them on the mantelpiece
     and call it collecting.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/relic_hunter.webp
   condition:
     type: artifacts_stolen
     threshold: 5
@@ -276,7 +278,7 @@ COLLECTOR:
   description: Fifteen artifacts, each one a story of audacity and superior timing.
     Your display hall is starting to resemble a museum — one assembled entirely through
     armed disagreement.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/collector.webp
   condition:
     type: artifacts_stolen
     threshold: 15
@@ -287,7 +289,7 @@ VAULT_BREAKER:
   description: Thirty artifacts liberated from their former owners. Foreign rulers
     have taken to burying their relics and hoping you simply won't find them. You
     always find them.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/vault_breaker.webp
   condition:
     type: artifacts_stolen
     threshold: 30
@@ -297,7 +299,7 @@ GRAND_HEIST:
   name: Grand Heist
   description: Two relics in a single engagement. You did not just win the battle
     — you emptied the trophy room. The defender checked the invoice and simply wept.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/grand_heist.webp
   condition:
     type: max_artifacts_stolen_one_battle
     threshold: 2
@@ -308,7 +310,7 @@ STRIPPED_BARE:
   description: They came, they won, and they took everything. Two artifacts gone in
     a single afternoon. If humiliation were a currency, you would be very rich indeed
     — and wiser for it.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/stripped_bare.webp
   condition:
     type: max_artifacts_lost_one_battle
     threshold: 2
@@ -319,7 +321,7 @@ CULTURE_RAIDER:
   description: One million points of culture swept from foreign galleries and carried
     home in triumph. Your first taste of cultural conquest — and clearly not your
     last.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/culture_raider.webp
   condition:
     type: culture_won
     threshold: 1000000
@@ -329,7 +331,7 @@ CULTURE_VULTURE:
   description: Ten million points of culture swept from foreign galleries and libraries
     and carried home. War has never been so intellectually stimulating — or so thoroughly
     profitable.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/culture_vulture.webp
   condition:
     type: culture_won
     threshold: 10000000
@@ -339,7 +341,7 @@ CULTURAL_HEGEMON:
   description: Fifty million points of culture, conquered and claimed. Your kingdom
     does not merely participate in the civilized world — it defines it, on terms extracted
     from everyone else.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/cultural_hegemon.webp
   condition:
     type: culture_won
     threshold: 50000000
@@ -350,7 +352,7 @@ APPRENTICE_THIEF:
   description: Five hundred thousand research points absorbed from enemy archives.
     The first lessons in intellectual appropriation — profitable, replicable, and
     thoroughly unethical.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/apprentice_thief.webp
   condition:
     type: research_won
     threshold: 500000
@@ -360,7 +362,7 @@ KNOWLEDGE_THIEF:
   description: One million research points siphoned from enemy archives. Your academy
     is staffed with ideas that were not originally yours — and your towers are the
     better for it.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/knowledge_thief.webp
   condition:
     type: research_won
     threshold: 1000000
@@ -370,7 +372,7 @@ GRAND_INQUISITOR:
   description: Three million research points extracted from rival academies. Your
     scholars have stopped asking where the new papers come from. Your enemies have
     started shredding everything.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/grand_inquisitor.webp
   condition:
     type: research_won
     threshold: 3000000
@@ -381,7 +383,7 @@ LAST_TOWER_STANDING:
   description: Thirty minutes of unrelenting assault and your walls still held. Generals
     study battles like this in academies. Your towers did not flinch, your defenses
     did not yield, and the silence when it ended was deafening.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/last_tower_standing.webp
   condition:
     type: longest_battle_ms
     threshold: 1800000
@@ -392,7 +394,7 @@ FORTRESS_ETERNAL:
   description: One hour. Sixty minutes of uninterrupted assault, and your walls treated
     each wave as a minor inconvenience. Military historians have a word for this kind
     of defense. They usually save it for the last chapter.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/fortress_eternal.webp
   condition:
     type: longest_battle_ms
     threshold: 3600000
@@ -400,10 +402,10 @@ FORTRESS_ETERNAL:
     gold_modifier: 0.01
 VETERAN:
   name: Veteran
-  description: Level eleven. Halfway to the ceiling of mortal achievement, and already
-    carrying more hard-won knowledge than most rulers accumulate in a lifetime. The
-    real lessons are only beginning.
-  image: assets/sprites/trophies/trophy_v2.webp
+  description: Level eleven. More than halfway to the ceiling of mortal
+    achievement, and already carrying more hard-won knowledge than most rulers
+    accumulate in a lifetime. The real lessons are only beginning.
+  image: assets/sprites/trophies/veteran.webp
   condition:
     type: ruler_level
     threshold: 11
@@ -413,7 +415,7 @@ LEGEND:
   description: Level 18. The ceiling of mortal achievement. Your ruler has walked
     every battlefield, learned every lesson that victory and defeat can teach, and
     emerged as something history will argue about for centuries.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/legend.webp
   condition:
     type: ruler_level
     threshold: 18
@@ -424,18 +426,18 @@ LAST_BREATH:
   description: One hit. One critter more and the kingdom would have fallen into silence.
     But it did not. The towers held, the gates held, and you held — with barely enough
     life left to write the victory dispatch.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/last_breath.webp
   condition:
     type: one_hp_def_wins
     threshold: 1
   effects: []
 LUCKER:
   name: Lucker
-  description: Twenty-five times. Ten occasions where fate, physics, and sheer improbability
-    conspired to leave exactly one hit point standing between your kingdom and total
-    collapse — and every single time, you walked away. The universe is either on your
-    side or deeply confused.
-  image: assets/sprites/trophies/trophy_v2.webp
+  description: Twenty-five times. Twenty-five occasions where fate, physics, and
+    sheer improbability conspired to leave exactly one hit point standing
+    between your kingdom and total collapse — and every single time, you walked
+    away. The universe is either on your side or deeply confused.
+  image: assets/sprites/trophies/lucker.webp
   condition:
     type: one_hp_def_wins
     threshold: 25
@@ -445,7 +447,7 @@ FIRST_NEOLITHIC:
   name: Dawn of the New Stone
   description: You crossed into the Neolithic before the dust had settled on the old
     ways. Progress bends toward those who run to meet it, and you ran fastest.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/first_neolithic.webp
   condition:
     type: first_in_era
     era: neolithic
@@ -454,7 +456,7 @@ FIRST_BRONZE:
   name: Bronze Pioneer
   description: The first to smelt ambition into something harder than stone. When
     the Bronze Age dawned on this world, it dawned on you first.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/first_bronze.webp
   condition:
     type: first_in_era
     era: bronze
@@ -464,7 +466,7 @@ FIRST_IRON:
   description: Iron does not bend and neither did you. You sharpened civilization
     into something that cuts, and you did it before anyone else had the courage to
     try.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/first_iron.webp
   condition:
     type: first_in_era
     era: iron
@@ -474,7 +476,7 @@ FIRST_MEDIEVAL:
   description: Cathedrals, codes of chivalry, and a thousand years of turbulent brilliance
     — and you arrived at the gates of the medieval era before the drawbridge was even
     finished.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/first_medieval.webp
   condition:
     type: first_in_era
     era: medieval
@@ -484,7 +486,7 @@ FIRST_RENAISSANCE:
   description: Art, science, and philosophy bloomed and you were the first gardener.
     The Renaissance belongs to the curious — and no one here has been more curious
     than you.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/first_renaissance.webp
   condition:
     type: first_in_era
     era: renaissance
@@ -495,7 +497,7 @@ FIRST_INDUSTRIAL:
   description: Smoke, steam, and the relentless logic of machines — you embraced them
     all before the rest of the world had finished sharpening its swords. Progress
     has your fingerprints on its earliest blueprints.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/first_industrial.webp
   condition:
     type: first_in_era
     era: industrial
@@ -506,7 +508,7 @@ FIRST_MODERN:
   description: You did not wait for the Modern Age to arrive — you dragged it into
     existence yourself and handed out the instruction manual. The future thanks you,
     and so do your research teams.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/first_modern.webp
   condition:
     type: first_in_era
     era: modern
@@ -517,7 +519,7 @@ FIRST_FUTURE:
   description: The Future is not a destination — it is a decision. You made that decision
     before anyone else, and the world is still catching up. Some rulers are ahead
     of their time; you are ahead of all times.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/first_future.webp
   condition:
     type: first_in_era
     era: future
@@ -528,7 +530,7 @@ TRAILBLAZER:
   description: Every era has a first — and every time, that first was you. Eight ages
     of history, eight ribbons of priority, eight moments when the world held its breath
     and you arrived before anyone else exhaled.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/trailblazer.webp
   condition:
     type: all_era_firsts
   effects:
@@ -538,7 +540,7 @@ COMPLETIONIST:
   description: Every trophy. Every condition. Every quiet milestone that most rulers
     never knew existed. You did not merely play this game — you mastered it, catalogued
     it, and then hung all the evidence on the wall.
-  image: assets/sprites/trophies/trophy_v2.webp
+  image: assets/sprites/trophies/completionist.webp
   condition:
     type: all_trophies
   effects:

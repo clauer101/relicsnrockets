@@ -41,7 +41,8 @@ web/
         ├── ruler/<name>.webp, <name>_splash.webp              ruler icon, ruler splash                      rulers.yaml `animation:`
         ├── plinths/<era>.webp, <era>_normal.webp           textures of the footings on slopes (`plinths.js`)
         ├── bases/<era>.webp                                   era base pictures                    buildings.yaml `image:`
-        ├── artifacts/, trophies/, hud/, images/               flat files, full path in config
+        ├── trophies/<key>.webp                            struck coins, key in lower case, 320px    [generated] config `image:`
+        ├── artifacts/, hud/, images/                       flat files, full path in config
         └── paths/<era>.webp, future_emissive.webp             path textures of the 3D map (`path_layer.js`)
 ```
 
@@ -53,6 +54,7 @@ Generated means: do not edit, run the script.
 | `sprites/citizens/*` | `node scripts/gen-citizen-thumbs.mjs` | `3d_high/citizen/*.webp` |
 | `sprites/critter_icons/*` | `node scripts/render-critter-icons.mjs` | `3d_high/critters/*.glb` |
 | `sprites/hud/artifact.png` | `node scripts/gen-artifact-icons.mjs` | drawn in code |
+| `sprites/trophies/*` | `node 5_trophies/render_trophies.mjs ../relicsnrockets/web/assets/sprites/trophies` (in the `rnr_artwork` repo) | drawn in code: `5_trophies/glyphs.mjs`, `trophies.mjs` |
 
 ## Plinth textures
 
