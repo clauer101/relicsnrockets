@@ -122,8 +122,12 @@ test('map — real mouse clicks hit the projected tile, drags do not click', asy
     }
   }
 
-  await page.keyboard.press('Escape');
+  // The tower is still marked: a click on an empty tile only removes the marking
+  const empty = targets.find((t) => t.overlay === null);
+  await page.mouse.click(box.x + empty.x, box.y + empty.y);
   await expect.poll(() => page.evaluate(() => window.__world.terrain.selected)).toBeNull();
+  expect(await page.evaluate(() => window.__world.range.current)).toBeNull();
+  await expect(page.locator('[data-overlay="tower"]')).toHaveCount(0);
 
   const clicksBefore = await page.evaluate(() => window.__world.clicks.length);
   const targetBefore = await page.evaluate(() => window.__world.world.controls.target.toArray());

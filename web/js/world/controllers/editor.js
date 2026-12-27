@@ -123,6 +123,21 @@ export class EditorController {
 
   // ── Tile clicks ───────────────────────────────────────────
 
+  /** True if the tile holds an own tower, building or base (they can be marked). */
+  _isStructure(q, r) {
+    if (this.state.enemyAt(q, r)) return false;
+    const tile = this.state.getTile(q, r);
+    if (!tile) return false;
+    return isTowerType(tile.type) || tile.type === 'building' || BASE_TYPES.includes(tile.type);
+  }
+
+  /** True if a structure is marked and (q, r) is another tile that holds none. */
+  _isMarkedElsewhere(q, r) {
+    const marked = this._selected;
+    if (!marked || (marked.q === q && marked.r === r)) return false;
+    return this._isStructure(marked.q, marked.r) && !this._isStructure(q, r);
+  }
+
   /** Entry point for a click on a map tile. */
   onTileClick({ q, r }) {
     // A tap beside the buy popup only dismisses it; it does not open the next one
@@ -130,6 +145,12 @@ export class EditorController {
     this.overlays.close('buy-tile');
     this.moveHint?.hide();
     this.boostArea?.hide();
+    // While a tower, building or base is marked, a tap on another tile without one only removes the marking
+    if (this._isMarkedElsewhere(q, r)) {
+      this.dismissTileUi();
+      buildTarget.set(null);
+      return;
+    }
     // The tapped empty tile is the target of the next Buildings-menu pick; any other tap clears it
     const empty = !this.state.enemyAt(q, r) && this.state.getTile(q, r)?.type === 'empty';
     buildTarget.set(empty ? { q, r } : null);
