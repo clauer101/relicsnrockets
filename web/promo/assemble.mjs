@@ -6,14 +6,14 @@
  *   node promo/assemble.mjs 9x16 ...
  *
  * Reads promo/edit/edit_<format>.json (clips, titles, vo, music). Frames come from
- * <PROMO_ROOT>/frames/<wide|tall>/<quality>/<shot>/fNNNNN.(jpg|png) — record them with promo/capture.mjs.
+ * <PROMO_ROOT>/frames/<take>/<wide|tall>/<quality>/<shot>/fNNNNN.(jpg|png) — record them with promo/capture.mjs.
  * Nothing here talks to the game; re-running only re-encodes.
  */
 
 import { readFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { FFMPEG } from './lib/tools.mjs';
-import { PROMO_ROOT } from './lib/session.mjs';
+import { PROMO_ROOT, FRAMES } from './lib/session.mjs';
 import { timeline, at, mixAudio } from './audio_mix.mjs';
 
 const a = process.argv.slice(2);
@@ -32,7 +32,7 @@ const long = Math.round((res * 16) / 9 / 2) * 2;
 const OUTW = tall ? res : long;
 const OUTH = tall ? long : res;
 const fps = quality === 'final' ? (edit.fps ?? 60) : 30;
-const out = arg('--out', `${PROMO_ROOT}/out/${edit.name}_${quality}${res !== 540 && quality === 'preview' ? `_${res}` : ''}.mp4`);
+const out = arg('--out', `${PROMO_ROOT}/out/${edit.name}_${quality}${res === (quality === 'final' ? 1080 : 540) ? '' : `_${res}`}.mp4`);
 mkdirSync(`${PROMO_ROOT}/out`, { recursive: true });
 
 const tl = timeline(edit);
@@ -47,7 +47,7 @@ for (const [i, c] of edit.clips.entries()) {
   if (c.black) {
     inputs.push('-f', 'lavfi', '-i', `color=c=black:s=${OUTW}x${OUTH}:r=${fps}:d=${dur}`);
   } else {
-    const dir = `${PROMO_ROOT}/frames/${fmtDir}/${quality}/${c.shot}`;
+    const dir = `${FRAMES}/${fmtDir}/${quality}/${c.shot}`;
     if (!existsSync(dir)) throw new Error(`no frames for ${c.id} ${c.shot} (${dir}) — run capture.mjs`);
     const files = readdirSync(dir).filter((f) => /^f\d+\.(png|jpg)$/.test(f)).sort();
     const ext = files[0].split('.').pop();
@@ -55,18 +55,19 @@ for (const [i, c] of edit.clips.entries()) {
     const first = Math.round(c.from * meta.fps) + 1;
     const need = first + Math.round((c.to - c.from) * meta.fps) - 1;
     if (need > files.length) throw new Error(`${c.id}: only ${files.length} frames, need up to ${need}`);
-    inputs.push('-framerate', `${meta.fps}`, '-start_number', `${first}`, '-i', `${dir}/f%05d.${ext}`);
+    // one decoder thread per clip: with 20 clips of 4K frames open at once the memory runs out otherwise
+    inputs.push('-threads', '1', '-framerate', `${meta.fps}`, '-start_number', `${first}`, '-i', `${dir}/f%05d.${ext}`);
     // clip.speed (optional): playback speed of the clip, e.g. 0.5 = slow motion (uses the recorded frames)
   }
   const inLabel = `${i}:v`;
-  filters.push(`[${inLabel}]trim=duration=${dur * speed},setpts=(PTS-STARTPTS)/${speed},scale=${OUTW}:${OUTH}:flags=lanczos,setsar=1,fps=${fps},format=yuv420p[c${i}]`);
+  filters.push(`[${inLabel}]trim=duration=${dur * speed},setpts=(PTS-STARTPTS)/${speed},scale=${OUTW}:${OUTH}:flags=lanczos:out_color_matrix=bt709:out_range=tv,setsar=1,fps=${fps},format=yuv420p[c${i}]`);
   labels.push(`[c${i}]`);
 }
 
 let n = edit.clips.length;
 filters.push(`${labels.join('')}concat=n=${labels.length}:v=1:a=0[cat]`);
-// look: gentle contrast/saturation, vignette; fades from/to black
-filters.push(`[cat]eq=contrast=1.04:saturation=1.07,vignette=angle=PI/5:mode=backward,fade=t=in:st=0:d=${edit.fadeIn ?? 0.5},fade=t=out:st=${tl.total - (edit.fadeOut ?? 1.2)}:d=${edit.fadeOut ?? 1.2}[base]`);
+// look: gentle contrast/saturation, slightly darker corners; fades from/to black
+filters.push(`[cat]eq=contrast=1.04:saturation=1.07,vignette=angle=PI/11,fade=t=in:st=0:d=${edit.fadeIn ?? 0.5},fade=t=out:st=${tl.total - (edit.fadeOut ?? 1.2)}:d=${edit.fadeOut ?? 1.2}[base]`);
 
 let last = 'base';
 for (const [k, t] of (edit.titles || []).entries()) {
@@ -90,7 +91,8 @@ if (!a.includes('--no-audio')) {
 args.push('-filter_complex', filters.join(';'), '-map', `[${last}]`);
 if (audioPath) args.push('-map', `${n}:a`, '-c:a', 'aac', '-b:a', '256k');
 const crf = quality === 'final' ? 14 : 22;
-args.push('-c:v', 'libx264', '-preset', quality === 'final' ? 'slow' : 'veryfast', '-crf', `${crf}`, '-pix_fmt', 'yuv420p', '-r', `${fps}`, '-movflags', '+faststart', '-t', `${tl.total}`, out);
+args.push('-c:v', 'libx264', '-preset', quality === 'final' ? 'slow' : 'veryfast', '-crf', `${crf}`, '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-r', `${fps}`, '-movflags', '+faststart', '-t', `${tl.total}`, out);
 console.log(`assembling ${fmtArg} (${quality}, ${OUTW}x${OUTH} @ ${fps} fps, ${tl.total.toFixed(1)} s) → ${out}`);
 const r = spawnSync(FFMPEG, args, { stdio: 'inherit' });
+if (r.status !== 0) console.error(`\nffmpeg failed (${r.error?.message ?? r.signal ?? `exit code ${r.status}`}): ${out} is not usable`);
 process.exit(r.status ?? 1);

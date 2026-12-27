@@ -10,12 +10,12 @@
  *   --from/--to record only a time range (to check or re-record a detail)
  *   --param     override a shot parameter, e.g. --param radius=5  (numbers are parsed)
  *
- * Frames go to <PROMO_ROOT>/frames/<format>/<quality>/<shot>/f00001.png.
+ * Frames go to <PROMO_ROOT>/frames/<take>/<format>/<quality>/<shot>/f00001.png (take: PROMO_TAKE, default v2).
  * Requires the promo Vite server (npx vite --config promo/promo.vite.config.js).
  */
 
 import { readFileSync, mkdirSync, rmSync, readdirSync, writeFileSync } from 'node:fs';
-import { openBrowser, VITE_URL, PROMO_ROOT } from './lib/session.mjs';
+import { openBrowser, worldUrl, FRAMES } from './lib/session.mjs';
 
 const args = process.argv.slice(2);
 const shots = [];
@@ -62,10 +62,9 @@ for (const shotId of shots) {
 
   // The shot decides which fixture the world opens with (its `fixture` export is read from the module text).
   const src = readFileSync(new URL(`./shots/${shotId}.js`, import.meta.url), 'utf8');
-  const fixture = /fixture:\s*'([a-z0-9-]+)'/.exec(src)?.[1] || 'promo-pfaffenlautern';
-  const url = `${VITE_URL}/world.html?harness=${fixture}`;
+  const fixture = /fixture:\s*'([a-z0-9-]+)'/.exec(src)?.[1] || 'promo-valley';
   const t0 = Date.now();
-  await page.goto(url);
+  await page.goto(worldUrl(fixture));
   await page.waitForFunction(() => window.__world?.ready, null, { timeout: 180000 });
   await page.evaluate(async () => {
     const { startCinema } = await import('/promo/cinema/runtime.js');
@@ -83,7 +82,7 @@ for (const shotId of shots) {
   await page.waitForTimeout(500);
   await page.evaluate(() => window.__vt.setManual());
 
-  const dir = opt.out || `${PROMO_ROOT}/frames/${opt.format}/${quality}/${shotId}`;
+  const dir = opt.out || `${FRAMES}/${opt.format}/${quality}/${shotId}`;
   // clear old frames file by file (the folder itself may be open in another program)
   mkdirSync(dir, { recursive: true });
   for (const f of readdirSync(dir)) if (/^f\d+\.(png|jpg)$/.test(f)) rmSync(`${dir}/${f}`, { force: true });
@@ -99,7 +98,7 @@ for (const shotId of shots) {
     const t = i / shotFps;
     await page.evaluate(async ({ t: tt, dt, step }) => {
       await window.__vt.advance(dt);
-      window.__cinema.update(tt, dt / 1000);
+      await window.__cinema.update(tt, dt / 1000);
       await window.__vt.flush(); // models that finished loading replace their placeholders before rendering
       await window.__vt.frame();
       if (step) await window.__vt.presented();
@@ -119,6 +118,10 @@ for (const shotId of shots) {
   writeFileSync(`${dir}/shot.json`, JSON.stringify({ shot: shotId, format: opt.format, quality, fps: shotFps, frames: last - warm, from: opt.from, params: opt.params, recorded: new Date().toISOString() }, null, 1));
   if (badFrames.length) console.log(`  WARNING: placeholders on screen in ${badFrames.length} frames, first: frame ${badFrames[0][0]} (${badFrames[0][1]} items) — a model did not load`);
   if (errors.length) console.log('  page errors:', [...new Set(errors)].slice(0, 8));
+  if (errors.some((e) => /Shader Error|context lost/i.test(e))) {
+    console.log('  FAILED: the graphics card lost shaders, models or light may be missing: record this shot again');
+    process.exitCode = 2;
+  }
   console.log(`  done in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   await page.close();
 }

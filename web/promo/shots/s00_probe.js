@@ -1,17 +1,17 @@
 /**
  * S00 — free probe camera for placing real shots: static pose from params (not part of the video).
- *   node promo/capture.mjs s00_probe --preview --to 0.1 --param fixture… (fixture is fixed: promo-small; edit below)
+ *   node promo/capture.mjs s00_probe --preview --to 0.1 --param fixture… (fixture is fixed: promo-valley; edit below)
  * Params: px py pz (camera), lx ly lz (target), fov; hex=q,r shifts nothing — use dir.hex() values printed by --probe.
  */
 
 export default {
   id: 's00_probe',
-  fixture: 'promo-small',
+  fixture: 'promo-valley',
   duration: 1,
   fps: 30,
   params: { px: 0, py: 8, pz: 8, lx: 0, ly: 0, lz: 0, fov: 40, mood: 'day', fixture: '' },
   async setup({ look, dir }) {
-    look.extendLand();
+    look.showLand();
     look.mood('day');
     console.log('[promo] tiles=' + dir.app.state.tiles.size + ' stats=' + JSON.stringify(dir.app.structures.stats()) + ' towers=' + dir.towers('BASIC_TOWER').length + ' path=' + dir.state.path.length);
     const THREE = await import('three');

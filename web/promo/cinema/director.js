@@ -2,18 +2,23 @@
  * Director: scene control for shots — maps, eras, marching critters, model
  * preloading and positions of things on the map.
  *
- * Coordinates: world units, one hex has circumradius 1, y is up, tile
- * surface at y = 0.30 (TILE_TOP).
+ * Coordinates: world units, one hex has circumradius 1, y is up. The tile surface lies at
+ * TILE_TOP (0.30) plus the height of the land there: every position helper below includes it.
  */
 
 import * as THREE from 'three';
-import { hexToWorld } from '/js/world/scene/terrain.js';
-import { critterHexPos, hexKey } from '/js/lib/hex.js';
+import { groundHeight } from '/js/world/scene/ground.js';
+import { critterHexPos, hexKey, hexToPixel } from '/js/lib/hex.js';
 import { buildingFit, placedBuildings } from '/js/world/rules/placement_rules.js';
-import { _ERA_COLORS } from '/js/views/defense/era_data.js';
+import { harborsOn } from '/js/world/rules/harbor_rules.js';
+import { wallLayoutFor } from '/js/world/rules/wall_rules.js';
+import { _ERA_COLORS } from '/js/lib/era_data.js';
 import { state as store } from '/js/state.js';
 import { findPath } from '/promo/tools/map_tools.mjs';
+import { Approach } from './approach.js';
 import { BattleSim } from './battle_sim.js';
+import { Column } from './column.js';
+import { rail } from './rail.js';
 
 /** Footprints of the era bases (python_server/src/gameserver/models/footprints.py). */
 const BASE_FOOTPRINT = {
@@ -34,6 +39,11 @@ const WALL_BY_ERA = {
 };
 
 const arr = (v) => [v.x, v.y, v.z];
+/** World position on the ground of a hex (fractional q, r allowed), y above the tile surface. */
+const onGround = (q, r, y = 0) => {
+  const p = hexToPixel(q, r, 1);
+  return new THREE.Vector3(p.x, TILE_TOP + groundHeight(p.x, p.y) + y, p.y);
+};
 
 export class Director {
   /** @param {object} app  window.__world */
@@ -41,14 +51,22 @@ export class Director {
     this.app = app;
     this.state = app.state;
     this.catalog = store.items?.catalog || {};
-    // the fixture the page was opened with (void tiles are drawn by the map state, not part of the map)
+    /** Name of the map fixture the page was opened with. */
+    this.map = new URLSearchParams(location.search).get('harness');
+    this._maps = {};
+    // the tiles of that fixture (void tiles are drawn by the map state, not part of the map)
     this.tiles = Object.fromEntries([...app.state.tiles].filter(([, t]) => t.type !== 'void'));
     this.path = [...app.state.path];
+    /** Shot time in seconds (the runtime sets it every frame, 0 while a shot is prepared). */
+    this.time = 0;
     this._marches = [];
     this._nextCid = 700000;
     this._stopTicker = null;
     /** @type {BattleSim|null} */
     this.battle = null;
+    // The empire on screen belongs to the shot: the server's answers about the promo account would
+    // take away its wall and era again
+    store.setSummary = () => {};
     // the fixture the page opened with gets its wall too
     this.applyWall();
     app.walls.sync();
@@ -64,13 +82,10 @@ export class Director {
 
   // ── Maps ─────────────────────────────────────────────────
 
-  /** Load a fixture (name in tools/fixtures/maps, or {tiles, path}); the path is computed when missing. */
-  async load(fixture) {
-    const data = typeof fixture === 'string'
-      ? await (await fetch(`/tools/fixtures/maps/${fixture}.json`)).json()
-      : fixture;
-    this.setTiles(data.tiles, data.path);
-    return data;
+  /** Content of a map fixture (tools/fixtures/maps/<name>.json), by default the one the page shows. */
+  async fixture(name = this.map) {
+    this._maps[name] ??= await (await fetch(`/tools/fixtures/maps/${name}.json`)).json();
+    return this._maps[name];
   }
 
   /** Replace all tiles (fixture format); the path is computed with the server's BFS when not given. */
@@ -107,7 +122,8 @@ export class Director {
 
   /**
    * Switch the era: the era base becomes BASE_<ERA> with that era's footprint, anchored where the old base was
-   * (tiles of the old footprint that the new one does not need turn into empty ground).
+   * (tiles of the old footprint that the new one does not need turn into empty ground), wall and harbor follow.
+   * The harbor needs the map file: await fixture() first.
    */
   setEra(era) {
     const tiles = { ...this.tiles };
@@ -122,16 +138,21 @@ export class Director {
     BASE_FOOTPRINT[era].forEach(([dq, dr], i) => {
       tiles[hexKey(anchor[0] + dq, anchor[1] + dr)] = { type: 'building', iid: `BASE_${era.toUpperCase()}`, ...(i === 0 ? { anchor: true } : {}) };
     });
+    // the harbor of that era on the same stretch of shore
+    const { harbor, harborSite } = this._maps[this.map] ?? {};
+    if (harbor?.[era] && harborSite.every((k) => k in tiles)) {
+      for (const k of harborSite) tiles[k] = 'empty';
+      const { iid, anchor: dock, cells } = harbor[era];
+      for (const k of cells) tiles[k] = { type: 'building', iid, ...(k === dock ? { anchor: true } : {}) };
+    }
     this.app.structures.setEra(era, _ERA_COLORS[era]);
     this.era = era;
     this.setTiles(tiles, this.path || null);
   }
 
-  /** Show stage `index` of a growth fixture (promo-growth.json). */
-  async stage(index, file = 'promo-growth') {
-    this._stages ??= {};
-    this._stages[file] ??= (await (await fetch(`/tools/fixtures/maps/${file}.json`)).json()).stages;
-    const st = this._stages[file][index];
+  /** Show growth stage `index` of the map (negative: counted from the last). */
+  async stage(index) {
+    const st = (await this.stages()).at(index);
     this.path = st.path.map(([q, r]) => ({ q, r }));
     this.era = st.era;
     this.app.structures.setEra(st.era, _ERA_COLORS[st.era]);
@@ -139,11 +160,9 @@ export class Director {
     return st;
   }
 
-  /** All stages of a growth fixture. */
-  async stages(file = 'promo-growth') {
-    this._stages ??= {};
-    this._stages[file] ??= (await (await fetch(`/tools/fixtures/maps/${file}.json`)).json()).stages;
-    return this._stages[file];
+  /** All growth stages of the map. */
+  async stages() {
+    return (await this.fixture()).stages;
   }
 
   /** Centroid of all map tiles in world coordinates [x, y, z]. */
@@ -158,7 +177,7 @@ export class Director {
       z += p[2];
       n++;
     }
-    return [x / n, TILE_TOP, z / n];
+    return this.at(x / n, z / n);
   }
 
   /** Tower tile key ("q,r") closest to the path at progress u, optionally of one iid. */
@@ -178,25 +197,25 @@ export class Director {
   }
 
   /** Tower tiles ("q,r") that stage `i` has and stage `i-1` does not. */
-  async newTowers(i, file = 'promo-growth') {
-    const st = await this.stages(file);
+  async newTowers(i) {
+    const st = await this.stages();
     const before = i > 0 ? st[i - 1].tiles : {};
     const isTower = (v) => typeof v === 'string' && !['empty', 'spawnpoint', 'castle', 'void', 'portal', 'wall'].includes(v);
     return Object.entries(st[i].tiles).filter(([k, v]) => isTower(v) && before[k] !== v).map(([k]) => k);
   }
 
   /** Iids of buildings that stage `i` has and stage `i-1` does not. */
-  async newBuildings(i, file = 'promo-growth') {
-    const st = await this.stages(file);
+  async newBuildings(i) {
+    const st = await this.stages();
     const had = new Set(Object.values(i > 0 ? st[i - 1].tiles : {}).filter((v) => v?.iid).map((v) => v.iid));
     return [...new Set(Object.values(st[i].tiles).filter((v) => v?.iid && !String(v.iid).startsWith('BASE_') && !had.has(v.iid)).map((v) => v.iid))];
   }
 
-  /** Visit every stage once in real time so all models are loaded before the clock freezes. */
-  async warmStages(file = 'promo-growth') {
-    const st = await this.stages(file);
-    for (let i = 0; i < st.length; i++) {
-      await this.stage(i, file);
+  /** Visit the stages from..to once in real time so all models are loaded before the clock freezes. */
+  async warmStages(from = 0, to = Infinity) {
+    const st = await this.stages();
+    for (let i = from; i <= Math.min(to, st.length - 1); i++) {
+      await this.stage(i);
       await new Promise((r) => setTimeout(r, 150));
       await this.settle();
     }
@@ -283,9 +302,14 @@ export class Director {
 
   // ── Positions ────────────────────────────────────────────
 
-  /** World position of a hex at height y above the tile surface. */
+  /** World position of a hex at height y above the ground there. */
   hex(q, r, y = 0) {
-    return arr(hexToWorld(q, r, TILE_TOP + y));
+    return arr(onGround(q, r, y));
+  }
+
+  /** World position [x, y, z] at height h above the ground at (x, z). */
+  at(x, z, h = 0) {
+    return [x, TILE_TOP + groundHeight(x, z) + h, z];
   }
 
   /** Keys of all tiles with a tower of this iid. */
@@ -305,7 +329,7 @@ export class Director {
   building(iid) {
     const placed = placedBuildings(this.state.tiles).get(iid);
     if (!placed) return null;
-    const cells = placed.footprint.map(({ dq, dr }) => hexToWorld(placed.anchor.q + dq, placed.anchor.r + dr, TILE_TOP));
+    const cells = placed.footprint.map(({ dq, dr }) => onGround(placed.anchor.q + dq, placed.anchor.r + dr));
     const center = cells.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(cells.length);
     return { iid, anchor: placed.anchor, footprint: placed.footprint, cells: cells.map(arr), center: arr(center) };
   }
@@ -319,13 +343,13 @@ export class Director {
     const path = this.state.path;
     for (let i = 1; i < path.length; i++) {
       if (own.has(hexKey(path[i].q, path[i].r)) && !own.has(hexKey(path[i - 1].q, path[i - 1].r))) {
-        const outside = hexToWorld(path[i - 1].q, path[i - 1].r, TILE_TOP);
-        const inside = hexToWorld(path[i].q, path[i].r, TILE_TOP);
+        const outside = onGround(path[i - 1].q, path[i - 1].r);
+        const inside = onGround(path[i].q, path[i].r);
         b.gate = {
           pos: arr(outside.clone().add(inside).multiplyScalar(0.5)),
           inside: arr(inside),
           outside: arr(outside),
-          out: arr(outside.clone().sub(inside).normalize()),
+          out: arr(outside.clone().sub(inside).setY(0).normalize()),
         };
         break;
       }
@@ -333,10 +357,40 @@ export class Director {
     return b;
   }
 
+  /**
+   * The gate in the city wall (at the spawnpoint): {pos, out, side}: middle of the doorway on the ground, unit
+   * vector out of the city, unit vector to the right when looking out.
+   */
+  cityGate() {
+    const { tiles, terrain } = this.state;
+    const gate = wallLayoutFor(tiles, terrain, harborsOn(tiles, this.catalog, terrain)).gates[0];
+    if (!gate) return null;
+    const out = [Math.sin(gate.yaw), 0, Math.cos(gate.yaw)];
+    const reach = Math.sqrt(3) / 2; // the wall line lies on the edge of the hex
+    return { pos: this.at(gate.x + out[0] * reach, gate.z + out[2] * reach), out, side: [-out[2], 0, out[0]], chord: gate.chord };
+  }
+
+  /** Point `forward` in front of the city gate (negative: inside), `side` to the right, h above the ground. */
+  atGate(forward, side = 0, h = 0) {
+    const g = this.cityGate();
+    return this.at(g.pos[0] + g.out[0] * forward + g.side[0] * side, g.pos[2] + g.out[2] * forward + g.side[2] * side, h);
+  }
+
   /** World position on the critter path at progress u (0 = spawnpoint, 1 = castle). */
   along(u, y = 0) {
     const p = critterHexPos(this.state.path, THREE.MathUtils.clamp(u, 0, 1));
-    return arr(hexToWorld(p.q, p.r, TILE_TOP + y));
+    return arr(onGround(p.q, p.r, y));
+  }
+
+  /** Camera rail ahead of a critter on the path, clear of all towers and buildings (see rail.js). */
+  rail(options) {
+    const flat = ({ q, r }) => { const [x, , z] = this.hex(q, r); return [x, z]; };
+    const lane = new Set(this.state.path.map((s) => hexKey(s.q, s.r)));
+    const blocks = Object.entries(this.tiles).filter(([k, v]) => !lane.has(k) && !['empty', 'spawnpoint'].includes(v)).map(([k]) => {
+      const [q, r] = k.split(',').map(Number);
+      return flat({ q, r });
+    });
+    return rail(this.state.path.map(flat), blocks, options);
   }
 
   /** Progress (0..1) of path step i. */
@@ -347,55 +401,40 @@ export class Director {
   // ── Marching critters ────────────────────────────────────
 
   /**
-   * A column of critters walking the path (no combat). Positions follow the
-   * virtual clock, so recordings are frame-exact.
-   * @param {{iids:string[], count:number, spacing?:number, speed?:number, lead?:number, scale?:number}} o
-   *   spacing: path steps between critters; speed: path steps per second;
-   *   lead: path steps the first critter has already walked at the start
+   * A column of critters walking the path (no combat).
+   * @param {object} o  see Column
    */
-  march({ iids, count, spacing = 0.9, speed = 1.0, lead = 0, scale = 1 }) {
-    const pathLength = this.state.path.length - 1;
-    if (pathLength < 1) throw new Error('no path to march on');
-    const m = { iids, count, spacing, speed, lead, scale, start: performance.now(), cid0: this._nextCid, spawned: new Set() };
-    this._nextCid += count + 10;
+  march(o) {
+    const length = this.state.path.length - 1;
+    if (length < 1) throw new Error('no path to march on');
+    const m = new Column(o, length, this._nextCid);
+    this._nextCid += o.count + 10;
     this._marches.push(m);
+    this.app.battleCtl.battle.paused = true; // until the first frame of the shot
     if (!this._stopTicker) this._stopTicker = this.app.world.addTicker(() => this._marchFrame());
     this._marchFrame();
     return m;
   }
 
-  stopMarches() {
-    this._marches = [];
-    this.app.battleCtl.handleMessage({ type: 'battle_update', critters: [], new_critters: [], shots: [] });
+  _marchFrame() {
+    if (this.time > 0) this.app.battleCtl.battle.paused = false;
+    const parts = this._marches.map((m) => m.at(this.time));
+    this.app.battleCtl.handleMessage({
+      type: 'battle_update', elapsed_ms: this.time * 1000,
+      new_critters: parts.flatMap((p) => p.new_critters), removed_critters: parts.flatMap((p) => p.removed_critters),
+    });
   }
 
-  _marchFrame() {
-    const pathLength = this.state.path.length - 1;
-    const now = performance.now();
-    const fresh = [];
-    const moving = [];
-    for (const m of this._marches) {
-      const walked = m.lead + ((now - m.start) / 1000) * m.speed;
-      for (let i = 0; i < m.count; i++) {
-        // the battle renderer never runs ahead of path_progress: send a little ahead and let it glide
-        const steps = walked + 0.35 * m.speed - i * m.spacing;
-        if (steps < 0) continue;
-        const progress = steps / pathLength;
-        if (progress >= 1) continue;
-        const cid = m.cid0 + i;
-        if (m.spawned.has(cid)) {
-          moving.push({ cid, health: 10, path_progress: progress });
-        } else {
-          // first sighting: start where it is now; the next frame's update lets it glide on
-          m.spawned.add(cid);
-          const here = Math.max(0, (walked - i * m.spacing) / pathLength);
-          fresh.push({
-            cid, health: 10, path_progress: here, iid: m.iids[i % m.iids.length],
-            max_health: 10, speed: m.speed, path_length: pathLength, scale: m.scale,
-          });
-        }
-      }
-    }
-    this.app.battleCtl.handleMessage({ type: 'battle_update', new_critters: fresh, critters: moving });
+  /**
+   * A column that comes from outside through the city gate and on along the path (see approach.js).
+   * @param {object} column  see Column; `lead` counts from the far end of the way
+   * @param {{points:number[][], bridge?:object}} [way]  default: the way of the map file, over the bridge
+   */
+  async approach(column, way = null) {
+    const { approach, bridge } = await this.fixture();
+    const spot = ({ q, r }) => { const [x, , z] = this.hex(q, r); return [x, z]; };
+    const over = () => ({ points: [...approach, spot(bridge), spot(bridge.near)], bridge });
+    this.outside = new Approach(this.app, this, way ?? over(), column);
+    return this.outside;
   }
 }

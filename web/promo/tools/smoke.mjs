@@ -4,10 +4,10 @@
  * renderer info. Usage: node promo/tools/smoke.mjs [fixture] [out.png]
  */
 
-import { openBrowser, VITE_URL, PROMO_ROOT } from '../lib/session.mjs';
+import { openBrowser, worldUrl, FRAMES } from '../lib/session.mjs';
 
 const fixture = process.argv[2] || 'promo-pfaffenlautern';
-const out = process.argv[3] || `${PROMO_ROOT}/frames/smoke.png`;
+const out = process.argv[3] || `${FRAMES}/smoke.png`;
 
 const { browser, context } = await openBrowser({ width: 1280, height: 720 });
 const page = await context.newPage();
@@ -16,7 +16,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
 const t0 = Date.now();
-await page.goto(`${VITE_URL}/world.html?harness=${fixture}`);
+await page.goto(worldUrl(fixture));
 await page.waitForFunction(() => window.__world?.ready, null, { timeout: 120000 });
 await page.waitForFunction(() => window.__world.structures.stats().placeholders === 0, null, { timeout: 300000 });
 await page.waitForTimeout(3000);

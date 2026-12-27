@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Siege of Kronenfels</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #title { position: fixed; inset: 0; opacity: 0; text-align: center; color: #f7ecd0; font-family: 'Cinzel', Georgia, serif; pointer-events: none; }
+  #title .crest { position: absolute; left: 50%; bottom: 31vh; height: 15vh; transform: translateX(-50%); filter: drop-shadow(0 .5vh 2vh #000a); }
+  #title .name { position: absolute; left: 0; right: 0; bottom: 14.5vh; font-weight: 900; font-size: 13vh; line-height: 1; letter-spacing: 1.6vh; text-indent: 1.6vh;
+    text-shadow: 0 .5vh 2.4vh #000e, 0 0 9vh #e8a03a88; }
+  #title .tag { position: absolute; left: 0; right: 0; bottom: 7.6vh; font-weight: 600; font-size: 3.7vh; letter-spacing: 1vh; color: #f2b93b; text-shadow: 0 .3vh 1.6vh #000; }
+  #shade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="title"><img class="crest" src="/crest.svg" alt=""><div class="name">KRONENFELS</div><div class="tag">Relics’n’Rockets</div></div>
+<div id="shade"></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

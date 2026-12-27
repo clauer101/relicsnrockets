@@ -7,13 +7,13 @@ import { orbit, handheld } from '../cinema/rig.js';
 
 export default {
   id: 's00_test_orbit',
-  fixture: 'promo-pfaffenlautern',
+  fixture: 'promo-valley',
   duration: 6,
   fps: 60,
   params: { radius: 9, height: 4.5, from: -30, to: 40, mood: 'golden' },
 
   async setup({ look, dir, params }) {
-    look.extendLand();
+    look.showLand();
     look.mood(params.mood);
     const base = dir.base();
     look.shadowAround(base.center, 16);

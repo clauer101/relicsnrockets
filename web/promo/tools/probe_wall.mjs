@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /** Diagnostic: report what the WallLayer shows on a fixture. Usage: node promo/tools/probe_wall.mjs [fixture] */
-import { openBrowser, VITE_URL } from '../lib/session.mjs';
-const fixture = process.argv[2] || 'promo-small';
+import { openBrowser, worldUrl } from '../lib/session.mjs';
+const fixture = process.argv[2] || 'promo-valley';
 const { browser, context } = await openBrowser({ width: 960, height: 540 });
 const page = await context.newPage();
-await page.goto(`${VITE_URL}/world.html?harness=${fixture}`);
+await page.goto(worldUrl(fixture));
 await page.waitForFunction(() => window.__world?.ready, null, { timeout: 120000 });
 await page.waitForTimeout(3000);
 console.log(JSON.stringify(await page.evaluate(async () => {

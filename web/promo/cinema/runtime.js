@@ -17,8 +17,10 @@ export async function startCinema() {
   const app = window.__world;
   if (!app?.ready) throw new Error('world is not ready');
   const look = new Look(app);
+  await look.loadSky();
   const director = new Director(app);
   const rig = new CameraRig(app.world, look);
+  await director.fixture(); // stages, harbors, bridge of the map
   const cinema = new Cinema(app, look, director, rig);
   window.__cinema = cinema;
   return cinema;
@@ -59,7 +61,7 @@ export class Cinema {
   /** Placeholders still on screen (a model that did not load shows a capsule/box): must stay 0. */
   placeholders() {
     const app = this.app;
-    let n = app.structures.stats().placeholders;
+    let n = app.structures.stats().placeholders + (this.dir.outside?.placeholders ?? 0);
     for (const c of app.critters._items.values()) if (c.placeholder) n++;
     for (const b of app.buildings._items.values()) if (!b.object.userData.model) n++;
     return n;
@@ -68,7 +70,8 @@ export class Cinema {
   /** Per-frame hook of the shot (scene changes over time); `t` in seconds of shot time. */
   update(t, dt) {
     this.rig.t = t;
-    this.dir.battle?.tick();
-    this.shot?.update?.(t, dt, this.ctx);
+    this.dir.time = t;
+    this.dir.battle?.tick(dt);
+    return this.shot?.update?.(t, dt, this.ctx);
   }
 }

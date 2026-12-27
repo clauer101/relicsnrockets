@@ -1,7 +1,7 @@
 {
  "_doc": "Schnittliste 9:16 (Social-Cut). Gleiche Logik wie edit_16x9.json; `speed` beschleunigt einen Clip (1.667 = 1,67-fach).",
  "format": "tall",
- "name": "RnR_promo_9x16",
+ "name": "RnR_promo_v2_9x16",
  "fadeIn": 0.4,
  "fadeOut": 1.2,
  "clips": [
@@ -15,11 +15,11 @@
   },
   {
    "id": "V02",
-   "shot": "s03_build_closeups",
+   "shot": "s21_land_flight",
    "from": 0,
    "to": 3.2,
    "act": "I Stone",
-   "note": "Turm fällt aufs Feld"
+   "note": "Landschaftsflug über See, Felder und Fluss auf die Berge zu"
   },
   {
    "id": "V03",
@@ -34,18 +34,26 @@
    "id": "V04",
    "shot": "s06_techtree",
    "from": 0,
-   "to": 7.0,
-   "speed": 1.75,
+   "to": 5.0,
+   "speed": 1.25,
    "act": "II Medieval",
-   "note": "Tech Tree im Hochformat, 1,75x"
+   "note": "Tech Tree im Hochformat, 1,25x"
   },
   {
    "id": "V05",
-   "shot": "s09_cannon_slowmo",
+   "shot": "s23_harbor",
    "from": 0,
-   "to": 2.5,
+   "to": 1.2,
    "act": "III Renaissance",
-   "note": "Kanone, Zeitlupe"
+   "note": "Hafen mit Schiffen am See"
+  },
+  {
+   "id": "V05b",
+   "shot": "s22_city_gate",
+   "from": 0.6,
+   "to": 1.9,
+   "act": "III Renaissance",
+   "note": "Stadttor, die Kolonne zieht ein"
   },
   {
    "id": "V06",
@@ -62,7 +70,7 @@
    "from": 1.5,
    "to": 5.0,
    "act": "IV Große Base",
-   "note": "Blick durchs Tor"
+   "note": "Durch das Stadttor nach draußen, die Armee kommt über die Brücke"
   },
   {
    "id": "V08",

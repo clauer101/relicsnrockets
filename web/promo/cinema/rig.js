@@ -3,13 +3,18 @@
  * `t` (seconds) that returns a pose; the rig applies it every frame through
  * `world.setCameraDriver()` (the same hook the game's ruler mode uses).
  *
- * A pose: {pos:[x,y,z], look:[x,y,z], fov?:deg, roll?:deg, focus?:number}
- * (focus: depth-of-field distance; 'look' = focus on the look-at point).
+ * A pose: {pos:[x,y,z], look:[x,y,z], fov?:deg, roll?:deg, focus?:number, floor?:number}
+ * (focus: depth-of-field distance; 'look' = focus on the look-at point;
+ * floor: least height of the camera above the ground).
  */
 
 import * as THREE from 'three';
+import { groundHeight } from '/js/world/scene/ground.js';
 
 const DEG = Math.PI / 180;
+/** The camera never gets closer to the ground than this (a shot can go lower with `floor` in its pose). */
+const FLOOR = 0.12;
+const TILE_TOP = 0.3;
 
 export const EASE = {
   linear: (u) => u,
@@ -201,7 +206,8 @@ export class CameraRig {
     const p = this.fn(this.t, this.ctx);
     if (!p) return;
     const cam = this.world.camera;
-    cam.position.set(...p.pos);
+    const [x, y, z] = p.pos;
+    cam.position.set(x, Math.max(y, TILE_TOP + groundHeight(x, z) + (p.floor ?? FLOOR)), z);
     const look = new THREE.Vector3(...p.look);
     cam.up.set(0, 1, 0);
     cam.lookAt(look);

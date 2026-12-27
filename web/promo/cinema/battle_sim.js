@@ -6,7 +6,8 @@
  * bars, coins and hearts — only the fight itself is scripted, so a shot can
  * be planned to the second and the same battle repeats exactly.
  *
- * Time comes from the virtual clock (performance.now), so frames are exact.
+ * Like the server it announces a critter once with its speed and a shot once with its flight time; the renderer
+ * moves both by the battle clock. Time comes from the shot (tick(dt) every frame), so frames are exact.
  */
 
 const SQRT3 = Math.sqrt(3);
@@ -47,11 +48,19 @@ export class BattleSim {
     return this.critters.filter((c) => c.iid === iid && c.health > 0)[n]?.cid ?? null;
   }
 
+  /** Path step (fractional) of a critter, the last known one when it is gone. */
+  stepOf(cid) {
+    const c = this.critters.find((x) => x.cid === cid);
+    if (c) this._steps.set(cid, Math.min(1, c.progress) * this.pathLength);
+    return this._steps.get(cid) ?? 0;
+  }
+
   /**
    * Start a battle on the current map.
    * @param {object} o
-   * @param {{iid:string, count:number, start?:number, gap?:number, ruler?:boolean}[]} o.waves
+   * @param {{iid:string, count:number, start?:number, gap?:number, from?:number, healthFactor?:number, ruler?:boolean}[]} o.waves
    *   critter groups: `start` seconds after the battle begins, `gap` seconds between critters
+   * @param {number} [o.from=0]  path steps the critters have already walked when they appear (long mazes)
    * @param {number} [o.speedBoost=6]  critter speed multiplier (the game's critters are slow)
    * @param {number} [o.damageBoost=8]  tower damage multiplier (so the fight takes seconds, not minutes)
    * @param {number} [o.healthFactor=1]  critter health multiplier
@@ -62,17 +71,17 @@ export class BattleSim {
    */
   start(o) {
     const { app, dir, data } = this;
-    this.o = { speedBoost: 6, damageBoost: 8, healthFactor: 1, life: 48, leakDamage: 1, seed: 7, warmup: 0, ...o };
+    this.o = { speedBoost: 6, damageBoost: 8, healthFactor: 1, life: 48, leakDamage: 1, seed: 7, warmup: 0, from: 0, ...o };
     this.rand = rng(this.o.seed);
     this.pathLength = dir.state.path.length - 1;
     this.life = this.o.life;
     this.t = 0;
-    this.last = performance.now();
     this.nextCid = 5000;
     this.critters = [];
+    this._steps = new Map();
     this.shots = [];
     this.pending = this.o.waves.flatMap((w, wi) => Array.from({ length: w.count }, (_, i) => ({
-      at: (w.start ?? 0) + i * (w.gap ?? 0.6), iid: w.iid, ruler: !!w.ruler && i === 0, wave: wi,
+      at: (w.start ?? 0) + i * (w.gap ?? 0.6), iid: w.iid, ruler: !!w.ruler && i === 0, wave: wi, from: w.from ?? this.o.from, healthFactor: w.healthFactor ?? this.o.healthFactor,
     }))).sort((a, b) => a.at - b.at);
 
     // towers from the map (sid in tile order)
@@ -104,6 +113,7 @@ export class BattleSim {
       path: dir.state.path,
     });
     this.running = true;
+    app.battleCtl.battle.paused = true; // until the first frame of the shot
     const warm = this.o.warmup;
     for (let i = 0; i < warm * 30; i++) this.step(1 / 30, false);
     this.send(true);
@@ -111,7 +121,8 @@ export class BattleSim {
 
   stop() {
     this.running = false;
-    this.app.battleCtl.handleMessage({ type: 'battle_update', critters: [], new_critters: [], shots: [], removed_critters: [], focus_targets: [] });
+    this.app.battleCtl.handleMessage({ type: 'battle_update', removed_critters: this.critters.map((c) => ({ cid: c.cid })), focus_targets: [] });
+    this.critters = [];
   }
 
   /** World distance between two hexes in fields (one field = neighbor distance). */
@@ -138,9 +149,9 @@ export class BattleSim {
     while (this.pending.length && this.pending[0].at <= this.t) {
       const p = this.pending.shift();
       const def = data.critters[p.iid] || { health: 20, speed: 1, scale: 1, armour: 0, damage: 1, value: 10 };
-      const health = def.health * o.healthFactor;
+      const health = def.health * p.healthFactor;
       this.critters.push({
-        cid: this.nextCid++, iid: p.iid, progress: 0, health, max: health, speed: def.speed * o.speedBoost,
+        cid: this.nextCid++, iid: p.iid, progress: p.from / this.pathLength, health, max: health, speed: def.speed * o.speedBoost,
         scale: def.scale || 1, armour: def.armour || 0, damage: def.damage || 1, value: def.value || 10,
         ruler: p.ruler, fresh: true,
       });
@@ -197,32 +208,34 @@ export class BattleSim {
     if (emit) this.send();
   }
 
-  /** Sync with the virtual clock and send one battle_update. */
-  tick() {
+  /** One frame of the shot: `dt` seconds. */
+  tick(dt) {
     if (!this.running) return;
-    const now = performance.now();
-    const dt = Math.min(0.1, (now - this.last) / 1000) * this.timeScale;
-    this.last = now;
-    if (dt > 0) this.step(dt);
+    this.app.battleCtl.battle.paused = false;
+    this.step(Math.min(0.1, dt) * this.timeScale);
   }
 
   send(first = false) {
     const fresh = [];
-    const dyn = [];
+    const changed = [];
     for (const c of this.critters) {
-      const base = { cid: c.cid, health: c.health, path_progress: Math.min(1, c.progress), slow_remaining_ms: 0, burn_remaining_ms: 0, in_aura: false };
+      const now = { cid: c.cid, health: c.health, path_progress: Math.min(1, c.progress) };
       if (c.fresh) {
-        c.fresh = false;
         fresh.push({
-          ...base, iid: c.iid, max_health: c.max, scale: c.scale, sprite_y_offset: 0, sprite_key: c.ruler ? 'ruler_promo' : '', aura_radius: 0,
+          ...now, iid: c.iid, max_health: c.max, scale: c.scale, sprite_y_offset: 0, sprite_key: c.ruler ? 'ruler_promo' : '', aura_radius: 0,
           is_ruler: c.ruler, owner_uid: 0, speed: c.speed, path_length: this.pathLength,
         });
-      } else dyn.push(base);
+      } else if (c.health !== c.sent) changed.push(now);
+      c.fresh = false;
+      c.sent = c.health;
     }
-    const shots = this.shots.map((s) => ({ source_sid: s.sid, target_cid: s.cid, path_progress: Math.min(0.99, s.age / s.flight) }));
+    const shots = this.shots.filter((s) => s.fresh).map((s) => {
+      s.fresh = false;
+      return { source_sid: s.sid, target_cid: s.cid, flight_ms: (s.flight - s.age) * 1000 };
+    });
     this.app.battleCtl.handleMessage({
-      type: 'battle_update',
-      new_critters: fresh, critters: dyn, shots,
+      type: 'battle_update', elapsed_ms: this.t * 1000,
+      new_critters: fresh, critters: changed, shots,
       removed_critters: first ? [] : this.removedNow || [],
       defender_life: this.life,
       focus_targets: this.towers.filter((t) => t.focus != null).map((t) => [t.sid, t.focus]),

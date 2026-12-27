@@ -9,6 +9,11 @@ import { chromium } from 'playwright';
 
 export const PROMO_ROOT = process.env.PROMO_ROOT || 'D:/RelicsnRockets/promo';
 export const VITE_URL = process.env.PROMO_VITE || 'http://localhost:5180';
+/** Version of the video: every take keeps its own frames and output files ('' = the first one, December 19). */
+export const TAKE = process.env.PROMO_TAKE ?? 'v2';
+export const FRAMES = `${PROMO_ROOT}/frames${TAKE ? `/${TAKE}` : ''}`;
+/** The 3D world showing a map fixture (web/tools/fixtures/maps/<name>.json). */
+export const worldUrl = (fixture) => `${VITE_URL}/?quality=high&harness=${fixture}`;
 
 const PROD = /\/\/(www\.)?relicsnrockets\.io|localhost:(8000|8080)/;
 

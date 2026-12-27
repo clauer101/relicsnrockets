@@ -14,25 +14,25 @@ const ease = (u) => u * u * (3 - 2 * u);
 
 export default {
   id: 's06_techtree',
-  fixture: 'promo-growth',
-  duration: 7,
+  fixture: 'promo-valley',
+  duration: 5,
   fps: 60,
   doc: {
     title: 'Tech Tree scrollt durch die Ären',
     chapter: 'Research an extensive Tech Tree',
-    camera: 'Echtes Tech-Tree-Panel des Spiels (Waben), sanft von oben nach unten durch alle Ären gescrollt; dahinter driftet die 3D-Welt unscharf.',
+    camera: 'Echtes Tech-Tree-Panel des Spiels (Waben), sanft von oben nach unten durch alle Ären gescrollt; dahinter driftet die Stadt am See unscharf.',
     params: {
       doneEra: 'Letzte vollständig erforschte Ära (alles davor ist grün)', scrollFrom: 'Scroll-Start (0–1 der Höhe)', scrollTo: 'Scroll-Ende (0–1 der Höhe)',
       hold: 'Stillstand am Anfang/Ende (s)', mood: 'Lichtstimmung der Welt dahinter',
     },
   },
-  params: { doneEra: 'medieval', scrollFrom: 0, scrollTo: 0.78, hold: 0.7, mood: 'dusk' },
+  params: { doneEra: 'medieval', scrollFrom: 0, scrollTo: 0.78, hold: 0.45, mood: 'dusk' },
 
   async setup({ look, dir, app, params, tall }) {
     this.tall = tall;
     await dir.stage(7);
     await dir.settle();
-    look.extendLand();
+    look.showLand();
     look.mood(params.mood);
     look.glow(0.3, 0.85);
     look.dof({ focus: 8, aperture: 0.006, maxblur: 0.02 });
@@ -71,7 +71,6 @@ export default {
   },
 
   camera(t, { dir }) {
-    const c = dir.mapCenter();
-    return orbit({ center: c, radius: 16, height: 8, from: 10, to: 30, duration: 7, lookHeight: 0, fov: 40 })(t);
+    return orbit({ center: dir.at(2, 0), radius: 22, height: 9, from: -40, to: -22, duration: 5, lookHeight: 0, fov: 40 })(t);
   },
 };

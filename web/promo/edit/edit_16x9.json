@@ -1,7 +1,7 @@
 {
   "_doc": "Schnittliste 16:9. Jede Zeitangabe hängt an einem Clip (clip + offset), damit sich bei einer geänderten Shot-Länge alles mitverschiebt. Details und Befehle: D:/RelicsnRockets/promo/DREHBUCH.md",
   "format": "wide",
-  "name": "RnR_promo_16x9",
+  "name": "RnR_promo_v2_16x9",
   "fadeIn": 0.6,
   "fadeOut": 1.6,
   "clips": [
@@ -11,7 +11,7 @@
       "from": 0,
       "to": 4.0,
       "act": "I Stone",
-      "note": "Feuer-Makro"
+      "note": "Feuer-Makro, dahinter See und Berge"
     },
     {
       "id": "A02",
@@ -19,15 +19,23 @@
       "from": 0,
       "to": 3.5,
       "act": "I Stone",
-      "note": "Kran aus dem Lager über die kleine Karte"
+      "note": "Kran aus dem Lager über Erdwall und erstes Tor, das Tal öffnet sich"
+    },
+    {
+      "id": "A02b",
+      "shot": "s21_land_flight",
+      "from": 0,
+      "to": 4.0,
+      "act": "I Stone",
+      "note": "Landschaftsflug: See, Felder, Fluss mit Brücke, Berge"
     },
     {
       "id": "A03",
       "shot": "s03_build_closeups",
       "from": 0,
-      "to": 6.0,
+      "to": 2.0,
       "act": "I Stone",
-      "note": "Bau-Nahaufnahmen"
+      "note": "Bau-Nahaufnahmen: Turm und Gebäude"
     },
     {
       "id": "A04",
@@ -35,7 +43,7 @@
       "from": 0,
       "to": 5.0,
       "act": "I Stone",
-      "note": "Zeitraffer Wachstum"
+      "note": "Zeitraffer: Das Reich wächst am See"
     },
     {
       "id": "A05",
@@ -43,15 +51,23 @@
       "from": 0,
       "to": 4.5,
       "act": "I Stone",
-      "note": "Begleitfahrt am Pfad"
+      "note": "Kolonne zieht durch das Palisadentor und am See entlang"
     },
     {
       "id": "A06",
       "shot": "s06_techtree",
       "from": 0,
-      "to": 7.0,
+      "to": 5.0,
       "act": "II Medieval",
       "note": "Tech Tree scrollt"
+    },
+    {
+      "id": "A06b",
+      "shot": "s23_harbor",
+      "from": 0,
+      "to": 2.0,
+      "act": "II Medieval",
+      "note": "Zollhafen vom Wasser aus"
     },
     {
       "id": "A07",
@@ -59,15 +75,15 @@
       "from": 0,
       "to": 3.5,
       "act": "II Medieval",
-      "note": "Türme werden gesetzt"
+      "note": "Bergfestung: Türme werden gesetzt"
     },
     {
       "id": "A08",
-      "shot": "s08_tower_pov",
+      "shot": "s22_city_gate",
       "from": 0,
       "to": 3.5,
       "act": "II Medieval",
-      "note": "Turm-POV"
+      "note": "Ritter ziehen durch das Stadttor"
     },
     {
       "id": "A09",
@@ -75,7 +91,7 @@
       "from": 0,
       "to": 4.0,
       "act": "III Renaissance",
-      "note": "Kanonenschuss in Zeitlupe"
+      "note": "Ritter unter Beschuss, Zeitlupe"
     },
     {
       "id": "A10",
@@ -83,7 +99,7 @@
       "from": 0,
       "to": 4.0,
       "act": "III Renaissance",
-      "note": "Ären-Morph, Dolly-Zoom"
+      "note": "Ären-Morph vom See aus: Base, Hafen und Mauer"
     },
     {
       "id": "A11",
@@ -91,7 +107,7 @@
       "from": 0,
       "to": 7.0,
       "act": "IV Große Base",
-      "note": "Drohnenflug"
+      "note": "Drohnenflug: See, Container Port, Tor, Gesamtansicht"
     },
     {
       "id": "A12",
@@ -99,7 +115,7 @@
       "from": 0,
       "to": 5.0,
       "act": "IV Große Base",
-      "note": "Senkrecht von oben"
+      "note": "Labyrinth senkrecht von oben"
     },
     {
       "id": "A13",
@@ -107,7 +123,7 @@
       "from": 0,
       "to": 6.0,
       "act": "IV Große Base",
-      "note": "Blick durchs Tor"
+      "note": "Blick durchs Stadttor, die Armee kommt über die Brücke"
     },
     {
       "id": "A14",
@@ -161,14 +177,14 @@
       "from": 0,
       "to": 6.0,
       "act": "Abspann",
-      "note": "Endkarte"
+      "note": "Endkarte, See und Berge in der Dämmerung"
     }
   ],
   "titles": [
     {
       "id": "t_build",
       "clip": "A03",
-      "offset": 4.4,
+      "offset": 0.4,
       "dur": 2.9
     },
     {
@@ -228,7 +244,7 @@
     {
       "file": "VO03",
       "clip": "A03",
-      "offset": 4.5
+      "offset": 0.5
     },
     {
       "file": "VO04",

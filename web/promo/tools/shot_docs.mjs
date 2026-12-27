@@ -5,12 +5,12 @@
  */
 
 import { readdirSync, writeFileSync } from 'node:fs';
-import { openBrowser, VITE_URL } from '../lib/session.mjs';
+import { openBrowser, worldUrl } from '../lib/session.mjs';
 
 const ids = readdirSync(new URL('../shots/', import.meta.url)).filter((f) => /^s\d\d_.*\.js$/.test(f)).map((f) => f.replace('.js', '')).sort();
 const { browser, context } = await openBrowser({ width: 640, height: 360, scale: 1 });
 const page = await context.newPage();
-await page.goto(`${VITE_URL}/world.html?harness=promo-small`);
+await page.goto(worldUrl('promo-valley'));
 await page.waitForFunction(() => window.__world?.ready, null, { timeout: 180000 });
 const docs = await page.evaluate(async (list) => {
   const out = {};

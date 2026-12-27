@@ -227,8 +227,9 @@ export async function startWorld({
   fog.start();
 
   // The season terrain is frozen: once per session, before any map is drawn
-  if (!harness) {
-    const season = await rest.getTerrain();
+  // (a harness fixture may bring its own `terrain`, same shape as the response)
+  const season = harness ? fixture?.terrain : await rest.getTerrain();
+  if (season) {
     setGround(season);
     state.setTerrain(season);
   }
