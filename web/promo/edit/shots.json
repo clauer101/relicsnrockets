@@ -39,7 +39,7 @@
   "doc": {
    "title": "Feuer-Makro",
    "chapter": "(Prolog)",
-   "camera": "Bodenhöhe, langsame Fahrt auf das Lagerfeuer, geringe Schärfentiefe; die Kamera hebt sich über die Flammen und die Schärfe wandert auf Hütte, See und Berge im Morgenlicht.",
+   "camera": "Bodenhöhe, langsame Fahrt auf das Lagerfeuer, die Landschaft dahinter leicht weich; die Kamera hebt sich über die Flammen und die Schärfe reicht dann bis zu See und Bergen im Morgenlicht. Das Lager selbst bleibt durchgehend scharf.",
    "params": {
     "mood": "Lichtstimmung (dawn, golden, …)",
     "startDist": "Abstand der Kamera vom Feuer am Anfang (Felder)",
@@ -48,7 +48,9 @@
     "endHeight": "Kamerahöhe am Ende",
     "angle": "Blickrichtung am Feuer vorbei (Grad, 0 = genau nach Norden)",
     "fov": "Brennweite in Grad",
-    "aperture": "Stärke der Unschärfe (größer = unschärfer)"
+    "aperture": "Stärke der Unschärfe im Hintergrund (größer = unschärfer)",
+    "sharp": "Tiefe des scharfen Bereichs hinter dem Feuer (Vielfaches der Schärfeentfernung)",
+    "front": "Anteil der Unschärfe vor dem Feuer (0 = scharf, 1 = wie im Hintergrund)"
    }
   },
   "params": {
@@ -59,7 +61,9 @@
    "endHeight": 1.15,
    "angle": -12,
    "fov": 36,
-   "aperture": 0.0035
+   "aperture": 0.0012,
+   "sharp": 3,
+   "front": 0
   }
  },
  "s02_crane_small": {

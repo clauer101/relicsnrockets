@@ -19,8 +19,8 @@ import { timeline, at, mixAudio } from './audio_mix.mjs';
 const a = process.argv.slice(2);
 const fmtArg = a[0];
 const arg = (n, d) => (a.includes(n) ? a[a.indexOf(n) + 1] : d);
-if (!['16x9', '9x16'].includes(fmtArg)) {
-  console.error('usage: assemble.mjs 16x9|9x16 [--quality preview|final] [--res 1080|2160] [--out file.mp4] [--no-audio]');
+if (!['16x9', '9x16', 'hero'].includes(fmtArg)) {
+  console.error('usage: assemble.mjs 16x9|9x16|hero [--quality preview|final] [--res 1080|2160] [--out file.mp4] [--no-audio]');
   process.exit(1);
 }
 const quality = arg('--quality', 'preview');

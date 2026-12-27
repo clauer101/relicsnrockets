@@ -1,0 +1,53 @@
+{
+ "_doc": "Silent loop behind the landing page headline (16:9, 30 fps). Built from the frames of the 16:9 film by tools/landing_media.mjs.",
+ "format": "wide",
+ "name": "RnR_promo_v2_hero",
+ "fps": 30,
+ "fadeIn": 0.4,
+ "fadeOut": 0.4,
+ "clips": [
+  {
+   "id": "H01",
+   "shot": "s21_land_flight",
+   "from": 0,
+   "to": 4.0,
+   "act": "hero",
+   "note": "Lake, fields, river and mountains"
+  },
+  {
+   "id": "H02",
+   "shot": "s11_drone_flight",
+   "from": 0.8,
+   "to": 7.0,
+   "act": "hero",
+   "note": "Harbor, city, gate, overview"
+  },
+  {
+   "id": "H03",
+   "shot": "s12_topdown",
+   "from": 0.5,
+   "to": 4.0,
+   "act": "hero",
+   "note": "The maze from above"
+  },
+  {
+   "id": "H04",
+   "shot": "s13_gate_view",
+   "from": 3.0,
+   "to": 6.0,
+   "act": "hero",
+   "note": "The army comes over the bridge"
+  },
+  {
+   "id": "H05",
+   "shot": "s15_battle_crane",
+   "from": 0.2,
+   "to": 4.5,
+   "act": "hero",
+   "note": "Battle"
+  }
+ ],
+ "titles": [],
+ "vo": [],
+ "music": []
+}

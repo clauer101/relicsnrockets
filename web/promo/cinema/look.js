@@ -233,9 +233,11 @@ export class Look {
     const factorLine = 'float factor = ( focus + viewZ );';
     if (!material.fragmentShader.includes(factorLine)) throw new Error('BokehShader changed: sharp band not applied');
     material.uniforms.sharp = { value: SHARP_BAND };
-    material.fragmentShader = 'uniform float sharp;\n' + material.fragmentShader.replace(factorLine, `
+    material.uniforms.front = { value: 1 };
+    material.fragmentShader = 'uniform float sharp;\nuniform float front;\n' + material.fragmentShader.replace(factorLine, `
       float factor = ( focus + viewZ );
-      factor = sign( factor ) * max( abs( factor ) - focus * sharp, 0.0 );`);
+      factor = sign( factor ) * max( abs( factor ) - focus * sharp, 0.0 );
+      if ( factor > 0.0 ) factor *= front;`);
     composer.addPass(this.bokeh);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.35, 0.6, 0.88);
     composer.addPass(this.bloom);
@@ -310,8 +312,9 @@ export class Look {
   }
 
   /**
-   * Depth of field: {focus (world units from the camera), aperture, maxblur, sharp}; null switches it off.
-   * @param {{focus:number, aperture?:number, maxblur?:number, sharp?:number}|null} dof
+   * Depth of field: {focus (world units from the camera), aperture, maxblur, sharp, front}; null switches it off.
+   * `front` scales the blur of everything nearer than the focus (0 = the foreground stays sharp).
+   * @param {{focus:number, aperture?:number, maxblur?:number, sharp?:number, front?:number}|null} dof
    */
   dof(dof) {
     this.bokeh.enabled = !!dof;
@@ -321,6 +324,7 @@ export class Look {
     u.aperture.value = dof.aperture ?? 0.002;
     u.maxblur.value = dof.maxblur ?? 0.008;
     u.sharp.value = dof.sharp ?? SHARP_BAND;
+    u.front.value = dof.front ?? 1;
   }
 
   /**
