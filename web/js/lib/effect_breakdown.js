@@ -288,11 +288,14 @@ export function defenseEffectsHtml({ sources, summary, items, rulerName = '', er
   let siegeRows = orNone(sourceRows(sources, 'siege_offset', (v) => `${v > 0 ? '+' : ''}${fmtHoursMins(v)}`, opts));
   siegeRows += RULE;
   siegeRows += orNone(sourceRows(sources, 'siege_time_modifier', (v) => `-${(v * 100).toFixed(0)}%`, opts));
-  const siegeFinal = siegeTotal * (1 - siegeModifier);
+  const siegeFinal = summary?.siege_time_seconds ?? siegeTotal;
   siegeRows += RULE;
   siegeRows += siegeModifier > 0
     ? `<div class="panel-row" style="color:#ffa726;font-weight:bold"><span class="label">= ${fmtHoursMins(siegeTotal)} × ${((1 - siegeModifier) * 100).toFixed(0)}%</span><span class="value">${fmtHoursMins(siegeFinal)}</span></div>`
-    : `<div class="panel-row" style="color:#ffa726;font-weight:bold"><span class="label">= ${fmtHoursMins(siegeTotal)}</span></div>`;
+    : `<div class="panel-row" style="color:#ffa726;font-weight:bold"><span class="label">= ${fmtHoursMins(siegeFinal)}</span></div>`;
+  if (siegeFinal > siegeTotal * (1 - siegeModifier)) {
+    siegeRows += `<div class="fx-note">Reductions never push a siege below ${fmtHoursMins(summary.min_siege_seconds)}.</div>`;
+  }
 
   // Siege construction disruption: per-army penalty and its cap
   let disruptRows = `<div class="panel-row"><span class="label">+${(basePerArmy * 100).toFixed(0)}% per army</span><span class="value" style="color:#888">Base disruption</span></div>`;
@@ -307,9 +310,10 @@ export function defenseEffectsHtml({ sources, summary, items, rulerName = '', er
   const waveRows = orNone(sourceRows(sources, 'wave_delay_offset', (v) => `+${(v / 1000).toFixed(1)}s`, opts));
   const restoreRows = orNone(sourceRows(sources, 'restore_life_after_loss_offset', (v) => `+${v.toFixed(1)} ❤`, opts));
   const battleRegenRows = orNone(sourceRows(sources, 'restore_life_during_battle_modifier', pctFmt, opts));
-  const refundTotal = refundBase + refundModifier;
+  const refundTotal = summary?.tower_sell_refund_rate ?? refundBase;
   const refundRows = row(`${(refundBase * 100).toFixed(0)}%`, 'Base refund', '')
-    + (refundModifier > 0 ? sourceRows(sources, 'tower_sell_refund_modifier', pctFmt, opts) : '');
+    + (refundModifier > 0 ? sourceRows(sources, 'tower_sell_refund_modifier', pctFmt, opts) : '')
+    + (refundBase + refundModifier > refundTotal + 1e-9 ? '<div class="fx-note">The refund is capped at 100% of the build cost.</div>' : '');
 
   return `
     <div style="font-weight:bold;font-size:1.05em;margin-bottom:12px">🛡 Defense Effects</div>

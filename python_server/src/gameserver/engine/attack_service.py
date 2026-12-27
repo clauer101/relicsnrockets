@@ -73,6 +73,19 @@ class AttackService:
         field_name = self._ERA_TRAVEL_FIELD.get(era_key, "")
         return getattr(self._game_config, field_name, self._base_travel_offset)
 
+    def travel_seconds(self, empire: Any) -> float:
+        """Army travel time of an attacker: (era base + offset) × (1 - modifier).
+
+        TRAVEL_TIME_OFFSET adds flat seconds (negative = faster),
+        TRAVEL_TIME_MODIFIER is a reduction of 0.0-1.0. The result is never
+        below ``min_travel_seconds``. Spies take half of it.
+        """
+        from gameserver.util import effects as fx
+        offset = empire.get_effect(fx.TRAVEL_TIME_OFFSET, 0.0)
+        modifier = empire.get_effect(fx.TRAVEL_TIME_MODIFIER, 0.0)
+        minimum = self._game_config.min_travel_seconds if self._game_config else 0.0
+        return float(max(1.0, minimum, (self._era_travel_offset(empire) + offset) * (1.0 - modifier)))
+
     # -- Query -----------------------------------------------------------
 
     def get_incoming(self, uid: int) -> list[Attack]:
@@ -206,14 +219,7 @@ class AttackService:
                         and not existing.is_spy):
                     return "Army is already attacking"
 
-        # Calculate travel time: (era_base + offset) × (1 - modifier)
-        # TRAVEL_TIME_OFFSET: flat seconds added/removed (negative = faster)
-        # TRAVEL_TIME_MODIFIER: percentage reduction 0.0–1.0 (0.5 = 50% faster)
-        from gameserver.util import effects as fx
-        travel_offset = att_empire.get_effect(fx.TRAVEL_TIME_OFFSET, 0.0)
-        travel_modifier = att_empire.get_effect(fx.TRAVEL_TIME_MODIFIER, 0.0)
-        eta_base = self._era_travel_offset(att_empire) + travel_offset
-        eta = max(1.0, eta_base * (1.0 - travel_modifier))
+        eta = self.travel_seconds(att_empire)
         if is_spy:
             eta = max(1.0, eta / 2.0)
             # Unique virtual army_aid that never collides with real armies
@@ -418,6 +424,22 @@ class AttackService:
 
     # -- Helpers ---------------------------------------------------------
 
+    def siege_seconds(self, defender: Any) -> float:
+        """Siege duration against ``defender`` before any attacker's siege corruption."""
+        from gameserver.util import effects as fx
+        offset = defender.get_effect(fx.SIEGE_TIME_OFFSET, 0.0)
+        modifier = defender.get_effect(fx.SIEGE_TIME_MODIFIER, 0.0)
+        return self._reduced_siege(offset, 1.0 - modifier)
+
+    def _reduced_siege(self, full: float, factor: float) -> float:
+        """``full`` siege seconds scaled by the reductions in ``factor``.
+
+        Reductions stop at ``min_siege_seconds``; a siege that is shorter than
+        that without them keeps its full length.
+        """
+        minimum = self._game_config.min_siege_seconds if self._game_config else 0.0
+        return float(max(1.0, min(full, minimum), full * factor))
+
     def _calculate_siege_duration(
         self,
         attacker_uid: int,
@@ -428,7 +450,9 @@ class AttackService:
         """Calculate siege duration at TRAVELING→IN_SIEGE transition.
 
         Formula:
-            result = max(1.0, (base + defender.SIEGE_TIME_OFFSET) * (1 - defender.SIEGE_TIME_MODIFIER))
+            full = base + defender.SIEGE_TIME_OFFSET
+            result = max(1.0, min(full, min_siege_seconds),
+                         full * (1 - defender.SIEGE_TIME_MODIFIER) * (1 - attacker.ENEMY_SIEGE_TIME_MODIFIER))
 
         where base is base_override (from ai_waves siege_time) if provided, otherwise 0.
         Computed fresh each time so buildings completed during travel are reflected.
@@ -461,7 +485,7 @@ class AttackService:
         if not apply_attacker_corruption:
             attacker_corruption = 0.0
 
-        result = max(1.0, (base + offset) * (1.0 - modifier) * (1.0 - attacker_corruption))
+        result = self._reduced_siege(base + offset, (1.0 - modifier) * (1.0 - attacker_corruption))
         log.debug(
             "Siege duration %d→%d: %.1fs (base=%.1f%s, defender_offset=%.3f, defender_modifier=%.3f, "
             "attacker_corruption=%.3f%s)",

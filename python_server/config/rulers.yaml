@@ -263,20 +263,20 @@ ALRIC:
     name: Umbral Evolution
     description: ''
     levels:
-    - wave_era_cost_modifier: 0.2
-    - wave_era_cost_modifier: 0.25
+    - wave_era_cost_modifier: 0.1
+    - wave_era_cost_modifier: 0.14
+    - wave_era_cost_modifier: 0.18
+    - wave_era_cost_modifier: 0.22
     - wave_era_cost_modifier: 0.3
-    - wave_era_cost_modifier: 0.35
-    - wave_era_cost_modifier: 0.45
   e:
     name: Desolated Siege
     description: ''
     levels:
     - enemy_siege_time_modifier: 0.1
-    - enemy_siege_time_modifier: 0.15
-    - enemy_siege_time_modifier: 0.2
-    - enemy_siege_time_modifier: 0.25
-    - enemy_siege_time_modifier: 0.33
+    - enemy_siege_time_modifier: 0.14
+    - enemy_siege_time_modifier: 0.18
+    - enemy_siege_time_modifier: 0.22
+    - enemy_siege_time_modifier: 0.3
   r:
     name: Grand Larceny
     description: ''

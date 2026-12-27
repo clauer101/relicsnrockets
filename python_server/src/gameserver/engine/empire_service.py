@@ -823,25 +823,29 @@ class EmpireService:
         discount = empire.get_effect("citizen_cost_modifier", 0.0)
         return self._citizen_price(index) * max(0.0, 1.0 - discount)
 
-    @staticmethod
-    def building_gold_cost(empire: Empire, item: Any) -> float:
+    def building_gold_cost(self, empire: Empire, item: Any) -> float:
         """Gold cost of a building with empire's building_cost_modifier applied."""
-        discount = empire.get_effect("building_cost_modifier", 0.0)
+        discount = self.discount(empire, "building_cost_modifier")
         return float(item.costs.get("gold", 0.0)) * max(0.0, 1.0 - discount)
 
     def tile_price_for(self, empire: Empire, i: int) -> float:
         """Tile price with empire's tile_cost_modifier applied."""
-        discount = empire.get_effect("tile_cost_modifier", 0.0)
+        discount = self.discount(empire, "tile_cost_modifier")
         return self._tile_price(i) * max(0.0, 1.0 - discount)
+
+    def discount(self, empire: Empire, key: str) -> float:
+        """A price discount effect, capped at ``max_discount``."""
+        cap = self._gc.max_discount if self._gc else 1.0
+        return min(cap, empire.get_effect(key, 0.0))
 
     def wave_price_for(self, empire: Empire, i: int) -> float:
         """Wave price with empire's wave_cost_modifier applied."""
-        discount = empire.get_effect("wave_cost_modifier", 0.0)
+        discount = self.discount(empire, "wave_cost_modifier")
         return self._wave_price(i) * max(0.0, 1.0 - discount)
 
     def wave_era_price_for(self, empire: Empire, era_index: int) -> float:
         """Wave era upgrade price with empire's wave_era_cost_modifier applied."""
-        discount = empire.get_effect("wave_era_cost_modifier", 0.0)
+        discount = self.discount(empire, "wave_era_cost_modifier")
         return self._wave_era_price(era_index) * max(0.0, 1.0 - discount)
 
     def effective_citizen_effect(self, empire: Empire) -> float:
@@ -875,7 +879,7 @@ class EmpireService:
 
     def critter_slot_price_for(self, empire: Empire, i: int) -> float:
         """Critter slot price with empire's wave_slot_cost_modifier applied."""
-        discount = empire.get_effect("wave_slot_cost_modifier", 0.0)
+        discount = self.discount(empire, "wave_slot_cost_modifier")
         return self._critter_slot_price(i) * max(0.0, 1.0 - discount)
 
     def _army_price(self, i: int) -> float:
@@ -949,7 +953,8 @@ class EmpireService:
             from gameserver.engine.global_state import is_end_rally_active
             if is_end_rally_active(self._gc):
                 rally_modifier = float(self._gc.end_rally_effects.get("workshop_cost_modifier", 0.0))
-        discount = max(0.0, 1.0 - (empire.get_effect("workshop_cost_modifier", 0.0) - rally_modifier))
+        cap = self._gc.max_discount if self._gc else 1.0
+        discount = 1.0 - min(cap, empire.get_effect("workshop_cost_modifier", 0.0) - rally_modifier)
         return cost * discount
 
     def change_citizens(self, empire: Empire, distribution: dict[str, int]) -> Optional[str]:

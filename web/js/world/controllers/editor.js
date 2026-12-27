@@ -12,6 +12,7 @@ import { state as store } from '../../state.js';
 import { hexKey, parseKey } from '../../lib/hex.js';
 import { serializeTiles } from '../../lib/map_tiles.js';
 import { BASE_TYPES, isCastleTile, isTowerType, missingBaseMessage, placementChanges, storedSelect } from '../rules/map_rules.js';
+import { boostKind } from '../../lib/boost_tiles_svg.js';
 import { buildTarget } from '../state/build_target.js';
 
 const AUTOSAVE_MS = 800;
@@ -44,7 +45,7 @@ export class EditorController {
     this._selected = null;
     /** Floating hint above the clicked tile on how to move it (set by the app). */
     this.moveHint = null;
-    /** Gold marking of a selected building's boost area (set by the app). */
+    /** Marking of a selected building's boost area (set by the app). */
     this.boostArea = null;
   }
 
@@ -87,7 +88,7 @@ export class EditorController {
     // All tiles of the building, not only the clicked one (also before its panel opens on mobile)
     const own = [...this.state.tiles].filter(([, t]) => t.type === 'building' && t.iid === iid)
       .map(([key]) => parseKey(key));
-    this.boostArea?.show(cells.map(([q, r]) => ({ q, r })), own);
+    this.boostArea?.show(cells.map(([q, r]) => ({ q, r })), own, boostKind(this.catalogItem(iid)?.effects));
   }
 
   // ── Data access (server values only) ──────────────────────

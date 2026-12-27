@@ -45,7 +45,7 @@
   "url": "https://relicsnrockets.io/api.html",
   "image": "https://relicsnrockets.io/assets/brand/banner.webp",
   "inLanguage": "en",
-  "dateModified": "2026-12-26",
+  "dateModified": "2026-12-27",
   "audience": {
     "@type": "Audience",
     "audienceType": "Developer"
@@ -678,7 +678,10 @@ accounts without an email.</p>
   &quot;spy_count&quot;: 0,
   &quot;attacks_incoming&quot;: [ ... ],  // see /api/empire/military for shape
   &quot;attacks_outgoing&quot;: [ ... ],
-  &quot;travel_time_seconds&quot;: 600.0,  // effective travel time for an attack
+  &quot;travel_time_seconds&quot;: 1800.0, // effective travel time for an attack
+  &quot;min_travel_seconds&quot;: 1800.0,  // travel time never drops below this
+  &quot;siege_time_seconds&quot;: 3600.0,  // siege duration against this empire, before the attacker&#39;s siege corruption
+  &quot;min_siege_seconds&quot;: 3600.0,   // reductions never push a siege below this
   &quot;era_travel_base_seconds&quot;: 300.0,
   &quot;item_upgrades&quot;: {             // per-iid stat upgrades bought
     &quot;ARROW_TOWER&quot;: { &quot;damage&quot;: 2, &quot;range&quot;: 1 },
@@ -715,7 +718,9 @@ accounts without an email.</p>
     ...
   },
   &quot;unread_messages&quot;: 3,
-  &quot;tower_sell_refund&quot;: 0.3,      // fraction of gold returned when selling a tower
+  &quot;tower_sell_refund&quot;: 0.3,      // base fraction of gold returned when selling a tower
+  &quot;building_discount&quot;: 0.0,      // effective building cost discount, capped at max_discount
+  &quot;tower_sell_refund_rate&quot;: 0.3, // effective fraction with effects, at most 1.0
   &quot;base_artifact_steal_victory&quot;: 0.3,
   &quot;base_artifact_steal_defeat&quot;: 0.04,
   &quot;end_rally&quot;: {                 // end-of-season event info (may be null)

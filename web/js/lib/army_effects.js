@@ -48,7 +48,10 @@ export async function armyEffectsHtml({ summary = {}, items = {} }) {
   const signedPct = (v) => (v >= 0 ? '+' : '') + pct(v);
 
   const travelRows = row(fmtHoursMins(eraBase), `Era base (${escHtml(summary.current_era || '?')})`)
-    + (travelOffset !== 0 ? sourceRows('travel_offset', (v) => (v < 0 ? '' : '+') + fmtHoursMins(v)) : NONE);
+    + (travelOffset !== 0 ? sourceRows('travel_offset', (v) => (v < 0 ? '' : '+') + fmtHoursMins(v)) : NONE)
+    + (summary.min_travel_seconds && travelTotal <= summary.min_travel_seconds
+      ? `<div class="fx-note">Travel time never drops below ${fmtHoursMins(summary.min_travel_seconds)}.</div>`
+      : '');
   const stealVictoryRows = row(pct(baseVictory), 'Base chance')
     + (stealVictoryMod !== 0 ? sourceRows('artifact_steal_victory_modifier', signedPct) : NONE);
   const stealDefeatRows = row(pct(baseDefeat), 'Base chance')

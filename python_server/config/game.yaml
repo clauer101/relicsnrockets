@@ -170,7 +170,11 @@ item_upgrade_base_costs:
 - 3800.0
 - 4600.0
 - 5400.0
-tower_sell_refund: 0.8
+tower_sell_refund: 0.8   # with effects never more than 100%
+# Limits on stacked effects
+min_travel_seconds: 1800  # spies still take half of the army travel time
+min_siege_seconds: 3600   # reductions stop here (end rally included); shorter sieges stay as they are
+max_discount: 0.8         # buildings, land, workshop, new wave, wave era and critter slot prices
 max_spy_armies: 1
 # AI heat moves every mean of ai_generator. Per heat point:
 #   slot_factor           army size (waves x slots) grows by this share

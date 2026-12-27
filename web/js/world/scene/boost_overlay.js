@@ -1,7 +1,7 @@
 /**
- * Marking of a selected boosting building: gold rims on the tiles it reaches
- * (from the server, summary.boosts.sources) and the blue selection look on all
- * tiles of the building itself.
+ * Marking of a selected boosting building: rims on the tiles it reaches (from
+ * the server, summary.boosts.sources), gold for an economy boost and red for a
+ * tower boost, and the blue selection look on all tiles of the building itself.
  */
 
 import { drape } from './ground.js';
@@ -10,6 +10,7 @@ import { hexToWorld } from './terrain.js';
 import { TILE_TOP } from './model_rules.js';
 
 const GOLD = 0xffd700;
+const RED = 0xe46a5e; // --danger in css/world.css (red of the mini map)
 const FILL_OPACITY = 0.14;
 // Same look as the tile selection (TerrainLayer)
 const BLUE = 0x58a6ff; // --accent in css/world.css
@@ -35,13 +36,17 @@ export class BoostOverlay {
   }
 
   /**
-   * @param {{q:number,r:number}[]} cells  boosted tiles (gold)
+   * @param {{q:number,r:number}[]} cells  boosted tiles
    * @param {{q:number,r:number}[]} [own]  tiles of the building (blue)
+   * @param {'building'|'tower'} [kind]  what the boost strengthens (gold or red)
    */
-  show(cells, own = []) {
+  show(cells, own = [], kind = 'building') {
     if (!cells.length) own = []; // only boosting buildings are marked here
     if (!cells.length && !this.cells.length) return;
     this._group.clear();
+    const color = kind === 'tower' ? RED : GOLD;
+    this._rimMat.color.setHex(color);
+    this._fillMat.color.setHex(color);
     this._add(cells, this._fillMat, this._rimMat);
     this._add(own, this._ownFillMat, this._ownRimMat);
     drape(this._group);

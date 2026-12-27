@@ -82,4 +82,5 @@ def effective_structure_stats(
 def sell_refund_rate(gc: GameConfig | None, empire: Empire) -> float:
     """Fraction of a tower's gold cost refunded when it is sold."""
     base = getattr(gc, "tower_sell_refund", 0.3) if gc else 0.3
-    return base + empire.get_effect("tower_sell_refund_modifier", 0.0)
+    # Never above the build cost, or selling towers would print gold.
+    return min(1.0, base + empire.get_effect("tower_sell_refund_modifier", 0.0))

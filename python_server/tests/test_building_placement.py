@@ -817,3 +817,63 @@ async def test_harbor_stands_anywhere_in_a_world_without_terrain(harbor_svc):
     assert [1, 2] in (await handle_building_spots(_msg(iid="HARBOR"), 7))["anchors"]
     harbor_svc.terrain = None
     assert [1, 2] in (await handle_building_spots(_msg(iid="HARBOR"), 7))["anchors"]
+
+
+# -- tower move lock during battles -----------------------------------------
+
+def _battle(svc, monkeypatch, empire):
+    """A running battle of the empire's defender with its towers synced in."""
+    from gameserver.models.battle import BattleState
+    from gameserver.network.handlers import _core
+    from gameserver.network.handlers.battle_task import _sync_battle_structures
+
+    battle = BattleState(bid=1, defender=empire)
+    _sync_battle_structures(battle, empire.hex_map, svc.upgrade_provider.items)
+    monkeypatch.setitem(_core._active_battles, 7, battle)
+    return battle
+
+
+@pytest.mark.asyncio
+async def test_moved_tower_is_locked_for_ten_seconds_of_battle(svc, monkeypatch):
+    empire = _empire(svc)
+    empire.hex_map["2,1"] = "ARROW"
+    battle = _battle(svc, monkeypatch, empire)
+    assert (await handle_tower_move(_msg(from_q=2, from_r=1, q=3, r=1), 7))["success"] is True
+
+    battle.elapsed_ms = 9_500
+    resp = await handle_tower_move(_msg(from_q=3, from_r=1, q=2, r=1), 7)
+    assert resp["success"] is False
+    assert "again in 1 s" in resp["error"]
+    assert (await handle_tower_spots(_msg(q=3, r=1), 7))["error"] == resp["error"]
+    assert empire.hex_map["3,1"] == "ARROW"
+
+    battle.elapsed_ms = 10_000
+    assert (await handle_tower_move(_msg(from_q=3, from_r=1, q=2, r=1), 7))["success"] is True
+
+
+@pytest.mark.asyncio
+async def test_swaps_lock_and_respect_locked_towers(svc, monkeypatch):
+    empire = _empire(svc)
+    await handle_new_item(_msg(iid="HUT", q=1, r=2), 7)
+    empire.hex_map["3,2"] = "ARROW"
+    empire.hex_map["2,1"] = "ARROW"
+    _battle(svc, monkeypatch, empire)
+
+    # moving the building onto the tower moves the tower, which locks it
+    assert (await handle_building_move(_msg(iid="HUT", q=3, r=2), 7))["success"] is True
+    resp = await handle_building_move(_msg(iid="HUT", q=1, r=2), 7)
+    assert resp["success"] is False
+    assert "just moved" in resp["error"]
+    # nor can another tower push it away
+    resp = await handle_tower_move(_msg(from_q=2, from_r=1, q=1, r=2), 7)
+    assert resp["success"] is False
+    assert "just moved" in resp["error"]
+    assert empire.hex_map["1,2"] == "ARROW"
+
+
+@pytest.mark.asyncio
+async def test_no_move_lock_without_a_battle(svc):
+    empire = _empire(svc)
+    empire.hex_map["2,1"] = "ARROW"
+    assert (await handle_tower_move(_msg(from_q=2, from_r=1, q=3, r=1), 7))["success"] is True
+    assert (await handle_tower_move(_msg(from_q=3, from_r=1, q=2, r=1), 7))["success"] is True

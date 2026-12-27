@@ -300,7 +300,7 @@ HERBALIST:
   costs: {gold: 800}
   requirements: [HERBOLOGY]
   effects:    
-    max_life_modifier: 3
+    max_life_modifier: 2
     restore_life_after_loss_offset: 2
 
 TRADING_POST:
@@ -434,7 +434,7 @@ PHYSICIANS_HOUSE:
   requirements: [HERBOLOGY, IRRIGATION]
   builds_on: FIELD_HEALER
   effects:
-    max_life_modifier: 2
+    max_life_modifier: 3
 
 HARBOR:
   era: bronze
@@ -562,7 +562,7 @@ TOOL_SHOP:
   costs: {gold: 2500}
   requirements: [COPPER_BRONZE]
   effects:
-    build_speed_offset: 0.25
+    build_speed_offset: 0.2
     max_siege_construction_speed_modifier: -0.03
 
 BASE_BRONZE:
@@ -627,7 +627,7 @@ FORGE:
   requirements: [IRON]
   builds_on: [TOOL_SHOP, BRONZE_FOUNDRY]
   effects:
-    build_speed_offset: 0.2
+    build_speed_offset: 0.25
 
 TREASURE_CHAMBER:
   era: iron
@@ -1028,8 +1028,6 @@ BOTANIC_GARDENS:
   effort: 294822
   costs: {gold: 224000}
   requirements: [HERBOLOGY, SCIENCE]
-  builds_on: [AQUEDUCT, HERBALIST]
-  builds_on: [AQUEDUCT, HERBALIST]
   builds_on: [AQUEDUCT, HERBALIST]
   effects: 
     max_life_modifier: 7
@@ -1890,7 +1888,7 @@ ELITE_ACADEMY:
   costs: {gold: 2800149}
   requirements: [COMMAND_CHAIN, CRYPTOLOGY]
   builds_on: SOVEREIGN_GUARD
-  building_boost_neighbor: [a1, a3, a5, a7]
+  building_boost_neighbor: [a1, a2, a3, a5, a6, a7]
   effects:
     research_speed_offset: 1
     tower_boost_effect: 0.3

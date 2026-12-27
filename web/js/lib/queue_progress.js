@@ -70,12 +70,12 @@ export function activeQueueItem(summary, items, queue) {
 }
 
 /**
- * Gold discount of a queue category (buildings only: `building_cost_modifier`).
+ * Gold discount of a queue category (buildings only: the capped `building_discount`).
  * @param {object} summary
  * @param {string} categoryKey  'buildings' | 'knowledge'
  */
 export function goldDiscount(summary, categoryKey) {
-  return categoryKey === 'buildings' ? (summary?.effects?.building_cost_modifier ?? 0) : 0;
+  return categoryKey === 'buildings' ? (summary?.building_discount ?? 0) : 0;
 }
 
 /**

@@ -291,7 +291,10 @@ The **primary polling endpoint**. Returns the full state of the authenticated em
   "spy_count": 0,
   "attacks_incoming": [ ... ],  // see /api/empire/military for shape
   "attacks_outgoing": [ ... ],
-  "travel_time_seconds": 600.0,  // effective travel time for an attack
+  "travel_time_seconds": 1800.0, // effective travel time for an attack
+  "min_travel_seconds": 1800.0,  // travel time never drops below this
+  "siege_time_seconds": 3600.0,  // siege duration against this empire, before the attacker's siege corruption
+  "min_siege_seconds": 3600.0,   // reductions never push a siege below this
   "era_travel_base_seconds": 300.0,
   "item_upgrades": {             // per-iid stat upgrades bought
     "ARROW_TOWER": { "damage": 2, "range": 1 },
@@ -328,7 +331,9 @@ The **primary polling endpoint**. Returns the full state of the authenticated em
     ...
   },
   "unread_messages": 3,
-  "tower_sell_refund": 0.3,      // fraction of gold returned when selling a tower
+  "tower_sell_refund": 0.3,      // base fraction of gold returned when selling a tower
+  "building_discount": 0.0,      // effective building cost discount, capped at max_discount
+  "tower_sell_refund_rate": 0.3, // effective fraction with effects, at most 1.0
   "base_artifact_steal_victory": 0.3,
   "base_artifact_steal_defeat": 0.04,
   "end_rally": {                 // end-of-season event info (may be null)

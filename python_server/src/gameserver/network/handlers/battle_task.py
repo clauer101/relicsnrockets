@@ -559,15 +559,16 @@ async def _run_battle_task(
                     _steal_pct = int(emp.get_effect("ruler_artifact_steal_bonus", _cfg_default) * 100) if emp is not None else int(_cfg_default * 100)
                     ruler_steal_line = f"⚜ Ruler bonus: +{_steal_pct}% artifact steal chance\n"
                 steal_chance_line = ""
+                order_note = " per roll, random order" if len(steal_chances) > 1 else ""
                 if uid in steal_chances:
                     _final = steal_chances[uid]
                     _mult = army_multipliers.get(uid, 1.0)
                     _final_pct = round(_final * 100, 1)
                     if _mult < 1.0 and _mult > 0:
                         _raw_pct = round(_final / _mult * 100, 1)
-                        steal_chance_line = f"⚜ Steal chance: {_final_pct}% ({_raw_pct}% x {_mult:.2f})\n"
+                        steal_chance_line = f"⚜ Steal chance{order_note}: {_final_pct}% ({_raw_pct}% x {_mult:.2f})\n"
                     else:
-                        steal_chance_line = f"⚜ Steal chance: {_final_pct}%\n"
+                        steal_chance_line = f"⚜ Steal chance{order_note}: {_final_pct}%\n"
                 atk_result = "⚔ You Won!" if not defender_won else "⚔ You Lost!"
                 atk_body = (
                     f"{atk_result}\n"
@@ -730,7 +731,9 @@ def _apply_artifact_steal(
       stolen           = list of (artifact_iid, winner_uid)
       steal_chances    = dict uid → final steal chance used
       army_multipliers = dict uid → army strength multiplier [0.1, 1.0]
-    AI attackers never steal artifacts.
+    Every artifact is rolled in its own random attacker order. The first
+    successful roll claims it, so a fixed order would favor whoever joined the
+    battle first. AI attackers never steal artifacts.
     """
     import random as _random
     from gameserver.engine.ai_service import AI_UID as _AI_UID
@@ -803,7 +806,7 @@ def _apply_artifact_steal(
                 except Exception:
                     pass
 
-        for uid, chance in attacker_chances:
+        for uid, chance in _random.sample(attacker_chances, len(attacker_chances)):
             roll = _random.random()
             if roll < chance:
                 thief_empire = svc.empire_service.get(uid) if svc.empire_service else None

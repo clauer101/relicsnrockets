@@ -289,6 +289,11 @@ class GameConfig:
     # How long before next_season_start the empire wipe fires (seconds)
     season_leadtime: float = 259200.0  # 3 days default
 
+    # -- Limits on stacked effects -----------------------------------
+    min_travel_seconds: float = 0.0  # army travel time never drops below this
+    min_siege_seconds: float = 0.0   # reductions never push a siege below this, end rally included
+    max_discount: float = 1.0        # cap for building, land, workshop and wave discounts
+
     # -- Structures --------------------------------------------------
     tower_sell_refund: float = 0.3  # fraction of build cost refunded when selling a tower
     max_spy_armies: int = 1

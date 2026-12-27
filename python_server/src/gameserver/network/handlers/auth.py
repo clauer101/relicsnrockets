@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 from gameserver.engine.building_boost import (
     BOOST_EFFECT_KEYS, boost_building_effects, boost_tower_stats, building_boosters, find_boosters, is_boostable,
 )
-from gameserver.engine.structure_stats import effective_structure_stats
+from gameserver.engine.structure_stats import effective_structure_stats, sell_refund_rate
 from gameserver.models.items import ItemType
 from gameserver.models.messages import GameMessage
 from gameserver.models.tile_types import BUILDING_TILE, paid_tile_count
@@ -403,7 +403,12 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
         "spy_count": len(empire.spies),
         "attacks_incoming": attacks_incoming,
         "attacks_outgoing": attacks_outgoing,
-        "travel_time_seconds": round(max(1.0, (svc.attack_service._era_travel_offset(empire) + empire.get_effect("travel_offset", 0.0)) * (1.0 - empire.get_effect("travel_time_modifier", 0.0))), 0),
+        "travel_time_seconds": round(svc.attack_service.travel_seconds(empire), 0),
+        "min_travel_seconds": svc.game_config.min_travel_seconds if svc.game_config else 0.0,
+        "siege_time_seconds": round(svc.attack_service.siege_seconds(empire), 0),
+        "min_siege_seconds": svc.game_config.min_siege_seconds if svc.game_config else 0.0,
+        "building_discount": svc.empire_service.discount(empire, "building_cost_modifier"),
+        "tower_sell_refund_rate": sell_refund_rate(svc.game_config, empire),
         "era_travel_base_seconds": round(svc.attack_service._era_travel_offset(empire), 0),
         "base_artifact_steal_victory": svc.game_config.base_artifact_steal_victory if svc.game_config else 0.0,
         "base_artifact_steal_defeat": svc.game_config.base_artifact_steal_defeat if svc.game_config else 0.0,

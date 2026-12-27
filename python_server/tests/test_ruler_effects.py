@@ -165,6 +165,7 @@ class TestWorkshopCostModifier:
     def _make_service_with_base_cost(self, base_cost: float) -> EmpireService:
         gc = MagicMock()
         gc.item_upgrade_base_costs = [base_cost]
+        gc.max_discount = 0.8
         svc = EmpireService(upgrade_provider=MagicMock(), event_bus=MagicMock())
         svc._gc = gc
         svc._item_era_index = {"tower": 0}
@@ -182,11 +183,11 @@ class TestWorkshopCostModifier:
         assert price == pytest.approx(85.0)
 
     def test_modifier_full_discount_clamped(self, empire: Empire):
-        """Modifier ≥ 1.0 clamps price to 0, not negative."""
+        """Modifier above max_discount leaves the rest of the price to pay."""
         svc = self._make_service_with_base_cost(100.0)
         empire.effects["workshop_cost_modifier"] = 1.5
         price = svc._item_upgrade_price(empire, "tower", "damage")
-        assert price == pytest.approx(0.0)
+        assert price == pytest.approx(20.0)
 
     def test_modifier_applies_after_level_scaling(self, empire: Empire):
         """Discount is applied after the (total_levels+1)^2 scaling."""

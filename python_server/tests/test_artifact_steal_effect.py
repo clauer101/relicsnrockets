@@ -202,8 +202,8 @@ class TestMultiAttackerEffects:
         assert "ART" in att2.artifacts
         assert "ART" not in att1.artifacts
 
-    def test_first_attacker_steals_second_gets_nothing(self):
-        """When both have guaranteed chance, first in list takes the artifact."""
+    def test_only_one_attacker_gets_the_artifact(self):
+        """When both have guaranteed chance, exactly one of them takes the artifact."""
         battle, att1, att2, defender = self._make_multi_battle()
         defender.artifacts = ["ART"]
 
@@ -211,6 +211,5 @@ class TestMultiAttackerEffects:
 
         stolen, *_ = _apply_artifact_steal(battle, svc, attacker_won=True)
 
-        assert stolen == [("ART", 10)]
-        assert "ART" in att1.artifacts
-        assert att2.artifacts == []
+        assert len(stolen) == 1
+        assert att1.artifacts + att2.artifacts == ["ART"]

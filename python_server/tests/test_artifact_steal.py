@@ -1,5 +1,6 @@
 """Unit tests for _apply_artifact_steal and army steal multiplier."""
 
+import random
 from unittest.mock import MagicMock
 
 from gameserver.models.empire import Empire
@@ -457,3 +458,26 @@ class TestDefenderWin:
 
         assert stolen == []
         assert defender.artifacts == ["CROWN"]
+
+
+def test_attacker_order_is_random_per_artifact():
+    """The attacker who joined first must not get the first roll every time."""
+    first, second = Empire(uid=2, name="First"), Empire(uid=3, name="Second")
+    defender = Empire(uid=DEFENDER_UID, name="Defender")
+    artifacts = [f"ART_{i}" for i in range(200)]
+    defender.artifacts = list(artifacts)
+    battle = BattleState(
+        bid=1,
+        defender=defender,
+        attacker_uids=[first.uid, second.uid],
+        attacker_gains={first.uid: {}, second.uid: {}},
+    )
+    svc = _make_svc(first, victory_chance=1.0)
+    svc.empire_service.get = MagicMock(side_effect={2: first, 3: second}.get)
+
+    random.seed(1)
+    stolen, _, _ = _apply_artifact_steal(battle, svc, attacker_won=True)
+
+    assert len(stolen) == len(artifacts)
+    assert 60 < len(first.artifacts) < 140
+    assert 60 < len(second.artifacts) < 140

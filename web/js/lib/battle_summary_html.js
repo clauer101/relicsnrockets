@@ -214,7 +214,7 @@ export function buildBattleSummaryHtml(msg, catalog = {}, opts = {}) {
       return `${prefix}${finalPct}%${breakdown}`;
     }).filter(Boolean).join(', ');
     if (stealLines) {
-      html += `<li style="padding:2px 0;color:var(--muted,#888);font-size:0.85em">⚜ Steal chance: ${stealLines}</li>`;
+      html += `<li style="padding:2px 0;color:var(--muted,#888);font-size:0.85em">⚜ Steal chance${multiAttacker ? ' per roll, random order' : ''}: ${stealLines}</li>`;
     }
     html += '</ul></div>';
   }

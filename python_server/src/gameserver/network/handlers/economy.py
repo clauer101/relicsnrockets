@@ -5,6 +5,7 @@ Contains empire summary, item/structure/citizen/upgrade/map/tile handlers.
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any, Callable, Optional
 
 from gameserver.engine.building_boost import boost_cells, boost_tile_count
@@ -546,6 +547,34 @@ def _refresh_after_move(svc: Any, empire: Any, battle: Any, label: str) -> None:
     _sync_active_battle(svc, battle, empire.hex_map, label=label)
 
 
+# How long a tower stays put after it was moved during a battle (battle time)
+TOWER_MOVE_LOCK_MS = 10_000.0
+
+
+def _tower_lock_error(battle: Any, *cells: tuple[int, int]) -> Optional[str]:
+    """Error message if a tower on one of ``cells`` was moved too recently to be moved again."""
+    if battle is None:
+        return None
+    remaining_ms = max(
+        (s.move_locked_until_ms - battle.elapsed_ms
+         for s in battle.structures.values() if (s.position.q, s.position.r) in cells),
+        default=0.0,
+    )
+    if remaining_ms <= 0:
+        return None
+    return (f"This tower was just moved. During a battle it can be moved again in "
+            f"{math.ceil(remaining_ms / 1000)} s.")
+
+
+def _lock_moved_towers(battle: Any, *cells: tuple[int, int]) -> None:
+    """Start the move lock for the towers that just arrived on ``cells`` (battle only)."""
+    if battle is None:
+        return
+    for s in battle.structures.values():
+        if (s.position.q, s.position.r) in cells:
+            s.move_locked_until_ms = battle.elapsed_ms + TOWER_MOVE_LOCK_MS
+
+
 def _frozen_response(kind: str) -> Optional[dict[str, Any]]:
     from gameserver.engine.global_state import is_season_reset_triggered
     if is_season_reset_triggered():
@@ -664,8 +693,13 @@ async def handle_building_move(
             swapped = swap_target(
                 empire.hex_map, item.footprint, source, q, r, _battle_path_cells(battle), site_rule)
         if swapped and source is not None:
+            # A tower that gives way to the building is moved as well
+            locked = _tower_lock_error(battle, (q, r))
+            if locked:
+                return {"success": False, "error": locked}
             swap_tiles(empire.hex_map, item.footprint, source, (q, r))
             _refresh_after_move(svc, empire, battle, label="building_swap")
+            _lock_moved_towers(battle, source)
         elif reason:
             return {"success": False, "error": f"Cannot place building: {reason}"}
         else:
@@ -738,6 +772,9 @@ async def handle_tower_spots(
         if error:
             return {"success": False, "error": error}
         assert q is not None and r is not None
+        locked = _tower_lock_error(battle, (q, r))
+        if locked:
+            return {"success": False, "error": locked}
         spots = tower_spots(empire.hex_map, q, r, _battle_path_cells(battle))
         add_swaps(spots, empire.hex_map, "single", (q, r), _battle_path_cells(battle), _site_rule(svc))
     return {
@@ -800,6 +837,9 @@ async def handle_tower_move(
             _refresh_after_move(svc, empire, battle, label="marker_move")
             return {"success": True, "path": _current_path_data(battle, empire.hex_map), "tiles": empire.hex_map}
 
+        locked = _tower_lock_error(battle, (from_q, from_r))
+        if locked:
+            return {"success": False, "error": locked}
         checker = PlacementChecker(map_without_tower(empire.hex_map, from_q, from_r), "single", _battle_path_cells(battle))
         reason = checker.reason(q, r)
         swapped = None
@@ -807,6 +847,9 @@ async def handle_tower_move(
             swapped = swap_target(
                 empire.hex_map, "single", (from_q, from_r), q, r, _battle_path_cells(battle), _site_rule(svc))
         if swapped:
+            locked = _tower_lock_error(battle, (q, r))  # the swap partner may be a locked tower
+            if locked:
+                return {"success": False, "error": locked}
             swap_tiles(empire.hex_map, "single", (from_q, from_r), (q, r))
         elif reason:
             return {"success": False, "error": f"Cannot place tower: {reason}"}
@@ -814,6 +857,8 @@ async def handle_tower_move(
             empire.hex_map[f"{from_q},{from_r}"] = "empty"
             empire.hex_map[f"{q},{r}"] = tile
         _refresh_after_move(svc, empire, battle, label="tower_move")
+        # After a swap, a tower on the source tile has been moved too
+        _lock_moved_towers(battle, (q, r), (from_q, from_r))
         path_data = _current_path_data(battle, empire.hex_map)
     return {"success": True, "path": path_data, "tiles": empire.hex_map}
 
