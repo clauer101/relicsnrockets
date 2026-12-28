@@ -131,3 +131,45 @@ class TestTowerDamageAttribution:
         battle = BattleState(bid=1, defender=None)
         assert battle.tower_damage == {}
         assert battle.tower_kills == {}
+
+
+class TestCritterTypeTally:
+    @staticmethod
+    def _run(structures):
+        items = {
+            "soldier": ItemMock("soldier", health=2.0, speed=0.5, armour=0.0, time_between=500),
+            "tower": ItemMock(
+                "tower", damage=5.0, range=10, reload_time_ms=100.0,
+                shot_speed=80.0, shot_type=0, effects={},
+            ),
+        }
+        service = BattleService(items=items)
+        defender = Empire(uid=1, name="Defender")
+        defender.resources["life"] = 10.0
+        wave = CritterWave(wave_id=1, iid="soldier", slots=1, num_critters_spawned=0, next_critter_ms=0)
+        battle = BattleState(
+            bid=1, defender=defender, attacker_uids=[2], attack_ids=[1],
+            armies={1: Army(aid=1, uid=2, name="A", waves=[wave])}, attacker_gains={2: {}},
+            structures=structures, critter_path=_make_path(),
+        )
+        for _ in range(4000):
+            service.tick(battle, 15.0)
+            if battle.is_finished:
+                break
+        return battle
+
+    def test_killed_critter_is_tallied_by_type(self):
+        tower = Structure(
+            sid=7, iid="tower", position=HexCoord(1, 4), damage=5.0, range=10,
+            reload_time_ms=100.0, shot_speed=80.0, shot_type=0, effects={},
+        )
+        battle = self._run({7: tower})
+        assert battle.critter_stats == {"soldier": {"spawned": 1.0, "killed": 1.0}}
+
+    def test_reaching_critter_is_tallied_with_its_castle_damage(self):
+        battle = self._run({})
+        stats = battle.critter_stats["soldier"]
+        assert stats["spawned"] == 1.0
+        assert stats["reached"] == 1.0
+        assert stats["life_damage"] > 0
+        assert "killed" not in stats

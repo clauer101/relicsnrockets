@@ -552,8 +552,47 @@ class TelemetryService:
             "relics_stolen": len(stolen), "epic_score": score, "replay_pinned": 0,
         }
         self._push("battles", row)
+        self._record_units(battle, key, season, era, row["is_ai"], won)
         # The pin flag is set on the buffered row before it is written.
         self._offer_candidate(row, score, key, replay_path)
+
+    def _record_units(
+        self, battle: "BattleState", key: str, season: int, defender_era: str,
+        is_ai: int, won: bool,
+    ) -> None:
+        """One row per tower type and per critter type that took part in the battle."""
+        items = self._empires._upgrades.items
+        era_index = self._empires._item_era_index
+
+        def era_of(iid: str) -> str:
+            idx = era_index.get(iid, 0)
+            return ERA_ORDER[idx] if idx < len(ERA_ORDER) else ERA_ORDER[-1]
+
+        base = {"season": season, "battle_key": key, "defender_era": defender_era,
+                "is_ai": is_ai, "defender_won": int(won)}
+        towers: dict[str, dict[str, Any]] = {}
+        for sid, structure in battle.structures.items():
+            unit = towers.setdefault(structure.iid, {"n": 0, "damage": 0.0, "kills": 0})
+            unit["n"] += 1
+            unit["damage"] += battle.tower_damage.get(sid, 0.0)
+            unit["kills"] += battle.tower_kills.get(sid, 0)
+        for iid, unit in towers.items():
+            item = items.get(iid)
+            cost = item.costs.get("gold", 0.0) if item else 0.0
+            self._push("battle_units", base | {
+                "side": "tower", "iid": iid, "era": era_of(iid), "n": unit["n"],
+                "value": cost * unit["n"], "damage": round(unit["damage"], 1),
+                "kills": unit["kills"],
+            })
+        for iid, stats in battle.critter_stats.items():
+            item = items.get(iid)
+            spawned = int(stats.get("spawned", 0))
+            self._push("battle_units", base | {
+                "side": "critter", "iid": iid, "era": era_of(iid), "n": spawned,
+                "value": (item.value if item else 0.0) * spawned, "spawned": spawned,
+                "killed": int(stats.get("killed", 0)), "reached": int(stats.get("reached", 0)),
+                "life_damage": round(stats.get("life_damage", 0.0), 2),
+            })
 
     # -- Epic candidates and replay pins ---------------------------------
 

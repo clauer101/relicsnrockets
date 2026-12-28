@@ -97,6 +97,8 @@ class BattleState:
     # Per-tower stats, keyed by sid — used by balancing analysis, not gameplay.
     tower_damage: dict[int, float] = field(default_factory=dict)
     tower_kills: dict[int, int] = field(default_factory=dict)
+    # Per critter type (iid): spawned, killed, reached, life_damage (castle damage dealt).
+    critter_stats: dict[str, dict[str, float]] = field(default_factory=dict)
 
     loop_running: bool = False  # guard against duplicate battle_loop coroutines
     replay_key: str = ""  # persisted so resumed battles can continue the same replay file

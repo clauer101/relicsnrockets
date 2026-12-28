@@ -72,6 +72,17 @@
   <div class="card"><div class="card-header">Gold spent by category</div><div class="card-body" id="spend"></div></div>
   <div class="card"><div class="card-header">Era timeline</div><div class="card-body" id="eras"></div></div>
   <div class="card"><div class="card-header">Relic ownership</div><div class="card-body" id="relics"></div></div>
+  <div class="card">
+    <div class="card-header">Balance: towers and critters
+      <select id="balance-scope">
+        <option value="all">all battles</option>
+        <option value="player">player attacks only</option>
+        <option value="ai">AI attacks only</option>
+      </select>
+      <span class="empty" id="balance-note"></span>
+    </div>
+    <div class="card-body" id="balance"></div>
+  </div>
   <div class="card"><div class="card-header">Epic battles</div><div class="card-body" id="epic"></div></div>
   <div class="card"><div class="card-header">Online heatmap (weekday × hour, UTC)</div><div class="card-body" id="heat"></div></div>
   <div class="card"><div class="card-header">Activity</div><div class="card-body" id="activity"></div></div>
@@ -409,6 +420,49 @@
       ['Score', 1], ['Size', 1], ['Coalition', 1], ['Closeness', 1], ['Relics', 1], ['Replay']], rows);
   }
 
+  // The index compares a unit with its battle mates: 1.0 = exactly its share.
+  const indexCell = (value, flag) => {
+    const text = value == null ? '–' : value.toFixed(2);
+    const node = el('span', { textContent: flag ? `${text} ${flag === 'strong' ? '▲' : '▼'}` : text });
+    if (flag) node.style.color = flag === 'strong' ? 'var(--s2)' : 'var(--s1)';
+    return node;
+  };
+
+  async function loadBalance() {
+    const note = $('balance-note');
+    note.textContent = '';
+    const scope = $('balance-scope').value;
+    const season = $('season').value;
+    const query = new URLSearchParams({ scope });
+    if (season) query.set('season', season);
+    let report;
+    try {
+      const res = await fetch(`/api/admin/telemetry/balance?${query}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('e3_jwt_token') || ''}` },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      report = await res.json();
+    } catch (err) {
+      return empty('balance', `Balance data unavailable (${err.message}).`);
+    }
+    if (!report.towers.length && !report.critters.length) {
+      return empty('balance', 'No unit data yet. It is recorded for battles that end after the deploy.');
+    }
+    note.textContent = `${report.battle_count} battles · ▲/▼ = carries over ${Math.round(report.tolerance * 100)} % more/less than its share (needs ${report.min_battles}+ battles)`;
+    const towers = el('div', { id: 'balance-towers' });
+    const critters = el('div', { id: 'balance-critters' });
+    critters.style.marginTop = '16px';
+    $('balance').replaceChildren(towers, critters);
+    table('balance-towers',
+      [['Tower'], ['Era'], ['Battles', 1], ['Placed', 1], ['Damage / gold', 1], ['Damage index', 1], ['Kills index', 1], ['Defender wins', 1]],
+      report.towers.map((t) => [t.iid, t.era, t.battles, t.placed, t.damage_per_gold == null ? '–' : t.damage_per_gold.toFixed(2),
+        indexCell(t.damage_index, t.flag), indexCell(t.kills_index, null), pct(t.win_share)]));
+    table('balance-critters',
+      [['Critter'], ['Era'], ['Battles', 1], ['Spawned', 1], ['Reach rate', 1], ['Kill rate', 1], ['Reach index', 1], ['Defender wins', 1]],
+      report.critters.map((c) => [c.iid, c.era, c.battles, fmt(c.spawned), pct(c.reach_rate), pct(c.kill_rate),
+        indexCell(c.reach_index, c.flag), pct(c.win_share)]));
+  }
+
   function renderHeat() {
     if (!data.online_heatmap.length) return empty('heat');
     const cells = new Map(data.online_heatmap.map((c) => [`${c.weekday}-${c.hour}`, c]));
@@ -473,6 +527,7 @@
     renderEpic();
     renderHeat();
     renderActivity();
+    loadBalance();
   }
 
   async function load() {
@@ -502,6 +557,7 @@
 
   $('metric').replaceChildren(...METRICS.map(([value, label]) => el('option', { value, textContent: label })));
   $('metric').addEventListener('change', renderLine);
+  $('balance-scope').addEventListener('change', loadBalance);
   $('season').addEventListener('change', load);
   $('reload').addEventListener('click', load);
   window.addEventListener('resize', () => { if (data) render(); });
