@@ -126,8 +126,8 @@ def build_report(
     season: int,
     history_path: Path | None = None,
     *,
-    per_player_min: int = 3,
-    per_player_max: int = 7,
+    per_player_min: int = 1,
+    per_player_max: int = 3,
     quality_percentile: float = 0.9,
 ) -> dict[str, Any]:
     """Aggregate everything the report script and the dashboard show for one season."""

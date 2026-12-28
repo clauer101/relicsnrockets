@@ -91,8 +91,8 @@ class EpicConfig:
     weight_closeness: float = 1.5
     weight_relics: float = 2.0
     ai_battle_factor: float = 0.75
-    per_player_min: int = 3
-    per_player_max: int = 7
+    per_player_min: int = 1
+    per_player_max: int = 3
     quality_percentile: float = 0.9
     candidate_buffer: int = 2
 

@@ -57,7 +57,7 @@ the higher level (10 minute resolution).
 
 ## Epic battles
 
-Every player gets their 3 to 7 most epic battles of the season, counting
+Every player gets their 1 to 3 most epic battles of the season, counting
 battles they defended or attacked in.
 
 Score of a battle, stored with its components:
