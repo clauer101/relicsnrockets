@@ -7,13 +7,43 @@
 A multiplayer tower-defense / empire-building game, live at
 [relicsnrockets.io](https://relicsnrockets.io). Solo full-stack project: an
 asyncio game server driving real-time base building, army composition, and
-tower-defense combat across nine historical eras, with a Vite-bundled SPA
-frontend and a Docker-based dual-environment deployment pipeline.
+tower-defense combat across nine eras from the Stone Age to the Future, with a
+3D browser client built on three.js and a Docker-based dual-environment
+deployment pipeline.
 
 This project was also built with Claude Code as a primary development
 collaborator. The rules, skills, and permissions that make that collaboration
 safe on a live production service — not just "I used an AI" — are documented
 in [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
+
+![A battle between towers and attacking units](web/assets/media/landing/still_battle.webp)
+
+▶ [Watch the trailer](web/assets/media/landing/trailer.mp4) (1:30, with sound)
+
+## The game
+
+- **Build and research** — grow your settlement and work through a tech tree
+  spanning nine eras.
+- **Defend** — lay out a hex map with towers and walls to stop every wave before
+  it reaches your castle.
+- **Attack** — compose armies and send them against other players.
+- **Specialize** — choose a ruler, pick between exclusive epic buildings, and
+  compete for artifacts.
+
+<table>
+<tr>
+<td width="50%"><img src="web/assets/media/landing/still_small_base.webp" alt="Every empire starts small"><br><sub>Every empire starts small</sub></td>
+<td width="50%"><img src="web/assets/media/landing/still_city_walls.webp" alt="… and grows into a walled fortress"><br><sub>… and grows into a walled fortress</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="web/assets/media/landing/still_defense_plan.webp" alt="Tower placement along a winding path"><br><sub>Tower placement along a winding path</sub></td>
+<td width="50%"><img src="web/assets/media/landing/still_topdown.webp" alt="The whole maze from above"><br><sub>The whole maze from above</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="web/assets/media/landing/still_siege_tank.webp" alt="An army advancing through enemy towers"><br><sub>An army advancing through enemy towers</sub></td>
+<td width="50%"><img src="web/assets/media/landing/still_techtree.webp" alt="The in-game tech tree"><br><sub>The in-game tech tree</sub></td>
+</tr>
+</table>
 
 ## Architecture
 
@@ -28,7 +58,7 @@ in [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
           ┌───────────────────┐        ┌──────────────────────┐
           │     gameserver    │        │       webserver      │
           │ asyncio + FastAPI │        │  FastAPI static host │
-          │ WebSocket + REST  │        │  serves Vite SPA     │
+          │ WebSocket + REST  │        │  serves Vite build   │
           │ 1000ms game tick  │        │  (web/dist/)         │
           └────────┬──────────┘        └──────────────────────┘
                    │
@@ -40,15 +70,15 @@ in [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
 ```
 
 Prod and dev are two independent stacks (separate Docker Compose projects,
-ports, `.env` files, and data directories), sharing the same images built from
-one Dockerfile. `ai_players/` runs autonomous bots against the dev stack's
-public REST API for load and gameplay testing.
+ports, `.env` files, and data directories), built from one Dockerfile.
+`ai_players/` contains autonomous bots that play through the public REST API for
+gameplay testing; their Compose services are currently disabled.
 
 ## Tech stack
 
 - **Backend**: Python 3.12, `asyncio`, FastAPI (WebSocket + REST), Pydantic,
   aiosqlite, Alembic migrations, `structlog`
-- **Frontend**: vanilla JS SPA, Vite 6 build
+- **Frontend**: vanilla JavaScript + three.js, Vite 6 build
 - **Infra**: Docker Compose, nginx, deployed behind Let's Encrypt TLS
 - **Quality**: pytest + pytest-asyncio, ruff, mypy (strict), pre-commit,
   Playwright, GitHub Actions
@@ -58,12 +88,12 @@ public REST API for load and gameplay testing.
 - **Slot-based wave spawning** — waves have a slot capacity rather than a flat
   unit count, so multi-slot critters properly consume capacity instead of
   being counted 1:1. See `battle_service._step_wave()`.
-- **Effects as data, not code branches** — tower effects (burn, slow, splash,
-  …) live in a uniform `effects.*` dict in both config and models, so new
-  effect types don't require new combat-loop branches.
-- **Deterministic 1000ms game tick** — all combat, wave progression, and AI
-  behavior is driven by a single async tick in `game_loop.py`, keeping game
-  state reproducible and testable.
+- **Effects as data** — tower effects (burn, slow, splash) live in a uniform
+  `effects.*` dict in both config and models, so towers are tuned and combined
+  in YAML.
+- **Two clocks** — a 1000ms tick in `game_loop.py` drives the empire simulation,
+  while every battle runs its own async loop whose `tick(battle, dt_ms)` takes
+  the elapsed time explicitly, so tests can step combat deterministically.
 - **Battle-aware deployment** — `deploy.sh` checks for in-progress battles via
   the admin API before stopping a server, so a routine deploy can't cut off a
   live fight (with explicit `-f`/`-w` overrides for when that's intentional).
@@ -72,7 +102,7 @@ public REST API for load and gameplay testing.
 
 ```bash
 .venv/bin/ruff check python_server/src/     # lint
-rtk run_tests.sh                            # ruff + mypy + pytest
+./run_tests.sh                              # ruff + mypy + pytest
 .venv/bin/pre-commit run --all-files        # ruff + mypy --strict + detect-secrets
 ```
 
@@ -82,13 +112,12 @@ rtk run_tests.sh                            # ruff + mypy + pytest
 - mypy runs in `strict` mode across `python_server/src`.
 - Playwright end-to-end smoke tests run against dev only. Teardown removes the
   fixed smoke-test user only when admin credentials are configured.
-- GitHub Actions runs lint + mypy + the full test suite with coverage on every
-  push/PR to `main` (see `.github/workflows/ci.yml`). Frontend unit tests,
-  Playwright tests, and `ai_players` tests are separate suites and are not
-  currently part of that workflow.
+- GitHub Actions runs lint, mypy, the backend tests with coverage, and the
+  frontend unit tests on every push/PR to `main` (see
+  `.github/workflows/ci.yml`). Playwright and `ai_players` tests are not part of
+  that workflow.
 
-Frontend Node tests run directly, for example `cd web && node
-tests/test_html.test.js`. The autonomous bot suite is separate:
+Frontend unit tests run with `cd web && npm run test:unit`. The autonomous bot suite is separate:
 `cd ai_players && python -m pytest tests/`. Full test architecture, suite
 boundaries, and safety limitations are documented in
 [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
@@ -101,45 +130,45 @@ static frontend host. `deploy.sh` handles both environments:
 
 ```bash
 ./deploy.sh dev             # build frontend + deploy dev stack
-./deploy.sh prod            # build frontend + deploy prod stack (requires confirmation)
+./deploy.sh prod            # build frontend + deploy prod stack (only from main)
 ./deploy.sh dev stop        # save state and stop dev
 ./attach.sh dev             # follow dev gameserver logs
 ```
 
-Every deploy saves in-memory game state before stopping a container; every
-prod deploy additionally backs up the production database and commits the
-backup to git before touching the running stack.
+Every deploy tries to save the in-memory game state before stopping a
+container. A prod deploy additionally archives the production data and commits
+that backup to git before touching the running stack.
 
 ## AI-assisted development
 
 `CLAUDE.md` plus scoped rules in `.claude/rules/`, four codified workflows in
 `.claude/skills/`, and a layered tool-permission model form the actual
 guardrails this project runs on when an AI agent is driving changes against a
-service with real users and real data — including a purpose-built, publicly
-available CLI ([RTK — Rust Token Killer](https://github.com/rtk-ai/rtk)) that
+service with real users and real data — including the
+third-party CLI [RTK — Rust Token Killer](https://github.com/rtk-ai/rtk), which
 cuts the token cost of routine shell/git operations. Full writeup:
 [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
 
 ## Getting started
 
+Requires Docker, Node 20+ (via nvm), `.env.dev` (see `.env.example`), and for
+the tests a Python 3.12 virtualenv in `.venv/`.
+
 ```bash
-./deploy.sh dev             # build + deploy the dev stack (Docker)
+cd web && npm ci && cd ..   # once
+./deploy.sh dev             # build frontend + deploy the dev stack
 ./attach.sh dev             # follow dev gameserver logs
-rtk run_tests.sh            # backend test suite
+./run_tests.sh              # backend lint, type check, tests
 ```
 
-Frontend build (required before deploy after any JS/CSS change — both
-environments serve the built `web/dist/`, never raw source):
-
-```bash
-export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh"
-cd web && npm run build && cd .. && ./deploy.sh dev
-```
+Both environments serve the built `web/dist/`, never raw source, so run
+`./deploy.sh dev` again after any JS/CSS change.
 
 ## Repository layout
 
 - `python_server/` — game server (engine, persistence, network, YAML configs)
-- `web/` — SPA frontend, developer tools (`web/tools/`), Playwright e2e
+- `web/` — 3D client, photobooth scene editor (`web/photobooth/`), developer
+  tools (`web/tools/`), unit and Playwright tests
 - `ai_players/` — autonomous bot players (dev only)
 - `docs/` — project documentation, indexed in [docs/README.md](docs/README.md)
 - `scripts/` — balance/analysis utilities
