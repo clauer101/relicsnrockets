@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from gameserver.engine.telemetry import NullTelemetry
+from gameserver.models.relic import RelicState
 
 if TYPE_CHECKING:
     from gameserver.engine.ai_service import AIService
@@ -63,6 +64,7 @@ class GameLoop:
         self._ai = ai_service
         self._state_file = state_file
         self._terrain: Any = None  # TerrainService, set by create_services
+        self._relics: Any = None  # RelicService, set by create_services
         self._running = False
         self._gc = game_config
         # speedup_factor: ticks run N× faster AND each tick advances N× as
@@ -273,6 +275,7 @@ class GameLoop:
             get_next_season_title, get_season_number, get_season_title,
             is_season_reset_triggered, set_season_reset_triggered, set_season,
             clear_end_criterion, parse_iso_utc, set_this_season_start_date,
+            set_relic_state,
             is_season_snapshot_done, set_season_snapshot_done,
             is_season_wipe_done, set_season_wipe_done,
         )
@@ -315,6 +318,7 @@ class GameLoop:
                 uids = self._empires.wipe_all_empires()
                 attack_count = self._attacks.wipe_all_attacks()
                 clear_end_criterion()
+                set_relic_state(RelicState())
                 if self._terrain is not None:
                     self._terrain.new_season_map(get_season_number() + 1)
                 if self._database is not None:
@@ -389,5 +393,7 @@ class GameLoop:
         # 5. Barbarian periodic attacks (Bernoulli trial every 60 s per player)
         if self._ai is not None:
             self._ai.tick_barbarians(dt, self._empires, self._attacks)
+        if self._relics is not None:
+            self._relics.tick(dt)
 
         # 6. Scripted AI attacks are triggered via ItemCompleted events, not polled.

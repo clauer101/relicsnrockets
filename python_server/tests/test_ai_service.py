@@ -44,6 +44,7 @@ def _battle(defender, *, won=True, life_lost=0.0, attackers=(AI_UID,)):
     battle.defender_won = won
     battle.defender_losses = {"life": life_lost} if life_lost else {}
     battle.attacker_uids = list(attackers)
+    battle.relic_iids.return_value = []
     return battle
 
 

@@ -20,6 +20,7 @@ from gameserver.models.battle import BattleState
 from gameserver.models.critter import Critter
 from gameserver.models.empire import Empire, Ruler
 from gameserver.models.hex import HexCoord
+from gameserver.models.relic import FreeRelic, RelicState
 from gameserver.models.shot import Shot
 from gameserver.models.structure import Structure
 from gameserver.persistence.state_save import DEFAULT_STATE_PATH
@@ -58,6 +59,7 @@ class RestoredState:
     season_snapshot_done: bool = False
     season_wipe_done: bool = False
     season_leadtime: Optional[float] = None  # None = use game.yaml default
+    relics: RelicState = field(default_factory=RelicState)
 
 
 # ===================================================================
@@ -123,6 +125,11 @@ async def load_state(path: str = DEFAULT_STATE_PATH) -> Optional[RestoredState]:
     result.season_wipe_done = bool(global_dict.get("season_wipe_done") or False)
     _lt = global_dict.get("season_leadtime")
     result.season_leadtime = float(_lt) if _lt is not None else None
+    relics = global_dict.get("relics") or {}
+    result.relics = RelicState(
+        active=bool(relics.get("active", False)),
+        free={iid: FreeRelic(**r) for iid, r in (relics.get("free") or {}).items()},
+    )
 
     # ---- Empires ----
     for empire_dict in raw.get("empires", []):
@@ -314,6 +321,7 @@ def _deserialize_critter_wave(d: dict[str, Any], preserve_runtime: bool = False)
         max_era=d.get("max_era", 0),
         num_critters_spawned=num_spawned,
         next_critter_ms=d.get("next_critter_ms", 0.0) if preserve_runtime else 0.0,
+        relic_iid=d.get("relic_iid", ""),
     )
 
 

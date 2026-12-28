@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from gameserver.engine.ai_service import AIService
+from gameserver.engine.relic_service import RelicService
 from gameserver.engine.global_state import restore_end_criterion_activated
 from gameserver.engine.army_service import ArmyService
 from gameserver.engine.attack_service import AttackService
@@ -52,7 +53,7 @@ from gameserver.network.server import Server
 from gameserver.persistence.database import Database
 from gameserver.persistence.telemetry_store import TelemetryStore
 from gameserver.persistence.state_load import load_state
-from gameserver.engine.global_state import set_season, set_season_reset_triggered, set_this_season_start_date, set_season_snapshot_done, set_season_wipe_done, set_season_leadtime
+from gameserver.engine.global_state import set_season, set_season_reset_triggered, set_this_season_start_date, set_season_snapshot_done, set_season_wipe_done, set_season_leadtime, set_relic_state
 from gameserver.persistence.state_save import save_state
 from gameserver.util.events import EventBus, BattleFinished, AttackArrived, ItemCompleted
 from gameserver.models.empire import Empire
@@ -116,6 +117,7 @@ class Services:
     database: Optional[Database] = None
     bot_detector: Optional[BotDetector] = None
     trophy_service: Optional[TrophyService] = None
+    relic_service: Optional[RelicService] = None
     telemetry: Any = field(default_factory=NullTelemetry)
     terrain: Optional[TerrainService] = None
     # shot key → projectile entry (config/shots.yaml); battle_setup sends it
@@ -319,6 +321,7 @@ async def init_persistence(db_path: str = DEFAULT_DB_PATH, state_file: str = "st
         set_season_reset_triggered(restored.game_frozen)
         set_season_snapshot_done(restored.season_snapshot_done)
         set_season_wipe_done(restored.season_wipe_done)
+        set_relic_state(restored.relics)
         if restored.end_criterion_activated:
             log.info(
                 "  end criterion activated at %s by empire '%s'",
@@ -374,6 +377,16 @@ def create_services(config: Configuration, database: Database, state_file: str =
     game_loop = GameLoop(event_bus, empire_service, attack_service, statistics, gc, ai_service=ai_service, state_file=state_file)
     game_loop._database = database
 
+    async def _relic_active_uids() -> set[int]:
+        from gameserver.network.rest_api import _is_recently_active
+        window_s = int(gc.relics.active_window_hours * 3600)
+        return {row["uid"] for row in await database.list_users()
+                if _is_recently_active(row.get("last_seen", ""), window_s)}
+
+    relic_service = RelicService(upgrade_provider, empire_service, attack_service, ai_service,
+                                 gc, _relic_active_uids, database=database)
+    game_loop._relics = relic_service
+
     auth_service = AuthService(database, gc)
     bot_detector = BotDetector(database)
     trophy_service = TrophyService(database, upgrade_provider, empire_service)
@@ -403,6 +416,7 @@ def create_services(config: Configuration, database: Database, state_file: str =
         database=database,
         bot_detector=bot_detector,
         trophy_service=trophy_service,
+        relic_service=relic_service,
         shot_catalog=config.shots,
     )
 

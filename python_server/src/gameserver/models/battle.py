@@ -91,6 +91,8 @@ class BattleState:
     ruler_reached_goal: bool = False  # True if a ruler critter reached the castle
     ruler_reached_uids: list[int] = field(default_factory=list)  # owner of each ruler critter that reached the castle
 
+    relic_results: dict[str, bool] = field(default_factory=dict)  # relic iid -> carrier killed
+
     # reason: "died" | "reached"
     removed_critters: list[dict[str, Any]] = field(default_factory=list)
 
@@ -144,6 +146,10 @@ class BattleState:
         """Primary army (first attack's army, keyed by attack_id)."""
         aid = self.attack_ids[0] if self.attack_ids else None
         return self.armies.get(aid) if aid is not None else None
+
+    def relic_iids(self) -> list[str]:
+        """Artifacts carried by any army in this battle."""
+        return [w.relic_iid for a in self.armies.values() for w in a.waves if w.relic_iid]
 
     def should_broadcast(self) -> bool:
         return self.broadcast_timer_ms <= 0

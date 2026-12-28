@@ -59,9 +59,10 @@ def find_spawn_position(svc: Any) -> tuple[int, int, int]:
         index += 1
 
 
-def _artifact_protected(empire: Any) -> "dict[str, bool]":
+def _artifact_protected(empire: Any, gc: Any) -> "dict[str, bool]":
     import datetime as _dt
-    retention_secs = empire.get_effect("artifact_retention_time", 0.0)
+    from gameserver.engine.relic_service import protection_seconds
+    retention_secs = protection_seconds(empire, gc)
     if retention_secs <= 0:
         return {}
     now = _dt.datetime.now(_dt.timezone.utc)
@@ -388,7 +389,7 @@ def _build_empire_summary(empire: Any, uid: int) -> dict[str, Any]:
         "effects": dict(empire.effects),
         "artifacts": list(empire.artifacts),
         "artifact_acquired_at": dict(empire.artifact_acquired_at),
-        "artifact_protected": _artifact_protected(empire),
+        "artifact_protected": _artifact_protected(empire, svc.game_config),
         "buildings": dict(empire.buildings),  # iid -> remaining effort
         "knowledge": dict(empire.knowledge),  # iid -> remaining effort
         "active_buildings": active_buildings,

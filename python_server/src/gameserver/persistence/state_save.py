@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Optional
 
@@ -18,6 +19,7 @@ from gameserver.engine.global_state import (
     get_end_criterion_activated,
     get_end_criterion_empire_uid,
     get_end_criterion_empire_name,
+    get_relic_state,
     get_season_number,
     get_season_title,
     get_this_season_start_date,
@@ -126,6 +128,7 @@ def _serialize_global() -> dict[str, Any]:
     }
     if lt is not None:
         d["season_leadtime"] = lt
+    d["relics"] = asdict(get_relic_state())
     return d
 
 
@@ -259,6 +262,7 @@ def _serialize_critter_wave(wave: CritterWave) -> dict[str, Any]:
         "max_era": wave.max_era,
         "num_critters_spawned": wave.num_critters_spawned,
         "next_critter_ms": wave.next_critter_ms,
+        "relic_iid": wave.relic_iid,
     }
 
 

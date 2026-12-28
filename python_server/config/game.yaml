@@ -4,7 +4,16 @@ battle_tick_ms: 50.0
 broadcast_interval_ms: 150.0
 min_keep_alive_ms: 5000.0
 initial_wave_delay_ms: 15000.0
-accounts_per_artifact: 6
+accounts_per_artifact: 6   # one artifact in play per this many active players
+# Artifacts enter the game once any player reaches Era III. A carrier critter
+# (next era, or a boss of the own era) marches with an AI army; kill it to win the artifact.
+# Held artifacts are hunted the same way.
+relics:
+  active_window_hours: 48
+  retry_delay_hours: 6
+  blocked_hours: 48
+  hunt_mean_hours: 72      # per held artifact; 0 = no hunts
+  grace_hours: 24          # no hunts and no theft after receiving an artifact
 splash_flight_ms: 500.0
 default_reload_time_ms: 2000.0
 base_gold_per_sec: 0.0

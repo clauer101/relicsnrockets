@@ -835,6 +835,7 @@ class BattleService:
                         critter.health = critter.max_health = up.health
                         critter.speed = up.speed
                         critter.armour = up.armour
+                    critter.relic_iid = wave.relic_iid
                     battle.critters[critter.cid] = critter
                     battle.critters_spawned += 1
                     self._count(battle, critter.iid, "spawned")
@@ -893,6 +894,8 @@ class BattleService:
         battle.critters_reached_slots += critter.slots
         self._count(battle, critter.iid, "reached")
         self._count(battle, critter.iid, "life_damage", critter.damage)
+        if critter.relic_iid:
+            battle.relic_results[critter.relic_iid] = False
         # Remove critter from battle
         del battle.critters[critter.cid]
         
@@ -939,6 +942,8 @@ class BattleService:
         battle.removed_critters.append({"cid": critter.cid, "iid": critter.iid, "reason": "died", "path_progress": critter.path_progress, "value": critter.value})
         battle.critters_killed += 1
         self._count(battle, critter.iid, "killed")
+        if critter.relic_iid:
+            battle.relic_results[critter.relic_iid] = True
         if critter.last_hit_sid:
             battle.tower_kills[critter.last_hit_sid] = battle.tower_kills.get(critter.last_hit_sid, 0) + 1
         _s = None
@@ -1060,6 +1065,7 @@ class BattleService:
                     "sprite_key": critter.sprite_key,
                     "aura_radius": critter.aura_radius,
                     "is_ruler": critter.is_ruler,
+                    **({"relic_iid": critter.relic_iid} if critter.relic_iid else {}),
                     "owner_uid": critter.owner_uid,
                     "path_length": max(1, len(critter.path) - 1),
                 })

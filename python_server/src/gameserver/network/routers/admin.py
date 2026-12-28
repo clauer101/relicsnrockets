@@ -1771,8 +1771,10 @@ def make_router(services: "Services") -> APIRouter:
             get_next_season_title,
             set_season, set_season_reset_triggered,
             set_this_season_start_date, clear_end_criterion,
+            set_relic_state,
         )
         from datetime import datetime, timezone
+        from gameserver.models.relic import RelicState
 
         new_title = body.get("new_title") or get_next_season_title() or get_season_title()
         new_number = get_season_number() + 1
@@ -1792,6 +1794,7 @@ def make_router(services: "Services") -> APIRouter:
 
         # Clear rally / freeze state
         clear_end_criterion()
+        set_relic_state(RelicState())
         set_season_reset_triggered(False)
 
         if services.terrain:

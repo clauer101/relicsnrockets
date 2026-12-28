@@ -116,6 +116,12 @@ generate_army(effort_level) -> Army | None
 get_difficulty_tier(effort_level) -> str
 ```
 
+### RelicService
+Artifacts outside PvP theft (tuning: `relics` in game.yaml). Active once any empire reaches Era III.
+- `tick(dt)` — once a minute: keeps one artifact per `accounts_per_artifact` active players in play, sends carriers for free ones and hunters for held ones (`AIService.send_relic_army`)
+- `resolve(battle)` → `[{iid, uid, outcome}]` — called after the PvP theft roll; outcome `secured`/`escaped` (carrier) or `kept`/`lost` (hunter)
+- `protection_seconds(empire, gc)` — how long a new artifact cannot be stolen or hunted
+
 ### StatisticsService
 ```python
 calc_tai(empire) -> float

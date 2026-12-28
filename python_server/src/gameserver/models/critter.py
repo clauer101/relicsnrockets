@@ -98,6 +98,7 @@ class Critter:
 
     # Ruler aura fields
     is_ruler: bool = False
+    relic_iid: str = ""  # artifact this critter carries
     aura_radius: float = 0.0
     aura_effects: dict[str, float] = field(default_factory=dict)
     # Transient — reset and recomputed each tick by _apply_ruler_auras

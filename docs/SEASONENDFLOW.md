@@ -62,7 +62,6 @@ The wipe is gated on `is_season_snapshot_done() and not is_season_wipe_done()`, 
 **Season snapshot (`_take_season_snapshot()`)** runs concurrently:
 - Copies `state.yaml` and `gameserver.db` (via `VACUUM INTO`) to `data/{env}/results/season1/`.
 - Writes `empire_stats.csv` and `artifact_holds.csv`.
-- Saves `last_season_artifacts` table: records which artifact IIDs each empire held, used to grant a bonus on next login (see Phase 4 / Login Bonus below).
 
 After the wipe the game loop **returns early every tick** (game is frozen). Clients see a countdown banner toward `next_season_start`.
 
@@ -97,10 +96,9 @@ After the wipe the game loop **returns early every tick** (game is frozen). Clie
 2. `set_season_reset_triggered(False)` — unfreezes the game loop.
 3. Normal ticking resumes.
 
-**Login / Signup after the wipe:** When a user logs in and their empire no longer exists (wiped), `auth.login` calls `_create_empire_for_new_user()`, which:
-1. Creates a fresh `Empire` at a grid-based spawn position (`empire_spawn_spacing` hex distance apart, configured in `game.yaml`).
-2. Calls `_maybe_grant_last_season_artifact()` — if the user held artifacts at the end of the previous season (stored in `last_season_artifacts`), one is chosen at random and added to the new empire.
-3. Calls `_maybe_grant_artifact_lottery()` — standard artifact distribution check.
+**Login / Signup after the wipe:** When a user logs in and their empire no longer exists (wiped), `auth.login` calls `_create_empire_for_new_user()`, which creates a fresh `Empire` at a grid-based spawn position (`empire_spawn_spacing` hex distance apart, configured in `game.yaml`). New empires start without artifacts.
+
+**Artifacts** enter a new season through the relic service (`engine/relic_service.py`); the wipe resets its state.
 
 ---
 

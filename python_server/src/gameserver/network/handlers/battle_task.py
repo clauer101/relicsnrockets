@@ -321,6 +321,11 @@ async def _run_battle_task(
         stolen_artifacts, steal_chances, army_multipliers = _apply_artifact_steal(battle, svc, attacker_won)
         if stolen_artifacts:
             loot["artifacts"] = [{"iid": iid, "winner_uid": uid} for iid, uid in stolen_artifacts]
+        # After the theft roll: a relic won now cannot be stolen in the same battle
+        if svc.relic_service is not None and not _crashed:
+            relics = svc.relic_service.resolve(battle)
+            if relics:
+                loot["relics"] = relics
 
         ruler_xp_gained, ruler_xp_pvp_bonus = _award_ruler_xp(battle, svc, attacker_won, penalized_uids=penalized_uids)
 
@@ -737,6 +742,7 @@ def _apply_artifact_steal(
     """
     import random as _random
     from gameserver.engine.ai_service import AI_UID as _AI_UID
+    from gameserver.engine.relic_service import protection_seconds
     from gameserver.util.eras import ERA_ORDER as _ERA_ORDER
 
     if not battle.defender:
@@ -787,7 +793,7 @@ def _apply_artifact_steal(
 
     stolen: list[tuple[str, int]] = []
 
-    retention_secs = victim.get_effect("artifact_retention_time", 0.0) if svc.empire_service else 0.0
+    retention_secs = protection_seconds(victim, cfg) if svc.empire_service else 0.0
 
     for artifact in list(victim.artifacts):
         if retention_secs > 0:
@@ -896,6 +902,8 @@ def _compute_and_apply_loot(
 
     cfg = svc.game_config
     items = svc.upgrade_provider.items if svc.upgrade_provider else {}
+    # A raid that only brings a free relic is a chance, not a threat: no AI loot
+    relic_raid = not winners and any(i not in defender.artifacts for i in battle.relic_iids())
     loot: dict[str, Any] = {"knowledge": None, "culture": 0.0, "artifact": None, "life_restored": 0.0,
                              "per_attacker": {}}
 
@@ -918,7 +926,7 @@ def _compute_and_apply_loot(
         iid, rem = iid_rem
         return float(items[iid].effort if items.get(iid) else 0.0) - rem
 
-    if not attacker_won:
+    if not attacker_won or relic_raid:
         # Research is only stolen on a full attacker win — unlike culture, a
         # partial siege (some critters reached but the defender still won)
         # never costs the defender any research progress.
@@ -1020,7 +1028,7 @@ def _compute_and_apply_loot(
     _is_ai_attack = _AI_UID_C in battle.attacker_uids
     attacker_won = not battle.defender_won
 
-    if (winners or _is_ai_attack) and life_ratio > 0:
+    if (winners or _is_ai_attack) and life_ratio > 0 and not relic_raid:
         min_c = getattr(cfg, "min_lose_culture", 0.01) if cfg else 0.01
         max_c = getattr(cfg, "max_lose_culture", 0.05) if cfg else 0.05
         pct_culture = _random.uniform(min_c, max_c)

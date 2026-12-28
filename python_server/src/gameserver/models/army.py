@@ -29,6 +29,7 @@ class CritterWave:
     max_era: int = 0
     num_critters_spawned: float = 0.0
     next_critter_ms: float = 0.0
+    relic_iid: str = ""  # set on the one wave that carries a relic (see RelicService)
 
 
 @dataclass

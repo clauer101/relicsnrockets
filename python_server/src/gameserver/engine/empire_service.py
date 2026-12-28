@@ -462,15 +462,6 @@ class EmpireService:
                     _asyncio.ensure_future(
                         self._database.record_era_first(_era_after, empire.uid, empire.name)
                     )
-            # Check artifact grant when this empire reaches Era III (bronze)
-            if _era_after == "bronze":
-                import asyncio as _asyncio_lottery
-                try:
-                    _asyncio_lottery.get_running_loop().create_task(
-                        self._maybe_grant_artifact_for_era3(empire)
-                    )
-                except RuntimeError:
-                    pass
         if self._gc is not None and self._gc.end_criterion and iid == self._gc.end_criterion:
             from gameserver.engine.global_state import try_set_end_criterion_activated
             if try_set_end_criterion_activated(
@@ -500,67 +491,6 @@ class EmpireService:
             if lump > 0:
                 empire.resources[resource] = empire.resources.get(resource, 0.0) + lump
                 log.info("Empire %d: era %s entry reward +%g %s", empire.uid, era, lump, resource)
-
-    async def _maybe_grant_artifact_for_era3(self, empire: "Empire") -> None:
-        """If the artifact ratio requires more artifacts in the world, grant one to this empire."""
-        import random
-        from gameserver.engine.ai_service import AI_UID
-        from gameserver.models.items import ItemType
-        from gameserver.util.eras import ERA_ORDER
-        if self._gc is None or self._upgrades is None:
-            return
-        _min_era_idx = ERA_ORDER.index("bronze")
-        eligible = [
-            e for e in self._empires.values()
-            if e.uid != AI_UID
-            and ERA_ORDER.index(self.get_current_era(e)) >= _min_era_idx
-        ]
-        num_accounts = len(eligible)
-        num_artifacts = sum(len(e.artifacts) for e in eligible)
-        ratio = num_accounts / num_artifacts if num_artifacts > 0 else float("inf")
-        log.info(
-            "Artifact check (era3): eligible=%d artifacts=%d ratio=%.2f threshold=%d uid=%d",
-            num_accounts, num_artifacts, ratio, self._gc.accounts_per_artifact, empire.uid,
-        )
-        if num_accounts == 0 or ratio <= self._gc.accounts_per_artifact:
-            return
-        all_artifact_iids = [item.iid for item in self._upgrades.get_by_type(ItemType.ARTIFACT)]
-        # Artifacts are unique relics: never grant one that any empire already holds.
-        held = {iid for e in self._empires.values() for iid in e.artifacts}
-        candidates = [iid for iid in all_artifact_iids if iid not in held]
-        if not candidates:
-            return
-        artifact_iid = random.choice(candidates)
-        empire.artifacts.append(artifact_iid)
-        import datetime as _dt
-        now = _dt.datetime.now(_dt.timezone.utc)
-        empire.artifact_acquired_at[artifact_iid] = now.isoformat()
-        self._telemetry.artifact_transfer(artifact_iid, None, empire.uid, "era3_grant")
-        self.recalculate_effects(empire)
-        log.info("Artifact granted for era3: uid=%d artifact=%s", empire.uid, artifact_iid)
-        if self._database is not None:
-            import asyncio as _adb
-            _loop = _adb.get_running_loop()
-            _loop.create_task(
-                self._database.record_artifact_acquired(empire.uid, artifact_iid, now.timestamp())
-            )
-            _loop.create_task(
-                self._database.record_empire_stat_max(
-                    empire.uid, "peak_artifacts_held", len(empire.artifacts),
-                )
-            )
-            artifact_item = self._upgrades.get(artifact_iid)
-            artifact_name = artifact_item.name if artifact_item else artifact_iid
-            body = (
-                f"Your empire has crossed into a new age — and the world has taken notice.\n\n"
-                f"As you reached Era III, the balance of relics shifted. The cosmos withdrew "
-                f"**{artifact_name}** from the vault of forgotten ages and placed it in your hands.\n\n"
-                f"Guard it well, for others may come to claim it."
-            )
-            import asyncio as _amsg
-            _amsg.get_running_loop().create_task(
-                self._database.send_message(from_uid=0, to_uid=empire.uid, body=body)
-            )
 
     def recalculate_effects(self, empire: Empire) -> None:
         """Rebuild empire effects from all completed buildings, knowledge, current era, and trophies."""

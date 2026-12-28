@@ -123,7 +123,8 @@ class AIService:
             ``(old, new)`` heat, or None if the battle does not count.
         """
         defender = battle.defender
-        if defender is None or set(battle.attacker_uids) != {AI_UID}:
+        # Relic armies are far stronger than usual and would distort the heat
+        if defender is None or set(battle.attacker_uids) != {AI_UID} or battle.relic_iids():
             return None
 
         old, new = ai_heat.record_result(
@@ -234,6 +235,65 @@ class AIService:
                         empire_service=empire_service,
                         attack_service=attack_service, army=army,
                         travel_seconds=travel_s)
+
+    def send_relic_army(
+        self,
+        defender_uid: int,
+        empire_service: "EmpireService",
+        attack_service: "AttackService",
+        relic_iid: str,
+        army_name: str,
+    ) -> None:
+        """Send an army of the defender's era whose last wave is the relic carrier.
+
+        The carrier is a single critter of the next era, or a boss of the own
+        era (bosses of the next era are practically unkillable). The escort
+        contains no bosses.
+        """
+        from gameserver.models.army import Army
+        from gameserver.util.army_generator import (
+            ERA_ORDER_INTERNAL, build_critter_waves, generate_army, parse_boss_iids,
+            parse_critter_era_groups, parse_slot_by_iid,
+        )
+
+        empire = empire_service.get(defender_uid)
+        if empire is None:
+            return
+        era = empire_service.get_current_era(empire)
+        groups = parse_critter_era_groups(_CRITTERS_YAML)
+        slot_by_iid = parse_slot_by_iid(_CRITTERS_YAML)
+        bosses = parse_boss_iids(_CRITTERS_YAML)
+        escort_pools = {key: [i for i in pool if i not in bosses] for key, pool in groups.items()}
+
+        result = generate_army(
+            era_internal=era,
+            ai_generator_cfg=self._game_config.ai_generator,
+            critter_era_groups=escort_pools,
+            slot_by_iid=slot_by_iid,
+            name=army_name,
+            **ai_heat.army_modifiers(empire, self._game_config),
+        )
+
+        idx = ERA_ORDER_INTERNAL.index(era)
+        next_era = groups[ERA_ORDER_INTERNAL[idx + 1]] if idx + 1 < len(ERA_ORDER_INTERNAL) else []
+        candidates = [i for i in next_era if i not in bosses] + [i for i in groups[era] if i in bosses]
+        if candidates:
+            carrier = random.choice(candidates)
+        else:  # last era: its toughest critter
+            carrier = max(escort_pools[era], key=lambda i: getattr(self._upgrades.get(i), "health", 0.0))
+
+        waves = build_critter_waves(
+            result["waves"] + [{"critter": carrier, "slots": slot_by_iid[carrier]}],
+            self._game_config.initial_wave_delay_ms,
+        )
+        waves[-1].relic_iid = relic_iid
+
+        self._send_army(
+            defender_uid=defender_uid, empire=empire,
+            empire_service=empire_service, attack_service=attack_service,
+            army=Army(aid=0, uid=AI_UID, name=army_name, waves=waves),
+            travel_seconds=self._ai_travel_seconds(empire, empire_service),
+        )
 
     def _ai_travel_seconds(self, empire: "Empire", empire_service: "EmpireService") -> float:
         """Draw the travel time of an AI army from ``ai_travel_time`` for the empire's era."""

@@ -10,6 +10,8 @@ from datetime import datetime, time, timedelta, timezone
 from typing import TYPE_CHECKING, Optional
 from zoneinfo import ZoneInfo
 
+from gameserver.models.relic import RelicState
+
 if TYPE_CHECKING:
     from gameserver.loaders.game_config_loader import GameConfig
 
@@ -22,6 +24,7 @@ _end_criterion_activated: Optional[datetime] = None
 _eras_first_reached: set[str] = set()  # era keys already claimed by some empire
 _end_criterion_empire_uid: Optional[int] = None
 _end_criterion_empire_name: str = ""
+_relic_state: RelicState = RelicState()
 _season_number: int = 1
 _season_title: str = ""
 _this_season_start_date: str = ""  # ISO-8601 UTC start of the currently running season
@@ -88,6 +91,16 @@ def restore_end_criterion_activated(
     _end_criterion_activated = dt
     _end_criterion_empire_uid = empire_uid
     _end_criterion_empire_name = empire_name
+
+
+def get_relic_state() -> RelicState:
+    return _relic_state
+
+
+def set_relic_state(state: RelicState) -> None:
+    """Restore the persisted value on startup, or reset it for a new season."""
+    global _relic_state
+    _relic_state = state
 
 
 def get_season_number() -> int:

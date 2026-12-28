@@ -108,6 +108,17 @@ class TelemetryConfig:
 
 
 @dataclass
+class RelicConfig:
+    """``relics`` section of game.yaml, see :mod:`gameserver.engine.relic_service`."""
+
+    active_window_hours: float = 48.0   # seen within this window = active player
+    retry_delay_hours: float = 6.0      # pause before an escaped relic sets out again
+    blocked_hours: float = 48.0         # the last defender is not targeted again
+    hunt_mean_hours: float = 72.0       # mean time between hunts of a held relic; 0 = never
+    grace_hours: float = 24.0           # a new relic can be neither hunted nor stolen
+
+
+@dataclass
 class GameConfig:
     """All tunable gameplay constants.
 
@@ -302,8 +313,9 @@ class GameConfig:
     chance_triggered_three_armies: int = 1
     chance_triggered_four_armies: int = 0
 
-    # -- Artifact lottery --------------------------------------------
-    accounts_per_artifact: int = 12
+    # -- Artifacts (relics) ------------------------------------------
+    accounts_per_artifact: int = 12  # active players per artifact in play
+    relics: RelicConfig = field(default_factory=lambda: RelicConfig())
 
     # -- Empire spawn layout -----------------------------------------
     empire_spawn_spacing: int = 11  # hex distance between new empire spawn points
@@ -469,6 +481,9 @@ def load_game_config(path: str = DEFAULT_GAME_CONFIG_PATH) -> GameConfig:
     epic = EpicConfig(**(telemetry_raw.pop("epic", None) or {}))
     telemetry = TelemetryConfig(**telemetry_raw, epic=epic)
 
+    # -- relics (optional, defaults if absent) ----------------------------
+    relics = RelicConfig(**(raw.pop("relics", None) or {}))
+
     # -- required flat scalar keys ---------------------------------------
     _REQUIRED_SCALAR_KEYS = [
         "base_gold_per_sec", "base_culture_per_sec", "citizen_effect",
@@ -489,6 +504,7 @@ def load_game_config(path: str = DEFAULT_GAME_CONFIG_PATH) -> GameConfig:
     cfg = GameConfig(
         prices=prices,
         telemetry=telemetry,
+        relics=relics,
         era_effects=era_effects_dict,
         barbarians_aggressiveness=barbarians_aggressiveness,
         ai_generator=ai_generator,

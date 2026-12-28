@@ -52,6 +52,7 @@ def _battle(defender, attacker_uids, life_lost: float = 10.0):
         defender=defender,
         attacker_uids=attacker_uids,
         attacker_gains={},
+        relic_iids=lambda: [],
         defender_losses={"life": life_lost},
         defender_won=False,
         critters_reached=int(life_lost > 0),
