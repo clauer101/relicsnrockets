@@ -1,4 +1,4 @@
-![Relics & Rockets](web/assets/brand/banner.webp)
+<p align="center"><img src="web/public/crest.svg" alt="Relics & Rockets logo" width="200"></p>
 
 # Relics & Rockets
 
