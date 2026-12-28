@@ -105,6 +105,21 @@ class TestWaveEraCostModifier:
         raw = service._wave_era_price(1)
         assert service.wave_era_price_for(empire, 1) == pytest.approx(raw)
 
+    def test_discount_is_capped(self, service: EmpireService, empire: Empire):
+        raw = service._wave_era_price(2)
+        empire.effects[fx.WAVE_ERA_COST_MODIFIER] = 1.55
+        assert service.wave_era_price_for(empire, 2) == pytest.approx(raw * (1.0 - service._gc.max_discount))
+
+
+# ── wave_slot_cost_modifier ───────────────────────────────────────────
+
+
+class TestWaveSlotCostModifier:
+    def test_discount_is_capped(self, service: EmpireService, empire: Empire):
+        raw = service._critter_slot_price(3)
+        empire.effects[fx.WAVE_SLOT_COST_MODIFIER] = 1.0
+        assert service.critter_slot_price_for(empire, 3) == pytest.approx(raw * (1.0 - service._gc.max_discount))
+
 
 # ── building_cost_modifier ────────────────────────────────────────────
 

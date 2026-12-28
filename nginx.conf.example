@@ -108,6 +108,12 @@ server {
     ssl_protocols       TLSv1.2 TLSv1.3;
     ssl_ciphers         HIGH:!aNULL:!MD5;
 
+    location = /relicsroyale { return 301 /relicsroyale/; }
+    location ^~ /relicsroyale/ {
+        alias /var/www/relicsroyale/;
+        index index.html;
+    }
+
     location /ws {
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;
