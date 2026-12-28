@@ -13,7 +13,7 @@
  * with the markdown source.
  */
 
-import { readFile } from 'fs/promises';
+import { readFile, writeFile } from 'fs/promises';
 import { writeIfChanged } from './write-if-changed.mjs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -23,6 +23,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, '..', '..');
 const MD_PATH = join(REPO_ROOT, 'CHANGELOG.md');
 const OUT_PATH = join(REPO_ROOT, 'web', 'devlog.html');
+const SITEMAP_PATH = join(REPO_ROOT, 'web', 'public', 'sitemap.xml');
 
 const SITE_URL = 'https://relicsnrockets.io';
 const PAGE_URL = `${SITE_URL}/devlog.html`;
@@ -282,3 +283,11 @@ ${bodyHtml}
 `;
 
 await writeIfChanged(OUT_PATH, html);
+
+// The sitemap date of the devlog follows its newest entry
+const newest = md.match(/^## (\d{4}-\d{2}-\d{2})/m)?.[1];
+if (newest) {
+  const sitemap = await readFile(SITEMAP_PATH, 'utf-8');
+  const updated = sitemap.replace(/(devlog\.html<\/loc>\s*<lastmod>)[\d-]+/, `$1${newest}`);
+  if (updated !== sitemap) await writeFile(SITEMAP_PATH, updated, 'utf-8');
+}

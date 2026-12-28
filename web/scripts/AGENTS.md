@@ -49,4 +49,4 @@ If you add new routes that start with `/api`, make sure they don't accidentally 
 
 1. Generate or hand-write the HTML in `web/`.
 2. Add it to `rollupOptions.input` in `vite.config.js`.
-3. Add an entry to `web/sitemap.xml`.
+3. Add an entry to `web/public/sitemap.xml`.

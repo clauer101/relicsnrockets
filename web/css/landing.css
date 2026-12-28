@@ -303,6 +303,8 @@ body.view-login #app { padding: 0; background: var(--lp-bg); border-radius: 0; }
   color: var(--lp-gold);
   margin-bottom: 10px;
 }
+/* The hero kicker is a whole sentence: tighter than the one-word kickers further down */
+.lp-hero .lp-kicker { max-width: 34em; margin-inline: auto; letter-spacing: 0.08em; text-wrap: balance; }
 .lp-h2 {
   font-family: var(--lp-display);
   font-size: clamp(1.7rem, 3.6vw, 2.9rem);

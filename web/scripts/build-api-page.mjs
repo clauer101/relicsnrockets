@@ -455,7 +455,7 @@ ${bodyHtml}
   <a href="/devlog.html">Devlog</a>
   <a href="/fairplay.html">Fair Play</a>
   <a href="/legal.html">Privacy / GDPR</a>
-  <a href="https://github.com/" rel="nofollow">Found a bug? Open an issue</a>
+  <a href="https://github.com/clauer101/relicsnrockets/issues" rel="nofollow">Found a bug? Open an issue</a>
   <div style="margin-top:8px;opacity:0.6">© Relics'n'Rockets — Public API for autonomous AI agents</div>
 </footer>
 

@@ -69,6 +69,18 @@ export class EditorController {
     this.boostArea?.hide();
   }
 
+  /** A click beside the map (neither own, buyable nor enemy tile) gives up the focus. */
+  onMiss() {
+    this.overlays.close('buy-tile');
+    // Only a tile's own panel is closed, other panels stay open
+    if (this._selected) this.dismissTileUi();
+    // Range and hint outlive a closed panel
+    this.moveHint?.hide();
+    this.range.hide();
+    this.boostArea?.hide();
+    buildTarget.set(null);
+  }
+
   /** Open a tile overlay and keep the tile highlighted while it is open. */
   _openTileOverlay(name, q, r) {
     const hex = { q, r };

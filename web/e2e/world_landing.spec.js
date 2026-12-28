@@ -102,7 +102,7 @@ test('landing — the legal link leads to the legal page', async ({ page }) => {
 
 test('shell — SEO head is complete and only the production site is indexable', { tag: '@smoke' }, async ({ request }) => {
   const html = await (await request.get(webUrl('/'))).text();
-  expect(html).toContain('<title>Relics &amp; Rockets');
+  expect(html).toContain("<title>Relics'n'Rockets");
   expect(html).toContain('name="description"');
   expect(html).toContain('rel="canonical"');
   expect(html).toContain('property="og:image"');
@@ -114,6 +114,17 @@ test('shell — SEO head is complete and only the production site is indexable',
   expect(html).toContain(`property="og:url" content="${canonical}"`);
   if (canonical === 'https://relicsnrockets.io/') expect(html).toContain('content="index, follow"');
   else expect(html).toContain('content="noindex"');
+});
+
+test('shell — a signed-in player never gets the static landing intro, even without app code', { tag: '@smoke' }, async ({ page, request }) => {
+  await ensureTestUser(request);
+  await page.route(/\.js(\?.*)?$/, (route) => route.abort()); // only the inline scripts of index.html run
+  await page.goto(worldUrl());
+  await expect(page.locator('#landing-intro h1')).toBeVisible();
+  await page.evaluate((tok) => localStorage.setItem('e3_jwt_token', tok), await tokenFor(request));
+  await page.reload();
+  await expect(page.locator('#boot-status')).toBeAttached();
+  await expect(page.locator('#landing-intro')).toHaveCount(0);
 });
 
 test('shell — retired URLs are gone', async ({ request }) => {

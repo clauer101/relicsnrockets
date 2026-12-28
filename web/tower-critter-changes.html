@@ -387,11 +387,12 @@ document.getElementById('filterbar').addEventListener('click', (e) => {
   try {
     const [changesR, eraMapR] = await Promise.all([
       fetch('tower-critter-changes.json'),
-      fetch(`${GS}/api/era-map`),
+      // Era order and labels have built-in fallbacks: the page must render without them
+      fetch(`${GS}/api/era-map`).catch(() => null),
     ]);
     if (!changesR.ok) throw new Error(`HTTP ${changesR.status} loading tower-critter-changes.json`);
     DATA = await changesR.json();
-    if (eraMapR.ok) {
+    if (eraMapR?.ok) {
       const em = await eraMapR.json();
       if (em.eras?.length) ERA_ORDER = em.eras;
       if (em.labels_en && Object.keys(em.labels_en).length) ERA_LABELS = em.labels_en;

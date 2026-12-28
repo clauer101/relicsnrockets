@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
+# Public data the landing page and the balance changes page render from
+Allow: /api/empire/rulers
+Allow: /api/era-map
 Disallow: /api/
 Disallow: /ws/
 Disallow: /tools/

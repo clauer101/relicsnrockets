@@ -153,7 +153,7 @@ function init(el) {
         <video class="lp-hero-video" muted loop playsinline preload="none" aria-hidden="true"></video>
         <div class="lp-hero-content">
           <img class="lp-hero-crest" src="/crest.svg" alt="" width="512" height="512">
-          <div class="lp-kicker">Free browser strategy MMO</div>
+          <div class="lp-kicker">Free multiplayer tower defense strategy game – play in your browser, no download.</div>
           <h1 class="lp-title">Relics<span>’n’</span>Rockets</h1>
           <div class="lp-motto">Build · Research · Defend</div>
           <p class="lp-tagline">Rise from the Stone Age to the Future.<br>Join hundreds of players — forge alliances, pick your rivals, and leave your mark on a living world.</p>

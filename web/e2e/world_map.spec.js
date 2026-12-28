@@ -113,7 +113,10 @@ test('map — real mouse clicks hit the projected tile, drags do not click', asy
     await page.mouse.click(box.x + t.x, box.y + t.y);
     await expect.poll(() => page.evaluate(() => window.__world.clicks.at(-1))).toEqual({ q: t.q, r: t.r });
     if (t.overlay) {
-      await expect(page.locator(`[data-overlay="${t.overlay}"] .overlay__body`)).toContainText(`${t.q}, ${t.r}`);
+      const body = page.locator(`[data-overlay="${t.overlay}"] .overlay__body`);
+      // Only the base panel names its hex; the tower panel is checked by its ring below
+      if (t.overlay === 'base') await expect(body).toContainText(`${t.q}, ${t.r}`);
+      else await expect(body).toBeVisible();
       // The tile stays highlighted while its overlay is open (P7)
       expect(await page.evaluate(() => window.__world.terrain.selected)).toEqual({ q: t.q, r: t.r });
     }
@@ -128,6 +131,15 @@ test('map — real mouse clicks hit the projected tile, drags do not click', asy
   await expect.poll(() => page.evaluate(() => window.__world.terrain.selected)).toBeNull();
   expect(await page.evaluate(() => window.__world.range.current)).toBeNull();
   await expect(page.locator('[data-overlay="tower"]')).toHaveCount(0);
+
+  // A click beside the map gives up the focus too
+  const tower = targets.find((t) => t.overlay === 'tower');
+  await page.waitForTimeout(450); // same-tile clicks within 400 ms are de-duplicated
+  await page.mouse.click(box.x + tower.x, box.y + tower.y);
+  await expect(page.locator('[data-overlay="tower"]')).toBeVisible();
+  await page.evaluate(() => window.__world.input.clickAt(-5000, -5000));
+  await expect.poll(() => page.evaluate(() => window.__world.terrain.selected)).toBeNull();
+  expect(await page.evaluate(() => window.__world.range.current)).toBeNull();
 
   const clicksBefore = await page.evaluate(() => window.__world.clicks.length);
   const targetBefore = await page.evaluate(() => window.__world.world.controls.target.toArray());

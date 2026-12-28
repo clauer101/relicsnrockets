@@ -155,7 +155,7 @@ class Router {
     el.style.display = '';
     this._activeViewId = viewId;
     document.title = viewId === 'login'
-      ? "Relics'n'Rockets — Free Strategy MMO Tower Defense"
+      ? "Relics'n'Rockets – Free Multiplayer Tower Defense Browser Game"
       : `Relics'n'Rockets — ${view.title}`;
     document.body.classList.add('view-login');
     view.enter();

@@ -170,8 +170,7 @@ export async function startWorld({
     },
     onTileHover: (hex) => terrain.setHover(hex),
     onMiss: () => {
-      overlays.close('buy-tile');
-      editor.boostArea.hide();
+      if (!placement.active) editor.onMiss();
     },
     onObjectClick: (x, y) => {
       if (placement.active) return false;
