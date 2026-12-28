@@ -1586,6 +1586,30 @@ def make_router(services: "Services") -> APIRouter:
 
         return await asyncio.get_running_loop().run_in_executor(None, _build)
 
+    @router.get("/api/admin/telemetry/balance")
+    async def get_telemetry_balance(
+        season: int | None = None, scope: str = "all", min_battles: int = 20,
+        _uid: int = Depends(require_admin),
+    ) -> dict[str, Any]:
+        """Per tower and critter type: how much more or less than its share it carried."""
+        from pathlib import Path
+        from gameserver.persistence.telemetry_queries import (
+            BALANCE_SCOPES, build_balance, list_seasons,
+        )
+
+        if services.telemetry.db_path is None:
+            raise HTTPException(status_code=404, detail="Telemetry is disabled")
+        if scope not in BALANCE_SCOPES:
+            raise HTTPException(status_code=422, detail=f"scope must be one of {sorted(BALANCE_SCOPES)}")
+        db_path = Path(services.telemetry.db_path)
+
+        def _build() -> dict[str, Any]:
+            seasons = list_seasons(db_path)
+            chosen = season if season is not None else (seasons[-1] if seasons else 0)
+            return build_balance(db_path, chosen, scope, max(1, min_battles))
+
+        return await asyncio.get_running_loop().run_in_executor(None, _build)
+
     @router.get("/api/admin/ai-battle-log")
     async def get_ai_battle_log(limit: int = 500, _uid: int = Depends(require_admin)) -> dict[str, Any]:
         assert services.database is not None

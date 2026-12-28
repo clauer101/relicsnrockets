@@ -32,6 +32,10 @@ BATTLE_COLUMNS: tuple[str, ...] = (
     "def_gold_earned", "loot", "antifarm", "ruler_reached", "size_score",
     "coalition", "closeness", "relics_stolen", "epic_score", "replay_pinned",
 )
+UNIT_COLUMNS: tuple[str, ...] = (
+    "season", "battle_key", "side", "iid", "era", "defender_era", "is_ai", "defender_won",
+    "n", "value", "damage", "kills", "spawned", "killed", "reached", "life_damage",
+)
 EPIC_COLUMNS: tuple[str, ...] = (
     "season", "uid", "battle_key", "bid", "replay_key", "rank", "epic_score",
 )
@@ -49,6 +53,9 @@ CREATE INDEX IF NOT EXISTS ix_events_season_uid ON events(season, uid, ts);
 CREATE TABLE IF NOT EXISTS battles (id INTEGER PRIMARY KEY AUTOINCREMENT, {", ".join(BATTLE_COLUMNS)});
 CREATE INDEX IF NOT EXISTS ix_battles_season_def ON battles(season, defender_uid);
 CREATE INDEX IF NOT EXISTS ix_battles_key ON battles(battle_key);
+CREATE TABLE IF NOT EXISTS battle_units ({", ".join(UNIT_COLUMNS)});
+CREATE INDEX IF NOT EXISTS ix_units_season_iid ON battle_units(season, side, iid);
+CREATE INDEX IF NOT EXISTS ix_units_key ON battle_units(battle_key);
 CREATE TABLE IF NOT EXISTS epic_battles ({", ".join(EPIC_COLUMNS)});
 CREATE INDEX IF NOT EXISTS ix_epic_season ON epic_battles(season, uid, rank);
 """
@@ -58,6 +65,7 @@ _TABLES: dict[str, tuple[str, ...]] = {
     "events": EVENT_COLUMNS,
     "battles": BATTLE_COLUMNS,
     "epic_battles": EPIC_COLUMNS,
+    "battle_units": UNIT_COLUMNS,
 }
 
 

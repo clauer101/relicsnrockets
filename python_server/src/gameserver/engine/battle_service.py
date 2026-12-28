@@ -844,6 +844,7 @@ class BattleService:
                         critter.armour *= 1.0 + (cu.armour / 100.0) * iid_upgrades.get("armour", 0)
                     battle.critters[critter.cid] = critter
                     battle.critters_spawned += 1
+                    self._count(battle, critter.iid, "spawned")
                     log.debug("[SPAWN] Critter cid=%d (%s) owner=%d wave=%d (%.2f/%.2f, path=%d)",
                              critter.cid, critter.iid, uid, wave.wave_id,
                              wave.num_critters_spawned, wave.slots, len(critter.path))
@@ -883,6 +884,12 @@ class BattleService:
         
 
 
+    @staticmethod
+    def _count(battle: BattleState, iid: str, key: str, amount: float = 1.0) -> None:
+        """Add to the per-critter-type tally that telemetry reads at the end of a battle."""
+        stats = battle.critter_stats.setdefault(iid, {})
+        stats[key] = stats.get(key, 0.0) + amount
+
     def _critter_finished(self, battle: BattleState, critter: Critter) -> None:
         """Handle critter reaching the castle.
         
@@ -891,6 +898,8 @@ class BattleService:
         battle.removed_critters.append({"cid": critter.cid, "iid": critter.iid, "reason": "reached", "path_progress": critter.path_progress, "damage": critter.damage})
         battle.critters_reached += 1
         battle.critters_reached_slots += critter.slots
+        self._count(battle, critter.iid, "reached")
+        self._count(battle, critter.iid, "life_damage", critter.damage)
         # Remove critter from battle
         del battle.critters[critter.cid]
         
@@ -936,6 +945,7 @@ class BattleService:
         """
         battle.removed_critters.append({"cid": critter.cid, "iid": critter.iid, "reason": "died", "path_progress": critter.path_progress, "value": critter.value})
         battle.critters_killed += 1
+        self._count(battle, critter.iid, "killed")
         if critter.last_hit_sid:
             battle.tower_kills[critter.last_hit_sid] = battle.tower_kills.get(critter.last_hit_sid, 0) + 1
         _s = None
@@ -990,6 +1000,7 @@ class BattleService:
                 spawn_progress = max(0.0, dead.path_progress - offset)
                 child = self._make_critter_from_item(iid, path=dead.path, path_progress=spawn_progress)
                 battle.critters[child.cid] = child
+                self._count(battle, child.iid, "spawned")
                 log.debug("[SPAWN_ON_DEATH] Critter cid=%d (%s) spawned from dead cid=%d at progress=%.3f",
                          child.cid, child.iid, dead.cid, spawn_progress)
                 spawn_idx += 1

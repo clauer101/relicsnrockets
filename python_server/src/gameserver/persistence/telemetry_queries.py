@@ -258,3 +258,94 @@ def build_report(
         "activity": activity,
         "online_heatmap": heat,
     }
+
+
+BALANCE_SCOPES: dict[str, str] = {"all": "", "ai": " AND u.is_ai = 1", "player": " AND u.is_ai = 0"}
+
+
+def _flag(index: float | None, battles: int, min_battles: int, tolerance: float) -> str | None:
+    if index is None or battles < min_battles:
+        return None
+    if index > 1 + tolerance:
+        return "strong"
+    if index < 1 - tolerance:
+        return "weak"
+    return None
+
+
+def _ratio(numerator: float, denominator: float) -> float | None:
+    return numerator / denominator if denominator > 0 else None
+
+
+def build_balance(
+    db_path: Path,
+    season: int,
+    scope: str = "all",
+    min_battles: int = 20,
+    tolerance: float = 0.25,
+) -> dict[str, Any]:
+    """Compare every tower and critter type with its battle mates.
+
+    The indices are relative within a battle, so strong defenders or attackers do
+    not skew them: a tower's index is its damage divided by the damage it would
+    have dealt had it taken its gold-value share of the battle's total. A critter's
+    index is its reach count divided by what it would reach at the average reach
+    rate of its battles. Above 1 means it carries more than its share.
+    """
+    if scope not in BALANCE_SCOPES:
+        raise ValueError(f"scope must be one of {sorted(BALANCE_SCOPES)}")
+    filter_sql = BALANCE_SCOPES[scope]
+    con = _connect(db_path)
+    try:
+        towers = _rows(
+            con,
+            "WITH tot AS (SELECT battle_key, SUM(damage) AS td, SUM(kills) AS tk, SUM(value) AS tv"
+            " FROM battle_units WHERE season = ? AND side = 'tower' GROUP BY battle_key)"
+            " SELECT u.iid, u.era, COUNT(*) AS battles, SUM(u.n) AS placed, SUM(u.value) AS value,"
+            " SUM(u.damage) AS damage, SUM(u.kills) AS kills, AVG(u.defender_won) AS win_share,"
+            " SUM(CASE WHEN tot.tv > 0 THEN tot.td * u.value / tot.tv ELSE 0 END) AS expected_damage,"
+            " SUM(CASE WHEN tot.tv > 0 THEN tot.tk * u.value / tot.tv ELSE 0 END) AS expected_kills"
+            " FROM battle_units u JOIN tot USING (battle_key)"
+            f" WHERE u.season = ? AND u.side = 'tower'{filter_sql} GROUP BY u.iid, u.era",
+            (season, season),
+        )
+        critters = _rows(
+            con,
+            "WITH tot AS (SELECT battle_key, SUM(spawned) AS sp, SUM(reached) AS rc,"
+            " SUM(killed) AS kl FROM battle_units WHERE season = ? AND side = 'critter'"
+            " GROUP BY battle_key)"
+            " SELECT u.iid, u.era, COUNT(*) AS battles, SUM(u.spawned) AS spawned,"
+            " SUM(u.killed) AS killed, SUM(u.reached) AS reached, SUM(u.life_damage) AS life_damage,"
+            " AVG(u.defender_won) AS win_share,"
+            " SUM(CASE WHEN tot.sp > 0 THEN u.spawned * 1.0 * tot.rc / tot.sp ELSE 0 END)"
+            " AS expected_reached"
+            " FROM battle_units u JOIN tot USING (battle_key)"
+            f" WHERE u.season = ? AND u.side = 'critter'{filter_sql} GROUP BY u.iid, u.era",
+            (season, season),
+        )
+        battle_count = con.execute(
+            "SELECT COUNT(DISTINCT u.battle_key) FROM battle_units u WHERE u.season = ?"
+            + filter_sql, (season,)).fetchone()[0]
+    finally:
+        con.close()
+
+    for row in towers:
+        row["damage_per_gold"] = _ratio(row["damage"], row["value"])
+        row["damage_index"] = _ratio(row["damage"], row["expected_damage"])
+        row["kills_index"] = _ratio(row["kills"], row["expected_kills"])
+        row["flag"] = _flag(row["damage_index"], row["battles"], min_battles, tolerance)
+    for row in critters:
+        row["reach_rate"] = _ratio(row["reached"], row["spawned"])
+        row["kill_rate"] = _ratio(row["killed"], row["spawned"])
+        row["reach_index"] = _ratio(row["reached"], row["expected_reached"])
+        row["flag"] = _flag(row["reach_index"], row["battles"], min_battles, tolerance)
+
+    def order(rows: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
+        return sorted(rows, key=lambda r: (r[key] is None, -(r[key] or 0.0)))
+
+    return {
+        "season": season, "scope": scope, "min_battles": min_battles, "tolerance": tolerance,
+        "battle_count": battle_count,
+        "towers": order(towers, "damage_index"),
+        "critters": order(critters, "reach_index"),
+    }

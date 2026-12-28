@@ -24,6 +24,7 @@ messages, battle reports, trophies and `empire_stats` are unaffected.
 | `empire_samples` | empire every `sample_interval_s` | `ts`, `culture`, `gold`, rates, `era_idx`, `buildings_done`, `knowledge_done`, `build_busy`, `research_busy`, `towers`, `tower_value`, `tiles`, `path_len`, citizens, `artifacts`, `army_value`, `ai_heat`, `incoming_attacks`, `online`, `culture_rank` |
 | `events` | thing that happened | `ts`, `kind`, `uid`, `other_uid`, `key`, `amount`, `category`, `data` (JSON) |
 | `battles` | finished battle (AI and PvP) | participants (`attackers` JSON), outcome, critter counts, tower and army value, `loot` JSON, score components |
+| `battle_units` | tower type and critter type in a finished battle | `side`, `iid`, `era`, `n`, `value`, tower `damage` and `kills`, critter `spawned`, `killed`, `reached`, `life_damage`, plus `is_ai` and `defender_won` |
 | `epic_battles` | selected battle per player, written at season end | `uid`, `rank`, `battle_key`, `epic_score` |
 
 The exact columns are in `persistence/telemetry_store.py`.
@@ -86,6 +87,29 @@ The service therefore hardlinks the replays of each player's current top
 `per_player_max + candidate_buffer` battles into `replays/epic/`. Replay loading
 falls back to that folder. At season end the selected replays are copied to
 `results/season{N}/epic_replays/` and the other links are removed.
+
+## Balance
+
+`battle_units` answers whether single towers or critters carry more than their
+share. The battle loop only tallies per-type numbers (`BattleState.tower_damage`,
+`tower_kills`, `critter_stats`); the rows are written when the battle ends.
+
+`build_balance()` (dashboard card "Balance", `GET /api/admin/telemetry/balance`,
+scope `all`, `player` or `ai`) compares each type with its battle mates:
+
+- Tower damage index = its damage divided by the damage it would have dealt at its
+  gold-value share of that battle's total tower damage. The kills index works the
+  same way.
+- Critter reach index = critters of that type that reached the castle divided by
+  the number it would have got at the average reach rate of its battles.
+
+Above 1 means it carries more than its share. Types more than `tolerance` (25 %)
+off with at least `min_battles` (20) battles are flagged. The index is relative
+within a battle, so it does not depend on how strong the players were, but it
+can only rank types against each other: if every tower is too strong, no tower
+stands out. Compare absolute rates (damage per gold, reach rate) between seasons
+for that. Use the flags to pick candidates, then confirm them offline with the
+`balancing` skill before changing any config in a running season.
 
 ## Season end
 
