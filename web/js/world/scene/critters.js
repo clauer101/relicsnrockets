@@ -27,6 +27,23 @@ const PLACEHOLDER_HEIGHT = { critter: 0.6, ruler: 0.85, cargo: 0.55 };
 const PLACEHOLDER_SHADOW = 0.3;   // blob shadow radius of placeholders (× scale)
 const SHADOW_FOOTPRINT = 0.45;    // blob shadow radius as a share of the model's widest extent
 
+// Gold marker of the critter that carries a relic (shared by all clones, never disposed)
+const RELIC_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xffc533 });
+const RELIC_GEM = new THREE.OctahedronGeometry(0.14);
+const RELIC_RING = new THREE.TorusGeometry(0.42, 0.035, 8, 32).rotateX(Math.PI / 2);
+const RELIC_GEM_GAP = 0.35;   // height of the gem above the critter
+
+/** A ring on the ground and a gem floating overhead. */
+function createRelicMarker(height) {
+  const marker = new THREE.Group();
+  const ring = new THREE.Mesh(RELIC_RING, RELIC_MATERIAL);
+  ring.position.y = 0.05;
+  const gem = new THREE.Mesh(RELIC_GEM, RELIC_MATERIAL);
+  gem.position.y = height + RELIC_GEM_GAP;
+  marker.add(ring, gem);
+  return { marker, gem };
+}
+
 /** A battle critter is a ruler (is_ruler; recordings from before it was sent: the ruler sprite). */
 export function isRulerCritter(critter) {
   return !!critter.is_ruler || (critter.sprite_key || '').startsWith('ruler_');
@@ -146,6 +163,11 @@ export class CrittersLayer {
       mixer: null, yaw: null, placeholder: true,
     };
     this._items.set(cid, item);
+    if (critter.relic_iid) {
+      const { marker, gem } = createRelicMarker(item.height);
+      group.add(marker);
+      item.gem = gem;
+    }
 
     const model = this._modelOf(critter, kind);
     if (model) this._load(cid, item, model, scale);
@@ -183,6 +205,7 @@ export class CrittersLayer {
     item.height = (b.max[1] - b.min[1]) * entry.transform.scale * scale;
     const extent = Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]) * entry.transform.scale * scale;
     item.shadow = extent * SHADOW_FOOTPRINT;
+    if (item.gem) item.gem.position.y = item.height + RELIC_GEM_GAP;
     const walk = entry.animations.find((c) => c.name === entry.clips.walk);
     if (instance.mixer && entry.clips.walk) {
       const action = instance.actions[entry.clips.walk];

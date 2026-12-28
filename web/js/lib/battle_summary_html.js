@@ -106,6 +106,19 @@ export function buildBattleSummaryHtml(msg, catalog = {}, opts = {}) {
 
   const loot = msg.loot || {};
 
+  // ── Relics ────────────────────────────────────────────────────────────────
+  if ((loot.relics || []).length > 0) {
+    const fates = { secured: 'secured by', escaped: 'escaped from', kept: 'kept by', lost: 'lost by' };
+    html += `<div ${sep}>`;
+    html += `<strong style="font-size:0.9em;text-transform:uppercase;letter-spacing:.04em">⚜ Relics</strong>`;
+    html += `<ul style="list-style:none;padding:0;margin:5px 0 0 0">`;
+    for (const relic of loot.relics) {
+      const name = catalog[relic.iid]?.name || relic.iid;
+      html += `<li ${liSt}>⚜ <strong>${_esc(name)}</strong> ${fates[relic.outcome] || relic.outcome} ${defenderNameEsc}</li>`;
+    }
+    html += '</ul></div>';
+  }
+
   if (!won) {
     const perAtk = loot.per_attacker || {};
     const totalPenaltyLost = Object.values(perAtk).reduce((s, v) => s + (v.culture_era_penalty_lost || 0), 0);

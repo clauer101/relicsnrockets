@@ -31,7 +31,7 @@ function listHtml(summary, catalog) {
   const owned = summary.artifacts || [];
   if (!owned.length) {
     return `<div class="emp-sub"><b>Artifacts</b></div>
-      <p class="muted">You do not own any artifacts yet. They can be conquered from other empires.</p>`;
+      <p class="muted">You do not own any artifacts yet. Once any empire reaches Era III, relic bearers march on players: strike one down to win its artifact, or take one from another empire.</p>`;
   }
   const protectedMap = summary.artifact_protected || {};
   return `
