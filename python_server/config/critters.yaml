@@ -225,7 +225,7 @@ HORSEMAN_SLOW:
   name: "Heavy Horseman"
   description: "Heavily armored cavalry that shrugs off most damage. Slow but nearly unstoppable."
   speed: 0.2
-  health: 120
+  health: 100
   value: 160
   damage: 2
   armour: 9
