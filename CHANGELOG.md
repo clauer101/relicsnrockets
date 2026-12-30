@@ -2,7 +2,7 @@
 
 ## 2026-12-30
 
-### Version 2 is here, and Season 7 is next
+### Version 2 is here, and Architects of History is next
 
 Version 2 is the biggest change to Relics'n'Rockets so far. The game now runs
 in 3D, buildings go where you put them, and the map is no longer flat grass.
@@ -47,9 +47,9 @@ tries again after 6 hours and leaves that empire alone for 48 hours. Held
 artifacts are hunted about every 72 hours and can be lost. New artifacts cannot
 be stolen or hunted for 24 hours. PvP theft works as before.
 
-### Coming next season: Season 7
+### Coming next season: Architects of History
 
-Season 7 is the first season played on Version 2, with the neighbor boosts in full effect.
+Architects of History is the first season played on Version 2, with the neighbor boosts in full effect.
 Seats of government will lend your **economy** a hand, and military posts will
 make nearby **towers** fight harder. Leave room around your buildings, because
 where you build will matter.
