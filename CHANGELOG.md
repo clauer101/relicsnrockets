@@ -1,5 +1,67 @@
 # Changelog
 
+## 2026-12-30
+
+### Version 2 is here, and Season 7 is next
+
+Version 2 is the biggest change to Relics'n'Rockets so far. The game now runs
+in 3D, buildings go where you put them, and the map is no longer flat grass.
+
+<video controls preload="metadata" poster="/assets/media/landing/trailer-poster.webp" src="/assets/media/landing/trailer.mp4" style="width:100%;max-width:960px;border-radius:8px"></video>
+
+![Motorbike rider racing past lit factories and stone towers](/assets/media/landing/trailer-poster.webp)
+
+**A new 3D client.** The battlefield is rendered in three dimensions. Buildings,
+towers, walls and paths have their own models, and the ground and plinths take
+on the look of the era they belong to. Tower projectiles are visible in flight.
+
+**Place buildings where you want them.** Buildings no longer sit in fixed slots.
+Place them on the hex grid, move them later, and let a building replace its
+predecessor in a chain: the old one is built over and disappears from the map.
+Some buildings need the right ground. A harbor needs a lake or river next to it
+and cannot stand on a slope.
+
+![Top-down view of a fortified empire with towers, walls and a winding road](/assets/media/landing/still_topdown.webp)
+
+**Neighbors help each other.** Buildings can boost the tiles around them. Tiles
+are numbered in two rings, and the boost is a percentage. Building boosts raise
+the effects of other buildings. Tower boosts raise damage, fire rate, burn and
+slow. Several boosts add up. Along a chain, a successor's boost replaces its
+predecessor's instead of stacking with it.
+
+![Hex buildings lighting up some of the tiles around them, and a third one still hidden](/assets/sprites/images/season7_neighbors_teaser.webp)
+
+**A more varied map.** The world now has lakes, rivers with bridges, forests,
+fields and rock formations of one to five hexes. Forest and field tiles cost
+extra to buy. Water and rock cannot be bought. Bridges let critters cross rivers
+but cannot hold towers or buildings. The terrain is generated once at each wipe
+and stays fixed until the next one.
+
+![A fortress with a glass dome and a skyline of era-styled towers](/assets/media/landing/still_fortress.webp)
+
+**A new artifact system.** The first empire to reach Era III no longer receives
+an artifact for free. From then on, one artifact is in play for every six active
+players, and any active player can win one by defense. A free artifact marches
+with an AI army. Defeat its carrier and it is yours. A carrier that escapes
+tries again after 6 hours and leaves that empire alone for 48 hours. Held
+artifacts are hunted about every 72 hours and can be lost. New artifacts cannot
+be stolen or hunted for 24 hours. PvP theft works as before.
+
+### Coming next season: Season 7
+
+Season 7 is the first season played on Version 2, with the neighbor boosts in full effect.
+Seats of government will lend your **economy** a hand, and military posts will
+make nearby **towers** fight harder. Leave room around your buildings, because
+where you build will matter.
+
+### And more
+
+- Each player now picks 1 to 3 epic battles per season instead of 3 to 7.
+- The workshop upgrades towers and critters stage by stage, up to level 20.
+- Rulers have new skills: Q, W and E go up to level 5, and R has three levels
+  unlocked at ruler levels 6, 11 and 16.
+- New icons, a new favicon, and per-tower and per-critter battle statistics.
+
 ## 2026-12-19
 
 ### See what is coming
